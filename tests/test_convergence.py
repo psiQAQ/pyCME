@@ -105,3 +105,14 @@ def test_rk4_reports_real_step_count_and_lengths_on_regular_and_irregular_grids(
     assert irregular.steps == 4
     assert irregular.min_step == pytest.approx(.001)
     assert irregular.max_step == pytest.approx(.01)
+
+
+def test_finite_but_divergent_kerr_solution_is_not_reported_as_success():
+    model = CME(mu=[0], omega0=100, d1=1, kappa0=0, kappa_ex=0, g0=2)
+    bad = solve(model, [1], [0, 1], method="RK4", step=1)
+    assert bad.status == "failed"
+    assert "photon" in bad.message
+    np.testing.assert_array_equal(bad.time, [0])
+    good = solve(model, [1], [0, 1], method="RK4", step=.01)
+    assert good.status == "completed"
+    assert abs(good.amplitudes[-1, 0])**2 == pytest.approx(1., abs=1e-8)

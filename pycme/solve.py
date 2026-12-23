@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.integrate import DOP853
+from scipy.linalg import norm
 
 from .dynamics import make_rhs
 from .model import complex_state
@@ -131,9 +132,20 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
 
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
+            initial_norm = norm(a)
+            drive = abs(model.drive)
+            closed = not np.any(model.kappa)
             for sample in samples:
                 if not np.isfinite(sample).all():
                     raise FloatingPointError("non-finite sampled field")
+                # Kerr and detuning preserve ||a||. Loss can only lower it.
+                # A factor of two is a gross divergence alarm, not an accuracy test.
+                bound = initial_norm + drive * (t[count] - t[0])
+                amplitude = norm(sample)
+                if amplitude > 2*bound or (closed and amplitude < initial_norm/2):
+                    raise FloatingPointError(
+                        f"photon balance violated at t={t[count]:g} s. "
+                        "Refine the time step or tolerances.")
                 output[count] = sample
                 count += 1
     except (FloatingPointError, OverflowError) as error:
