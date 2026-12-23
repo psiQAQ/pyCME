@@ -1,12 +1,14 @@
 """Editing the scalar controls of an existing project, including modal losses."""
 
 import json
+import secrets
 
 import numpy as np
 from PySide6 import QtWidgets as W
 
-from .project import MAX_JSON_BYTES, Project
+from .project import MAX_JSON_BYTES, Perturbation, Project
 from .solve import DEFAULT_ATOL, DEFAULT_RTOL
+from .units import scalar
 
 
 FIELDS = {
@@ -29,6 +31,21 @@ class Editor(W.QWidget):
         self.form.setContentsMargins(16, 12, 16, 16)
         self.form.setVerticalSpacing(8)
         self.edits = {}
+        self.reset_button = W.QPushButton("恢复载入的参数与初态")
+        self.reset_button.clicked.connect(lambda: self.load(self.base))
+        self.form.addRow(self.reset_button)
+        self.scan_label = self.heading("线性扫频与停扫")
+        self.row("end_rad_s", "终点失谐   ·   rad/s")
+        self.row("start_s", "起扫时刻   ·   s")
+        self.row("stop_s", "停扫时刻   ·   s")
+        self.row("finish_s", "结束时刻   ·   s")
+        self.edits["finish_s"].setToolTip("保持样本数，按总时长等比缩放慢时间轴")
+        self.noise_label = self.heading("一次性初始微扰")
+        self.row("seed", "PCG64 种子")
+        self.row("rms", "振幅 RMS   ·   √光子")
+        self.seed_button = W.QPushButton("生成新种子")
+        self.seed_button.clicked.connect(lambda: self.edits["seed"].setText(str(secrets.randbits(32))))
+        self.form.addRow(self.seed_button)
         for key, label in FIELDS.items():
             if key == "power":
                 self.heading("连续波泵浦")
@@ -49,6 +66,7 @@ class Editor(W.QWidget):
         label = W.QLabel(text)
         label.setObjectName("group")
         self.form.addRow(label)
+        return label
 
     def row(self, key, label):
         edit = W.QLineEdit()
@@ -66,6 +84,17 @@ class Editor(W.QWidget):
     def load(self, project):
         self.base = project
         self.method.setCurrentText(project.solver["method"])
+        self.form.setRowVisible(self.scan_label, project.scan is not None)
+        for key in ("start_s", "stop_s", "end_rad_s", "finish_s"):
+            self.form.setRowVisible(self.edits[key], project.scan is not None)
+            if project.scan is not None:
+                value = project.time_s[-1] if key == "finish_s" else getattr(project.scan, key)
+                self.edits[key].setText(str(value))
+        for item in (self.noise_label, self.seed_button, self.edits["seed"], self.edits["rms"]):
+            self.form.setRowVisible(item, project.perturbation is not None)
+        if project.perturbation is not None:
+            for key in ("seed", "rms"):
+                self.edits[key].setText(str(getattr(project.perturbation, key)))
         for key in FIELDS:
             from_table = project.model.mode_table_csv is not None and key in ("d2", "kappa0", "kappa_ex")
             self.edits[key].setReadOnly(from_table)
@@ -81,8 +110,33 @@ class Editor(W.QWidget):
             value = project.solver.get(key, default)
             self.edits[key].setText("" if value is None else str(value))
 
+    def value(self, key):
+        try:
+            return json.loads(self.edits[key].text())
+        except ValueError as error:
+            self.edits[key].setFocus()
+            raise ValueError(f"{key} 需要有效数值") from error
+
     def snapshot(self):
         data = self.base.to_dict()
+        if self.base.scan is not None:
+            data["scan"] = {key: self.value(key) for key in data["scan"]}
+            finish = scalar(self.value("finish_s"), "finish_s")
+            times = self.base.time_s
+            if finish != times[-1]:
+                if finish <= times[0]:
+                    raise ValueError("finish_s must follow the initial time")
+                scaled = times[0] + (times-times[0]) * ((finish-times[0])/(times[-1]-times[0]))
+                scaled[-1] = finish
+                data["time_s"] = scaled.tolist()
+        if self.base.perturbation is not None:
+            original = self.base.perturbation
+            seed, rms = self.value("seed"), self.value("rms")
+            noise = Perturbation(seed=seed, rms=rms, mu_min=original.mu_min, mu_max=original.mu_max)
+            if noise.seed != original.seed or noise.rms != original.rms:
+                field = noise.field(self.base.model.mu)
+                data["initial"].update(real=field.real.tolist(), imag=field.imag.tolist())
+                data["initial"]["perturbation"].update(seed=seed, rms=rms, numpy_version=np.__version__)
         method = self.method.currentText()
         solver = dict(method=method, nonlinear=self.base.solver["nonlinear"])
         data["solver"] = solver
@@ -91,11 +145,7 @@ class Editor(W.QWidget):
             if self.edits[key].isReadOnly():
                 continue
             target = data["model_si"] if key in FIELDS else solver
-            try:
-                target[key] = json.loads(self.edits[key].text())
-            except ValueError as error:
-                self.edits[key].setFocus()
-                raise ValueError(f"{key} 需要有效数值") from error
+            target[key] = self.value(key)
         try:
             return Project.from_json(json.dumps(data))
         except ValueError as error:

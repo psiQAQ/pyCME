@@ -3,8 +3,11 @@
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.constants import hbar
 
+from .fourier import reconstruct
 from .model import complex_state
+from .units import numeric_array
 
 
 @dataclass(frozen=True, eq=False)
@@ -36,3 +39,54 @@ def through_port(model, amplitudes, *, detuning=None):
         out = -np.sqrt(model.kappa_ex) * a
         out[model.pump_index] += model.incident_at(model.detuning if detuning is None else detuning)
         return out
+
+
+@np.errstate(over="raise", invalid="raise")
+def cavity_energy(model, amplitudes):
+    """Energy in J of the populated cold modes, weighted by hbar*omega_mu."""
+    state = numeric_array(amplitudes, "amplitudes")
+    if (state.ndim not in (1, 2) or state.shape[-1] != model.mu.size
+            or state.dtype.kind not in "iufc" or not np.isfinite(state).all()):
+        raise ValueError("expected a finite field with one column per retained mode")
+    photons = np.abs(np.asarray(state, dtype=np.complex128))**2
+    return np.sum(photons * (hbar * model.omega), axis=-1)
+
+
+@dataclass(frozen=True, eq=False)
+class Pulse:
+    time_s: np.ndarray
+    intensity: np.ndarray
+    count: int
+    peak_w: float
+    fwhm_s: float | None
+
+
+@np.errstate(over="raise", invalid="raise")
+def pulse_metrics(model, amplitudes, size=None):
+    """Periodic half-maximum regions, strongest width and approximate circulating watts.
+
+    Count connected regions above half of the global maximum without subtracting
+    the background. Interpolate edge crossings. A CW has no isolated pulse.
+    """
+    if size is None:
+        size = max(1024, 8*model.mu.size)
+    tau, field = reconstruct(model, amplitudes, size)
+    intensity = np.abs(field)**2
+    peak = int(np.argmax(intensity))
+    period = 2*np.pi/model.d1
+    watts = hbar*model.omega0*intensity[peak]/period
+    half = intensity[peak]/2
+    above = intensity > half
+    count = int(np.count_nonzero(above & ~np.roll(above, 1)))
+    width = None
+    if count:
+        below = np.flatnonzero(~above)
+
+        def distance(direction):
+            offset = int(np.min(((below - peak)*direction) % size))
+            edge = (peak + direction*offset) % size
+            inside = intensity[(edge - direction) % size]
+            return offset - 1 + (inside - half)/(inside - intensity[edge])
+
+        width = (distance(1) + distance(-1)) * period/size
+    return Pulse(tau, intensity, count, float(watts), width)

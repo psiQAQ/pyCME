@@ -8,9 +8,10 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 import pyqtgraph as pg
 
-from . import Project, reconstruct, spectrum
+from . import Project, spectrum
 from .archive import export_spectrum, save_result
 from .editor import Editor
+from .observables import cavity_energy, pulse_metrics
 
 
 STYLE = """
@@ -140,6 +141,19 @@ class Window(W.QMainWindow):
         self.pulse_curve = self.pulse_plot.plot(pen=pg.mkPen("#305bb2", width=2),
                                                 fillLevel=0, antialias=True,
                                                 brush=(64, 111, 203, 24))
+        self.sample_info = label("")
+        self.energy_plot = self.chart(right, "腔内能量", "慢时间 t", "能量", self.sample_info)
+        for axis, text, unit in (("left", "能量", "J"), ("bottom", "慢时间 t", "s")):
+            self.energy_plot.getAxis(axis).enableAutoSIPrefix(True)
+            self.energy_plot.setLabel(axis, text, units=unit, color="#395671")
+        self.energy_curve = self.energy_plot.plot(pen=pg.mkPen("#906229", width=2), antialias=True)
+        self.cursor = pg.InfiniteLine(angle=90, pen=pg.mkPen("#233850", width=1.5))
+        self.energy_plot.addItem(self.cursor, ignoreBounds=True)
+        self.sample_slider = W.QSlider(Qt.Qt.Orientation.Horizontal)
+        self.sample_slider.setAccessibleName("选择慢时间样本")
+        self.sample_slider.valueChanged.connect(self.select_sample)
+        right.addWidget(self.sample_slider)
+        self.timeline = self.energy_plot.parentWidget()
         self.message = label("")
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
@@ -157,7 +171,7 @@ class Window(W.QMainWindow):
         row.addWidget(info)
         layout.addLayout(row)
         plot = pg.PlotWidget(background="w")
-        plot.setMinimumSize(350, 165)
+        plot.setMinimumSize(320, 110)
         plot.setMenuEnabled(False)
         plot.hideButtons()
         plot.showGrid(x=False, y=True, alpha=0.16)
@@ -174,17 +188,28 @@ class Window(W.QMainWindow):
     def draw(self, project, state, t):
         model = project.model
         spec = spectrum(model, state, detuning=project.detuning_at(t))
-        tau, field = reconstruct(model, state, size=max(512, 4*model.mu.size))
-        with np.errstate(over="raise", invalid="raise"):
-            intensity = np.abs(field)**2
+        pulse = pulse_metrics(model, state)
         self.modes_curve.setData(model.mu, spec.photons)
         stems = np.column_stack((np.zeros_like(spec.photons), spec.photons))
         self.stems.setData(np.repeat(model.mu, 2), stems.ravel())
-        self.pulse_curve.setData(tau, intensity)
+        self.pulse_curve.setData(pulse.time_s, pulse.intensity)
         self.modes_plot.enableAutoRange()
         self.pulse_plot.enableAutoRange()
         self.details.setText(f"{model.mu.size} 个模式    ·    总光子数 {spec.photons.sum():.6g}")
-        self.sampling.setText(f"慢时间 t = {t:.7g} s")
+        width = "—" if pulse.fwhm_s is None else pg.siFormat(pulse.fwhm_s, suffix="s")
+        self.sampling.setText(f"半高峰区 {pulse.count}    ·    主峰宽度 {width}    ·    "
+                              f"等效峰值 ≈ {pg.siFormat(pulse.peak_w, suffix='W')}")
+
+    def select_sample(self, index):
+        result = self.result
+        if result is None:
+            return
+        t = result.time[index]
+        self.draw(self.project, result.amplitudes[index], t)
+        self.cursor.setValue(t)
+        self.sample_info.setText(f"{index+1} / {len(result.time)}    ·    "
+                                 f"t = {pg.siFormat(t, suffix='s', precision=5)}    ·    "
+                                 f"Δ₀ = {self.project.detuning_at(t):.5g} rad/s")
 
     def show_status(self, status, message):
         self.status = status
@@ -192,6 +217,8 @@ class Window(W.QMainWindow):
         self.message.style().polish(self.message)
         self.message.setText(message)
         busy = status == "running"
+        self.timeline.setVisible(self.result is not None)
+        self.sample_slider.setVisible(self.result is not None)
         self.cancel_button.setEnabled(busy)
         for item in (self.run_button, self.open_button, self.save_button, self.editor):
             item.setEnabled(not busy)
@@ -216,6 +243,7 @@ class Window(W.QMainWindow):
             self.show_status("failed", f"请检查参数    {error}")
             return
         self.result = None
+        self.changed = self.worker.project.to_dict() != self.editor.base.to_dict()
         self.show_status("running", "正在计算…   " + self.worker.project.cost_notice)
         self.worker.start()
 
@@ -243,11 +271,19 @@ class Window(W.QMainWindow):
             return
         result = self.result
         try:
-            self.draw(self.project, result.amplitudes[-1], result.time[-1])
+            energy = cavity_energy(self.project.model, result.amplitudes)
+            self.energy_curve.setData(result.time, energy)
+            self.energy_plot.enableAutoRange()
+            with Qt.QSignalBlocker(self.sample_slider):
+                self.sample_slider.setRange(0, len(result.time)-1)
+                self.sample_slider.setValue(len(result.time)-1)
+            self.select_sample(len(result.time)-1)
         except (ValueError, ArithmeticError) as error:
             self.show_status("failed", f"绘图失败    {error}")
             return
         text = {"completed": "计算完成", "failed": "计算失败", "cancelled": "已取消"}[result.status]
+        if self.changed:
+            text += "（参数已改，需重新核对收敛）"
         self.show_status(result.status, f"{text}    ·    {len(result.time)} 个样本    ·    "
                          f"{result.steps} 步    ·    CPU / complex128    {result.message}")
 
@@ -277,7 +313,7 @@ class Window(W.QMainWindow):
         elif kind == "h5":
             save_result(path, self.project, self.result)
         elif kind == "csv":
-            export_spectrum(path, self.project, self.result)
+            export_spectrum(path, self.project, self.result, self.sample_slider.value())
 
     def closeEvent(self, event):
         if self.status == "running":

@@ -159,3 +159,49 @@ def test_table_project_roundtrips_without_injecting_polynomial_controls(window):
     window.editor.load(p)
     assert window.edits["d2"].isReadOnly()
     assert window.editor.snapshot().to_json() == p.to_json()
+
+
+def test_selecting_a_sample_updates_energy_fields_and_export(window, tmp_path):
+    import csv
+    from pycme import CME, Scan, Perturbation
+    from pycme.observables import cavity_energy
+
+    m = CME(mu=[-1,0,1], omega0=100, d1=10, kappa0=1, kappa_ex=0, detuning=0)
+    p = Project(m, Perturbation(seed=2, rms=.1, mu_min=-1, mu_max=1),
+                [0,.2,.4,.6], scan=Scan(start_s=0, stop_s=.4, end_rad_s=2))
+    path = tmp_path / "扫描.json"
+    p.save(path)
+    window.load_project(path)
+    window.run_button.click()
+    wait_until(lambda: window.status != "running")
+    assert window.status == "completed"
+    x, y = window.energy_curve.getData()
+    np.testing.assert_array_equal(x, p.time_s)
+    np.testing.assert_array_equal(y, cavity_energy(m, p.run().amplitudes))
+    window.sample_slider.setValue(1)
+    _, photons = window.modes_curve.getData()
+    np.testing.assert_allclose(photons, abs(p.run().amplitudes[1])**2)
+    output = tmp_path / "一帧.csv"
+    window.save_file(output, "csv")
+    with output.open(encoding="utf-8-sig") as f:
+        row = next(csv.DictReader(f))
+    assert float(row["time_s"]) == .2 and float(row["reference_rad_s"]) == 89
+
+
+def test_scan_editor_updates_and_restores_seed_ramp_and_observation_window(window):
+    path = Path("examples/fixed_power.json")
+    original = Project.load(path)
+    window.load_project(path)
+    assert window.editor.snapshot().to_json() == original.to_json()
+    window.edits["rms"].setText("0.02")
+    window.edits["end_rad_s"].setText("1e9")
+    window.edits["stop_s"].setText("1.2e-7")
+    window.edits["finish_s"].setText("3e-7")
+    changed = window.editor.snapshot()
+    np.testing.assert_array_equal(changed.initial, 2*original.initial)
+    assert changed.scan.end_rad_s == 1e9 and changed.scan.stop_s == 1.2e-7
+    assert changed.time_s[-1] == 3e-7 and len(changed.time_s) == len(original.time_s)
+    window.edits["seed"].setText("4")
+    assert window.editor.snapshot().perturbation.seed == 4
+    window.editor.reset_button.click()
+    assert window.editor.snapshot().to_json() == original.to_json()
