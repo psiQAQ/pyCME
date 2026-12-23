@@ -122,3 +122,44 @@ def test_cli_hdf5_and_csv_preserve_the_last_spectrum(tmp_path):
     again = subprocess.run(cmd, capture_output=True)
     assert again.returncode != 0
     assert b"Traceback" not in again.stderr
+
+
+def test_cannot_mislabel_a_trajectory_with_another_project(tmp_path):
+    from pycme.archive import export_spectrum
+
+    p = Project.load(EXAMPLE)
+    changed = p.to_dict()
+    changed["model_si"]["power"] = 0
+    other = Project.from_json(json.dumps(changed))
+    result = p.run()
+    assert np.max(np.abs(result.amplitudes - other.run().amplitudes)) > .1
+    for write in (save_result, export_spectrum):
+        with pytest.raises(ValueError, match="project"):
+            write(tmp_path / "mixed", other, result)
+        assert not (tmp_path / "mixed").exists()
+
+
+def test_reexport_preserves_original_cpu_and_library_information(tmp_path):
+    p = Project.load(EXAMPLE)
+    path, copy = tmp_path / "x.h5", tmp_path / "copy.h5"
+    save_result(path, p, p.run())
+    with h5py.File(path, "r+") as f:
+        f.attrs["numpy"] = "1.23.4"
+    save_result(copy, *load_result(path))
+    with h5py.File(copy) as f:
+        assert f.attrs["numpy"] == "1.23.4"
+
+
+def test_impossible_step_history_and_unrecognized_state_are_rejected(tmp_path):
+    p = Project.load(EXAMPLE)
+    path = tmp_path / "results.h5"
+    save_result(path, p, p.run())
+    with h5py.File(path, "r+") as f:
+        f.attrs["steps"] = 1
+    with pytest.raises(ValueError, match="step"):
+        load_result(path)
+    with h5py.File(path, "r+") as f:
+        f.attrs["steps"] = 80
+        f["thermal"] = np.zeros(81)
+    with pytest.raises(ValueError, match="dataset"):
+        load_result(path)

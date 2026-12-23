@@ -1,6 +1,6 @@
 """Small, self-contained single-family simulation projects in SI units."""
 
-from dataclasses import fields
+from dataclasses import fields, replace
 import json
 from pathlib import Path
 from types import MappingProxyType
@@ -11,6 +11,7 @@ from .model import CME, complex_state
 from .output import new_file
 from .solve import sample_times, solve, solver_options
 from .units import numeric_array
+from .version import runtime_info
 
 
 MAX_JSON_BYTES = 16 * 2**20
@@ -58,8 +59,10 @@ class Project:
         self.solver = MappingProxyType(solver_options(model, self.time_s, **solver))
 
     def run(self, *, cancelled=None, progress=None):
-        return solve(self.model, self.initial, self.time_s, cancelled=cancelled,
-                     progress=progress, **self.solver)
+        snapshot = self.to_json()
+        result = solve(self.model, self.initial, self.time_s, cancelled=cancelled,
+                       progress=progress, **self.solver)
+        return replace(result, project_json=snapshot, runtime=MappingProxyType(runtime_info(result)))
 
     def to_dict(self):
         params = {}
@@ -96,8 +99,9 @@ class Project:
         _check_keys(data["model_si"], "model_si", ("mu", "omega0", "d1", "kappa0", "kappa_ex"),
                     ("g0", "power", "d2", "detuning", "phase"))
         _check_keys(data["solver"], "solver", (), ("method", "nonlinear", "step", "rtol", "atol"))
-        if any(value is None for value in data["solver"].values()):
-            raise ValueError("solver fields cannot be null")
+        for key, value in data["solver"].items():
+            if value is None:
+                raise ValueError(f"solver.{key} cannot be null")
         model = CME(**data["model_si"])
         state = np.empty(model.mu.size, dtype=np.complex128)
         for name in ("real", "imag"):

@@ -1,6 +1,7 @@
 """HDF5 format 1 for small CPU runs. All fields use physical SI units."""
 
 import csv
+from types import MappingProxyType
 
 import h5py
 import numpy as np
@@ -10,7 +11,6 @@ from .observables import spectrum
 from .output import new_file
 from .project import MAX_JSON_BYTES, Project
 from .solve import Trajectory
-from .version import runtime_info
 
 
 UNITS = {"mu": "1", "time": "s", "amplitudes": "sqrt(photon)", "initial": "sqrt(photon)",
@@ -32,19 +32,25 @@ def _metadata(project):
                 else "dense output", format_version=1)
 
 
+def _check_origin(project, result):
+    if result.project_json != project.to_json() or not result.runtime:
+        raise ValueError("result does not belong to this project. Use Project.run()")
+
+
 def save_result(path, project, result):
     """Save exactly the valid prefix. Never replace an existing file."""
+    _check_origin(project, result)
     with new_file(path) as temp:
         with h5py.File(temp, "w") as f:
             f.attrs.update(_metadata(project))
-            f.attrs.update(runtime_info(result))
+            f.attrs.update(result.runtime)
             f.attrs.update(dict(status=result.status, message=result.message,
                                 samples=len(result.time), steps=result.steps,
                                 min_step_s=result.min_step, max_step_s=result.max_step,
                                 h5py=h5py.__version__))
             arrays = _axes(project)
             arrays.update(time=result.time, amplitudes=result.amplitudes,
-                          project_json=np.frombuffer(project.to_json().encode(), dtype="u1"))
+                          project_json=np.frombuffer(result.project_json.encode(), dtype="u1"))
             for key, data in arrays.items():
                 ds = f.create_dataset(key, data=data, fletcher32=True)
                 ds.attrs["units"] = UNITS[key]
@@ -77,7 +83,10 @@ def load_result(path):
             raise ValueError("unsupported result version")
         if meta.get("dtype") != "complex128" or meta.get("backend") != "cpu":
             raise ValueError("unsupported dtype or backend")
-        for key in ("pycme", "numpy", "scipy", "python", "device", "h5py"):
+        if set(f) != set(UNITS):
+            raise ValueError("missing or unknown result dataset")
+        versions = ("pycme", "numpy", "scipy", "python", "device")
+        for key in (*versions, "h5py"):
             if not isinstance(meta.get(key), str) or not meta[key]:
                 raise ValueError(f"invalid runtime field: {key}")
         if not isinstance(meta.get("message"), str):
@@ -107,18 +116,22 @@ def load_result(path):
             raise ValueError("invalid sample count")
         if status == "completed" and n != len(project.time_s):
             raise ValueError("incomplete time grid")
+        if project.solver["method"] == "RK4" and steps < int(n) - 1:
+            raise ValueError("too few RK4 steps to reach the stored samples")
         time = _read(f, "time", (n,), "f8")
         a = _read(f, "amplitudes", (n, project.model.mu.size), "c16")
         if not np.array_equal(time, project.time_s[:n]):
             raise ValueError("inconsistent output time")
         if not np.isfinite(a).all() or not np.array_equal(a[0], project.initial):
             raise ValueError("invalid amplitudes or initial state")
+        runtime = MappingProxyType({k: meta[k] for k in (*versions, "backend", "dtype")})
         return project, Trajectory(time, a, status, meta["message"], int(steps),
-                                   float(low), float(high))
+                                   float(low), float(high), project.to_json(), runtime)
 
 
 def export_spectrum(path, project, result, index=-1):
     """Export one actual sample. Phase is undefined for dark modes."""
+    _check_origin(project, result)
     state = result.amplitudes[index]
     spec = spectrum(project.model, state)
     with new_file(path) as temp:

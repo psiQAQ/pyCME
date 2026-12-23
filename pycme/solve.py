@@ -1,7 +1,8 @@
 """CPU time integration on an explicit slow-time sampling grid."""
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Mapping
 
 import numpy as np
 from scipy.integrate import DOP853
@@ -10,6 +11,10 @@ from scipy.linalg import norm
 from .dynamics import make_rhs
 from .model import complex_state
 from .units import numeric_array, scalar
+
+
+DEFAULT_RTOL = 1e-11
+DEFAULT_ATOL = 1e-13
 
 
 class _Cancelled(Exception):
@@ -27,6 +32,8 @@ class Trajectory:
     steps: int = 0
     min_step: float = 0.0
     max_step: float = 0.0
+    project_json: str | None = field(default=None, repr=False)
+    runtime: Mapping[str, str] | None = None
 
 
 def sample_times(times):
@@ -98,8 +105,8 @@ def solver_options(model, t, *, method="DOP853", nonlinear="fft", rtol=None,
     if method == "DOP853":
         if step is not None:
             raise ValueError("DOP853 uses tolerances, not a fixed step")
-        rtol = scalar(1e-11 if rtol is None else rtol, "rtol", positive=True)
-        atol = scalar(1e-13 if atol is None else atol, "atol", positive=True)
+        rtol = scalar(DEFAULT_RTOL if rtol is None else rtol, "rtol", positive=True)
+        atol = scalar(DEFAULT_ATOL if atol is None else atol, "atol", positive=True)
         if rtol < 100 * np.finfo(float).eps:
             raise ValueError("rtol is below the DOP853 double precision floor")
         return dict(method=method, nonlinear=nonlinear, rtol=rtol, atol=atol)
