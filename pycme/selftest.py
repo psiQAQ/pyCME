@@ -35,14 +35,17 @@ def _exercise(window, app, folder, report):
     window.save_file(path, "json")
     window.load_project(path)
     _run(window, app, "completed")
-    window.save_file(folder / "七模 结果.h5", "h5")
+    seven_path = folder / "七模 结果.h5"
+    window.save_file(seven_path, "h5")
     window.save_file(folder / "光谱 快照.csv", "csv")
-    p, saved = load_result(folder / "七模 结果.h5")
+    p, saved = load_result(seven_path)
     reference = solve(p.model, p.initial, p.time_s, nonlinear="direct", rtol=1e-12, atol=1e-13)
     if (saved.status != "completed" or reference.status != "completed"
             or saved.amplitudes.shape != (81, 7) or not np.array_equal(saved.time, reference.time)):
         raise ValueError("Seven-mode output did not complete on the expected grid")
     error = np.linalg.norm(saved.amplitudes - reference.amplitudes, axis=1).max()
+    if not np.isfinite(error):
+        raise ValueError("Non-finite seven-mode reference error")
     report.update(max_reference_error=float(error), runtime=dict(saved.runtime),
                   samples=len(saved.time), steps=saved.steps)
     if not error <= 1e-8:
@@ -60,16 +63,18 @@ def _exercise(window, app, folder, report):
         window.cancel_button.click, QtCore.Qt.ConnectionType.QueuedConnection)
     _run(window, app, "cancelled")
     QtCore.QObject.disconnect(connection)
-    window.save_file(folder / "扫频 中止.h5", "h5")
-    scan, partial = load_result(folder / "扫频 中止.h5")
+    partial_path = folder / "扫频 中止.h5"
+    window.save_file(partial_path, "h5")
+    scan, partial = load_result(partial_path)
     if (partial.status != "cancelled" or not 1 < len(partial.time) < len(scan.time_s)
             or not np.array_equal(partial.amplitudes, window.result.amplitudes)):
         raise ValueError("Invalid cancelled trajectory")
     report["cancelled_samples"] = len(partial.time)
 
     _run(window, app, "completed")
-    window.save_file(folder / "扫频 完整.h5", "h5")
-    _, completed = load_result(folder / "扫频 完整.h5")
+    completed_path = folder / "扫频 完整.h5"
+    window.save_file(completed_path, "h5")
+    _, completed = load_result(completed_path)
     if (completed.status != "completed" or completed.amplitudes.shape != (641, 97)
             or window.worker.hold is None or not np.isfinite(completed.amplitudes).all()
             or not np.array_equal(completed.amplitudes[:len(partial.time)], partial.amplitudes)):
@@ -104,9 +109,12 @@ def self_test(directory):
     finally:
         if window is not None:
             window.close()
-            window.worker.wait()
-            app.processEvents()
-            report["worker_stopped"] = not window.worker.isRunning() and not window.isVisible()
+            stopped = window.worker.wait(5000)
+            if stopped:
+                app.processEvents()
+            else:
+                report["error"] = "Worker did not stop within 5 seconds of cancellation"
+            report["worker_stopped"] = stopped and not window.isVisible()
             if not report["worker_stopped"]:
                 report["status"] = "failed"
         with (folder / "report.json").open("x", encoding="utf-8") as stream:

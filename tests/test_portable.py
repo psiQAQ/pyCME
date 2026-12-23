@@ -22,6 +22,22 @@ def test_existing_directory_is_never_reused(tmp_path):
     assert sentinel.read_bytes() == b"existing result"
 
 
+def test_stalled_worker_leaves_a_failure_report(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    monkeypatch.setenv("QT_QPA_PLATFORM", os.environ.get("QT_QPA_PLATFORM", "offscreen"))
+    window = Mock()
+    window.worker.wait.return_value = False
+    monkeypatch.setattr("pycme.selftest.Window", lambda _: window)
+    monkeypatch.setattr("pycme.selftest._exercise", Mock(side_effect=TimeoutError))
+    output = tmp_path / "timeout"
+    assert self_test(output) == 1
+    report = json.loads((output / "report.json").read_text(encoding="utf-8"))
+    assert report["status"] == "failed" and not report["worker_stopped"]
+    assert "did not stop" in report["error"]
+    window.worker.wait.assert_called_once_with(5000)
+
+
 def test_desktop_self_test_from_unrelated_working_directory(tmp_path):
     output = tmp_path / "微腔 结果"
     env = os.environ.copy()
@@ -32,7 +48,7 @@ def test_desktop_self_test_from_unrelated_working_directory(tmp_path):
     assert run.returncode == 0, run.stderr
     report = json.loads((output / "report.json").read_text(encoding="utf-8"))
     assert report["status"] == "passed" and report["worker_stopped"]
-    assert report["max_reference_error"] < 1e-8
+    assert report["max_reference_error"] <= 1e-8
     assert report["frozen"] is False
     project, actual = load_result(output / "七模 结果.h5")
     assert actual.status == "completed"

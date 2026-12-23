@@ -11,7 +11,13 @@ import tomllib
 from importlib import metadata
 
 ROOT = Path(__file__).resolve().parents[1]
-INPUTS = ["pycme", "pycme_app.py", "examples", "pyproject.toml", "uv.lock", "LICENSE", "docs"]
+INPUTS = ["pycme", "pycme_app.py", "examples", "pyproject.toml", "uv.lock", "LICENSE",
+          "docs", "tools/build_windows.py", "tools/pyCME.spec"]
+
+
+def project_packages():
+    site_packages = Path(sys.prefix) / "Lib" / "site-packages"
+    return {d.name: d.version for d in metadata.distributions(path=[str(site_packages)])}
 
 
 def build(out):
@@ -20,9 +26,10 @@ def build(out):
             or Path(sys.prefix).resolve() != ROOT / ".venv"):
         raise SystemExit("Use 64-bit Python 3.12 from the Windows project .venv")
     subprocess.run(["uv", "sync", "--locked", "--offline", "--check", "--extra", "gui",
-                    "--group", "build"], check=True, cwd=ROOT)
+                    "--group", "build"], check=True, cwd=ROOT,
+                   env={**os.environ, "UV_PROJECT_ENVIRONMENT": sys.prefix})
     if subprocess.check_output(["git", "status", "--porcelain", "-uall", "--", *INPUTS], cwd=ROOT):
-        raise SystemExit("Use a clean checkout for application sources and dependencies")
+        raise SystemExit("Use a clean checkout for application, dependencies and build recipe")
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     out.mkdir()
     env = os.environ.copy()
@@ -48,7 +55,7 @@ def build(out):
         version = tomllib.load(stream)["project"]["version"]
     info = dict(version=version, application_revision=revision, python=platform.python_version(),
                 os=platform.platform(), architecture="Windows x64 CPU", format="onedir",
-                environment={d.name: d.version for d in metadata.distributions()})
+                environment=project_packages())
     (app / "BUILD.json").write_text(json.dumps(info, indent=2, sort_keys=True) + "\n",
                                     encoding="utf-8")
     print(app)
