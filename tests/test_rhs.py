@@ -16,7 +16,7 @@ def test_rhs_has_signed_kerr_half_linewidth_and_complex_pump_only_at_zero():
                 power=6.62607015e-34 * 100 / (2 * np.pi))
     # Linear terms (-1-4i, 0, 4-2i), Kerr (-1.5i, 0, 1.5), drive (0,i,0).
     expected = [-1-5.5j, 1j, 5.5-2j]
-    value = rhs(0.25, [1, 0, 1j], model)
+    value = rhs(0.25, [1, 0, 1j], model, nonlinear="direct")
     np.testing.assert_allclose(value, expected, rtol=0, atol=1e-12)
     assert np.linalg.norm(value - expected) / np.linalg.norm(expected) <= 1e-11
 
@@ -26,7 +26,7 @@ def test_asymmetric_grid_drives_the_edge_instead_of_the_middle():
                 power=6.62607015e-34 * 100 / (2 * np.pi), phase=np.pi / 2)
     # C=(3,3i). The out-of-window products at -1 and 2 must be discarded.
     expected = np.array([-1 + 2.5j, -1.5 - 1j])
-    value = rhs(0, [1, 1j], model)
+    value = rhs(0, [1, 1j], model, nonlinear="direct")
     np.testing.assert_allclose(value, expected, rtol=0, atol=1e-12)
     assert np.linalg.norm(value - expected) / np.linalg.norm(expected) <= 1e-11
 
@@ -70,6 +70,11 @@ def test_zero_limits_and_repeated_calls_are_independent_of_input_mutation():
     np.testing.assert_array_equal(first, [-1-1j, -4j])
     assert not np.shares_memory(first, state)
     conservative = replace(model, kappa0=0, g0=1)
-    np.testing.assert_array_equal(rhs(0, state, conservative), [-10+10j, -16])
+    expected = [-10+10j, -16]
+    np.testing.assert_array_equal(rhs(0, state, conservative, nonlinear="direct"), expected)
+    actual = rhs(0, state, conservative, nonlinear="fft")
+    np.testing.assert_allclose(actual, expected, rtol=0, atol=1e-12)
+    assert np.linalg.norm(actual - expected) / np.linalg.norm(expected) <= 1e-11
+    np.testing.assert_array_equal(rhs(0, state, conservative), actual)
     np.testing.assert_array_equal(rhs(0, state, model), first)
     np.testing.assert_array_equal(state, [1+1j, 2j])

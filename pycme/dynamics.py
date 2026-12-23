@@ -2,15 +2,9 @@
 
 import numpy as np
 
-from .model import mode_numbers
-from .units import numeric_array, scalar
-
-
-def complex_state(a, n):
-    state = numeric_array(a, "state")
-    if state.shape != (n,) or state.dtype.kind not in "iufc" or not np.isfinite(state).all():
-        raise ValueError("state must contain one finite complex amplitude per mode")
-    return np.asarray(state, dtype=np.complex128)
+from .fourier import _kerr_fft, fft_length
+from .model import complex_state, mode_numbers
+from .units import scalar
 
 
 @np.errstate(over="raise", invalid="raise")
@@ -33,15 +27,31 @@ def _direct(modes, state):
     return result
 
 
-@np.errstate(over="raise", invalid="raise")
-def rhs(t, a, model, *, nonlinear="direct"):
-    """Slow-time derivative in the frame tracking the pump and the fixed FSR."""
-    scalar(t, "time")
-    if nonlinear != "direct":
+def make_rhs(model, nonlinear):
+    """Bind run-constant coefficients once. No time or field state is cached."""
+    if nonlinear == "fft":
+        size = fft_length(None, 2 * model.mu.size - 1)
+        bins = model.mu % size
+    elif nonlinear == "direct":
+        modes = model.mu.tolist()
+    else:
         raise ValueError(f"unknown nonlinear method: {nonlinear!r}")
-    state = complex_state(a, model.mu.size)
-    derivative = (-model.kappa / 2 - 1j * (model.detuning + model.dint)) * state
-    if model.g0 != 0:
-        derivative += 1j * model.g0 * _direct(model.mu.tolist(), state)
-    derivative[model.pump_index] += model.drive
-    return derivative
+    linear = -model.kappa / 2 - 1j * (model.detuning + model.dint)
+    pump, drive = model.pump_index, model.drive
+
+    def evaluate(t, state):
+        derivative = linear * state
+        if model.g0 != 0:
+            cubic = (_direct(modes, state) if nonlinear == "direct"
+                     else _kerr_fft(state, bins, size))
+            derivative += 1j * model.g0 * cubic
+        derivative[pump] += drive
+        return derivative
+
+    return evaluate
+
+
+@np.errstate(over="raise", invalid="raise")
+def rhs(t, a, model, *, nonlinear="fft"):
+    """Slow-time derivative in the frame tracking the pump and the fixed FSR."""
+    return make_rhs(model, nonlinear)(scalar(t, "time"), complex_state(a, model.mu.size))

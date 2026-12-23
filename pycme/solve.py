@@ -5,7 +5,8 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.integrate import DOP853
 
-from .dynamics import complex_state, rhs
+from .dynamics import make_rhs
+from .model import complex_state
 from .units import numeric_array, scalar
 
 
@@ -29,7 +30,7 @@ def sample_times(times):
     return t
 
 
-def solve(model, initial, times, *, method="DOP853", rtol=1e-11, atol=1e-13):
+def solve(model, initial, times, *, method="DOP853", nonlinear="fft", rtol=1e-11, atol=1e-13):
     """Advance from the state at times[0], sampling the adaptive solution."""
     t = sample_times(times)
     if method != "DOP853":
@@ -39,12 +40,13 @@ def solve(model, initial, times, *, method="DOP853", rtol=1e-11, atol=1e-13):
     if rtol < 100 * np.finfo(float).eps:
         raise ValueError("rtol is below the DOP853 double precision floor")
     a = complex_state(initial, model.mu.size).copy()
+    derivative = make_rhs(model, nonlinear)
     output = np.empty((len(t), a.size), dtype=np.complex128)
     output[0] = a
     count = 1
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
-            solver = DOP853(lambda s, y: rhs(s, y, model), t[0], a, t[-1], rtol=rtol, atol=atol)
+            solver = DOP853(derivative, t[0], a, t[-1], rtol=rtol, atol=atol)
             while solver.status == "running":
                 message = solver.step()
                 if solver.status == "failed":

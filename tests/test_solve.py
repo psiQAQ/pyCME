@@ -18,7 +18,7 @@ def test_free_decay_complex_solution_at_requested_samples():
     t = np.array([0., 0.001, 0.083, 0.19, 0.5])
     model = linear_cavity()
     np.testing.assert_allclose(rhs(0, [1 + 0.5j], model), [0.5 - 3.5j], rtol=0, atol=1e-12)
-    result = solve(model, [1 + 0.5j], t)
+    result = solve(model, [1 + 0.5j], t, nonlinear="direct")
     expected = (1 + 0.5j) * np.exp((-1 - 3j) * t)
     assert result.status == "completed"
     np.testing.assert_array_equal(result.time, t)
@@ -34,7 +34,7 @@ def test_driven_linear_solution_and_steady_state():
     t = np.linspace(0, 0.5, 21)
     initial = 1 + 0.5j
     np.testing.assert_allclose(rhs(0, [steady], model), 0, rtol=0, atol=1e-12)
-    actual = solve(model, [initial], t)
+    actual = solve(model, [initial], t, nonlinear="direct")
     assert actual.status == "completed"
     np.testing.assert_array_equal(actual.time, t)
     expected = steady + (initial - steady) * np.exp((-1 - 3j) * t)
@@ -44,7 +44,7 @@ def test_driven_linear_solution_and_steady_state():
 def test_lossless_kerr_preserves_photons_and_advances_phase():
     model = CME(mu=[0], omega0=100, d1=10, kappa0=0, kappa_ex=0, g0=0.5)
     t = np.linspace(0, 0.5, 21)
-    result = solve(model, [1 + 0.5j], t)
+    result = solve(model, [1 + 0.5j], t, nonlinear="direct")
     assert result.status == "completed"
     np.testing.assert_array_equal(result.time, t)
     a = result.amplitudes[:, 0]

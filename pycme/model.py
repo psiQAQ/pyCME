@@ -10,6 +10,13 @@ from scipy.constants import hbar
 from .units import numeric_array, scalar
 
 
+def complex_state(a, n):
+    state = numeric_array(a, "state")
+    if state.shape != (n,) or state.dtype.kind not in "iufc" or not np.isfinite(state).all():
+        raise ValueError("state must contain one finite complex amplitude per mode")
+    return np.asarray(state, dtype=np.complex128)
+
+
 def mode_numbers(mu):
     """Validate the physical grid before computing array or Fourier indices."""
     modes = numeric_array(mu, "mu")
