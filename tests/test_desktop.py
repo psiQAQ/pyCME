@@ -78,3 +78,56 @@ def test_desktop_exports_use_the_start_snapshot_even_after_further_edits(window,
     csv = tmp_path / "仿真.csv"
     window.save_file(csv, "csv")
     assert len(csv.read_text(encoding="utf-8-sig").splitlines()) == 8
+
+
+@pytest.mark.parametrize("close", [False, True])
+def test_window_handles_events_and_stops_a_real_job_at_a_controlled_point(window, tmp_path, close):
+    from threading import Event
+    from pycme.archive import load_result
+
+    entered, release, handled = Event(), Event(), Event()
+    observed = []
+
+    def checkpoint(done, total):
+        observed.append((done, total))
+        entered.set()
+        release.wait(8)
+
+    window.worker.progress.connect(checkpoint, QtCore.Qt.ConnectionType.DirectConnection)
+    window.run_button.click()
+    try:
+        wait_until(entered.is_set)
+        QtCore.QTimer.singleShot(0, handled.set)
+        wait_until(handled.is_set)
+        assert window.status == "running" and window.worker.isRunning()
+        assert not window.run_button.isEnabled()
+        if close:
+            window.close()
+        else:
+            window.cancel_button.click()
+        assert window.worker.isInterruptionRequested()
+    finally:
+        release.set()
+    wait_until(lambda: window.status != "running")
+    assert window.status == "cancelled" and not window.worker.isRunning()
+    assert observed == [(2, 81)]
+    if close:
+        assert not window.isVisible()
+    else:
+        partial = tmp_path / "中止.h5"
+        window.save_file(partial, "h5")
+        p, result = load_result(partial)
+        assert result.status == "cancelled"
+        np.testing.assert_array_equal(result.amplitudes, p.run().amplitudes[:2])
+        window.run_button.click()
+        wait_until(lambda: window.status != "running")
+        assert window.status == "completed"
+
+
+def test_numerical_failure_reaches_the_window_without_losing_the_initial_state(window):
+    window.edits["g0"].setText("1e200")
+    window.run_button.click()
+    wait_until(lambda: window.status != "running")
+    assert window.status == "failed" and window.result.message
+    assert window.result.time.size == 1
+    assert not window.worker.isRunning()

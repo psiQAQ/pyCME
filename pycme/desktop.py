@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import sys
+import time
 
 import numpy as np
 from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
@@ -53,11 +54,22 @@ def button(text, action):
 
 
 class Worker(Qt.QThread):
+    progress = Qt.Signal(int, int)
+
     def run(self):
         self.result = None
         self.error = ""
+        last_update = -float("inf")
+
+        def report(done, total):
+            nonlocal last_update
+            now = time.monotonic()
+            if now - last_update >= 0.1:
+                last_update = now
+                self.progress.emit(done, total)
+
         try:
-            self.result = self.project.run()
+            self.result = self.project.run(cancelled=self.isInterruptionRequested, progress=report)
         except Exception as error:
             self.error = str(error) or type(error).__name__
 
@@ -69,6 +81,8 @@ class Window(W.QMainWindow):
         self.setStyleSheet(STYLE)
         self.resize(1180, 812)
         self.worker = Worker(self)
+        self.closing = False
+        self.worker.progress.connect(self.progress)
         self.worker.finished.connect(self.finish)
         canvas = W.QWidget()
         canvas.setObjectName("canvas")
@@ -105,7 +119,11 @@ class Window(W.QMainWindow):
         left.addWidget(scroll, 1)
         self.run_button = button("运行仿真", self.start)
         self.run_button.setObjectName("primary")
-        left.addWidget(self.run_button)
+        actions = W.QHBoxLayout()
+        self.cancel_button = button("取消", self.stop)
+        actions.addWidget(self.run_button, 1)
+        actions.addWidget(self.cancel_button)
+        left.addLayout(actions)
         right = W.QVBoxLayout()
         right.setSpacing(12)
         body.addLayout(right, 1)
@@ -174,6 +192,7 @@ class Window(W.QMainWindow):
         self.message.style().polish(self.message)
         self.message.setText(message)
         busy = status == "running"
+        self.cancel_button.setEnabled(busy)
         for item in (self.run_button, self.open_button, self.save_button, self.editor):
             item.setEnabled(not busy)
         for item in (self.h5_button, self.csv_button):
@@ -200,7 +219,23 @@ class Window(W.QMainWindow):
         self.show_status("running", "正在计算…")
         self.worker.start()
 
+    def stop(self):
+        self.cancel_button.setEnabled(False)
+        self.message.setText("正在停止，等待当前计算返回…")
+        self.worker.requestInterruption()
+
+    @Qt.Slot(int, int)
+    def progress(self, done, total):
+        if self.cancel_button.isEnabled():
+            self.message.setText(f"正在计算    ·    已采样 {done} / {total}")
+
     def finish(self):
+        self.worker.wait()
+        self.show_result()
+        if self.closing:
+            self.close()
+
+    def show_result(self):
         self.project = self.worker.project
         self.result = self.worker.result
         if self.result is None:
@@ -212,7 +247,7 @@ class Window(W.QMainWindow):
         except (ValueError, ArithmeticError) as error:
             self.show_status("failed", f"绘图失败    {error}")
             return
-        text = "计算完成" if result.status == "completed" else "计算失败"
+        text = {"completed": "计算完成", "failed": "计算失败", "cancelled": "已取消"}[result.status]
         self.show_status(result.status, f"{text}    ·    {len(result.time)} 个样本    ·    "
                          f"{result.steps} 步    ·    CPU / complex128    {result.message}")
 
@@ -245,8 +280,12 @@ class Window(W.QMainWindow):
             export_spectrum(path, self.project, self.result)
 
     def closeEvent(self, event):
-        self.worker.wait()
-        event.accept()
+        if self.status == "running":
+            self.closing = True
+            self.stop()
+            event.ignore()
+        else:
+            event.accept()
 
 
 def launch(path=None):

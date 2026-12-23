@@ -12,6 +12,10 @@ from .model import complex_state
 from .units import numeric_array, scalar
 
 
+class _Cancelled(Exception):
+    pass
+
+
 @dataclass(frozen=True, eq=False)
 class Trajectory:
     """Actual output in seconds and complex amplitudes [sample, mode]."""
@@ -110,17 +114,23 @@ def solver_options(model, t, *, method="DOP853", nonlinear="fft", rtol=None,
 
 
 def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
-          rtol=None, atol=None, step=None):
+          rtol=None, atol=None, step=None, cancelled=None, progress=None):
     """Sample at increasing times in seconds, with the initial state at times[0].
 
     RK4 shortens the last step of each sampling interval to hit the exact time.
     DOP853 samples its interpolant without resetting the adaptive controller.
+    cancelled() requests a cooperative stop. progress(saved, total) runs after
+    each output beyond the initial sample, independently of accepted steps.
     """
     t = sample_times(times)
     a = complex_state(initial, model.mu.size).copy()
     options = solver_options(model, t, method=method, nonlinear=nonlinear,
                              rtol=rtol, atol=atol, step=step)
-    derivative = make_rhs(model, nonlinear)
+    def check_stop():
+        if cancelled is not None and cancelled():
+            raise _Cancelled
+
+    derivative = make_rhs(model, nonlinear, check_stop if cancelled is not None else None)
     steps = 0
     shortest = math.inf
     longest = 0.
@@ -149,6 +159,7 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
             drive = abs(model.drive)
             closed = not np.any(model.kappa)
             for sample in samples:
+                check_stop()
                 if not np.isfinite(sample).all():
                     raise FloatingPointError("non-finite sampled field")
                 # Kerr and detuning preserve ||a||. Loss can only lower it.
@@ -161,6 +172,10 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
                         "Refine the time step or tolerances.")
                 output[count] = sample
                 count += 1
+                if progress is not None:
+                    progress(count, len(t))
+    except _Cancelled:
+        return finish("cancelled", "Stopped at user request")
     except (FloatingPointError, OverflowError) as error:
         return finish("failed", str(error))
     if count != len(t):

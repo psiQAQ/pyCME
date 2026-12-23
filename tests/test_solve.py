@@ -96,3 +96,24 @@ def test_rk4_retains_the_tail_of_a_short_interval_with_nonzero_origin(rate, step
         result = solve(m, [1], t, method="RK4", step=step)
         assert result.status == "completed"
         assert abs(result.amplitudes[-1, 0] - math.exp(-rate*duration)) < 1e-10
+
+
+@pytest.mark.parametrize("controls", [{"method":"RK4", "step":.0001}, {"method":"DOP853"}])
+def test_cancel_between_outputs_and_in_a_dense_interval_preserves_only_valid_samples(controls):
+    times = np.linspace(0, 1, 101)
+    progress = []
+    result = solve(linear_cavity(), [1], times, **controls,
+                   progress=lambda n, total: progress.append((n, total)),
+                   cancelled=lambda: len(progress) == 1)
+    assert result.status == "cancelled" and result.message
+    assert progress == [(2, 101)]
+    np.testing.assert_array_equal(result.time, times[:2])
+    np.testing.assert_allclose(result.amplitudes[:, 0], np.exp((-1-3j)*times[:2]), atol=1e-9)
+
+
+def test_cancel_inside_a_long_interval_stops_at_a_step_boundary():
+    checks = iter([False]*5 + [True])
+    result = solve(linear_cavity(), [1], [0, 1], method="RK4",
+                   step=.001, cancelled=lambda: next(checks, True))
+    assert result.status == "cancelled" and 0 < result.steps <= 5
+    np.testing.assert_array_equal(result.time, [0])

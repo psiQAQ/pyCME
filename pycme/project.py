@@ -57,8 +57,9 @@ class Project:
         self.estimated_bytes = check_budget(model.mu.size, self.time_s.size)
         self.solver = MappingProxyType(solver_options(model, self.time_s, **solver))
 
-    def run(self):
-        return solve(self.model, self.initial, self.time_s, **self.solver)
+    def run(self, *, cancelled=None, progress=None):
+        return solve(self.model, self.initial, self.time_s, cancelled=cancelled,
+                     progress=progress, **self.solver)
 
     def to_dict(self):
         params = {}

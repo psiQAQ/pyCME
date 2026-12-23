@@ -14,11 +14,13 @@ def kerr_direct(mu, a):
     return _direct(modes, complex_state(a, len(modes)))
 
 
-def _direct(modes, state):
+def _direct(modes, state, check_stop=None):
     positions = {m: index for index, m in enumerate(modes)}
     result = np.zeros(len(modes), dtype=np.complex128)
     for i, alpha in enumerate(modes):
         for j, beta in enumerate(modes):
+            if check_stop is not None:
+                check_stop()
             pair = state[i] * state[j].conjugate()
             for k, gamma in enumerate(modes):
                 output = positions.get(alpha - beta + gamma)
@@ -27,7 +29,7 @@ def _direct(modes, state):
     return result
 
 
-def make_rhs(model, nonlinear):
+def make_rhs(model, nonlinear, check_stop=None):
     """Bind run-constant coefficients once. No time or field state is cached."""
     if nonlinear == "fft":
         size = fft_length(None, 2 * model.mu.size - 1)
@@ -40,9 +42,11 @@ def make_rhs(model, nonlinear):
     pump, drive = model.pump_index, model.drive
 
     def evaluate(t, state):
+        if check_stop is not None:
+            check_stop()
         derivative = linear * state
         if model.g0 != 0:
-            cubic = (_direct(modes, state) if nonlinear == "direct"
+            cubic = (_direct(modes, state, check_stop) if nonlinear == "direct"
                      else _kerr_fft(state, bins, size))
             derivative += 1j * model.g0 * cubic
         derivative[pump] += drive
