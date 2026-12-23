@@ -93,3 +93,15 @@ def test_incompatible_integration_controls_are_rejected(options):
     model, a = fixture(7)
     with pytest.raises(ValueError):
         solve(model, a, [0, 1], **options)
+
+
+def test_rk4_reports_real_step_count_and_lengths_on_regular_and_irregular_grids():
+    m, a = fixture(7)
+    regular = solve(m, a, np.linspace(0, 1, 81), method="RK4", step=1/80)
+    assert regular.steps == 80
+    assert regular.min_step == pytest.approx(1/80, rel=1e-13)
+    assert regular.max_step == pytest.approx(1/80, rel=1e-13)
+    irregular = solve(m, a, [0, .021, .028], method="RK4", step=.01)
+    assert irregular.steps == 4
+    assert irregular.min_step == pytest.approx(.001)
+    assert irregular.max_step == pytest.approx(.01)

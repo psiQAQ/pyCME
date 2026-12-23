@@ -85,3 +85,14 @@ def test_missing_or_boolean_values_are_not_physical_samples(state, times):
     cavity = CME(mu=[0, 1], omega0=100, d1=1, kappa0=1, kappa_ex=1)
     with pytest.raises(ValueError):
         solve(cavity, state, times)
+
+
+@pytest.mark.parametrize("rate,step", [(1e12, 1e-14), (1e9, 1e-12)])
+def test_rk4_retains_the_tail_of_a_short_interval_with_nonzero_origin(rate, step):
+    m = CME(mu=[0], omega0=1e15, d1=1e12, kappa0=2*rate, kappa_ex=0)
+    stop = 1 + 1/rate
+    duration = stop - 1
+    for t in ([0, duration], [1, stop]):
+        result = solve(m, [1], t, method="RK4", step=step)
+        assert result.status == "completed"
+        assert abs(result.amplitudes[-1, 0] - math.exp(-rate*duration)) < 1e-10

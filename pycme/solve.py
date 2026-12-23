@@ -19,6 +19,9 @@ class Trajectory:
     amplitudes: np.ndarray
     status: str
     message: str = ""
+    steps: int = 0
+    min_step: float = 0.0
+    max_step: float = 0.0
 
 
 def sample_times(times):
@@ -45,13 +48,17 @@ def _check_step(model, times, step):
                          f"(gain {gain[index]:.6g}). Reduce the step.")
 
 
-def _rk4(f, state, times, step):
+def _rk4(f, state, times, step, record):
     for start, stop in zip(times[:-1], times[1:]):
-        ratio = (stop - start) / step
-        n = max(1, math.ceil(ratio - 8 * np.finfo(float).eps * max(1, ratio)))
+        duration = stop - start
+        ratio = duration / step
+        # Absorb grid rounding into the final step, never a substantial remainder.
+        rounding = 2 * math.ulp(max(abs(start), abs(stop))) / step
+        n = max(1, math.ceil(ratio - min(rounding, 1e-10)))
         for index in range(n):
             t = start + index * step
-            h = step if index < n - 1 else stop - t
+            # A sub-ulp remainder can vanish in stop - (start + index*step).
+            h = step if index < n - 1 else duration - index * step
             k1 = f(t, state)
             k2 = f(t + h/2, state + (h/2)*k1)
             k3 = f(t + h/2, state + (h/2)*k2)
@@ -59,16 +66,18 @@ def _rk4(f, state, times, step):
             state = state + (h/6)*(k1 + 2*k2 + 2*k3 + k4)
             if not np.isfinite(state).all():
                 raise FloatingPointError(f"non-finite RK4 field at t={t+h}")
+            record(h)
         yield state
 
 
-def _adaptive(f, state, times, rtol, atol):
+def _adaptive(f, state, times, rtol, atol, record):
     solver = DOP853(f, times[0], state, times[-1], rtol=rtol, atol=atol)
     index = 1
     while solver.status == "running":
         message = solver.step()
         if solver.status == "failed":
             raise FloatingPointError(message)
+        record(solver.step_size)
         if solver.t >= times[index]:
             interpolate = solver.dense_output()
             while index < len(times) and times[index] <= solver.t:
@@ -86,6 +95,16 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
     t = sample_times(times)
     a = complex_state(initial, model.mu.size).copy()
     derivative = make_rhs(model, nonlinear)
+    steps = 0
+    shortest = math.inf
+    longest = 0.
+
+    def record(h):
+        nonlocal steps, shortest, longest
+        steps += 1
+        shortest = min(shortest, h)
+        longest = max(longest, h)
+
     if method == "DOP853":
         if step is not None:
             raise ValueError("DOP853 uses tolerances, not a fixed step")
@@ -93,18 +112,23 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
         atol = scalar(1e-13 if atol is None else atol, "atol", positive=True)
         if rtol < 100 * np.finfo(float).eps:
             raise ValueError("rtol is below the DOP853 double precision floor")
-        samples = _adaptive(derivative, a, t, rtol, atol)
+        samples = _adaptive(derivative, a, t, rtol, atol, record)
     elif method == "RK4":
         if rtol is not None or atol is not None:
             raise ValueError("RK4 uses a fixed step, not adaptive tolerances")
         step = scalar(step, "step", positive=True)
         _check_step(model, t, step)
-        samples = _rk4(derivative, a, t, step)
+        samples = _rk4(derivative, a, t, step, record)
     else:
         raise ValueError(f"unknown integration method: {method!r}")
     output = np.empty((len(t), a.size), dtype=np.complex128)
     output[0] = a
     count = 1
+
+    def finish(status, message=""):
+        return Trajectory(t[:count], output[:count], status, message, steps,
+                          shortest if steps else 0., longest)
+
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             for sample in samples:
@@ -113,7 +137,7 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
                 output[count] = sample
                 count += 1
     except (FloatingPointError, OverflowError) as error:
-        return Trajectory(t[:count], output[:count], "failed", str(error))
+        return finish("failed", str(error))
     if count != len(t):
-        return Trajectory(t[:count], output[:count], "failed", "missing output samples")
-    return Trajectory(t, output, "completed")
+        return finish("failed", "missing output samples")
+    return finish("completed")
