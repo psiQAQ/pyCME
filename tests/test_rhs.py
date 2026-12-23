@@ -17,3 +17,47 @@ def test_rhs_has_signed_kerr_half_linewidth_and_complex_pump_only_at_zero():
     # Linear terms (-1-4i, 0, 4-2i), Kerr (-1.5i, 0, 1.5), drive (0,i,0).
     expected = [-1-5.5j, 1j, 5.5-2j]
     np.testing.assert_allclose(rhs(0.25, [1, 0, 1j], model), expected, rtol=0, atol=1e-12)
+
+
+@pytest.mark.parametrize("bad", [[1], [[1, 2]], [np.inf, 0], [0, np.nan], ["a", "b"]])
+def test_rhs_rejects_invalid_state_even_when_kerr_is_disabled(bad):
+    model = CME(mu=[0, 1], omega0=100, d1=1, kappa0=1, kappa_ex=0)
+    with pytest.raises(ValueError):
+        rhs(0, bad, model)
+
+
+def test_direct_sum_rejects_invalid_physical_modes_and_shapes():
+    with pytest.raises(ValueError):
+        kerr_direct([0, 0], [0, 1])
+    with pytest.raises(ValueError):
+        kerr_direct([0, 1], [0])
+    with pytest.raises(FloatingPointError):
+        kerr_direct([0], [1e200])
+
+
+def test_unknown_physics_and_backend_never_silently_fall_back():
+    model = CME(mu=[0], omega0=100, d1=1, kappa0=0, kappa_ex=0)
+    with pytest.raises(ValueError, match="nonlinear"):
+        rhs(0, [1], model, nonlinear="unsupported")
+    with pytest.raises(TypeError):
+        rhs(0, [1], model, backend="cuda")
+    with pytest.raises(TypeError):
+        rhs(0, [1], model, thermal=True)
+
+
+def test_zero_limits_and_repeated_calls_are_independent_of_input_mutation():
+    from dataclasses import replace
+
+    loss = np.array([2., 4.])
+    model = CME(mu=[-1, 0], omega0=100, d1=1, kappa0=loss, kappa_ex=0)
+    loss[:] = 0
+    state = np.array([1+1j, 2j])
+    state.flags.writeable = False
+    first = rhs(0, state, model)
+    assert first.dtype == np.complex128
+    np.testing.assert_array_equal(first, [-1-1j, -4j])
+    assert not np.shares_memory(first, state)
+    conservative = replace(model, kappa0=0, g0=1)
+    np.testing.assert_array_equal(rhs(0, state, conservative), [-10+10j, -16])
+    np.testing.assert_array_equal(rhs(0, state, model), first)
+    np.testing.assert_array_equal(state, [1+1j, 2j])

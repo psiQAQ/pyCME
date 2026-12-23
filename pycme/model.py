@@ -10,6 +10,18 @@ from scipy.constants import hbar
 from .units import scalar
 
 
+def mode_numbers(mu):
+    """Validate the physical grid before computing array or Fourier indices."""
+    modes = np.asarray(mu)
+    if modes.ndim != 1 or modes.dtype.kind not in "iu" or modes.size == 0:
+        raise ValueError("mu must be a nonempty vector of integers")
+    if (not (modes[0] <= 0 <= modes[-1])
+            or int(modes[-1]) - int(modes[0]) != modes.size - 1
+            or not np.all(modes[:-1] < modes[1:])):
+        raise ValueError("mu must be consecutive and increasing, including mode zero")
+    return modes.astype(np.int64)
+
+
 @dataclass(frozen=True, kw_only=True, eq=False)
 class CME:
     """Array index i denotes mu[i]. Energies |a|² are photon counts.
@@ -32,14 +44,7 @@ class CME:
     phase: float = 0.0
 
     def __post_init__(self):
-        modes = np.asarray(self.mu)
-        if modes.ndim != 1 or modes.dtype.kind not in "iu" or modes.size == 0:
-            raise ValueError("mu must be a nonempty vector of integers")
-        if (not (modes[0] <= 0 <= modes[-1])
-                or int(modes[-1]) - int(modes[0]) != modes.size - 1
-                or not np.all(modes[:-1] < modes[1:])):
-            raise ValueError("mu must be consecutive and increasing, including mode zero")
-        mu = modes.astype(np.int64)
+        mu = mode_numbers(self.mu)
         mu.flags.writeable = False
         object.__setattr__(self, "mu", mu)
         for name in ("omega0", "d1", "d2", "detuning", "power", "phase", "g0"):
