@@ -16,10 +16,18 @@ def fft_length(size, minimum):
     return int(size)
 
 
-def _kerr_fft(state, bins, size):
+def _field(state, bins, size):
     padded = np.zeros(size, dtype=np.complex128)
     padded[bins] = state
-    field = size * ifft(padded)
+    with np.errstate(over="raise", invalid="raise"):
+        field = size * ifft(padded)
+    if not np.isfinite(field).all():
+        raise FloatingPointError("non-finite reconstructed field")
+    return field
+
+
+def _kerr_fft(state, bins, size):
+    field = _field(state, bins, size)
     return fft(field * np.abs(field)**2)[bins] / size
 
 
@@ -36,7 +44,6 @@ def reconstruct(model, amplitudes, size=None):
     """Periodic envelope at positive angles. Fast time runs from 0 to < 2π/D1."""
     modes = model.mu
     size = fft_length(modes.size if size is None else size, modes.size)
-    padded = np.zeros(size, dtype=np.complex128)
-    padded[modes % size] = complex_state(amplitudes, modes.size)
+    field = _field(complex_state(amplitudes, modes.size), modes % size, size)
     fast_time = (2 * np.pi / model.d1) * (np.arange(size) / size)
-    return fast_time, size * ifft(padded)
+    return fast_time, field

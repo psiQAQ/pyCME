@@ -43,3 +43,9 @@ def test_through_port_uses_coherent_subtraction_only_at_pump(detuning):
     assert abs(output[0])**2 == pytest.approx(8, rel=1e-12)
     expected = 0 if detuning == 0 else -0.8+1.6j
     assert output[1] == pytest.approx(expected, abs=1e-12)
+
+
+def test_unrepresentable_fast_time_field_raises():
+    m = CME(mu=[0, 1], omega0=100, d1=1, kappa0=0, kappa_ex=0)
+    with pytest.raises(FloatingPointError):
+        reconstruct(m, [1e308, 1e308])
