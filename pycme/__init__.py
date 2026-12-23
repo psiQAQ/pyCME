@@ -1,6 +1,7 @@
 """Single-family coupled-mode simulations of Kerr microresonators."""
 
 from .dynamics import kerr_direct, rhs
-from .fourier import kerr_fft
+from .fourier import kerr_fft, reconstruct
 from .model import CME
+from .observables import spectrum, through_port
 from .solve import Trajectory, solve

@@ -92,9 +92,14 @@ class CME:
         return self.kappa0 + self.kappa_ex
 
     @property
-    def drive(self):
+    def incident(self):
+        """Incident pump amplitude in sqrt(photons/s)."""
         flux = self.power / (hbar * (self.omega0 - self.detuning))
-        return cmath.rect(math.sqrt(self.kappa_ex[self.pump_index] * flux), self.phase)
+        return cmath.rect(math.sqrt(flux), self.phase)
+
+    @property
+    def drive(self):
+        return math.sqrt(self.kappa_ex[self.pump_index]) * self.incident
 
     def pump_power(self, drive):
         """Convert the injected mode's drive amplitude to incident watts."""

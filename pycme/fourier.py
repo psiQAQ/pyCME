@@ -30,3 +30,13 @@ def kerr_fft(mu, a, size=None):
     state = complex_state(a, modes.size)
     size = fft_length(size, 2 * modes.size - 1)
     return _kerr_fft(state, modes % size, size)
+
+
+def reconstruct(model, amplitudes, size=None):
+    """Periodic envelope at positive angles. Fast time runs from 0 to < 2π/D1."""
+    modes = model.mu
+    size = fft_length(modes.size if size is None else size, modes.size)
+    padded = np.zeros(size, dtype=np.complex128)
+    padded[modes % size] = complex_state(amplitudes, modes.size)
+    fast_time = (2 * np.pi / model.d1) * (np.arange(size) / size)
+    return fast_time, size * ifft(padded)
