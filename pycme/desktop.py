@@ -122,6 +122,13 @@ class Window(W.QMainWindow):
         header.addWidget(label("pyCME", "brand"))
         self.filename = label("")
         header.addWidget(self.filename, 1)
+        self.examples_button = W.QPushButton("示例")
+        menu = W.QMenu(self.examples_button)
+        for name, source in (("七模短时验证", "seven_modes.json"), ("固定功率扫频", "fixed_power.json")):
+            action = menu.addAction(name)
+            action.triggered.connect(lambda checked=False, file=source: self.open_path(EXAMPLES / file))
+        self.examples_button.setMenu(menu)
+        header.addWidget(self.examples_button)
         self.open_button = button("打开项目", self.open_dialog)
         self.save_button = button("另存项目", lambda: self.save_dialog("json"))
         self.h5_button = button("导出 HDF5", lambda: self.save_dialog("h5"))
@@ -271,7 +278,7 @@ class Window(W.QMainWindow):
         self.sample_slider.setVisible(self.result is not None)
         self.hold_text.setVisible(self.result is not None and bool(self.hold_text.text()))
         self.cancel_button.setEnabled(busy)
-        for item in (self.run_button, self.open_button, self.save_button, self.editor):
+        for item in (self.run_button, self.examples_button, self.open_button, self.save_button, self.editor):
             item.setEnabled(not busy)
         for item in (self.h5_button, self.csv_button):
             item.setEnabled(not busy and self.result is not None)
@@ -352,14 +359,18 @@ class Window(W.QMainWindow):
     def open_dialog(self):
         path, _ = W.QFileDialog.getOpenFileName(self, "打开项目", "", "JSON (*.json)")
         if path:
-            try:
-                self.load_project(path)
-            except (ValueError, ArithmeticError, OSError, RecursionError) as error:
-                self.message.setText(f"读取失败    {error}")
+            self.open_path(path)
+
+    def open_path(self, path):
+        try:
+            self.load_project(path)
+        except (ValueError, ArithmeticError, OSError, RecursionError) as error:
+            self.message.setText(f"读取失败    {error}")
 
     def save_dialog(self, kind):
+        documents = Qt.QStandardPaths.writableLocation(Qt.QStandardPaths.StandardLocation.DocumentsLocation)
         path, _ = W.QFileDialog.getSaveFileName(
-            self, "保存到新文件", "", f"{kind.upper()} (*.{kind})",
+            self, "保存到新文件", documents, f"{kind.upper()} (*.{kind})",
             options=W.QFileDialog.Option.DontConfirmOverwrite)
         if not path:
             return

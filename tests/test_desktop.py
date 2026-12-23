@@ -250,3 +250,14 @@ def test_changing_only_rms_scales_loaded_older_numpy_perturbation(window):
     window.editor.load(p)
     window.edits["rms"].setText("0.02")
     np.testing.assert_array_equal(window.editor.snapshot().initial, p.initial*2)
+
+
+def test_bundled_examples_load_from_a_foreign_directory_without_creating_outputs(window, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    menu = window.examples_button.menu()
+    for action, expected in zip(menu.actions(), (7, 97), strict=True):
+        action.trigger()
+        assert window.editor.base.model.mu.size == expected
+        assert window.status == "ready"
+    assert window.editor.base.perturbation.seed == 42
+    assert not list(tmp_path.iterdir())
