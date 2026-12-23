@@ -11,7 +11,7 @@ from time import perf_counter_ns
 import tracemalloc
 
 import numpy as np
-from scipy.fft import fft
+from scipy.fft import fft, get_workers
 
 from pycme import CME, kerr_fft, rhs, solve
 from pycme.version import runtime_info
@@ -61,7 +61,10 @@ def run(n):
     err = np.linalg.norm(actual.amplitudes - reference.amplitudes, axis=1).max()
     if not (np.max(np.abs(delta)) <= 1e-12 and relative <= 1e-11 and err <= 1e-8):
         raise AssertionError("reference tolerance exceeded")
-    return dict(n=n, cpu=platform.processor(), os=platform.platform(),
+    threads = {key: os.getenv(key) for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                                               "MKL_NUM_THREADS")}
+    threads.update(fft_workers=get_workers(), logical_cpus=os.cpu_count())
+    return dict(n=n, cpu=platform.processor(), os=platform.platform(), threads=threads,
                 pid=os.getpid(), runtime=runtime_info(actual), timings=timings,
                 trajectory_peak_traced_bytes=peak, output_bytes=actual.amplitudes.nbytes,
                 kerr_max_abs=np.max(np.abs(delta)), kerr_relative_l2=relative,
