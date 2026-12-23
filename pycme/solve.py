@@ -46,6 +46,18 @@ def sample_times(times):
     return t
 
 
+def _segments(times, scan):
+    """Share exactly the same integration intervals with the stability screen."""
+    if scan is None:
+        yield times
+        return
+    start = times[0]
+    for stop in (scan.start_s, scan.stop_s, times[-1]):
+        if start < stop:
+            yield np.r_[start, times[(times > start) & (times < stop)], stop]
+            start = stop
+
+
 def _check_step(model, times, step, detuning):
     """Screen the linear test equation only. Nonlinear accuracy still needs refinement."""
     h = min(step, np.max(np.diff(times)))
@@ -119,9 +131,12 @@ def solver_options(model, t, *, method="DOP853", nonlinear="fft", rtol=None,
         if rtol is not None or atol is not None:
             raise ValueError("RK4 uses a fixed step, not adaptive tolerances")
         step = scalar(step, "step", positive=True)
-        _check_step(model, t, step, model.detuning)
-        if scan is not None:
-            _check_step(model, t, step, scan.end_rad_s)
+        for grid in _segments(t, scan):
+            if scan is None:
+                _check_step(model, grid, step, model.detuning)
+            else:
+                for endpoint in (grid[0], grid[-1]):
+                    _check_step(model, grid, step, scan.at(endpoint, model.detuning))
         return dict(method=method, nonlinear=nonlinear, step=step)
     else:
         raise ValueError(f"unknown integration method: {method!r}")
@@ -158,12 +173,8 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft", scan=None,
 
     def integrate():
         # End real integration steps at ramp corners, even between output times.
-        ends = [t[-1]]
-        if scan is not None:
-            ends = [v for v in (scan.start_s, scan.stop_s) if t[0] < v < t[-1]] + ends
-        start, state = t[0], a
-        for stop in ends:
-            grid = t if len(ends) == 1 else np.r_[start, t[(t > start) & (t < stop)], stop]
+        state = a
+        for grid in _segments(t, scan):
             if options["method"] == "DOP853":
                 samples = _adaptive(derivative, state, grid, options["rtol"], options["atol"], record)
             else:
@@ -171,7 +182,6 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft", scan=None,
             for point, state in zip(grid[1:], samples, strict=True):
                 if point == t[count]:
                     yield state
-            start = stop
 
     output = np.empty((len(t), a.size), dtype=np.complex128)
     output[0] = a

@@ -94,3 +94,13 @@ def test_scalar_spectral_quantities_require_one_physical_pump_frequency(detuning
     for function in (spectrum, through_port):
         with pytest.raises(ValueError, match="detuning"):
             function(m, [1], detuning=detuning)
+
+
+def test_preflight_checks_the_actual_ramp_intervals_even_if_they_are_not_outputs():
+    m = CME(mu=[0], omega0=100, d1=1, kappa0=0, kappa_ex=0, detuning=3)
+    scan = Scan(start_s=.25, stop_s=.75, end_rad_s=3.5)
+    outputs = solve(m, [1], [0,1], scan=scan, method="RK4", step=1)
+    explicit = solve(m, [1], [0,.25,.75,1], scan=scan, method="RK4", step=1)
+    assert outputs.status == explicit.status == "completed"
+    assert outputs.max_step == .5 and outputs.steps == 3
+    np.testing.assert_array_equal(outputs.amplitudes[-1], explicit.amplitudes[-1])
