@@ -75,3 +75,22 @@ def test_export_axes_follow_the_scan_instead_of_freezing_the_pump(tmp_path):
     assert float(rows[0]["reference_rad_s"]) == 98
     assert float(rows[1]["cold_rad_s"]) == 110
     assert rows[1]["phase_rad"] == ""
+
+
+def test_inverse_drive_conversion_uses_the_current_pump_frequency():
+    m = CME(mu=[0], omega0=100, d1=10, kappa0=0, kappa_ex=4, detuning=1,
+            power=3*hbar, phase=.7)
+    scan = Scan(start_s=0, stop_s=1, end_rad_s=5)
+    for t in [0, .25, .75, 1]:
+        drive = rhs(t, [0], m, scan=scan)[0]
+        assert m.pump_power(drive, detuning=scan.at(t, 1)) == pytest.approx(m.power, rel=1e-13, abs=0)
+
+
+@pytest.mark.parametrize("detuning", [100, 101, np.nan, [1, 2], True])
+def test_scalar_spectral_quantities_require_one_physical_pump_frequency(detuning):
+    from pycme import spectrum, through_port
+
+    m = CME(mu=[0], omega0=100, d1=10, kappa0=0, kappa_ex=4)
+    for function in (spectrum, through_port):
+        with pytest.raises(ValueError, match="detuning"):
+            function(m, [1], detuning=detuning)

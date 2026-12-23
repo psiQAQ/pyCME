@@ -47,3 +47,20 @@ def test_fixed_power_project_records_a_weak_seed_and_hold_and_agrees_with_file()
     assert p.model.power > 0 and p.perturbation.seed == 42
     assert np.max(np.abs(p.initial)) < .04
     assert np.all(p.initial[np.abs(p.model.mu)>32] == 0)
+
+
+def test_older_numpy_metadata_cannot_override_known_zero_amplitudes():
+    data = example(9).to_dict()
+    noise = data["initial"]["perturbation"]
+    noise["numpy_version"] = "1.26.4"
+    np.testing.assert_array_equal(Project.from_json(json.dumps(data)).initial, example(9).initial)
+    data["initial"]["real"][0] = 2
+    with pytest.raises(ValueError):
+        Project.from_json(json.dumps(data))
+    data["initial"]["real"][0] = 0
+    noise["rms"] = 0
+    with pytest.raises(ValueError):
+        Project.from_json(json.dumps(data))
+    noise.update(rms=.01, numpy_version="")
+    with pytest.raises(ValueError):
+        Project.from_json(json.dumps(data))

@@ -121,8 +121,7 @@ class CME:
             value = scalar(getattr(self, name), name, positive=name in ("omega0", "d1"),
                            nonnegative=name == "power")
             object.__setattr__(self, name, value)
-        if self.omega0 <= self.detuning or not math.isfinite(self.omega0 - self.detuning):
-            raise ValueError("detuning must give a positive finite pump angular frequency")
+        self.pump_omega()
         for name in ("kappa0", "kappa_ex"):
             raw = numeric_array(getattr(self, name), name)
             if raw.dtype.kind not in "iuf" or raw.shape not in ((), mu.shape):
@@ -171,22 +170,26 @@ class CME:
         """Incident pump amplitude in sqrt(photons/s)."""
         return self.incident_at(self.detuning)
 
-    def incident_at(self, detuning):
-        omega_p = self.omega0 - detuning
+    def pump_omega(self, detuning=None):
+        delta = self.detuning if detuning is None else scalar(detuning, "detuning")
+        omega_p = self.omega0 - delta
         if not math.isfinite(omega_p) or omega_p <= 0:
             raise ValueError("detuning must give a positive finite pump angular frequency")
-        flux = self.power / (hbar * omega_p)
+        return omega_p
+
+    def incident_at(self, detuning):
+        flux = self.power / (hbar * self.pump_omega(detuning))
         return cmath.rect(math.sqrt(flux), self.phase)
 
     @property
     def drive(self):
         return math.sqrt(self.kappa_ex[self.pump_index]) * self.incident
 
-    def pump_power(self, drive):
-        """Convert the injected mode's drive amplitude to incident watts."""
+    def pump_power(self, drive, *, detuning=None):
+        """Convert drive to watts. For a scan, supply the detuning at this sample."""
         coupling = self.kappa_ex[self.pump_index]
         if coupling == 0:
             raise ValueError("cannot infer incident power with zero external coupling")
         if not cmath.isfinite(drive):
             raise ValueError("drive must be finite")
-        return abs(drive)**2 * hbar * (self.omega0 - self.detuning) / coupling
+        return abs(drive)**2 * hbar * self.pump_omega(detuning) / coupling

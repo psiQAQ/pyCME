@@ -35,7 +35,8 @@ class Perturbation:
         if type(self.mu_min) is not int or type(self.mu_max) is not int or self.mu_min > self.mu_max:
             raise ValueError("mu_min and mu_max must specify an ordered integer range")
         object.__setattr__(self, "rms", scalar(self.rms, "rms", nonnegative=True))
-        if self.algorithm != "PCG64-normal-pairs-v1" or not isinstance(self.numpy_version, str):
+        if (self.algorithm != "PCG64-normal-pairs-v1" or not isinstance(self.numpy_version, str)
+                or not self.numpy_version.strip()):
             raise ValueError("unknown perturbation algorithm or invalid numpy_version")
 
     def field(self, mu):
@@ -184,6 +185,9 @@ class Project:
             source = Perturbation(**noise)
             if not model.mu[0] <= source.mu_min <= source.mu_max <= model.mu[-1]:
                 raise ValueError("perturbation range exceeds the retained modes")
+            outside = (model.mu < source.mu_min) | (model.mu > source.mu_max)
+            if np.any(state[outside]) or (source.rms == 0 and np.any(state)):
+                raise ValueError("initial amplitudes contradict perturbation support or RMS")
             # The recorded complex vector is authoritative across NumPy versions.
             if source.numpy_version == np.__version__ and not np.array_equal(source.field(model.mu), state):
                 raise ValueError("seeded perturbation does not match initial amplitudes")

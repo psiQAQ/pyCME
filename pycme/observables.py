@@ -28,13 +28,17 @@ class Spectrum:
 
 def reference_frequencies(model, detuning):
     """Reference grid in rad/s, static [mode] or scanned [time, mode]."""
-    return (model.omega0 - np.asarray(detuning)[..., None]) + model.d1 * model.mu
+    if isinstance(detuning, list):
+        omega = np.array([model.pump_omega(value) for value in detuning])[:, None]
+    else:
+        omega = model.pump_omega(detuning)
+    return omega + model.d1 * model.mu
 
 
 def spectrum(model, amplitudes, *, detuning=None):
     """Intracavity photon counts, phase (rad) and frequency axes (rad/s)."""
     a = complex_state(amplitudes, model.mu.size)
-    reference = reference_frequencies(model, model.detuning if detuning is None else detuning)
+    reference = model.pump_omega(detuning) + model.d1 * model.mu
     phase = np.ma.array(np.angle(a), mask=(a == 0))
     with np.errstate(over="raise", invalid="raise"):
         return Spectrum(np.abs(a)**2, phase, reference, model.omega)
