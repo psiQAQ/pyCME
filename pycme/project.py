@@ -8,6 +8,7 @@ from types import MappingProxyType
 import numpy as np
 
 from .model import CME, complex_state
+from .output import new_file
 from .solve import sample_times, solve, solver_options
 from .units import numeric_array
 
@@ -74,6 +75,13 @@ class Project:
 
     def to_json(self):
         return json.dumps(self.to_dict(), ensure_ascii=False, allow_nan=False, indent=2)
+
+    def save(self, path):
+        """Validate a closed, same-directory file before publishing it."""
+        with new_file(path) as temp:
+            temp.write_text(self.to_json(), encoding="utf-8", newline="\n")
+            if Project.load(temp).to_dict() != self.to_dict():
+                raise ValueError("project verification failed")
 
     @classmethod
     def from_json(cls, text):

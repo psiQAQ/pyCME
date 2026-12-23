@@ -5,6 +5,7 @@ description = "Coupled-mode simulations of Kerr microresonators"
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
+    "h5py>=3.16.0",
     "numpy>=2.0",
     "scipy>=1.13",
 ]
