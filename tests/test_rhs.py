@@ -16,7 +16,19 @@ def test_rhs_has_signed_kerr_half_linewidth_and_complex_pump_only_at_zero():
                 power=6.62607015e-34 * 100 / (2 * np.pi))
     # Linear terms (-1-4i, 0, 4-2i), Kerr (-1.5i, 0, 1.5), drive (0,i,0).
     expected = [-1-5.5j, 1j, 5.5-2j]
-    np.testing.assert_allclose(rhs(0.25, [1, 0, 1j], model), expected, rtol=0, atol=1e-12)
+    value = rhs(0.25, [1, 0, 1j], model)
+    np.testing.assert_allclose(value, expected, rtol=0, atol=1e-12)
+    assert np.linalg.norm(value - expected) / np.linalg.norm(expected) <= 1e-11
+
+
+def test_asymmetric_grid_drives_the_edge_instead_of_the_middle():
+    model = CME(mu=[0, 1], omega0=100, d1=10, kappa0=1, kappa_ex=1, g0=0.5,
+                power=6.62607015e-34 * 100 / (2 * np.pi), phase=np.pi / 2)
+    # C=(3,3i). The out-of-window products at -1 and 2 must be discarded.
+    expected = np.array([-1 + 2.5j, -1.5 - 1j])
+    value = rhs(0, [1, 1j], model)
+    np.testing.assert_allclose(value, expected, rtol=0, atol=1e-12)
+    assert np.linalg.norm(value - expected) / np.linalg.norm(expected) <= 1e-11
 
 
 @pytest.mark.parametrize("bad", [[1], [[1, 2]], [np.inf, 0], [0, np.nan], ["a", "b"]])

@@ -50,3 +50,20 @@ def test_uncoupled_cavity_has_no_invertible_pump():
     assert model.drive == 0
     with pytest.raises(ValueError):
         model.pump_power(0)
+
+
+@pytest.mark.parametrize("field, values", [
+    ("mu", [-1, False, 1]),
+    ("mu", np.ma.array([-1, 0, 1], mask=[False, True, False])),
+    ("kappa0", [0, True, 2]),
+    ("kappa_ex", np.ma.array([0, 1, 2], mask=[True, False, False])),
+])
+def test_no_mode_or_loss_values_are_inferred_from_flags(field, values):
+    inputs = dict(mu=[-1, 0, 1], omega0=100, d1=10, kappa0=2, kappa_ex=1)
+    with pytest.raises(ValueError):
+        CME(**(inputs | {field: values}))
+
+
+def test_total_loss_overflow_cannot_turn_critical_coupling_into_zero():
+    with pytest.raises(ValueError):
+        units.coupling_fraction(1e308, 1e308)

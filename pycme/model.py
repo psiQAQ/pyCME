@@ -7,12 +7,12 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.constants import hbar
 
-from .units import scalar
+from .units import numeric_array, scalar
 
 
 def mode_numbers(mu):
     """Validate the physical grid before computing array or Fourier indices."""
-    modes = np.asarray(mu)
+    modes = numeric_array(mu, "mu")
     if modes.ndim != 1 or modes.dtype.kind not in "iu" or modes.size == 0:
         raise ValueError("mu must be a nonempty vector of integers")
     if (not (modes[0] <= 0 <= modes[-1])
@@ -24,7 +24,7 @@ def mode_numbers(mu):
 
 @dataclass(frozen=True, kw_only=True, eq=False)
 class CME:
-    """Array index i denotes mu[i]. Energies |a|² are photon counts.
+    """Array index i denotes mu[i]. Modal intensities |a|² count photons.
 
     omega0, d1, d2 and detuning are angular frequencies in rad/s.
     detuning = omega0 - omega_p. kappa0 and kappa_ex are energy loss
@@ -54,7 +54,7 @@ class CME:
         if self.omega0 <= self.detuning or not math.isfinite(self.omega0 - self.detuning):
             raise ValueError("pump angular frequency must be positive and finite")
         for name in ("kappa0", "kappa_ex"):
-            raw = np.asarray(getattr(self, name))
+            raw = numeric_array(getattr(self, name), name)
             if raw.dtype.kind not in "iuf" or raw.shape not in ((), mu.shape):
                 raise ValueError(f"{name} must be real, scalar or one value per mode")
             rates = np.broadcast_to(raw, mu.shape).astype(float)

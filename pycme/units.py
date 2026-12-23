@@ -1,7 +1,19 @@
-"""Conversions for scalar SI inputs. Infinity is a display limit only."""
+"""SI input validation and conversions. Infinity is a display limit only."""
 
 import math
 from numbers import Real
+
+import numpy as np
+
+
+def numeric_array(value, name):
+    """Check for missing data and flags before NumPy can discard or promote them."""
+    if np.ma.is_masked(value):
+        raise ValueError(f"{name} contains missing data")
+    if isinstance(value, (list, tuple)):
+        if any(isinstance(x, (bool, np.bool_)) or np.ma.is_masked(x) for x in value):
+            raise ValueError(f"{name} contains a boolean or missing value")
+    return np.asarray(value)
 
 
 def scalar(value, name, *, positive=False, nonnegative=False):
@@ -36,6 +48,8 @@ def coupling_fraction(kappa0, kappa_ex):
     intrinsic = scalar(kappa0, "kappa0", nonnegative=True)
     external = scalar(kappa_ex, "kappa_ex", nonnegative=True)
     total = intrinsic + external
+    if not math.isfinite(total):
+        raise ValueError("total loss exceeds double precision range")
     return external / total if total else None
 
 

@@ -3,11 +3,11 @@
 import numpy as np
 
 from .model import mode_numbers
-from .units import scalar
+from .units import numeric_array, scalar
 
 
 def complex_state(a, n):
-    state = np.asarray(a)
+    state = numeric_array(a, "state")
     if state.shape != (n,) or state.dtype.kind not in "iufc" or not np.isfinite(state).all():
         raise ValueError("state must contain one finite complex amplitude per mode")
     return np.asarray(state, dtype=np.complex128)
