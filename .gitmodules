@@ -1,0 +1,100 @@
+[submodule ".submodules/comb"]
+	path = .submodules/comb
+	url = https://github.com/rox1k/comb.git
+	shallow = true
+[submodule ".submodules/pyLLE"]
+	path = .submodules/pyLLE
+	url = https://github.com/gregmoille/pyLLE.git
+	shallow = true
+[submodule ".submodules/pycombs"]
+	path = .submodules/pycombs
+	url = https://github.com/PIC-Group-Adelaide-University/pycombs.git
+	shallow = true
+[submodule ".submodules/pyGLLE"]
+	path = .submodules/pyGLLE
+	url = https://github.com/omelchert/pyGLLE.git
+	shallow = true
+[submodule ".submodules/kerr_comb_simulator"]
+	path = .submodules/kerr_comb_simulator
+	url = https://github.com/miceks/kerr_comb_simulator.git
+	shallow = true
+[submodule ".submodules/Microcomb-simulation-LLE-solver"]
+	path = .submodules/Microcomb-simulation-LLE-solver
+	url = https://github.com/CaitlinEMurray/Microcomb-simulation-LLE-solver.git
+	shallow = true
+[submodule ".submodules/Optical-Frequency-Comb-OFC-Lugiato-Lefever-simulation"]
+	path = .submodules/Optical-Frequency-Comb-OFC-Lugiato-Lefever-simulation
+	url = https://github.com/PIC-Group-Adelaide-University/Optical-Frequency-Comb-OFC-Lugiato-Lefever-simulation.git
+	shallow = true
+[submodule ".submodules/Lugiato-Lefever_Equation_Solver"]
+	path = .submodules/Lugiato-Lefever_Equation_Solver
+	url = https://github.com/luismendoza-dev/lugiato-lefever-equation-solver.git
+	shallow = true
+[submodule ".submodules/LLE"]
+	path = .submodules/LLE
+	url = https://github.com/raonaqul-islam/LLE.git
+	shallow = true
+[submodule ".submodules/inverseLLE"]
+	path = .submodules/inverseLLE
+	url = https://github.com/ErwanLucas/inverseLLE.git
+	shallow = true
+[submodule ".submodules/sqzcomb"]
+	path = .submodules/sqzcomb
+	url = https://github.com/TaN-MM-Org/sqzcomb.git
+	shallow = true
+[submodule ".submodules/gnlse-python"]
+	path = .submodules/gnlse-python
+	url = https://github.com/WUST-FOG/gnlse-python.git
+	shallow = true
+[submodule ".submodules/py-fmas"]
+	path = .submodules/py-fmas
+	url = https://github.com/omelchert/py-fmas.git
+	shallow = true
+[submodule ".submodules/twpasolver"]
+	path = .submodules/twpasolver
+	url = https://github.com/twpalab/twpasolver.git
+	shallow = true
+[submodule ".submodules/numpy"]
+	path = .submodules/numpy
+	url = https://github.com/numpy/numpy.git
+	shallow = true
+[submodule ".submodules/scipy"]
+	path = .submodules/scipy
+	url = https://github.com/scipy/scipy.git
+	shallow = true
+[submodule ".submodules/cupy"]
+	path = .submodules/cupy
+	url = https://github.com/cupy/cupy.git
+	shallow = true
+[submodule ".submodules/numba"]
+	path = .submodules/numba
+	url = https://github.com/numba/numba.git
+	shallow = true
+[submodule ".submodules/pyFFTW"]
+	path = .submodules/pyFFTW
+	url = https://github.com/pyFFTW/pyFFTW.git
+	shallow = true
+[submodule ".submodules/fftw3"]
+	path = .submodules/fftw3
+	url = https://github.com/FFTW/fftw3.git
+	shallow = true
+[submodule ".submodules/jax"]
+	path = .submodules/jax
+	url = https://github.com/jax-ml/jax.git
+	shallow = true
+[submodule ".submodules/diffrax"]
+	path = .submodules/diffrax
+	url = https://github.com/patrick-kidger/diffrax.git
+	shallow = true
+[submodule ".submodules/pytorch"]
+	path = .submodules/pytorch
+	url = https://github.com/pytorch/pytorch.git
+	shallow = true
+[submodule ".submodules/julia"]
+	path = .submodules/julia
+	url = https://github.com/JuliaLang/julia.git
+	shallow = true
+[submodule ".submodules/DifferentialEquations.jl"]
+	path = .submodules/DifferentialEquations.jl
+	url = https://github.com/SciML/DifferentialEquations.jl.git
+	shallow = true
