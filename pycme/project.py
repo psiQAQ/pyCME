@@ -1,13 +1,13 @@
 """Small, self-contained single-family simulation projects in SI units."""
 
-from dataclasses import fields, replace
+from dataclasses import asdict, fields, replace
 import json
 from pathlib import Path
 from types import MappingProxyType
 
 import numpy as np
 
-from .model import CME, complex_state
+from .model import CME, Scan, complex_state
 from .output import new_file
 from .solve import sample_times, solve, solver_options
 from .units import numeric_array
@@ -50,13 +50,19 @@ def _check_keys(value, name, required, optional=()):
 class Project:
     """A snapshot of the model, actual initial amplitudes and output grid."""
 
-    def __init__(self, model, initial, time_s, **solver):
+    def __init__(self, model, initial, time_s, *, scan=None, **solver):
         self.model = model
         self.initial = complex_state(initial, model.mu.size).copy()
         self.time_s = sample_times(time_s)
         self.initial.flags.writeable = self.time_s.flags.writeable = False
         self.estimated_bytes = check_budget(model.mu.size, self.time_s.size)
-        self.solver = MappingProxyType(solver_options(model, self.time_s, **solver))
+        self.scan = scan
+        self.solver = MappingProxyType(solver_options(model, self.time_s, scan=scan, **solver))
+
+    def detuning_at(self, t):
+        if self.scan is None:
+            return self.model.detuning
+        return self.scan.at(t, self.model.detuning)
 
     @property
     def cost_notice(self):
@@ -68,7 +74,7 @@ class Project:
 
     def run(self, *, cancelled=None, progress=None):
         snapshot = self.to_json()
-        result = solve(self.model, self.initial, self.time_s, cancelled=cancelled,
+        result = solve(self.model, self.initial, self.time_s, scan=self.scan, cancelled=cancelled,
                        progress=progress, **self.solver)
         return replace(result, project_json=snapshot, runtime=MappingProxyType(runtime_info(result)))
 
@@ -80,13 +86,16 @@ class Project:
             value = getattr(self.model, field.name)
             if value is not None:
                 params[field.name] = value.tolist() if isinstance(value, np.ndarray) else value
-        return {
+        data = {
             "version": 1,
             "model_si": params,
             "initial": {"real": self.initial.real.tolist(), "imag": self.initial.imag.tolist()},
             "time_s": self.time_s.tolist(),
             "solver": dict(self.solver),
         }
+        if self.scan is not None:
+            data["scan"] = asdict(self.scan)
+        return data
 
     def to_json(self):
         return json.dumps(self.to_dict(), ensure_ascii=False, allow_nan=False, indent=2)
@@ -103,7 +112,7 @@ class Project:
         if len(text.encode("utf-8")) > MAX_JSON_BYTES:
             raise ValueError("project JSON exceeds 16 MiB")
         data = json.loads(text, object_pairs_hook=_unique_fields)
-        _check_keys(data, "project", ("version", "model_si", "initial", "time_s", "solver"))
+        _check_keys(data, "project", ("version", "model_si", "initial", "time_s", "solver"), ("scan",))
         if type(data["version"]) is not int or data["version"] != 1:
             raise ValueError("unsupported project version")
         _check_keys(data["initial"], "initial", ("real", "imag"))
@@ -127,7 +136,11 @@ class Project:
             if values.shape != model.mu.shape or values.dtype.kind not in "iuf":
                 raise ValueError(f"initial.{name} requires one real value per mode")
             getattr(state, name)[:] = values
-        return cls(model, state, data["time_s"], **data["solver"])
+        scan = None
+        if "scan" in data:
+            _check_keys(data["scan"], "scan", ("start_s", "stop_s", "end_rad_s"))
+            scan = Scan(**data["scan"])
+        return cls(model, state, data["time_s"], scan=scan, **data["solver"])
 
     @classmethod
     def load(cls, path):

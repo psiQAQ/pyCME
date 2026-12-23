@@ -173,7 +173,7 @@ class Window(W.QMainWindow):
 
     def draw(self, project, state, t):
         model = project.model
-        spec = spectrum(model, state)
+        spec = spectrum(model, state, detuning=project.detuning_at(t))
         tau, field = reconstruct(model, state, size=max(512, 4*model.mu.size))
         with np.errstate(over="raise", invalid="raise"):
             intensity = np.abs(field)**2

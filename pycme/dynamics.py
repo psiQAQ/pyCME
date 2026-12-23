@@ -29,7 +29,7 @@ def _direct(modes, state, check_stop=None):
     return result
 
 
-def make_rhs(model, nonlinear, check_stop=None):
+def make_rhs(model, nonlinear, check_stop=None, scan=None):
     """Bind run-constant coefficients once. No time or field state is cached."""
     if nonlinear == "fft":
         size = fft_length(None, 2 * model.mu.size - 1)
@@ -40,22 +40,32 @@ def make_rhs(model, nonlinear, check_stop=None):
         raise ValueError(f"unknown nonlinear method: {nonlinear!r}")
     linear = model.linear
     pump, drive = model.pump_index, model.drive
+    if scan is not None:
+        coupling = np.sqrt(model.kappa_ex[pump])
+        linear = -model.kappa / 2 - 1j * model.dint
 
     def evaluate(t, state):
         if check_stop is not None:
             check_stop()
-        derivative = linear * state
+        if scan is None:
+            derivative = linear * state
+            forcing = drive
+        else:
+            detuning = scan.at(t, model.detuning)
+            derivative = (linear - 1j*detuning) * state
+            forcing = coupling * model.incident_at(detuning)
         if model.g0 != 0:
             cubic = (_direct(modes, state, check_stop) if nonlinear == "direct"
                      else _kerr_fft(state, bins, size))
             derivative += 1j * model.g0 * cubic
-        derivative[pump] += drive
+        derivative[pump] += forcing
         return derivative
 
     return evaluate
 
 
 @np.errstate(over="raise", invalid="raise")
-def rhs(t, a, model, *, nonlinear="fft"):
+def rhs(t, a, model, *, nonlinear="fft", scan=None):
     """Slow-time derivative in the frame tracking the pump and the fixed FSR."""
-    return make_rhs(model, nonlinear)(scalar(t, "time"), complex_state(a, model.mu.size))
+    evaluate = make_rhs(model, nonlinear, scan=scan)
+    return evaluate(scalar(t, "time"), complex_state(a, model.mu.size))

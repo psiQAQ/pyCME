@@ -54,6 +54,29 @@ def mode_numbers(mu):
     return modes.astype(np.int64)
 
 
+@dataclass(frozen=True, kw_only=True)
+class Scan:
+    """Linear detuning ramp between two constant holds, with fixed input watts."""
+
+    start_s: float
+    stop_s: float
+    end_rad_s: float
+
+    def __post_init__(self):
+        for name in ("start_s", "stop_s", "end_rad_s"):
+            object.__setattr__(self, name, scalar(getattr(self, name), name))
+        if not self.start_s < self.stop_s:
+            raise ValueError("scan start_s must precede stop_s")
+
+    def at(self, t, initial):
+        if t <= self.start_s:
+            return initial
+        if t >= self.stop_s:
+            return self.end_rad_s
+        fraction = (t - self.start_s) / (self.stop_s - self.start_s)
+        return (1 - fraction)*initial + fraction*self.end_rad_s
+
+
 @dataclass(frozen=True, kw_only=True, eq=False)
 class CME:
     """Array index i denotes mu[i]. Modal intensities |a|² count photons.
@@ -146,7 +169,13 @@ class CME:
     @property
     def incident(self):
         """Incident pump amplitude in sqrt(photons/s)."""
-        flux = self.power / (hbar * (self.omega0 - self.detuning))
+        return self.incident_at(self.detuning)
+
+    def incident_at(self, detuning):
+        omega_p = self.omega0 - detuning
+        if not math.isfinite(omega_p) or omega_p <= 0:
+            raise ValueError("detuning must give a positive finite pump angular frequency")
+        flux = self.power / (hbar * omega_p)
         return cmath.rect(math.sqrt(flux), self.phase)
 
     @property

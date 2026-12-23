@@ -9,7 +9,7 @@ from scipy.integrate import DOP853
 from scipy.linalg import norm
 
 from .dynamics import make_rhs
-from .model import complex_state
+from .model import Scan, complex_state
 from .units import numeric_array, scalar
 
 
@@ -46,13 +46,13 @@ def sample_times(times):
     return t
 
 
-def _check_step(model, times, step):
+def _check_step(model, times, step, detuning):
     """Screen the linear test equation only. Nonlinear accuracy still needs refinement."""
     h = min(step, np.max(np.diff(times)))
     if h < np.spacing(max(abs(times[0]), abs(times[-1]))):
         raise ValueError("RK4 step is too small to advance the time coordinate")
     with np.errstate(over="ignore", invalid="ignore"):
-        z = h * model.linear
+        z = h * (-model.kappa / 2 - 1j * (detuning + model.dint))
         gain = np.abs(1 + z * (1 + z/2 * (1 + z/3 * (1 + z/4))))
     index = np.argmax(gain)
     if not np.isfinite(gain[index]) or gain[index] > 1 + 64*np.finfo(float).eps:
@@ -98,10 +98,15 @@ def _adaptive(f, state, times, rtol, atol, record):
 
 
 def solver_options(model, t, *, method="DOP853", nonlinear="fft", rtol=None,
-                   atol=None, step=None):
+                   atol=None, step=None, scan=None):
     """Validate controls and resolve defaults before any integration starts."""
     if nonlinear not in ("fft", "direct"):
         raise ValueError(f"unknown nonlinear method: {nonlinear!r}")
+    if scan is not None:
+        if not isinstance(scan, Scan) or not t[0] <= scan.start_s < scan.stop_s <= t[-1]:
+            raise ValueError("scan start_s and stop_s must be within time_s")
+        if not np.isfinite(model.incident_at(scan.end_rad_s)):
+            raise ValueError("scan end_rad_s exceeds drive range")
     if method == "DOP853":
         if step is not None:
             raise ValueError("DOP853 uses tolerances, not a fixed step")
@@ -114,13 +119,15 @@ def solver_options(model, t, *, method="DOP853", nonlinear="fft", rtol=None,
         if rtol is not None or atol is not None:
             raise ValueError("RK4 uses a fixed step, not adaptive tolerances")
         step = scalar(step, "step", positive=True)
-        _check_step(model, t, step)
+        _check_step(model, t, step, model.detuning)
+        if scan is not None:
+            _check_step(model, t, step, scan.end_rad_s)
         return dict(method=method, nonlinear=nonlinear, step=step)
     else:
         raise ValueError(f"unknown integration method: {method!r}")
 
 
-def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
+def solve(model, initial, times, *, method="DOP853", nonlinear="fft", scan=None,
           rtol=None, atol=None, step=None, cancelled=None, progress=None):
     """Sample at increasing times in seconds, with the initial state at times[0].
 
@@ -131,13 +138,14 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
     """
     t = sample_times(times)
     a = complex_state(initial, model.mu.size).copy()
-    options = solver_options(model, t, method=method, nonlinear=nonlinear,
+    options = solver_options(model, t, method=method, nonlinear=nonlinear, scan=scan,
                              rtol=rtol, atol=atol, step=step)
+
     def check_stop():
         if cancelled is not None and cancelled():
             raise _Cancelled
 
-    derivative = make_rhs(model, nonlinear, check_stop if cancelled is not None else None)
+    derivative = make_rhs(model, nonlinear, check_stop if cancelled is not None else None, scan)
     steps = 0
     shortest = math.inf
     longest = 0.
@@ -148,10 +156,23 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
         shortest = min(shortest, h)
         longest = max(longest, h)
 
-    if options["method"] == "DOP853":
-        samples = _adaptive(derivative, a, t, options["rtol"], options["atol"], record)
-    else:
-        samples = _rk4(derivative, a, t, options["step"], record)
+    def integrate():
+        # End real integration steps at ramp corners, even between output times.
+        ends = [t[-1]]
+        if scan is not None:
+            ends = [v for v in (scan.start_s, scan.stop_s) if t[0] < v < t[-1]] + ends
+        start, state = t[0], a
+        for stop in ends:
+            grid = t if len(ends) == 1 else np.r_[start, t[(t > start) & (t < stop)], stop]
+            if options["method"] == "DOP853":
+                samples = _adaptive(derivative, state, grid, options["rtol"], options["atol"], record)
+            else:
+                samples = _rk4(derivative, state, grid, options["step"], record)
+            for point, state in zip(grid[1:], samples, strict=True):
+                if point == t[count]:
+                    yield state
+            start = stop
+
     output = np.empty((len(t), a.size), dtype=np.complex128)
     output[0] = a
     count = 1
@@ -164,8 +185,11 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             initial_norm = norm(a)
             drive = abs(model.drive)
+            if scan is not None:
+                drive = max(drive, np.sqrt(model.kappa_ex[model.pump_index])
+                            * abs(model.incident_at(scan.end_rad_s)))
             closed = not np.any(model.kappa)
-            for sample in samples:
+            for sample in integrate():
                 check_stop()
                 if not np.isfinite(sample).all():
                     raise FloatingPointError("non-finite sampled field")

@@ -7,7 +7,7 @@ import h5py
 import numpy as np
 
 from .fourier import fft_length
-from .observables import spectrum
+from .observables import reference_frequencies, spectrum
 from .output import new_file
 from .project import MAX_JSON_BYTES, Project
 from .solve import Trajectory
@@ -17,10 +17,13 @@ UNITS = {"mu": "1", "time": "s", "amplitudes": "sqrt(photon)", "initial": "sqrt(
          "reference_omega": "rad/s", "cold_omega": "rad/s", "project_json": "UTF-8"}
 
 
-def _axes(project):
-    spec = spectrum(project.model, project.initial)
+def _axes(project, times):
+    detuning = project.model.detuning
+    if project.scan is not None:
+        detuning = [project.detuning_at(t) for t in times]
     return dict(mu=project.model.mu, initial=project.initial,
-                reference_omega=spec.reference_omega, cold_omega=spec.cold_omega)
+                reference_omega=reference_frequencies(project.model, detuning),
+                cold_omega=project.model.omega)
 
 
 def _metadata(project):
@@ -48,7 +51,7 @@ def save_result(path, project, result):
                                 samples=len(result.time), steps=result.steps,
                                 min_step_s=result.min_step, max_step_s=result.max_step,
                                 h5py=h5py.__version__))
-            arrays = _axes(project)
+            arrays = _axes(project, result.time)
             arrays.update(time=result.time, amplitudes=result.amplitudes,
                           project_json=np.frombuffer(result.project_json.encode(), dtype="u1"))
             for key, data in arrays.items():
@@ -108,9 +111,6 @@ def load_result(path):
         for key, expected in _metadata(project).items():
             if meta.get(key) != expected:
                 raise ValueError(f"invalid metadata: {key}")
-        for key, axis in _axes(project).items():
-            if not np.array_equal(axis, _read(f, key, axis.shape, axis.dtype)):
-                raise ValueError(f"inconsistent {key}")
         n = meta.get("samples")
         if not isinstance(n, np.integer) or not 1 <= n <= len(project.time_s):
             raise ValueError("invalid sample count")
@@ -122,6 +122,9 @@ def load_result(path):
         a = _read(f, "amplitudes", (n, project.model.mu.size), "c16")
         if not np.array_equal(time, project.time_s[:n]):
             raise ValueError("inconsistent output time")
+        for key, axis in _axes(project, time).items():
+            if not np.array_equal(axis, _read(f, key, axis.shape, axis.dtype)):
+                raise ValueError(f"inconsistent {key}")
         if not np.isfinite(a).all() or not np.array_equal(a[0], project.initial):
             raise ValueError("invalid amplitudes or initial state")
         runtime = MappingProxyType({k: meta[k] for k in (*versions, "backend", "dtype")})
@@ -133,7 +136,7 @@ def export_spectrum(path, project, result, index=-1):
     """Export one actual sample. Phase is undefined for dark modes."""
     _check_origin(project, result)
     state = result.amplitudes[index]
-    spec = spectrum(project.model, state)
+    spec = spectrum(project.model, state, detuning=project.detuning_at(result.time[index]))
     with new_file(path) as temp:
         with temp.open("w", encoding="utf-8-sig", newline="") as stream:
             writer = csv.writer(stream)
