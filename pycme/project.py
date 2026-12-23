@@ -1,6 +1,6 @@
 """Small, self-contained single-family simulation projects in SI units."""
 
-from dataclasses import asdict, fields, replace
+from dataclasses import asdict, dataclass, fields, replace
 import json
 from pathlib import Path
 from types import MappingProxyType
@@ -10,12 +10,43 @@ import numpy as np
 from .model import CME, Scan, complex_state
 from .output import new_file
 from .solve import sample_times, solve, solver_options
-from .units import numeric_array
+from .units import numeric_array, scalar
 from .version import runtime_info
 
 
 MAX_JSON_BYTES = 16 * 2**20
 MAX_RUN_BYTES = 256 * 2**20
+
+
+@dataclass(frozen=True, kw_only=True)
+class Perturbation:
+    """Initial circular Gaussian field with RMS amplitude in sqrt(photons)."""
+
+    seed: int
+    rms: float
+    mu_min: int
+    mu_max: int
+    numpy_version: str = np.__version__
+    algorithm: str = "PCG64-normal-pairs-v1"
+
+    def __post_init__(self):
+        if type(self.seed) is not int or self.seed < 0:
+            raise ValueError("seed must be a nonnegative integer")
+        if type(self.mu_min) is not int or type(self.mu_max) is not int or self.mu_min > self.mu_max:
+            raise ValueError("mu_min and mu_max must specify an ordered integer range")
+        object.__setattr__(self, "rms", scalar(self.rms, "rms", nonnegative=True))
+        if self.algorithm != "PCG64-normal-pairs-v1" or not isinstance(self.numpy_version, str):
+            raise ValueError("unknown perturbation algorithm or invalid numpy_version")
+
+    def field(self, mu):
+        if not mu[0] <= self.mu_min <= self.mu_max <= mu[-1]:
+            raise ValueError("perturbation range exceeds the retained modes")
+        selected = (mu >= self.mu_min) & (mu <= self.mu_max)
+        rng = np.random.Generator(np.random.PCG64(self.seed))
+        draws = rng.standard_normal((int(selected.sum()), 2))
+        a = np.zeros(mu.size, dtype=np.complex128)
+        a[selected] = self.rms*(draws[:,0] + 1j*draws[:,1])/np.sqrt(2)
+        return a
 
 
 def check_budget(modes, samples):
@@ -52,6 +83,10 @@ class Project:
 
     def __init__(self, model, initial, time_s, *, scan=None, **solver):
         self.model = model
+        self.perturbation = None
+        if isinstance(initial, Perturbation):
+            self.perturbation = replace(initial, numpy_version=np.__version__)
+            initial = self.perturbation.field(model.mu)
         self.initial = complex_state(initial, model.mu.size).copy()
         self.time_s = sample_times(time_s)
         self.initial.flags.writeable = self.time_s.flags.writeable = False
@@ -95,6 +130,8 @@ class Project:
         }
         if self.scan is not None:
             data["scan"] = asdict(self.scan)
+        if self.perturbation is not None:
+            data["initial"]["perturbation"] = asdict(self.perturbation)
         return data
 
     def to_json(self):
@@ -115,7 +152,7 @@ class Project:
         _check_keys(data, "project", ("version", "model_si", "initial", "time_s", "solver"), ("scan",))
         if type(data["version"]) is not int or data["version"] != 1:
             raise ValueError("unsupported project version")
-        _check_keys(data["initial"], "initial", ("real", "imag"))
+        _check_keys(data["initial"], "initial", ("real", "imag"), ("perturbation",))
         params = data["model_si"]
         table = isinstance(params, dict) and "mode_table_csv" in params
         required = ("mode_table_csv",) if table else ("mu", "kappa0", "kappa_ex")
@@ -140,7 +177,18 @@ class Project:
         if "scan" in data:
             _check_keys(data["scan"], "scan", ("start_s", "stop_s", "end_rad_s"))
             scan = Scan(**data["scan"])
-        return cls(model, state, data["time_s"], scan=scan, **data["solver"])
+        project = cls(model, state, data["time_s"], scan=scan, **data["solver"])
+        if "perturbation" in data["initial"]:
+            noise = data["initial"]["perturbation"]
+            _check_keys(noise, "perturbation", [f.name for f in fields(Perturbation)])
+            source = Perturbation(**noise)
+            if not model.mu[0] <= source.mu_min <= source.mu_max <= model.mu[-1]:
+                raise ValueError("perturbation range exceeds the retained modes")
+            # The recorded complex vector is authoritative across NumPy versions.
+            if source.numpy_version == np.__version__ and not np.array_equal(source.field(model.mu), state):
+                raise ValueError("seeded perturbation does not match initial amplitudes")
+            project.perturbation = source
+        return project
 
     @classmethod
     def load(cls, path):

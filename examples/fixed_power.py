@@ -1,0 +1,29 @@
+"""Generate a synthetic fixed-power scan. No measured device parameters."""
+
+import math
+
+import numpy as np
+from scipy.constants import hbar
+
+from pycme import CME, Perturbation, Project, Scan
+
+
+def make_project(n=97, normalized_step=.005, seed=42):
+    """Use T = kappa*t/2, zeta = 2*detuning/kappa to specify the ramp."""
+    kappa = math.tau * 200e6
+    g0 = math.tau
+    omega0 = math.tau * 193.5e12
+    # Choose squared normalized drive 3 on resonance at critical coupling.
+    # The incident watts stay fixed while the photon energy changes.
+    watts = 3 * kappa**2 * hbar * omega0 / (4*g0)
+    m = CME(mu=np.arange(n)-n//2, omega0=omega0, d1=math.tau*100e9,
+            kappa0=kappa/2, kappa_ex=kappa/2, d2=.12*kappa,
+            detuning=-kappa, g0=g0, power=watts)
+    noise = Perturbation(seed=seed, rms=.01, mu_min=-32, mu_max=32)
+    ramp = Scan(start_s=0, stop_s=120/kappa, end_rad_s=3.1*kappa/2)
+    times = np.arange(641)*.5/kappa
+    return Project(m, noise, times, scan=ramp, method="RK4", step=2*normalized_step/kappa)
+
+
+if __name__ == "__main__":
+    make_project().save("fixed_power.json")
