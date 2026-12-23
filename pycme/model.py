@@ -59,7 +59,7 @@ class CME:
                            nonnegative=name == "power")
             object.__setattr__(self, name, value)
         if self.omega0 <= self.detuning or not math.isfinite(self.omega0 - self.detuning):
-            raise ValueError("pump angular frequency must be positive and finite")
+            raise ValueError("detuning must give a positive finite pump angular frequency")
         for name in ("kappa0", "kappa_ex"):
             raw = numeric_array(getattr(self, name), name)
             if raw.dtype.kind not in "iuf" or raw.shape not in ((), mu.shape):
@@ -71,7 +71,7 @@ class CME:
             object.__setattr__(self, name, rates)
         omega = self.omega
         if not np.isfinite(omega).all() or omega[0] <= 0 or np.any(np.diff(omega) <= 0):
-            raise ValueError("cold-cavity frequencies must be finite, positive and increasing")
+            raise ValueError("d2, d1 and omega0 must give finite, positive, increasing cold-cavity frequencies")
         if not np.isfinite(self.kappa).all() or not cmath.isfinite(self.drive):
             raise ValueError("loss or pump drive exceeds the numeric range")
 

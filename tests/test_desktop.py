@@ -131,3 +131,21 @@ def test_numerical_failure_reaches_the_window_without_losing_the_initial_state(w
     assert window.status == "failed" and window.result.message
     assert window.result.time.size == 1
     assert not window.worker.isRunning()
+
+
+@pytest.mark.parametrize("key,text", [
+    ("detuning", "1000"), ("d2", "900"), ("kappa0", "[[0.2],0.2]"),
+])
+def test_editor_identifies_an_invalid_model_field(window, key, text):
+    window.edits[key].setText(text)
+    window.run_button.click()
+    assert window.status == "failed" and key in window.message.text()
+
+
+def test_long_loss_vectors_survive_a_desktop_round_trip(window):
+    from pycme import CME
+
+    m = CME(mu=np.arange(7000), omega0=1e9, d1=1e3, kappa0=[.1, .2]*3500, kappa_ex=0)
+    window.editor.load(Project(m, np.zeros(7000), [0, 1]))
+    p = window.editor.snapshot()
+    np.testing.assert_array_equal(p.model.kappa0, m.kappa0)

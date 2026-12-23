@@ -80,3 +80,13 @@ def test_cli_validate_run_and_failure_use_the_same_cpu_project():
     error = cli("validate", "pyproject.toml")
     assert error.returncode != 0 and "error" in error.stderr
     assert "Traceback" not in error.stderr
+
+
+def test_large_direct_project_discloses_cubic_work_without_switching_methods():
+    from pycme import CME
+
+    m = CME(mu=np.arange(129), omega0=100, d1=1, g0=.1, kappa0=0, kappa_ex=0)
+    p = Project(m, np.zeros(129), [0, 1], nonlinear="direct")
+    assert str(129**3) in p.cost_notice
+    assert p.solver["nonlinear"] == "direct"
+    assert not Project(m, np.zeros(129), [0, 1]).cost_notice

@@ -58,6 +58,14 @@ class Project:
         self.estimated_bytes = check_budget(model.mu.size, self.time_s.size)
         self.solver = MappingProxyType(solver_options(model, self.time_s, **solver))
 
+    @property
+    def cost_notice(self):
+        n = self.model.mu.size
+        if self.solver["nonlinear"] == "direct" and self.model.g0 and n > 63:
+            return (f"direct evaluates {n**3} triples per RHS. "
+                    "Use fft for large systems.")
+        return ""
+
     def run(self, *, cancelled=None, progress=None):
         snapshot = self.to_json()
         result = solve(self.model, self.initial, self.time_s, cancelled=cancelled,

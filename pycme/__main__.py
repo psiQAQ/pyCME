@@ -28,6 +28,8 @@ def main(argv=None):
             from .desktop import launch
             return launch(args.project)
         project = Project.load(args.project)
+        if project.cost_notice:
+            print(project.cost_notice, file=sys.stderr)
         if args.action == "validate":
             print(json.dumps(dict(status="valid", modes=project.model.mu.size,
                                   samples=project.time_s.size, estimated_bytes=project.estimated_bytes)))

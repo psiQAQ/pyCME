@@ -5,7 +5,8 @@ import json
 import numpy as np
 from PySide6 import QtWidgets as W
 
-from .project import Project
+from .project import MAX_JSON_BYTES, Project
+from .solve import DEFAULT_ATOL, DEFAULT_RTOL
 
 
 FIELDS = {
@@ -51,6 +52,8 @@ class Editor(W.QWidget):
 
     def row(self, key, label):
         edit = W.QLineEdit()
+        if key in ("kappa0", "kappa_ex"):
+            edit.setMaxLength(MAX_JSON_BYTES)
         edit.setAccessibleName(label)
         edit.setMinimumWidth(192)
         self.edits[key] = edit
@@ -69,7 +72,7 @@ class Editor(W.QWidget):
                 value = float(value[0]) if np.all(value == value[0]) else value.tolist()
             self.edits[key].setText(json.dumps(value))
             self.edits[key].setCursorPosition(0)
-        for key, default in (("step", None), ("rtol", 1e-11), ("atol", 1e-13)):
+        for key, default in (("step", None), ("rtol", DEFAULT_RTOL), ("atol", DEFAULT_ATOL)):
             value = project.solver.get(key, default)
             self.edits[key].setText("" if value is None else str(value))
 

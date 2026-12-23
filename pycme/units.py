@@ -13,7 +13,10 @@ def numeric_array(value, name):
     if isinstance(value, (list, tuple)):
         if any(isinstance(x, (bool, np.bool_)) or np.ma.is_masked(x) for x in value):
             raise ValueError(f"{name} contains a boolean or missing value")
-    return np.asarray(value)
+    try:
+        return np.asarray(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{name} requires a regular numeric array") from error
 
 
 def scalar(value, name, *, positive=False, nonnegative=False):

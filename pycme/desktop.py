@@ -207,7 +207,7 @@ class Window(W.QMainWindow):
             Path(path).name, Qt.Qt.TextElideMode.ElideMiddle, 245))
         self.filename.setToolTip(str(path))
         self.show_status("ready", f"显示初始复场    ·    {project.time_s.size} 个采样点    ·    "
-                         f"CPU / {project.solver['nonlinear']} / complex128")
+                         f"CPU / {project.solver['nonlinear']} / complex128    {project.cost_notice}")
 
     def start(self):
         try:
@@ -216,7 +216,7 @@ class Window(W.QMainWindow):
             self.show_status("failed", f"请检查参数    {error}")
             return
         self.result = None
-        self.show_status("running", "正在计算…")
+        self.show_status("running", "正在计算…   " + self.worker.project.cost_notice)
         self.worker.start()
 
     def stop(self):
