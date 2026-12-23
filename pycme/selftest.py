@@ -12,7 +12,7 @@ import numpy as np
 from PySide6 import QtCore, QtWidgets
 
 from .archive import load_result
-from .desktop import EXAMPLES, Window
+from .desktop import EXAMPLES, Window, check_output_path
 from .solve import solve
 
 
@@ -84,12 +84,11 @@ def _exercise(window, app, folder, report):
 
 def self_test(directory):
     """Return a process exit code. Only create files inside a fresh directory."""
-    folder = Path(directory).resolve()
-    if getattr(sys, "frozen", False) and folder.is_relative_to(Path(sys.executable).parent):
-        return 2
     try:
+        folder = Path(directory).resolve()
+        check_output_path(folder)
         folder.mkdir()
-    except OSError:
+    except (OSError, ValueError):
         return 2
     report = dict(status="failed", frozen=bool(getattr(sys, "frozen", False)),
                   pid=os.getpid(), os=platform.platform())

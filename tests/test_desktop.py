@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import os
+import sys
 
 import numpy as np
 import pytest
@@ -35,6 +36,20 @@ def wait_until(check, milliseconds=5000):
     while not check():
         assert not deadline.hasExpired(), "timed out waiting for Qt signal"
         QtTest.QTest.qWait(10)
+
+
+def test_portable_exports_stay_outside_the_application(window, tmp_path, monkeypatch):
+    app = tmp_path / "软件 目录"
+    (app / "_internal").mkdir(parents=True)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(app / "pyCME.exe"))
+    for kind in ("json", "h5", "csv"):
+        target = app / "_internal" / f"结果.{kind}"
+        with pytest.raises(ValueError, match="程序目录"):
+            window.save_file(target, kind)
+        assert not target.exists()
+    window.save_file(tmp_path / "项目.json", "json")
+    assert Project.load(tmp_path / "项目.json").model.mu.size == 7
 
 
 def test_plots_follow_the_real_worker_and_invalid_input_is_localized(window):

@@ -17,6 +17,12 @@ from .observables import cavity_energy, hold_statistics, pulse_metrics
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
+def check_output_path(path):
+    if getattr(sys, "frozen", False):
+        if Path(path).resolve().is_relative_to(Path(sys.executable).resolve().parent):
+            raise ValueError("请将项目和结果保存到程序目录以外，以免清理便携版时丢失。")
+
+
 def changed_conditions(project, base):
     """Compare scan variants against the distributed reference even after reopening."""
     if project.scan is not None:
@@ -381,6 +387,7 @@ class Window(W.QMainWindow):
             self.message.setText(f"保存失败    {error}")
 
     def save_file(self, path, kind):
+        check_output_path(path)
         if kind == "json":
             self.editor.snapshot().save(path)
         elif kind == "h5":
