@@ -67,6 +67,11 @@ class Editor(W.QWidget):
         self.base = project
         self.method.setCurrentText(project.solver["method"])
         for key in FIELDS:
+            from_table = project.model.mode_table_csv is not None and key in ("d2", "kappa0", "kappa_ex")
+            self.edits[key].setReadOnly(from_table)
+            if from_table:
+                self.edits[key].setText("由模式表提供")
+                continue
             value = getattr(project.model, key)
             if isinstance(value, np.ndarray):
                 value = float(value[0]) if np.all(value == value[0]) else value.tolist()
@@ -83,6 +88,8 @@ class Editor(W.QWidget):
         data["solver"] = solver
         controls = ("step",) if method == "RK4" else ("rtol", "atol")
         for key in (*FIELDS, *controls):
+            if self.edits[key].isReadOnly():
+                continue
             target = data["model_si"] if key in FIELDS else solver
             try:
                 target[key] = json.loads(self.edits[key].text())

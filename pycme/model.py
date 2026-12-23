@@ -1,13 +1,38 @@
 """Single-family Kerr CME inputs in SI, in order of increasing mode number."""
 
 import cmath
+import csv
+from io import StringIO
 import math
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from scipy.constants import hbar
 
 from .units import numeric_array, scalar
+
+
+def _mode_table(text):
+    """Use every supplied row as-is. No interpolation, reordering or extrapolation."""
+    if not isinstance(text, str):
+        raise ValueError("mode_table_csv must contain CSV text")
+    reader = csv.reader(StringIO(text.removeprefix("\ufeff")), strict=True)
+    header = ["mu", "dint_rad_s", "kappa0_s_inv", "kappa_ex_s_inv"]
+    rows = []
+    try:
+        if next(reader, None) != header:
+            raise ValueError(f"expected CSV header {','.join(header)}")
+        for row in reader:
+            if len(row) != len(header):
+                raise ValueError(f"expected four columns at row {reader.line_num}")
+            mu, dint, k0, kex = row
+            rows.append((int(mu), float(dint), float(k0), float(kex)))
+    except (ValueError, csv.Error) as error:
+        raise ValueError(f"mode_table_csv line {reader.line_num}: {error}") from error
+    if not rows:
+        raise ValueError("mode_table_csv is empty")
+    return zip(*rows)
 
 
 def complex_state(a, n):
@@ -39,18 +64,33 @@ class CME:
     power in W and phase in rad, relative to the tracked pump.
     """
 
-    mu: np.ndarray
+    mu: np.ndarray | None = None
     omega0: float
     d1: float
-    kappa0: float | np.ndarray
-    kappa_ex: float | np.ndarray
-    d2: float = 0.0
+    kappa0: float | np.ndarray | None = None
+    kappa_ex: float | np.ndarray | None = None
+    d2: float | None = None
     g0: float = 0.0
     detuning: float = 0.0
     power: float = 0.0
     phase: float = 0.0
+    mode_table_csv: str | None = None
+
+    @classmethod
+    def from_csv(cls, path, **parameters):
+        """Read a UTF-8, SI mode table and carry its full source into the project."""
+        return cls(mode_table_csv=Path(path).read_bytes().decode("utf-8"), **parameters)
 
     def __post_init__(self):
+        if self.mode_table_csv is not None:
+            if any(v is not None for v in (self.mu, self.d2, self.kappa0, self.kappa_ex)):
+                raise ValueError("mode_table_csv replaces mu, d2, kappa0 and kappa_ex")
+            modes, offsets, intrinsic, external = _mode_table(self.mode_table_csv)
+            object.__setattr__(self, "mu", modes)
+            object.__setattr__(self, "kappa0", intrinsic)
+            object.__setattr__(self, "kappa_ex", external)
+        if self.d2 is None:
+            object.__setattr__(self, "d2", 0.)
         mu = mode_numbers(self.mu)
         mu.flags.writeable = False
         object.__setattr__(self, "mu", mu)
@@ -69,6 +109,14 @@ class CME:
                 raise ValueError(f"{name} must be finite and nonnegative")
             rates.flags.writeable = False
             object.__setattr__(self, name, rates)
+        if self.mode_table_csv is not None:
+            dint = np.array(offsets, dtype=float)
+            if not np.isfinite(dint).all() or dint[self.pump_index] != 0:
+                raise ValueError("dint_rad_s must be finite and exactly zero at mu=0")
+        else:
+            dint = (0.5 * self.d2) * mu**2
+        dint.flags.writeable = False
+        object.__setattr__(self, "_dint", dint)
         omega = self.omega
         if not np.isfinite(omega).all() or omega[0] <= 0 or np.any(np.diff(omega) <= 0):
             raise ValueError("d2, d1 and omega0 must give finite, positive, increasing cold-cavity frequencies")
@@ -81,7 +129,7 @@ class CME:
 
     @property
     def dint(self):
-        return (0.5 * self.d2) * self.mu**2
+        return self._dint
 
     @property
     def omega(self):

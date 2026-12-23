@@ -75,8 +75,11 @@ class Project:
     def to_dict(self):
         params = {}
         for field in fields(self.model):
+            if self.model.mode_table_csv is not None and field.name in ("mu", "d2", "kappa0", "kappa_ex"):
+                continue
             value = getattr(self.model, field.name)
-            params[field.name] = value.tolist() if isinstance(value, np.ndarray) else value
+            if value is not None:
+                params[field.name] = value.tolist() if isinstance(value, np.ndarray) else value
         return {
             "version": 1,
             "model_si": params,
@@ -104,8 +107,15 @@ class Project:
         if type(data["version"]) is not int or data["version"] != 1:
             raise ValueError("unsupported project version")
         _check_keys(data["initial"], "initial", ("real", "imag"))
-        _check_keys(data["model_si"], "model_si", ("mu", "omega0", "d1", "kappa0", "kappa_ex"),
-                    ("g0", "power", "d2", "detuning", "phase"))
+        params = data["model_si"]
+        table = isinstance(params, dict) and "mode_table_csv" in params
+        required = ("mode_table_csv",) if table else ("mu", "kappa0", "kappa_ex")
+        choices = ("g0", "power", "detuning", "phase")
+        _check_keys(params, "model_si", ("omega0", "d1", *required),
+                    choices if table else (*choices, "d2"))
+        for key, value in params.items():
+            if value is None:
+                raise ValueError(f"model_si.{key} cannot be null")
         _check_keys(data["solver"], "solver", (), ("method", "nonlinear", "step", "rtol", "atol"))
         for key, value in data["solver"].items():
             if value is None:

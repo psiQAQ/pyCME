@@ -149,3 +149,13 @@ def test_long_loss_vectors_survive_a_desktop_round_trip(window):
     window.editor.load(Project(m, np.zeros(7000), [0, 1]))
     p = window.editor.snapshot()
     np.testing.assert_array_equal(p.model.kappa0, m.kappa0)
+
+
+def test_table_project_roundtrips_without_injecting_polynomial_controls(window):
+    from pycme import CME
+
+    table = "mu,dint_rad_s,kappa0_s_inv,kappa_ex_s_inv\n0,0,1,1\n"
+    p = Project(CME(mode_table_csv=table, omega0=100, d1=2), [1], [0, .1])
+    window.editor.load(p)
+    assert window.edits["d2"].isReadOnly()
+    assert window.editor.snapshot().to_json() == p.to_json()
