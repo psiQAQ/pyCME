@@ -86,6 +86,29 @@ def _adaptive(f, state, times, rtol, atol, record):
                 index += 1
 
 
+def solver_options(model, t, *, method="DOP853", nonlinear="fft", rtol=None,
+                   atol=None, step=None):
+    """Validate controls and resolve defaults before any integration starts."""
+    if nonlinear not in ("fft", "direct"):
+        raise ValueError(f"unknown nonlinear method: {nonlinear!r}")
+    if method == "DOP853":
+        if step is not None:
+            raise ValueError("DOP853 uses tolerances, not a fixed step")
+        rtol = scalar(1e-11 if rtol is None else rtol, "rtol", positive=True)
+        atol = scalar(1e-13 if atol is None else atol, "atol", positive=True)
+        if rtol < 100 * np.finfo(float).eps:
+            raise ValueError("rtol is below the DOP853 double precision floor")
+        return dict(method=method, nonlinear=nonlinear, rtol=rtol, atol=atol)
+    elif method == "RK4":
+        if rtol is not None or atol is not None:
+            raise ValueError("RK4 uses a fixed step, not adaptive tolerances")
+        step = scalar(step, "step", positive=True)
+        _check_step(model, t, step)
+        return dict(method=method, nonlinear=nonlinear, step=step)
+    else:
+        raise ValueError(f"unknown integration method: {method!r}")
+
+
 def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
           rtol=None, atol=None, step=None):
     """Sample at increasing times in seconds, with the initial state at times[0].
@@ -95,6 +118,8 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
     """
     t = sample_times(times)
     a = complex_state(initial, model.mu.size).copy()
+    options = solver_options(model, t, method=method, nonlinear=nonlinear,
+                             rtol=rtol, atol=atol, step=step)
     derivative = make_rhs(model, nonlinear)
     steps = 0
     shortest = math.inf
@@ -106,22 +131,10 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
         shortest = min(shortest, h)
         longest = max(longest, h)
 
-    if method == "DOP853":
-        if step is not None:
-            raise ValueError("DOP853 uses tolerances, not a fixed step")
-        rtol = scalar(1e-11 if rtol is None else rtol, "rtol", positive=True)
-        atol = scalar(1e-13 if atol is None else atol, "atol", positive=True)
-        if rtol < 100 * np.finfo(float).eps:
-            raise ValueError("rtol is below the DOP853 double precision floor")
-        samples = _adaptive(derivative, a, t, rtol, atol, record)
-    elif method == "RK4":
-        if rtol is not None or atol is not None:
-            raise ValueError("RK4 uses a fixed step, not adaptive tolerances")
-        step = scalar(step, "step", positive=True)
-        _check_step(model, t, step)
-        samples = _rk4(derivative, a, t, step, record)
+    if options["method"] == "DOP853":
+        samples = _adaptive(derivative, a, t, options["rtol"], options["atol"], record)
     else:
-        raise ValueError(f"unknown integration method: {method!r}")
+        samples = _rk4(derivative, a, t, options["step"], record)
     output = np.empty((len(t), a.size), dtype=np.complex128)
     output[0] = a
     count = 1

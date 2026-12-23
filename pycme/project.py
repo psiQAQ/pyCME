@@ -1,0 +1,106 @@
+"""Small, self-contained single-family simulation projects in SI units."""
+
+from dataclasses import fields
+import json
+from pathlib import Path
+from types import MappingProxyType
+
+import numpy as np
+
+from .model import CME, complex_state
+from .solve import sample_times, solve, solver_options
+from .units import numeric_array
+
+
+MAX_JSON_BYTES = 16 * 2**20
+MAX_RUN_BYTES = 256 * 2**20
+
+
+def check_budget(modes, samples):
+    """Reserve room for complex output, validation copies and solver work arrays."""
+    estimated = samples * (64*modes + 128) + 1024*modes
+    if samples > 262144 or modes > 32768 or estimated > MAX_RUN_BYTES:
+        raise ValueError("Project exceeds output budget (256 MiB estimate, up to "
+                         "262144 samples and 32768 modes). Reduce time_s or mu.")
+    return estimated
+
+
+def _unique_fields(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate field: {key}")
+        obj[key] = value
+    return obj
+
+
+def _check_keys(value, name, required, optional=()):
+    if not isinstance(value, dict):
+        raise ValueError(f"{name} must be an object")
+    missing = set(required) - value.keys()
+    unknown = value.keys() - set(required) - set(optional)
+    if missing:
+        raise ValueError(f"missing {name} fields: {sorted(missing)}")
+    if unknown:
+        raise ValueError(f"unknown {name} fields: {sorted(unknown)}")
+
+
+class Project:
+    """A snapshot of the model, actual initial amplitudes and output grid."""
+
+    def __init__(self, model, initial, time_s, **solver):
+        self.model = model
+        self.initial = complex_state(initial, model.mu.size).copy()
+        self.time_s = sample_times(time_s)
+        self.initial.flags.writeable = self.time_s.flags.writeable = False
+        self.estimated_bytes = check_budget(model.mu.size, self.time_s.size)
+        self.solver = MappingProxyType(solver_options(model, self.time_s, **solver))
+
+    def run(self):
+        return solve(self.model, self.initial, self.time_s, **self.solver)
+
+    def to_dict(self):
+        params = {}
+        for field in fields(self.model):
+            value = getattr(self.model, field.name)
+            params[field.name] = value.tolist() if isinstance(value, np.ndarray) else value
+        return {
+            "version": 1,
+            "model_si": params,
+            "initial": {"real": self.initial.real.tolist(), "imag": self.initial.imag.tolist()},
+            "time_s": self.time_s.tolist(),
+            "solver": dict(self.solver),
+        }
+
+    def to_json(self):
+        return json.dumps(self.to_dict(), ensure_ascii=False, allow_nan=False, indent=2)
+
+    @classmethod
+    def from_json(cls, text):
+        if len(text.encode("utf-8")) > MAX_JSON_BYTES:
+            raise ValueError("project JSON exceeds 16 MiB")
+        data = json.loads(text, object_pairs_hook=_unique_fields)
+        _check_keys(data, "project", ("version", "model_si", "initial", "time_s", "solver"))
+        if type(data["version"]) is not int or data["version"] != 1:
+            raise ValueError("unsupported project version")
+        _check_keys(data["initial"], "initial", ("real", "imag"))
+        _check_keys(data["model_si"], "model_si", ("mu", "omega0", "d1", "kappa0", "kappa_ex"),
+                    ("g0", "power", "d2", "detuning", "phase"))
+        _check_keys(data["solver"], "solver", (), ("method", "nonlinear", "step", "rtol", "atol"))
+        if any(value is None for value in data["solver"].values()):
+            raise ValueError("solver fields cannot be null")
+        model = CME(**data["model_si"])
+        state = np.empty(model.mu.size, dtype=np.complex128)
+        for name in ("real", "imag"):
+            values = numeric_array(data["initial"][name], "initial." + name)
+            if values.shape != model.mu.shape or values.dtype.kind not in "iuf":
+                raise ValueError(f"initial.{name} requires one real value per mode")
+            getattr(state, name)[:] = values
+        return cls(model, state, data["time_s"], **data["solver"])
+
+    @classmethod
+    def load(cls, path):
+        path = Path(path)
+        if path.stat().st_size > MAX_JSON_BYTES:
+            raise ValueError("project JSON exceeds 16 MiB")
+        return cls.from_json(path.read_text(encoding="utf-8-sig"))
