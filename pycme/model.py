@@ -92,6 +92,10 @@ class CME:
         return self.kappa0 + self.kappa_ex
 
     @property
+    def linear(self):
+        return -self.kappa / 2 - 1j * (self.detuning + self.dint)
+
+    @property
     def incident(self):
         """Incident pump amplitude in sqrt(photons/s)."""
         flux = self.power / (hbar * (self.omega0 - self.detuning))

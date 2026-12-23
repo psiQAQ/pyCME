@@ -1,5 +1,6 @@
 """CPU time integration on an explicit slow-time sampling grid."""
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -30,33 +31,89 @@ def sample_times(times):
     return t
 
 
-def solve(model, initial, times, *, method="DOP853", nonlinear="fft", rtol=1e-11, atol=1e-13):
-    """Advance from the state at times[0], sampling the adaptive solution."""
+def _check_step(model, times, step):
+    """Screen the linear test equation only. Nonlinear accuracy still needs refinement."""
+    h = min(step, np.max(np.diff(times)))
+    if h < np.spacing(max(abs(times[0]), abs(times[-1]))):
+        raise ValueError("RK4 step is too small to advance the time coordinate")
+    with np.errstate(over="ignore", invalid="ignore"):
+        z = h * model.linear
+        gain = np.abs(1 + z * (1 + z/2 * (1 + z/3 * (1 + z/4))))
+    index = np.argmax(gain)
+    if not np.isfinite(gain[index]) or gain[index] > 1 + 64*np.finfo(float).eps:
+        raise ValueError(f"RK4 step {h:g} s is linearly unstable for mode {model.mu[index]} "
+                         f"(gain {gain[index]:.6g}). Reduce the step.")
+
+
+def _rk4(f, state, times, step):
+    for start, stop in zip(times[:-1], times[1:]):
+        ratio = (stop - start) / step
+        n = max(1, math.ceil(ratio - 8 * np.finfo(float).eps * max(1, ratio)))
+        for index in range(n):
+            t = start + index * step
+            h = step if index < n - 1 else stop - t
+            k1 = f(t, state)
+            k2 = f(t + h/2, state + (h/2)*k1)
+            k3 = f(t + h/2, state + (h/2)*k2)
+            k4 = f(t + h, state + h*k3)
+            state = state + (h/6)*(k1 + 2*k2 + 2*k3 + k4)
+            if not np.isfinite(state).all():
+                raise FloatingPointError(f"non-finite RK4 field at t={t+h}")
+        yield state
+
+
+def _adaptive(f, state, times, rtol, atol):
+    solver = DOP853(f, times[0], state, times[-1], rtol=rtol, atol=atol)
+    index = 1
+    while solver.status == "running":
+        message = solver.step()
+        if solver.status == "failed":
+            raise FloatingPointError(message)
+        if solver.t >= times[index]:
+            interpolate = solver.dense_output()
+            while index < len(times) and times[index] <= solver.t:
+                yield interpolate(times[index])
+                index += 1
+
+
+def solve(model, initial, times, *, method="DOP853", nonlinear="fft",
+          rtol=None, atol=None, step=None):
+    """Sample at increasing times in seconds, with the initial state at times[0].
+
+    RK4 shortens the last step of each sampling interval to hit the exact time.
+    DOP853 samples its interpolant without resetting the adaptive controller.
+    """
     t = sample_times(times)
-    if method != "DOP853":
-        raise ValueError(f"unknown integration method: {method!r}")
-    rtol = scalar(rtol, "rtol", positive=True)
-    atol = scalar(atol, "atol", positive=True)
-    if rtol < 100 * np.finfo(float).eps:
-        raise ValueError("rtol is below the DOP853 double precision floor")
     a = complex_state(initial, model.mu.size).copy()
     derivative = make_rhs(model, nonlinear)
+    if method == "DOP853":
+        if step is not None:
+            raise ValueError("DOP853 uses tolerances, not a fixed step")
+        rtol = scalar(1e-11 if rtol is None else rtol, "rtol", positive=True)
+        atol = scalar(1e-13 if atol is None else atol, "atol", positive=True)
+        if rtol < 100 * np.finfo(float).eps:
+            raise ValueError("rtol is below the DOP853 double precision floor")
+        samples = _adaptive(derivative, a, t, rtol, atol)
+    elif method == "RK4":
+        if rtol is not None or atol is not None:
+            raise ValueError("RK4 uses a fixed step, not adaptive tolerances")
+        step = scalar(step, "step", positive=True)
+        _check_step(model, t, step)
+        samples = _rk4(derivative, a, t, step)
+    else:
+        raise ValueError(f"unknown integration method: {method!r}")
     output = np.empty((len(t), a.size), dtype=np.complex128)
     output[0] = a
     count = 1
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
-            solver = DOP853(derivative, t[0], a, t[-1], rtol=rtol, atol=atol)
-            while solver.status == "running":
-                message = solver.step()
-                if solver.status == "failed":
-                    raise FloatingPointError(message)
-                end = t.searchsorted(solver.t, side="right")
-                if end > count:
-                    output[count:end] = solver.dense_output()(t[count:end]).T
-                    if not np.isfinite(output[count:end]).all():
-                        raise FloatingPointError("non-finite sampled field")
-                    count = end
+            for sample in samples:
+                if not np.isfinite(sample).all():
+                    raise FloatingPointError("non-finite sampled field")
+                output[count] = sample
+                count += 1
     except (FloatingPointError, OverflowError) as error:
         return Trajectory(t[:count], output[:count], "failed", str(error))
+    if count != len(t):
+        return Trajectory(t[:count], output[:count], "failed", "missing output samples")
     return Trajectory(t, output, "completed")

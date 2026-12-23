@@ -36,7 +36,7 @@ def make_rhs(model, nonlinear):
         modes = model.mu.tolist()
     else:
         raise ValueError(f"unknown nonlinear method: {nonlinear!r}")
-    linear = -model.kappa / 2 - 1j * (model.detuning + model.dint)
+    linear = model.linear
     pump, drive = model.pump_index, model.drive
 
     def evaluate(t, state):
