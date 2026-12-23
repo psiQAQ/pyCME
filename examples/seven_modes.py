@@ -10,6 +10,7 @@ import numpy as np
 from scipy.constants import hbar
 
 from pycme import CME, solve
+from pycme.version import runtime_info
 
 
 def main():
@@ -27,6 +28,10 @@ def main():
         "model_si": model_si,
         "solver": solver,
         "status": result.status,
+        "runtime": runtime_info(result),
+        "steps": result.steps,
+        "min_step_s": result.min_step,
+        "max_step_s": result.max_step,
         "time_s": result.time.tolist(),
         "real": result.amplitudes.real.tolist(),
         "imag": result.amplitudes.imag.tolist(),

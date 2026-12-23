@@ -1,6 +1,8 @@
 import json
+from pathlib import Path
 import subprocess
 import sys
+import tomllib
 
 import numpy as np
 
@@ -24,3 +26,14 @@ def test_seven_mode_example_replays_from_stored_physical_inputs():
     np.testing.assert_array_equal(replay.amplitudes, a)
     reference = solve(m, a[0], t, nonlinear="direct", rtol=1e-12, atol=1e-13)
     assert np.max(np.linalg.norm(a-reference.amplitudes, axis=1)) <= 1e-8
+
+
+def test_example_records_precision_environment_and_executed_steps():
+    data = json.loads(subprocess.check_output([sys.executable, "-B", "-m", "examples.seven_modes"]))
+    assert data["runtime"]["backend"] == "cpu"
+    assert data["runtime"]["dtype"] == "complex128"
+    config = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+    assert data["runtime"]["pycme"] == config["project"]["version"]
+    assert all(data["runtime"][key] for key in ("python", "pycme", "numpy", "scipy"))
+    assert data["steps"] == 80
+    assert data["min_step_s"] <= .0125 <= data["max_step_s"]
