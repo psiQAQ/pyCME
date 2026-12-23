@@ -11,7 +11,28 @@ import pyqtgraph as pg
 from . import Project, spectrum
 from .archive import export_spectrum, save_result
 from .editor import Editor
-from .observables import cavity_energy, pulse_metrics
+from .observables import cavity_energy, hold_statistics, pulse_metrics
+
+
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+
+
+def changed_conditions(project, base):
+    """Compare scan variants against the distributed reference even after reopening."""
+    if project.scan is not None:
+        base = Project.load(EXAMPLES / "fixed_power.json")
+    a, b = project.to_dict(), base.to_dict()
+    changed = []
+    for section in ("model_si", "solver", "scan"):
+        left, right = a.get(section, {}), b.get(section, {})
+        for key in sorted(left.keys() | right.keys()):
+            if left.get(key) != right.get(key):
+                changed.append(key)
+    if a["time_s"] != b["time_s"]:
+        changed.append("time_s")
+    if a["initial"] != b["initial"]:
+        changed.append("初态或微扰")
+    return changed
 
 
 STYLE = """
@@ -59,6 +80,7 @@ class Worker(Qt.QThread):
 
     def run(self):
         self.result = None
+        self.hold = None
         self.error = ""
         last_update = -float("inf")
 
@@ -71,6 +93,9 @@ class Worker(Qt.QThread):
 
         try:
             self.result = self.project.run(cancelled=self.isInterruptionRequested, progress=report)
+            if self.result.status == "completed" and self.project.scan is not None:
+                self.hold = hold_statistics(self.project, self.result,
+                                            cancelled=self.isInterruptionRequested)
         except Exception as error:
             self.error = str(error) or type(error).__name__
 
@@ -157,6 +182,9 @@ class Window(W.QMainWindow):
         self.sample_slider.setAccessibleName("选择慢时间样本")
         self.sample_slider.valueChanged.connect(self.select_sample)
         right.addWidget(self.sample_slider)
+        self.hold_text = label("")
+        self.hold_text.setWordWrap(True)
+        right.addWidget(self.hold_text)
         self.timeline = self.energy_plot.parentWidget()
         self.message = label("")
         self.message.setWordWrap(True)
@@ -241,6 +269,7 @@ class Window(W.QMainWindow):
         busy = status == "running"
         self.timeline.setVisible(self.result is not None)
         self.sample_slider.setVisible(self.result is not None)
+        self.hold_text.setVisible(self.result is not None and bool(self.hold_text.text()))
         self.cancel_button.setEnabled(busy)
         for item in (self.run_button, self.open_button, self.save_button, self.editor):
             item.setEnabled(not busy)
@@ -261,11 +290,12 @@ class Window(W.QMainWindow):
     def start(self):
         try:
             self.worker.project = self.editor.snapshot()
-        except (ValueError, ArithmeticError, RecursionError) as error:
+            self.changed = changed_conditions(self.worker.project, self.editor.base)
+        except (ValueError, ArithmeticError, RecursionError, OSError) as error:
             self.show_status("failed", f"请检查参数    {error}")
             return
         self.result = None
-        self.changed = self.worker.project.to_dict() != self.editor.base.to_dict()
+        self.hold_text.clear()
         self.show_status("running", "正在计算…   " + self.worker.project.cost_notice)
         self.worker.start()
 
@@ -305,7 +335,17 @@ class Window(W.QMainWindow):
             return
         text = {"completed": "计算完成", "failed": "计算失败", "cancelled": "已取消"}[result.status]
         if self.changed:
-            text += "（参数已改，需重新核对收敛）"
+            source = "合成案例" if self.project.scan else "载入项目"
+            text += f"（相对{source}变动 {', '.join(self.changed)}，请重新核对收敛）"
+        hold = self.worker.hold
+        if hold is not None:
+            width = "未定义" if hold.width_span_s is None else pg.siFormat(hold.width_span_s, suffix="s")
+            self.hold_text.setText(
+                f"停扫后 {hold.samples} 点   ·   峰区 {hold.count_range[0]}–{hold.count_range[1]}   ·   "
+                f"峰峰差    能量 {pg.siFormat(hold.energy_span_j, suffix='J')}    "
+                f"等效峰值 {pg.siFormat(hold.peak_span_w, suffix='W')}    半高宽 {width}")
+        elif self.worker.error:
+            self.hold_text.setText(f"统计失败    {self.worker.error}")
         self.show_status(result.status, f"{text}    ·    {len(result.time)} 个样本    ·    "
                          f"{result.steps} 步    ·    CPU / complex128    {result.message}")
 
@@ -348,7 +388,7 @@ class Window(W.QMainWindow):
 
 def launch(path=None):
     app = W.QApplication.instance() or W.QApplication(sys.argv)
-    example = Path(__file__).resolve().parents[1] / "examples" / "seven_modes.json"
+    example = EXAMPLES / "seven_modes.json"
     win = Window(path or example)
     win.show()
     return app.exec()

@@ -102,3 +102,39 @@ def pulse_metrics(model, amplitudes, size=None):
 
         width = (distance(1) + distance(-1)) * period/size
     return Pulse(tau, intensity, count, float(watts), width)
+
+
+@dataclass(frozen=True)
+class HoldStatistics:
+    samples: int
+    count_range: tuple[int, int]
+    energy_span_j: float
+    peak_span_w: float
+    width_span_s: float | None
+
+
+def hold_statistics(project, result, *, start_s=None, cancelled=None):
+    """Peak-to-peak changes over stored samples at and after the end of a scan."""
+    if result.project_json != project.to_json():
+        raise ValueError("result does not belong to this project")
+    if project.scan is None:
+        return None
+    start = project.scan.stop_s if start_s is None else start_s
+    if not project.scan.stop_s <= start <= project.time_s[-1]:
+        raise ValueError("start_s must lie within the hold")
+    first = np.searchsorted(result.time, start)
+    tail = result.amplitudes[first:]
+    if len(tail) < 2:
+        return None
+    counts, watts, widths = [], [], []
+    for a in tail:
+        if cancelled is not None and cancelled():
+            return None
+        pulse = pulse_metrics(project.model, a)
+        counts.append(pulse.count)
+        watts.append(pulse.peak_w)
+        if pulse.fwhm_s is not None:
+            widths.append(pulse.fwhm_s)
+    energy = cavity_energy(project.model, tail)
+    return HoldStatistics(len(tail), (min(counts), max(counts)), float(np.ptp(energy)),
+                          float(np.ptp(watts)), float(np.ptp(widths)) if len(widths) == len(tail) else None)

@@ -220,3 +220,33 @@ def test_log_spectrum_preserves_weak_modes_and_hides_only_zeros(window):
     np.testing.assert_array_equal(window.modes_curve.getData()[0], p.model.mu[active])
     window.scale.setCurrentIndex(0)
     np.testing.assert_array_equal(window.modes_curve.getData()[0], p.model.mu)
+
+
+def test_scan_labels_hold_statistics_and_lists_changed_fields_after_reload(window, tmp_path):
+    from pycme import CME, Scan
+
+    m = CME(mu=[0,1], omega0=100, d1=10, kappa0=2, kappa_ex=0, detuning=0)
+    p = Project(m, [1,1], [0,.5,.75,1], scan=Scan(start_s=0, stop_s=.5, end_rad_s=2))
+    case = tmp_path / "variant.json"
+    p.save(case)
+    window.load_project(case)
+    window.run_button.click()
+    wait_until(lambda: window.status != "running")
+    assert window.status == "completed"
+    assert "power" in window.message.text() and "end_rad_s" in window.message.text()
+    assert "3" in window.hold_text.text()
+    hold = window.worker.hold
+    assert hold.samples == 3 and hold.count_range == (1,1)
+    assert hold.energy_span_j > 0 and hold.peak_span_w > 0 and hold.width_span_s < 1e-12
+
+
+def test_changing_only_rms_scales_loaded_older_numpy_perturbation(window):
+    import json
+
+    data = Project.load("examples/fixed_power.json").to_dict()
+    data["initial"]["perturbation"]["numpy_version"] = "1.26.4"
+    data["initial"]["real"][48] += .001
+    p = Project.from_json(json.dumps(data))
+    window.editor.load(p)
+    window.edits["rms"].setText("0.02")
+    np.testing.assert_array_equal(window.editor.snapshot().initial, p.initial*2)

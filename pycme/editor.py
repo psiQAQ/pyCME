@@ -134,9 +134,14 @@ class Editor(W.QWidget):
             seed, rms = self.value("seed"), self.value("rms")
             noise = Perturbation(seed=seed, rms=rms, mu_min=original.mu_min, mu_max=original.mu_max)
             if noise.seed != original.seed or noise.rms != original.rms:
-                field = noise.field(self.base.model.mu)
+                if seed == original.seed and original.numpy_version != np.__version__ and original.rms:
+                    field = self.base.initial * (rms / original.rms)
+                    version = original.numpy_version
+                else:
+                    field = noise.field(self.base.model.mu)
+                    version = np.__version__
                 data["initial"].update(real=field.real.tolist(), imag=field.imag.tolist())
-                data["initial"]["perturbation"].update(seed=seed, rms=rms, numpy_version=np.__version__)
+                data["initial"]["perturbation"].update(seed=seed, rms=rms, numpy_version=version)
         method = self.method.currentText()
         solver = dict(method=method, nonlinear=self.base.solver["nonlinear"])
         data["solver"] = solver
