@@ -205,3 +205,18 @@ def test_scan_editor_updates_and_restores_seed_ramp_and_observation_window(windo
     assert window.editor.snapshot().perturbation.seed == 4
     window.editor.reset_button.click()
     assert window.editor.snapshot().to_json() == original.to_json()
+
+
+def test_log_spectrum_preserves_weak_modes_and_hides_only_zeros(window):
+    window.scale.setCurrentIndex(1)
+    x, y = window.modes_curve.getData()
+    p = Project.load(EXAMPLE)
+    active = p.initial != 0
+    np.testing.assert_array_equal(x, p.model.mu[active])
+    np.testing.assert_allclose(y, 20*np.log10(abs(p.initial[active])), atol=1e-12)
+    window.run_button.click()
+    wait_until(lambda: window.status != "running")
+    window.sample_slider.setValue(0)
+    np.testing.assert_array_equal(window.modes_curve.getData()[0], p.model.mu[active])
+    window.scale.setCurrentIndex(0)
+    np.testing.assert_array_equal(window.modes_curve.getData()[0], p.model.mu)

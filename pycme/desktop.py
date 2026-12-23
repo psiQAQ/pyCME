@@ -130,7 +130,11 @@ class Window(W.QMainWindow):
         body.addLayout(right, 1)
 
         self.details = label("")
-        self.modes_plot = self.chart(right, "腔内频谱", "模式编号 μ", "光子数", self.details)
+        self.scale = W.QComboBox()
+        self.scale.setAccessibleName("光谱纵轴")
+        self.scale.addItems(["光子数", "dB · 参考 1 光子"])
+        self.scale.currentIndexChanged.connect(self.refresh_spectrum)
+        self.modes_plot = self.chart(right, "腔内频谱", "模式编号 μ", "光子数", self.details, self.scale)
         self.stems = self.modes_plot.plot(pen=pg.mkPen("#10857d", width=2), connect="pairs")
         self.modes_curve = self.modes_plot.plot(pen=None, symbol="o", symbolSize=8,
                                                 symbolBrush="#10857d", symbolPen="w")
@@ -160,13 +164,16 @@ class Window(W.QMainWindow):
         self.load_project(path)
 
     @staticmethod
-    def chart(parent, title, x, y, info):
+    def chart(parent, title, x, y, info, control=None):
         panel = W.QFrame()
         panel.setObjectName("panel")
         layout = W.QVBoxLayout(panel)
         layout.setContentsMargins(16, 12, 16, 8)
         row = W.QHBoxLayout()
         row.addWidget(label(title, "title"))
+        if control is not None:
+            row.addSpacing(8)
+            row.addWidget(control)
         row.addStretch()
         row.addWidget(info)
         layout.addLayout(row)
@@ -189,16 +196,31 @@ class Window(W.QMainWindow):
         model = project.model
         spec = spectrum(model, state, detuning=project.detuning_at(t))
         pulse = pulse_metrics(model, state)
-        self.modes_curve.setData(model.mu, spec.photons)
-        stems = np.column_stack((np.zeros_like(spec.photons), spec.photons))
-        self.stems.setData(np.repeat(model.mu, 2), stems.ravel())
+        self.display_mu, self.display_spectrum = model.mu, spec
+        self.refresh_spectrum()
         self.pulse_curve.setData(pulse.time_s, pulse.intensity)
-        self.modes_plot.enableAutoRange()
         self.pulse_plot.enableAutoRange()
         self.details.setText(f"{model.mu.size} 个模式    ·    总光子数 {spec.photons.sum():.6g}")
         width = "—" if pulse.fwhm_s is None else pg.siFormat(pulse.fwhm_s, suffix="s")
         self.sampling.setText(f"半高峰区 {pulse.count}    ·    主峰宽度 {width}    ·    "
                               f"等效峰值 ≈ {pg.siFormat(pulse.peak_w, suffix='W')}")
+
+    def refresh_spectrum(self):
+        mu = self.display_mu
+        values = self.display_spectrum.photons
+        floor = 0.
+        axis = "光子数"
+        if self.scale.currentIndex() == 1:
+            db = self.display_spectrum.db
+            mu, values = mu[~db.mask], db.compressed()
+            axis = "相对 1 光子 (dB)"
+            if values.size:
+                floor = np.min(values) - 3
+        self.modes_plot.setLabel("left", axis, color="#395671")
+        self.modes_curve.setData(mu, values, symbolSize=5 if len(mu) > 40 else 8)
+        stems = np.column_stack((np.full_like(values, floor), values))
+        self.stems.setData(np.repeat(mu, 2), stems.ravel())
+        self.modes_plot.enableAutoRange()
 
     def select_sample(self, index):
         result = self.result

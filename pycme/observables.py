@@ -17,6 +17,14 @@ class Spectrum:
     reference_omega: np.ndarray
     cold_omega: np.ndarray
 
+    @property
+    def db(self):
+        """Decibels relative to one photon. Exactly dark bins have no finite dB."""
+        nonzero = self.photons > 0
+        values = np.zeros_like(self.photons)
+        np.log10(self.photons, out=values, where=nonzero)
+        return np.ma.array(10*values, mask=~nonzero)
+
 
 def reference_frequencies(model, detuning):
     """Reference grid in rad/s, static [mode] or scanned [time, mode]."""
