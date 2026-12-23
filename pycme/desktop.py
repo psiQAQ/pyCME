@@ -1,0 +1,257 @@
+"""A local Qt client for a single CPU simulation."""
+
+from pathlib import Path
+import sys
+
+import numpy as np
+from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
+import pyqtgraph as pg
+
+from . import Project, reconstruct, spectrum
+from .archive import export_spectrum, save_result
+from .editor import Editor
+
+
+STYLE = """
+QWidget {font: 13px "Microsoft YaHei UI"; color: #24394c}
+QMainWindow, QWidget#canvas {background: #eff3f7}
+QFrame#panel, QWidget#editor {background: white; border-radius: 9px}
+QLabel {background: transparent}
+QLabel#brand {color: #113959; font: bold 24px "Segoe UI"}
+QLabel#title {font-weight: bold; font-size: 15px}
+QLabel#group {color: #087970; font-weight: bold; padding-top: 5px}
+QLabel#muted {color: #556d80}
+QLabel#warning {color: #af3c2d}
+QPushButton, QComboBox, QLineEdit {
+  border: 1px solid #cdd8e1; border-radius: 5px; background: white; padding: 5px 8px;
+}
+QPushButton {padding: 7px 15px; font-weight: bold}
+QPushButton:hover {background: #e5f5f1; color: #075d56}
+QPushButton:disabled {color: #9baab8; background: #f2f6f9}
+QPushButton#primary {background: #087970; color: white; border: 1px solid #087970}
+QPushButton#primary:hover {background: #066358}
+QPushButton#primary:disabled {background: #88aaa9; border-color: #88aaa9}
+QLineEdit {font: 13px "Consolas"; padding: 5px; color: #193b50}
+QLineEdit:focus, QComboBox:focus {border-color: #07887b; background: #f2fffc}
+QScrollArea {border: none; background: white}
+QToolTip {background: white; color: #16364a}
+"""
+
+
+def label(text, role="muted"):
+    item = W.QLabel(text)
+    item.setTextFormat(Qt.Qt.TextFormat.PlainText)
+    item.setObjectName(role)
+    return item
+
+
+def button(text, action):
+    item = W.QPushButton(text)
+    item.clicked.connect(action)
+    item.setCursor(Qt.Qt.CursorShape.PointingHandCursor)
+    return item
+
+
+class Worker(Qt.QThread):
+    def run(self):
+        self.result = None
+        self.error = ""
+        try:
+            self.result = self.project.run()
+        except Exception as error:
+            self.error = str(error) or type(error).__name__
+
+
+class Window(W.QMainWindow):
+    def __init__(self, path):
+        super().__init__()
+        self.setWindowTitle("pyCME  |  微腔光频梳")
+        self.setStyleSheet(STYLE)
+        self.resize(1180, 812)
+        self.worker = Worker(self)
+        self.worker.finished.connect(self.finish)
+        canvas = W.QWidget()
+        canvas.setObjectName("canvas")
+        self.setCentralWidget(canvas)
+        layout = W.QVBoxLayout(canvas)
+        layout.setContentsMargins(20, 12, 20, 14)
+        layout.setSpacing(12)
+
+        header = W.QHBoxLayout()
+        header.setSpacing(12)
+        header.addWidget(label("pyCME", "brand"))
+        self.filename = label("")
+        header.addWidget(self.filename, 1)
+        self.open_button = button("打开项目", self.open_dialog)
+        self.save_button = button("另存项目", lambda: self.save_dialog("json"))
+        self.h5_button = button("导出 HDF5", lambda: self.save_dialog("h5"))
+        self.csv_button = button("导出频谱", lambda: self.save_dialog("csv"))
+        for item in (self.open_button, self.save_button, self.h5_button, self.csv_button):
+            header.addWidget(item)
+        layout.addLayout(header)
+
+        body = W.QHBoxLayout()
+        body.setSpacing(14)
+        layout.addLayout(body, 1)
+        left = W.QVBoxLayout()
+        body.addLayout(left)
+        self.editor = Editor()
+        self.editor.setObjectName("editor")
+        self.edits = self.editor.edits
+        scroll = W.QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.editor)
+        scroll.setFixedWidth(max(350, self.editor.minimumSizeHint().width()+24))
+        left.addWidget(scroll, 1)
+        self.run_button = button("运行仿真", self.start)
+        self.run_button.setObjectName("primary")
+        left.addWidget(self.run_button)
+        right = W.QVBoxLayout()
+        right.setSpacing(12)
+        body.addLayout(right, 1)
+
+        self.details = label("")
+        self.modes_plot = self.chart(right, "腔内频谱", "模式编号 μ", "光子数", self.details)
+        self.stems = self.modes_plot.plot(pen=pg.mkPen("#10857d", width=2), connect="pairs")
+        self.modes_curve = self.modes_plot.plot(pen=None, symbol="o", symbolSize=8,
+                                                symbolBrush="#10857d", symbolPen="w")
+        self.sampling = label("")
+        self.pulse_plot = self.chart(right, "快时间波形", "快时间 τ", "包络强度 |A|²", self.sampling)
+        self.pulse_plot.getAxis("bottom").enableAutoSIPrefix(True)
+        self.pulse_plot.setLabel("bottom", "快时间 τ", units="s", color="#395671")
+        self.pulse_curve = self.pulse_plot.plot(pen=pg.mkPen("#305bb2", width=2),
+                                                fillLevel=0, antialias=True,
+                                                brush=(64, 111, 203, 24))
+        self.message = label("")
+        self.message.setWordWrap(True)
+        layout.addWidget(self.message)
+        self.load_project(path)
+
+    @staticmethod
+    def chart(parent, title, x, y, info):
+        panel = W.QFrame()
+        panel.setObjectName("panel")
+        layout = W.QVBoxLayout(panel)
+        layout.setContentsMargins(16, 12, 16, 8)
+        row = W.QHBoxLayout()
+        row.addWidget(label(title, "title"))
+        row.addStretch()
+        row.addWidget(info)
+        layout.addLayout(row)
+        plot = pg.PlotWidget(background="w")
+        plot.setMinimumSize(350, 165)
+        plot.setMenuEnabled(False)
+        plot.hideButtons()
+        plot.showGrid(x=False, y=True, alpha=0.16)
+        for axis in ("left", "bottom"):
+            plot.getAxis(axis).enableAutoSIPrefix(False)
+            plot.getAxis(axis).setTextPen("#456078")
+            plot.getAxis(axis).setPen("#cbd7df")
+        plot.setLabel("bottom", x, color="#395671")
+        plot.setLabel("left", y, color="#395671")
+        layout.addWidget(plot)
+        parent.addWidget(panel, 1)
+        return plot
+
+    def draw(self, project, state, t):
+        model = project.model
+        spec = spectrum(model, state)
+        tau, field = reconstruct(model, state, size=max(512, 4*model.mu.size))
+        with np.errstate(over="raise", invalid="raise"):
+            intensity = np.abs(field)**2
+        self.modes_curve.setData(model.mu, spec.photons)
+        stems = np.column_stack((np.zeros_like(spec.photons), spec.photons))
+        self.stems.setData(np.repeat(model.mu, 2), stems.ravel())
+        self.pulse_curve.setData(tau, intensity)
+        self.modes_plot.enableAutoRange()
+        self.pulse_plot.enableAutoRange()
+        self.details.setText(f"{model.mu.size} 个模式    ·    总光子数 {spec.photons.sum():.6g}")
+        self.sampling.setText(f"慢时间 t = {t:.7g} s")
+
+    def show_status(self, status, message):
+        self.status = status
+        self.message.setObjectName("warning" if status == "failed" else "muted")
+        self.message.style().polish(self.message)
+        self.message.setText(message)
+        busy = status == "running"
+        for item in (self.run_button, self.open_button, self.save_button, self.editor):
+            item.setEnabled(not busy)
+        for item in (self.h5_button, self.csv_button):
+            item.setEnabled(not busy and self.result is not None)
+
+    def load_project(self, path):
+        project = Project.load(path)
+        self.draw(project, project.initial, project.time_s[0])
+        self.editor.load(project)
+        self.result = None
+        self.filename.setText(self.fontMetrics().elidedText(
+            Path(path).name, Qt.Qt.TextElideMode.ElideMiddle, 245))
+        self.filename.setToolTip(str(path))
+        self.show_status("ready", f"显示初始复场    ·    {project.time_s.size} 个采样点    ·    "
+                         f"CPU / {project.solver['nonlinear']} / complex128")
+
+    def start(self):
+        try:
+            self.worker.project = self.editor.snapshot()
+        except (ValueError, ArithmeticError, RecursionError) as error:
+            self.show_status("failed", f"请检查参数    {error}")
+            return
+        self.result = None
+        self.show_status("running", "正在计算…")
+        self.worker.start()
+
+    def finish(self):
+        self.project = self.worker.project
+        self.result = self.worker.result
+        if self.result is None:
+            self.show_status("failed", f"运行失败    {self.worker.error}")
+            return
+        result = self.result
+        try:
+            self.draw(self.project, result.amplitudes[-1], result.time[-1])
+        except (ValueError, ArithmeticError) as error:
+            self.show_status("failed", f"绘图失败    {error}")
+            return
+        text = "计算完成" if result.status == "completed" else "计算失败"
+        self.show_status(result.status, f"{text}    ·    {len(result.time)} 个样本    ·    "
+                         f"{result.steps} 步    ·    CPU / complex128    {result.message}")
+
+    def open_dialog(self):
+        path, _ = W.QFileDialog.getOpenFileName(self, "打开项目", "", "JSON (*.json)")
+        if path:
+            try:
+                self.load_project(path)
+            except (ValueError, ArithmeticError, OSError, RecursionError) as error:
+                self.message.setText(f"读取失败    {error}")
+
+    def save_dialog(self, kind):
+        path, _ = W.QFileDialog.getSaveFileName(
+            self, "保存到新文件", "", f"{kind.upper()} (*.{kind})",
+            options=W.QFileDialog.Option.DontConfirmOverwrite)
+        if not path:
+            return
+        try:
+            self.save_file(path, kind)
+            self.message.setText(f"已保存    {path}")
+        except (ValueError, ArithmeticError, OSError, RecursionError) as error:
+            self.message.setText(f"保存失败    {error}")
+
+    def save_file(self, path, kind):
+        if kind == "json":
+            self.editor.snapshot().save(path)
+        elif kind == "h5":
+            save_result(path, self.project, self.result)
+        elif kind == "csv":
+            export_spectrum(path, self.project, self.result)
+
+    def closeEvent(self, event):
+        self.worker.wait()
+        event.accept()
+
+
+def launch(path=None):
+    app = W.QApplication.instance() or W.QApplication(sys.argv)
+    example = Path(__file__).resolve().parents[1] / "examples" / "seven_modes.json"
+    win = Window(path or example)
+    win.show()
+    return app.exec()

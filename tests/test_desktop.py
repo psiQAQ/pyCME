@@ -1,0 +1,80 @@
+"""Exercise the actual Qt client and its worker when the gui extra is present."""
+
+from pathlib import Path
+import os
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("PySide6", reason="requires the gui extra")
+from PySide6 import QtCore, QtTest, QtWidgets
+
+from pycme import Project, reconstruct, spectrum
+from pycme.desktop import Window
+
+
+EXAMPLE = Path("examples/seven_modes.json")
+
+
+@pytest.fixture
+def window():
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    print("Qt", app.platformName(), "PID", os.getpid())
+    win = Window(EXAMPLE)
+    win.show()
+    app.processEvents()
+    yield win
+    win.close()
+    app.processEvents()
+    assert not win.worker.isRunning()
+
+
+def wait_until(check, milliseconds=5000):
+    deadline = QtCore.QDeadlineTimer(milliseconds)
+    while not check():
+        assert not deadline.hasExpired(), "timed out waiting for Qt signal"
+        QtTest.QTest.qWait(10)
+
+
+def test_plots_follow_the_real_worker_and_invalid_input_is_localized(window):
+    p = Project.load(EXAMPLE)
+    actual = p.run()
+    window.run_button.click()
+    wait_until(lambda: window.status != "running")
+    assert window.status == "completed", window.message.text()
+    np.testing.assert_array_equal(window.result.amplitudes, actual.amplitudes)
+    a = actual.amplitudes[-1]
+    x, y = window.modes_curve.getData()
+    np.testing.assert_array_equal(x, p.model.mu)
+    np.testing.assert_array_equal(y, spectrum(p.model, a).photons)
+    x, y = window.pulse_curve.getData()
+    tau, field = reconstruct(p.model, a, size=len(x))
+    np.testing.assert_allclose(x, tau, rtol=1e-13)
+    np.testing.assert_allclose(y, abs(field)**2, rtol=1e-13)
+    window.edits["power"].setText("-1")
+    window.run_button.click()
+    assert window.status == "failed"
+    assert "power" in window.message.text()
+    assert not window.worker.isRunning()
+
+
+def test_desktop_exports_use_the_start_snapshot_even_after_further_edits(window, tmp_path):
+    from pycme.archive import load_result
+
+    window.edits["detuning"].setText("0.45")
+    case = tmp_path / "新 项目.json"
+    window.save_file(case, "json")
+    window.load_project(case)
+    window.run_button.click()
+    wait_until(lambda: window.status != "running")
+    assert window.status == "completed"
+    window.edits["detuning"].setText("0.9")
+    output = tmp_path / "有 空格.h5"
+    window.save_file(output, "h5")
+    project, actual = load_result(output)
+    assert project.model.detuning == .45
+    np.testing.assert_array_equal(Project.load(case).run().amplitudes, actual.amplitudes)
+    csv = tmp_path / "仿真.csv"
+    window.save_file(csv, "csv")
+    assert len(csv.read_text(encoding="utf-8-sig").splitlines()) == 8

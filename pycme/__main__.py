@@ -1,6 +1,7 @@
 """Local project validation and CPU simulation."""
 
 import argparse
+import importlib.util
 import json
 from pathlib import Path
 import sys
@@ -12,6 +13,8 @@ from .version import runtime_info
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m pycme")
     sub = parser.add_subparsers(dest="action", required=True)
+    gui = sub.add_parser("gui", help="open the local desktop application")
+    gui.add_argument("project", nargs="?")
     sub.add_parser("validate", help="check a project without integrating").add_argument("project")
     run = sub.add_parser("run", help="solve and emit JSON or save HDF5")
     run.add_argument("project")
@@ -19,6 +22,11 @@ def main(argv=None):
     run.add_argument("--csv", type=Path, help="new final spectrum CSV")
     args = parser.parse_args(argv)
     try:
+        if args.action == "gui":
+            if not all(importlib.util.find_spec(name) for name in ("PySide6", "pyqtgraph")):
+                raise ValueError("desktop dependencies missing. Install the gui extra.")
+            from .desktop import launch
+            return launch(args.project)
         project = Project.load(args.project)
         if args.action == "validate":
             print(json.dumps(dict(status="valid", modes=project.model.mu.size,
