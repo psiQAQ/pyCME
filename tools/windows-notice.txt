@@ -1,0 +1,38 @@
+pyCME Windows x64 CPU | Local evaluation build, unsigned
+The MIT license in LICENSE covers pyCME. Third-party components retain their
+own terms. BUILD.json describes the build environment, including tools that
+are not shipped as runtime libraries. See binaries.json for the collected
+native files and their relative origins. The component versions are below.
+
+Python and libraries
+CPython 3.12.13 notices are in licenses/Python. NumPy and SciPy
+include OpenBLAS and other bundled code. See the wheel licenses, including
+SciPy's LICENSE.txt. The h5py wheel provides HDF5 2.0.0 and zlib. Additional texts
+cover OpenSSL, Expat, libffi, and zlib. The libffi upstream text is a
+reference pending exact native build provenance. PyQtGraph's map data and
+attributions are in _internal/pyqtgraph/colors/maps. CET data by Peter Kovesi
+is provided under CC BY 4.0 (https://colorcet.com/).
+PyInstaller and contributed runtime hooks include their respective exceptions
+and licensing terms under licenses/. See https://pyinstaller.org/en/stable/license.html.
+
+Qt for Python
+This build uses dynamically loaded, unmodified Qt, PySide6 and Shiboken6
+libraries. For the open-source LGPLv3 option, see licenses/LGPL-3.0.txt and
+licenses/GPL-3.0.txt. Wheel vendor notices are retained for reference.
+The libraries are separate files in _internal/PySide6 and _internal/shiboken6.
+See licenses/Qt-6.12.1-notices.txt for third-party notices from Qt Core, GUI,
+Image Formats, Network and Test. These module-wide references include code
+for other platforms. The software OpenGL DLL identifies Mesa 11.2.2. Its
+core notice and component table appear in licenses/Mesa-11.2.2.txt.
+With the program closed, compatible builds can be substituted in a separate
+test copy. No restriction is imposed on debugging changes to these libraries
+or reverse engineering for that purpose.
+https://doc.qt.io/qtforpython-6/licenses.html
+https://doc.qt.io/qt-6/licenses-used-in-qt.html
+https://download.qt.io/official_releases/QtForPython/
+https://download.qt.io/official_releases/qt/
+
+Do not redistribute this local test package. Verification of corresponding
+sources and build instructions, transitive notices (including Qt plugins and
+the software OpenGL library), and Microsoft runtime redistribution terms
+remains open. This notice does not change any underlying license rights.
