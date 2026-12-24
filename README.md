@@ -5,6 +5,7 @@ pyCME 在本机求解单模式族、单泵浦的 Kerr 耦合模方程。Python�
 - [固定功率扫频](docs/fixed-power.md)从一次性微弱初场出发，查看停扫后的脉冲形状和能量变化。
 - [模型与单位](docs/theory.md)说明光子数、归一化、去混叠、快慢时间和直通端的定义。
 - [模式表与扫描项目](docs/projects.md)说明如何导入自己的数据和复查结果。
+- [Windows 便携测试版](docs/windows.md)说明怎样校验本地 ZIP、离线运行和复核导出结果。
 
 ## 从源码运行
 
@@ -53,4 +54,6 @@ print(saved.amplitudes.shape)  # (81, 7)
 
 ## 验证范围
 
-已在 Windows 11 x64 的源码环境中运行 CPU 和 Qt 桌面测试。可在上述项目环境内运行 `uv run --no-sync python -m pytest -q -W error`。桌面测试需要 `gui` 依赖。源码测试不涵盖独立安装包、其他系统或显卡。
+已在 Windows 11 x64 的源码环境中运行 CPU 和 Qt 桌面测试。可在上述项目环境内运行 `uv run --no-sync python -m pytest -q -W error`。桌面测试需要 `gui` 依赖。
+
+Windows x64 CPU 便携测试版已在未安装 Python 和 CUDA 的 Windows 11 专业版 25H2 虚拟机中完成离线解压、启动、计算、取消、导出和退出验证。移除程序目录后，项目及结果仍可保留。当前测试包未签名，尚未正式发布。其他操作系统和 GPU 尚未验证。
