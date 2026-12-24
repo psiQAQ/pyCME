@@ -56,6 +56,7 @@ details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;c
 table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px;vertical-align:top}th{color:var(--teal)}
 code{font-family:Consolas,monospace;overflow-wrap:anywhere}
+pre{background:#edf3f5;padding:14px;overflow-x:auto;line-height:1.6;font-size:14px}
 button{background:var(--teal);color:white;border:none}input,select{accent-color:var(--teal);font:inherit;max-width:100%}
 input[type=range]{width:100%}output,.reading{font-weight:bold;color:var(--teal)}svg{width:100%;display:block}
 .line{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
@@ -119,7 +120,7 @@ input[type=range]{width:100%}output,.reading{font-weight:bold;color:var(--teal)}
 <p class="figure">试着只拖动相位。谱线高度不变，强度 |1 + 0.8 cos(qθ − φ)|² 的峰位却在移动。这里直接合成一帧，尚未求解运动方程。</p>
 </div>
 <h3>先选好参考频率</h3>
-<p>把空腔模的角频率写为 ω<sub>μ</sub> = ω₀ + μD₁ + D<sub>int</sub>(μ)，D₁ = 2π × FSR。均匀间隔的参考梳格只占前两项。余下的积分色散 D<sub>int</sub> 可以用逐模实测表，也可以取二阶近似 D₂μ²/2。完整的积分色散表已经包含二阶项。</p>
+<p>把空腔模的角频率写为 ω<sub>μ</sub> = ω₀ + μD₁ + D<sub>int</sub>(μ)，D₁ = 2π × FSR。前两项给出以冷腔中心为原点的等间距频率网格。演化时选取的参考梳格以泵频为中心，两者相差 Δ₀。余下的积分色散 D<sub>int</sub> 可以用逐模实测表，也可以取二阶近似 D₂μ²/2。完整的积分色散表已经包含二阶项。</p>
 <p>若实验室系模振幅写成 b<sub>μ</sub> = a<sub>μ</sub> exp[−i(∫₀ᵗ ω<sub>p</sub>(s) ds + μD₁t)]，对它求导，原有的 −iω<sub>μ</sub>b<sub>μ</sub> 会和参考相位的导数相抵。剩余频差为</p>
 <div class="eq">Δ<sub>μ</sub> = ω<sub>μ</sub> − (ω<sub>p</sub> + μD₁) = Δ₀ + D<sub>int</sub>(μ)　　Δ₀ = ω₀ − ω<sub>p</sub>。</div>
 <p>因此泵频低于冷腔中心时 Δ₀ 为正，称为红失谐。扫频时，失谐已经包含泵浦相位变化。若再给驱动乘一次相同的扫描相位，会重复计入。</p>
@@ -208,7 +209,7 @@ g₀ = γLℏω₀/tᵣ² ≈ 4.48312 rad/s/光子</div>
 <tr><td>保留模式数 N</td><td>能参与动力学的频率范围</td><td>共同模的初始复振幅不变，外侧初值补零，再比较共同模和目标观测量</td></tr>
 <tr><td>Kerr FFT 长度 M</td><td>卷积是否混叠、FFT 成本和舍入</td><td>固定 N。例如 97 模至少 193 点，预设采用 196 点</td></tr>
 <tr><td>快时间测量网格</td><td>波形采样、峰位和半高宽读数</td><td>对同一帧复场加密重建，不重新积分</td></tr>
-<tr><td>积分步长 h</td><td>演化截断误差和稳定性</td><td>固定物理区间及输出时刻，连续减半；自适应方法收紧容差</td></tr>
+<tr><td>积分步长 h</td><td>演化截断误差和稳定性</td><td>固定物理区间及输出时刻，连续减半。自适应方法收紧容差</td></tr>
 </tbody></table>
 <h3>为什么单独计算泵浦模？</h3>
 <p>令 p = a₀，U = A − p。把三次项按边带次数展开。</p>
@@ -221,6 +222,7 @@ g₀ = γLℏω₀/tᵣ² ≈ 4.48312 rad/s/光子</div>
 <div class="eq">R₄(z) = 1+z+z²/2+z³/6+z⁴/24</div>
 <p>忽略衰减、令 z = iy，展开可得 |R₄(iy)|² = 1 + y⁶(y²−8)/576。于是 |y| &gt; √8 时纯相位旋转会被错误放大。二阶色散随 μ² 增长，扩窗后尤其要检查最外侧模式。程序检查实际线性系数和扫描分段端点。通过这一步仍可能积累相位误差，也不保证非线性稳定。</p>
 <p>固定步长 RK4 会缩短各采样区间的末步，命中输出时刻和扫频节点。更改输出网格也可能改变演化。DOP853 依据相对和绝对容差选步，在段内插值得到输出。比较两者时要固定初始复场、物理时长和判读窗口。</p>
+<p>想单独研究采样密度，先求一条密集输出的轨迹，再每隔几帧取一个样本。在此基础上，另用较疏的输出网格重新积分，检查每个共同采样时刻的差值。后一次比较也包含积分步序的影响。参见 <a href="#sampling">E04 的两组对照</a>。</p>
 <p class="note">先查短时间的算子与积分，再查长时间观测量。遇到不稳定提示，优先减小步长并复核单位。改变色散或删去高阶模式会改变研究问题。</p>
 </section>
 <section id="observations">
@@ -287,6 +289,9 @@ g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</su
 <tr><td>主梳间距</td><td>图 8(d)，8 FSR</td><td>双侧最强三线在 8、16、24</td></tr></tbody></table>
 <p>图 8 未指定全部噪声样本。这里采用 PCG64 种子 42，在 μ=−32…32 施加每模复振幅 RMS 10⁻⁶ 的圆对称复高斯噪声。97 模、M=196、RK4 步长 ΔT=0.01。步长减半，全程最大复场相对差 5.96×10⁻¹⁰。扩至 193 模并减半步长，公共模最大相对差 3.89×10⁻⁷。主梳间距均为 8 FSR。</p>
 <p class="note">这里验证了线性增益和该样本的主梳间距。图灵卷态的八个周期不能当作八个孤子。换用噪声样本后先增长的模和末态主梳可能改变。</p>
+<details><summary>核对改色散后的探索结果</summary>
+<p>保持 ρ = 1.2，取 β ≈ −0.08。令 B = 0，连续最优模号从 √70 变为 √35 ≈ 5.92。代回整数模公式，μ = 6 时 B ≈ 0.04，Γ ≈ 0.19933。</p>
+<p>在上面第三步指定的 D₂ 下，保留种子 42 与原时间网格，本地首个越过阈值的样本在 T = 49.5，μ = ±6。到 T = 100，正负两侧最强的三条谱线分别在 |μ| = 6、12、18。这里的 6 FSR 来自改动后的输入，图 8(d) 的对照仍用原预设。</p></details>
 <details><summary>等效尺度和来源</summary>
 <p>κ/2π=200 MHz，g₀/2π=1 Hz，κ<sub>ex</sub>/κ=0.5，FSR=100 GHz，ω₀/2π=193.5 THz。D₂=−βκ/2。面板中的瓦数和秒来自这组等效尺度，原论文只以归一化量对照。分离泵浦模算法仍保留中心模反馈。</p>
 <p>Godey 等，<a href="https://doi.org/10.1103/PhysRevA.89.063814">Phys. Rev. A 89, 063814 (2014)</a>，式 (11)、(27)、(30)–(34)，图 8、10。对照 <a href="https://arxiv.org/pdf/1111.3071#page=11">Herr 等三模推导</a> 与王正瑜《微腔光梳的热效应以及稳频研究》第 3.3.1 节。</p></details>
@@ -429,6 +434,52 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
 <tr><td>4.8</td><td>10.5</td><td>UCS</td><td>UCS</td><td>1–3</td><td>0.186</td></tr>
 <tr><td>4.8</td><td>6.3</td><td>SCS</td><td>SCS</td><td>3</td><td>2.14 × 10⁻¹⁴</td></tr></tbody></table>
 <p>种子 42，513 模，RK4 2.5 ps，2.5 ns 一帧。第三点末帧只有一个半高峰区，整段有周期起伏。四点用于开发规则，无法估计独立准确率。数值精度、边界与分类泛化均待验证。</p></details>
+<h3 id="sampling">只改输出间隔，为什么末态也会变？</h3>
+<p>从种子 42 的同一份 0.2 µs 制备态出发。在下表每个工作点保持驱动到 2 µs，513 模、最大步长 2.5 ps、双精度。A 每 2.5 ns 输出，F 每 0.625 ns 输出后每四帧取一帧。两次积分命中相同的 721 个观测时刻，实际走了 720009 步和 720018 步。</p>
+<p>再做一个限于这段恒定驱动的对照 G。用整数记录步数，严格走 720000 个等长步，分别每 1000 步和每 250 步读出。两次计算在共同采样点上复场逐项相同。最后保持 G 的步序，将起始复场每个非零实部移至下一个更大的可表示浮点数，记作 H。两组初值相对差为 1.05 × 10⁻¹⁶。</p>
+<div class="eq">ε(t) = ‖a(t) − b(t)‖₂ / ‖a(t)‖₂</div>
+<table><thead><tr><th>Δ，X</th><th>A 与 F<br>最大 ε</th><th>A 与 F<br>末态 ε</th><th>G 与 H<br>末态 ε</th><th>末态峰区数<br>A / F / G / H</th></tr></thead>
+<tbody><tr><td>0，6.3</td><td>2.34 × 10⁻¹⁴</td><td>1.47 × 10⁻¹⁴</td><td>3.69 × 10⁻¹⁵</td><td>13 / 13 / 13 / 13</td></tr>
+<tr><td>3.9，10.5</td><td>1.396</td><td>1.088</td><td>1.073</td><td>5 / 2 / 6 / 8</td></tr></tbody></table>
+<p>分母用每对的前者，不做相位或位置对齐。第二行中，A 与 F 在第一个共同输出间隔后仅差 2.85 × 10⁻¹⁵，在 0.3175 µs 首次测得 ε &gt; 10⁻⁶，0.370 µs 时已超过 1。短于半个标称步长的额外子步到 1.9125 µs 以后才出现。更早的差异可来自每个输出区间末步的舍入。</p>
+<p>两个问题需要分开回答。固定步序可以消除这一次改变读出间隔造成的差异，但相同算法仍会放大初态末位的变化。G 也有截断误差，四个结果都不能单独确定真实末态。这组试验没有测量李雅普诺夫指数，不能据此判定混沌。</p>
+<details><summary>短时阶数和 A、F 的 Python 复算方法</summary>
+<p>在第二行起点后 2.5 ns，用同一右端的 DOP853 作交叉检查。相对容差 10⁻¹⁰ 与 10⁻¹²、绝对容差取各自的百分之一，二者复场相对差 2.26 × 10⁻¹⁵。以更细的一次作分母，RK4 步长从 2.5 ps 连续减半，误差依次为 7.63 × 10⁻¹¹、4.77 × 10⁻¹²、2.97 × 10⁻¹³ 和 2.22 × 10⁻¹⁴。前两次减半约降 16 倍，符合四阶趋势。这只覆盖第一个输出区间。</p>
+<p>用安装了 pyCME 的 Python 在源码根目录执行以下代码。两次保持段计算可能用时数分钟。程序在内存中对照，依次输出两种步数、最大值和末态值。要复算第一行，把两次跳变坐标都改为 0 和 6.3。G、H 是辅助诊断，桌面预设沿用 A。</p>
+<pre><code id="compareSampling">import numpy as np
+from pycme.jaramillo import prepare, jump
+
+prep = prepare(42)
+start = prep.run()
+times = np.linspace(start.time[-1], 2e-6, 2881)
+a = jump(prep, start, 3.9, 10.5).run()
+f = jump(prep, start, 3.9, 10.5, times=times[1:]).run()
+assert a.status == f.status == "completed"
+np.testing.assert_array_equal(a.time, f.time[::4])
+
+def norm(field):
+    return np.linalg.norm(field, axis=1)
+
+error = norm(a.amplitudes - f.amplitudes[::4]) / norm(a.amplitudes)
+print(a.steps, f.steps, error.max(), error[-1])</code></pre>
+</details>
+<details><summary>把相同的数值检查用在四个开发点</summary>
+<p>下表每格给出末帧半高峰区数。基准 A 沿用原预设。“保持段”仅把跳变后的步长改成 1.25 ps。“全程”再把制备步长减半。“扩窗”沿用全程 1.25 ps，把 513 模改为 769 模，外侧初态为零。F 只改 A 的输出间隔。最后一列从 A 的末态继续保持至 3.8 µs，其余列都在 2 µs 计数。</p>
+<table><thead><tr><th>Δ，X</th><th>基准 A</th><th>保持段</th><th>全程</th><th>扩窗</th><th>F</th><th>延长 A</th></tr></thead><tbody>
+<tr><td>0，6.3</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td></tr>
+<tr><td>3.9，10.5</td><td>5</td><td>4</td><td>6</td><td>8</td><td>2</td><td>5</td></tr>
+<tr><td>4.8，10.5</td><td>1</td><td>3</td><td>2</td><td>3</td><td>3</td><td>2</td></tr>
+<tr><td>4.8，6.3</td><td>3</td><td>3</td><td>3</td><td>3</td><td>3</td><td>3</td></tr>
+</tbody></table>
+<p>再看保持段 721 个共同时刻的最大复场相对差。左三列依次比较上表相邻的方案，第四列把 F 与 A 比。各项均限于共同的 513 个模式，分母是变化前的场范数。</p>
+<table><thead><tr><th>Δ，X</th><th>保持段步长</th><th>制备步长</th><th>全程扩窗</th><th>输出加密</th></tr></thead><tbody>
+<tr><td>0，6.3</td><td>8.72 × 10⁻¹³</td><td>2.25 × 10⁻¹³</td><td>7.33 × 10⁻¹⁴</td><td>2.34 × 10⁻¹⁴</td></tr>
+<tr><td>3.9，10.5</td><td>1.45</td><td>1.52</td><td>1.45</td><td>1.4</td></tr>
+<tr><td>4.8，10.5</td><td>1.24</td><td>0.96</td><td>1.35</td><td>1.28</td></tr>
+<tr><td>4.8，6.3</td><td>1.73 × 10⁻⁷</td><td>1.15 × 10⁻⁸</td><td>1.48 × 10⁻⁵</td><td>3.50 × 10⁻⁸</td></tr>
+</tbody></table>
+<p>第四行的峰数一直为 3，扩窗时场差却超过 10⁻⁶。第二、三行仅改变保持段步长就足以改变末态峰数。对各自的同一帧改用 16384、32768 点重建角域波形，末帧峰区数均未改变。这里的差异已出现在演化结果中。</p>
+<p>另看第三行的 F。用同一条密集轨迹的全部样本、每两帧取一帧、每四帧取一帧，末态始终是 3 个峰区，尾窗能量相对波动却从 0.451 变为 0.449、0.444。A 的尾窗波动只有 0.186。把重新积分和单纯抽帧的变化分开，才能解释两种差异的量级。</p></details>
 <details><summary>候选分类规则 v1 和未判定条件</summary>
 <p>取最后 350 ns，至少 100 个等间隔样本。r 为腔内能量峰峰差除以均值，b 为末帧非泵浦光子占比，c 为快时间峰值强度除以均值。光场为零、观察不足或证据矛盾时保留未判定。以下阈值是本地探索规则，所有标签仅表示候选。</p>
 <ul><li>r &lt; 0.001 时，b &lt; 10⁻⁸ 且 c &lt; 1.01 提示连续波 CW。若半高峰区 k ≥ 2、非泵浦光子中超过 95% 落在 k 的整数倍模上，建议稳定调制图样 SMI。其余有峰且 c ≥ 4 的点提示稳定局域脉冲 SCS。</li>
