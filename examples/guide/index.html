@@ -41,7 +41,10 @@ input[type=range]{width:100%}output{font-weight:bold;color:var(--teal)}svg{width
 <a href="#model">模型与数值方法</a>
 <a href="#E01">E01　边带起振</a>
 <a href="#E02">E02　功率台阶</a>
+<a href="#E03">E03　多种子统计</a>
+<a href="#E04">E04　工作区间</a>
 <a href="#E05">E05　单脉冲标度</a>
+<a href="#evidence">验证等级与差异</a>
 </nav>
 <article>
 <section id="model">
@@ -111,6 +114,66 @@ input[type=range]{width:100%}output{font-weight:bold;color:var(--teal)}svg{width
 <p>只将相对容差收紧为 10⁻¹⁰，第 721 帧由 5 个变为 6 个。只把窗口增至 151 模并给新增模式补零，末帧由 1 个变为 5 个。此处只作台阶与脉冲减少的定性对照，逐帧峰数未收敛。请勿用另一组 501 模计算的五脉冲位置作为本例目标。</p></details>
 <p>出处为 Herr 等，<a href="https://doi.org/10.1038/nphoton.2013.343">Nature Photonics 8, 145 (2014)</a>，Methods 与图 3 蓝线。橙色反向扫描与热漂移超出本例范围。</p>
 </section>
+<section id="E03">
+<h2><small>E03　/　JARAMILLO-VILLEGAS · 图 1</small>相同扫频为何得到不同峰数？</h2>
+<p>只把起始噪声换掉，再比较多条轨迹的末帧。这一节练习如何确定统计分母，以及怎样从一个能复算的例子走到需要许多独立样本的结论。</p>
+<p class="note">教学样本已试算。科研规模预设提供 1000 条输入，尚未完成正式统计复现。当前步长对逐条长轨迹敏感，结果只作探索。</p>
+<h3>先把论文里的瓦换成程序里的光子数</h3>
+<p>按<a href="https://engineering.purdue.edu/~fsoptics/articles/Deterministic_single_soliton-Jaramillo.pdf#page=3">原文第 2 节和式 (1) 至 (3)</a>，每圈半损耗 ℓ = 0.00161，功率耦合系数 θ = 0.00064，腔长 L = 2π × 100 µm，往返时间 tᵣ = 1 / (226 GHz)。将一圈的损耗和色散除以往返时间，再按上文的场归一化，可得</p>
+<div class="eq">κ = 2ℓ/tᵣ = 7.2772 × 10⁸ s⁻¹　　κ<sub>ex</sub> = θ/tᵣ<br>
+D₁ = 2π/tᵣ　　D₂ = −β₂ L D₁² / tᵣ<br>
+g₀ = γ L ℏω₀ / tᵣ²　　Δ = 2Δ₀/κ<br>
+X = γ L θ P / ℓ³　　F² = X / [1 − Δ/(2Q)]</div>
+<p>这里 β₂ = −4.7 × 10⁻²⁶ s²/m，γ = 1.09 W⁻¹m⁻¹，近似取 ω₀ = Qκ，Q = 1.67 × 10⁶。冷腔参考能量给出 |E<sub>μ</sub>|² = ℏω₀|a<sub>μ</sub>|²/tᵣ。程序以泵浦光子能量 ℏω<sub>p</sub> 换算入射通量，因而 180 mW 下 F² 由约 18.90520 变到 18.90527。图中 18.9 是取整坐标。</p>
+<details><summary>怎样从 −150 dBm 生成噪声？</summary>
+<p>每模平均功率 10⁻³ × 10⁻¹⁵ = 10⁻¹⁸ W。取独立标准正态随机数 x、y，复振幅 a = 10⁻⁹√[tᵣ/(ℏω₀)] (x+iy)/√2。可在界面核对 RMS ≈ 5.876 × 10⁻⁶ √光子。PCG64 从 μ = −256 至 256 成对抽样，含泵浦模，只在 t = 0 加一次。该生成器、513 模窗口、FFT 长度 1029、分离泵浦的 RK4 和 2.5 ps 步长为本地设置。原文使用分步傅里叶法。</p></details>
+<h3>做两个只改一项的实验</h3>
+<ol><li>在“示例”打开 E03 单条。记录种子 42、终点失谐 4519141200 rad/s。前 1 µs 固定零失谐，随后 0.3 µs 线性扫描，最后保持 0.7 µs。在 2 µs 计数是本地假设。每 2.5 ns 输出，合计 801 帧。沿同一时间轴对照停扫和末帧。</li>
+<li>保持初态，把终点改为 4366320000 rad/s，即 Δ = 12。比较峰数时说明扫速也变了。这对应图 1(a) 的问题。恢复预设，再改 PCG64 种子，保留终点，对照图 1(b)。</li>
+<li>在“示例”选 E03 多种子统计。快速教学默认从 42 起跑两条，可改为从 43 起跑两条。检查预算，输入一个新目录名。CPU 单条可能需要数分钟。切换“频率”和“累计比例”，点选一行，拖动右侧滑块复查留存帧。</li>
+<li>科研规模默认 10000 至 10999，和教学试算分开。先预览时间与空间成本，只在资源足够时启动。重复种子、不同协议不得混成同一组独立样本。取消后重开目录，核对未开始、失败与已完成的数量。</li></ol>
+<div class="box">
+<div class="line"><b>论文图 1(b) 的柱高估读</b><label>展示 <select id="histMode"><option value="freq">频数</option><option value="cdf">累计比例</option></select></label></div>
+<svg viewBox="0 0 630 220" id="hist" role="img" aria-label="论文峰数分布估读，含零峰"></svg>
+<p class="figure">横轴为峰数。九柱估计合计 1000 次，最常见为 5 峰，单峰约 12 次。图中未明确末柱尾部处理。读数依据为柱高和纵轴刻度，作者逐条数据未取得。</p>
+</div>
+<p>本地判据为一圈内严格超过全局峰值一半的连通区，边界相接，不扣背景。统计包括 0 峰和所有大于 8 的实测值。n 为完成且可计数的独立任务数。累计比例 F(k) = Σ<sub>j≤k</sub> n<sub>j</sub>/n，D = max |F(k) − F<sub>图</sub>(k)|。程序同时显示单峰比例的双侧 95% 精确二项区间，区间只反映独立重复抽样的不确定性。未完成批次可能有选择偏差。</p>
+<p>本地 43 和 44 号分别得到 5 与 6 个峰区。两条里单峰为零，区间仍达 0 至 84.2%。两条不足以排除原图约 1.2% 的单峰比例。峰区计数可复查，孤子稳定性还需结合保持时间、能量与形态。</p>
+<details><summary>保留一次数值检查失败</summary>
+<p>种子 42，步长 2.5 ps 得 5 个末态峰区，减半得 6 个。保持 1.25 ps 并把 513 模扩至 769 模，新增模填零，仍为 6。两次同为 6 不保证复场一致。短时 2.5 ns 对照 DOP853，2.5 ps 的全场相对差约 1.36 × 10⁻⁹，去泵后约 0.323，主要来自高阶模式。将步长降至 0.0390625 ps 后去泵差约 1.05 × 10⁻⁷。这只核对短时段，不能推出长时统计已收敛。不同时间步、模式窗和计数窗需各自复核。</p></details>
+</section>
+<section id="E04">
+<h2><small>E04　/　JARAMILLO-VILLEGAS · 图 2</small>同一制备态可以到达哪些状态？</h2>
+<p>在<a href="https://engineering.purdue.edu/~fsoptics/articles/Deterministic_single_soliton-Jaramillo.pdf#page=5">图 2</a>，每个点都从同一次制备结束时的场开始。在一个时间节点同时切换失谐和功率，场连续，泵浦相位参考不变。理想瞬跳给出这一条路径下的可达图，不能用来断定系统的全部稳态或随机起振概率。</p>
+<h3>先复算制备态</h3>
+<p>选择 E04 跳变前的制备态，在 Δ = 0、F² = 6.3 保持 200 ns。由连续波关系 ρ(1+ρ²) = 6.3 得 ρ ≈ 1.667。代入 E01 的整数模增益，μ = 13、14 的场幅增长率约为 0.654、0.642。增长率很接近，需实际核对。种子 42 的末段实测为 13 峰、最强边带 ±13。间隔 13 × 226 GHz = 2.938 THz，对应 tᵣ/13 ≈ 340 fs。</p>
+<p>在 E04 界面，X 表示要精确实现的归一化驱动强度 F²。由上一节的换算反解入射瓦数。Δ、X 同时变化时需要更新泵浦光子能量。</p>
+<div class="box">
+<div class="line"><b>从图上坐标换到 SI 输入</b><label>代表点 <select id="workpoint"><option value="0">图 2(c)</option><option value="1">图 2(d)</option><option value="2">图 2(e)</option><option value="3">图 2(f)</option></select></label></div>
+<div class="eq">Δ₀ = Δκ/2　　P = X [1 − Δ/(2Q)] / 105.02887465</div>
+<output id="power" aria-live="polite"></output>
+</div>
+<h3>观察跳变前后的动力学</h3>
+<ol><li>从“示例”打开 E04 工作区间与复核。四个代表点共享制备档，分别独立保持 1.8 µs。0.2 µs 的节点同时是上一段终点和下一段初态。无跳变的第一点给出延续参考。</li>
+<li>在“二维扫描”选择 Δ 和 X 的起止值、点数。每轴等间距，端点均计入，X 从小到大，每行 Δ 递增。先试 2 × 2 小网格，再加密。做独立复核时在重开之前取消“显示候选与论文标签”。</li>
+<li>切换图层，点击色块或表格行，在右栏观察能量、时域和光谱。带宽是按腔内光子数加权的模式频率标准差，包含泵浦。最强峰半高宽按两侧交点插值。× 表示缺值，失败点不填补。</li>
+<li>选择自己的标注并保存。复核记录按次追加，原始轨迹保持不变。重开后可并排比较原文、程序和最后一次人工判断。没有足够证据时选择问号。</li></ol>
+<details><summary>展开查看四个开发点的原文标签和本地读数</summary>
+<table><thead><tr><th>Δ</th><th>X</th><th>原文</th><th>本地候选</th><th>尾窗峰区</th><th>能量相对波动</th></tr></thead>
+<tbody><tr><td>0</td><td>6.3</td><td>SMI</td><td>SMI</td><td>13</td><td>0</td></tr>
+<tr><td>3.9</td><td>10.5</td><td>UMI</td><td>UMI</td><td>1–11</td><td>0.448</td></tr>
+<tr><td>4.8</td><td>10.5</td><td>UCS</td><td>UCS</td><td>1–3</td><td>0.186</td></tr>
+<tr><td>4.8</td><td>6.3</td><td>SCS</td><td>SCS</td><td>3</td><td>2.14 × 10⁻¹⁴</td></tr></tbody></table>
+<p>种子 42，513 模，RK4 2.5 ps，2.5 ns 一帧。第三点末帧只有一个半高峰区，整段有周期起伏。四点用于开发规则，无法估计独立准确率。数值精度、边界与分类泛化均待验证。</p></details>
+<details><summary>候选分类规则 v1 和未判定条件</summary>
+<p>取最后 350 ns，至少 100 个等间隔样本。r 为腔内能量峰峰差除以均值，b 为末帧非泵浦光子占比，c 为快时间峰值强度除以均值。光场为零、观察不足或证据矛盾时保留未判定。以下阈值是本地探索规则，所有标签仅表示候选。</p>
+<ul><li>r &lt; 0.001 时，b &lt; 10⁻⁸ 且 c &lt; 1.01 提示连续波 CW。若半高峰区 k ≥ 2、非泵浦光子中超过 95% 落在 k 的整数倍模上，建议稳定调制图样 SMI。其余有峰且 c ≥ 4 的点提示稳定局域脉冲 SCS。</li>
+<li>r &gt; 0.02、b &gt; 0.01 时，对去均值能量序列加 Hann 窗，计算单边频谱。非零最强频点需在第 4 频格及以上，且上方至少有两格。取该点与两侧相邻格总功率占全部非直流功率的比例。超过或等于 0.6、有峰且 c ≥ 4 时，提示振荡局域脉冲 UCS。小于 0.3 且 RMS 带宽大于一个 FSR 时，提示不规则调制 UMI。</li></ul>
+<p>低频漂移、欠采样和慢暂态可能混淆判读。对有疑问的点应先延长观察、加密时间采样，再细化步长和物理模式窗。人工检查也要看脉冲间距、背景与相邻轨迹。</p></details>
+<h3>保存和复查 E03、E04</h3>
+<p>默认分层保存。E03 第一条和 E04 代表点完整保留，可用从 1 开始的逗号分隔编号指定额外全存任务。其余任务也完成同一积分和分析，随后只留 1.65–2.0 µs 的复场及全程能量、峰数。勾选“全部完整”可逐帧检查所有任务。切换策略不改变求解网格。</p>
+<p>保留整个新目录，含 batch.json、每项的 JSON 输入、HDF5 记录和 E04 的 preparation.h5。文件序号从 0 起，界面编号从 1 起。重开时选目录，核对“已读”的批次和统计分母。上方“新建预览”显示下次运行的设置。表格可另存 CSV，波形来自原复场。中断后只采信通过检查的已保存项。重算请另选目录，切勿用同一条轨迹重复增加样本数。</p>
+</section>
 <section id="E05">
 <h2><small>E05　/　COEN &amp; ERKINTALO · 图 2(a)</small>失谐加大，单脉冲变窄多少？</h2>
 <p>从制备好的单脉冲出发，固定归一化泵功率 X = F²，比较不同失谐 Δ = 2Δ₀/κ 下的半高全宽和峰值。先在示例菜单中运行 X=10、Δ=10，再选 Δ=8 或 11。这里的 Δ 与 E01 的 α 同义。</p>
@@ -131,9 +194,52 @@ input[type=range]{width:100%}output{font-weight:bold;color:var(--teal)}svg{width
 <p class="note">此例只检验可维持单脉冲的形态。无法由这些点推断从噪声起振的成功率或不稳定分支。原图还有其他泵浦水平。</p>
 <p>Coen 与 Erkintalo，<a href="https://doi.org/10.1364/OL.38.001790">Optics Letters 38, 1790 (2013)</a>，式 (1)–(2) 与图 2。制备近似参考 <a href="https://arxiv.org/pdf/1211.0733#page=12">Herr 等补充材料</a>。</p>
 </section>
+<section id="evidence">
+<h2>怎样判断一次复现支持了什么？</h2>
+<p>等级只适用于具体结论。改变条件后保留原图和参考值，修改后的轨迹按新条件记录。</p>
+<table><thead><tr><th>验证等级</th><th>当前证据与限制</th></tr></thead><tbody>
+<tr><td>定量复现</td><td>E01 的小信号斜率对照解析式，E05 的六个制备点对照图上估读。限于所列条件和误差预算。</td></tr>
+<tr><td>统计复现</td><td>E03 的目标是峰数分布。目前只完成小样本，逐条长时收敛检查未通过。科研规模入口不代表统计复现通过。</td></tr>
+<tr><td>定性复现</td><td>E02 支持台阶与局域脉冲变化的关联。E04 四个开发点的观测与原文标签可比较，独立判读和区域边界尚待检查。</td></tr>
+<tr><td>教学演示</td><td>修改种子、积分设置或扫描路径，观察现象何时出现或改变。这类实验不能给出某一器件的成功率。</td></tr>
+</tbody></table>
+<div class="box"><label>判读练习 · 假设重算与原图不一致
+<select id="claim"><option value="0">改变步长后结论改变</option><option value="1">关键输入未公开</option><option value="2">数值与输入均已核验，独立复跑仍不符</option></select></label>
+<p><output id="decision"></output></p><small>这里只演示判读规则，假设情形不计入论文实测记录。</small></div>
+<p>选择“导出 → 批次图表与统计”，在原批次内输入一个新目录名。保留图表、任务 CSV、判读窗口、输入索引和上一级原始批次。E03 有可比样本时另存频数和累计比例。E04 导出人工与程序交叉表，盲审期间不会显示候选标签。CSV 编号减一后补齐六位就是原始任务文件名。</p>
+</section>
 </article></main>
 <script>
 const byId = id => document.getElementById(id);
+function explainClaim() {
+  byId("decision").textContent = [
+    "数值检查未通过。保留失败输入，先检验算子和收敛。",
+    "证据不足。分开记录文献输入与本地补充假设，检查结论对缺参的敏感性。",
+    "差异研究案例 · 该项复现未通过。保留原始目标、预设版本、输入、逐项差值、判据与独立复核记录。"
+  ][Number(byId("claim").value || 0)];
+}
+byId("claim").onchange = explainClaim;
+explainClaim();
+function drawHistogram() {
+  const cumulative = byId("histMode").value === "cdf";
+  const bars = [6,12,38,117,277,312,194,37,7];
+  let sum = 0;
+  byId("hist").innerHTML = bars.map((value,i) => {
+    sum += value;
+    const h = cumulative ? sum*.16 : value*.5;
+    const x = 38+69*i;
+    return '<g text-anchor="middle" fill="#163347" font-size="15"><rect x="'+(x-22)+'" y="'+(185-h)+'" width="44" height="'+h+'" fill="#087970"/><text x="'+x+'" y="'+(178-h)+'">'+(cumulative?(sum/1000).toFixed(3):value)+'</text><text x="'+x+'" y="206">'+i+'</text></g>';
+  }).join("");
+}
+function convertPoint() {
+  const [d,x] = [[0,6.3],[3.9,10.5],[4.8,10.5],[4.8,6.3]][Number(byId("workpoint").value || 0)];
+  const watts = x*(1-d/3340000)/105.02887465;
+  byId("power").textContent = "Δ = "+d+"，X = "+x+"　Δ₀ = "+Math.round(d*363860000)+" rad/s　P = "+(watts*1000).toFixed(6)+" mW";
+}
+byId("histMode").onchange = drawHistogram;
+byId("workpoint").onchange = convertPoint;
+drawHistogram();
+convertPoint();
 function showSteps() {
   const power = byId('ramp').value === '43' ?
     [[4.331,16],[1.884,4],[1.627,3],[1.218,2],[.628,1]] :

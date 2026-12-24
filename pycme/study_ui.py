@@ -1,0 +1,523 @@
+"""Desktop task queue, linked charts and independent review for E03 and E04."""
+
+from collections import Counter
+from dataclasses import replace
+from pathlib import Path
+import time
+
+import numpy as np
+from PySide6 import QtCore as Qt, QtWidgets as W
+import pyqtgraph as pg
+
+from .desktop import button, check_output_path, label
+from .ensemble import read_record
+from .observables import pulse_metrics
+from .output import new_file
+from .research import FIGURE_COUNTS, LABELS
+from .study import Study, audit, export, export_chart_data, grid, representatives, review, summarize
+
+
+STATUS = {"completed": "完成", "failed": "失败", "cancelled": "已取消", "damaged": "损坏",
+          "running": "计算中", "interrupted": "中断", "not_run": "未开始"}
+LAYERS = {"半高峰区": "peaks", "峰值 / W": "peak_w", "半高宽 / s": "width_s",
+          "RMS 带宽 / Hz": "bandwidth_hz", "能量 / J": "energy_j",
+          "能量相对波动": "span", "周期分量": "periodicity", "候选状态": "candidate",
+          "人工复核": "human"}
+COLORS = ("#a4acb2", "#486a9f", "#288e85", "#c97736", "#aa516b", "#675caa")
+
+
+class StudyWorker(Qt.QThread):
+    update = Qt.Signal(str)
+
+    def run(self):
+        self.error = ""
+        self.report = None
+        self.stopped = False
+        last = -1.
+
+        def progress(i, n, total):
+            nonlocal last
+            now = time.monotonic()
+            if now-last > .15:
+                stage = "制备" if i < 0 else f"任务 {i+1}/{self.job.tasks}"
+                self.update.emit(f"{stage}  ·  已计算 {n}/{total} 帧")
+                last = now
+
+        try:
+            if self.job:
+                self.job.run(self.path, cancelled=self.isInterruptionRequested, progress=progress)
+                self.stopped = self.isInterruptionRequested()
+                if self.stopped:
+                    return
+            self.update.emit("正在逐条核对输入、峰数与复场…")
+            self.report = summarize(self.path, recommend=self.suggest,
+                                    cancelled=self.isInterruptionRequested)
+        except InterruptedError:
+            self.stopped = True
+        except Exception as error:
+            self.error = str(error) or type(error).__name__
+
+
+def chart(title, x, y):
+    plot = pg.PlotWidget(background="w")
+    plot.setTitle(title, color="#28455c", size="10pt")
+    for side in ("left", "bottom"):
+        axis = plot.getAxis(side)
+        axis.setPen("#738998")
+        axis.setTextPen("#415c6b")
+    plot.setLabel("bottom", x)
+    plot.setLabel("left", y)
+    plot.setMinimumSize(180, 95)
+    plot.showGrid(x=True, y=True, alpha=.14)
+    return plot
+
+
+def number(low, high, value, integer=False):
+    box = W.QSpinBox() if integer else W.QDoubleSpinBox()
+    if not integer:
+        box.setDecimals(4)
+    box.setRange(low, high)
+    box.setValue(value)
+    return box
+
+
+class StudyDialog(W.QDialog):
+    def __init__(self, parent, mode=0):
+        super().__init__(parent)
+        self.setWindowTitle("pyCME  |  多种子与工作区间")
+        self.resize(1140, 780)
+        self.worker = StudyWorker(self)
+        self.worker.update.connect(self.show_status)
+        self.worker.finished.connect(self.finish)
+        self.closing = False
+        self.report = self.path = self.record = None
+        root = W.QVBoxLayout(self)
+        self.mode = W.QComboBox()
+        self.mode.addItems(["E03  快速教学", "E03  科研规模", "E04  四个代表点", "E04  二维扫描"])
+        self.seed = number(0, 2**31-1, 42, True)
+        self.count = number(1, 1000, 2, True)
+        self.keep = W.QLineEdit()
+        self.keep.setPlaceholderText("如 2,4")
+        self.keep.setMaximumWidth(95)
+        self.full = W.QCheckBox("全部完整")
+        self.suggest = W.QCheckBox("显示候选与论文标签")
+        self.suggest.setChecked(True)
+        self.help = button("离线教程", self.open_guide)
+        top = W.QHBoxLayout()
+        for item in (self.mode, label("起始种子"), self.seed, label("样本"), self.count,
+                     label("额外全存编号"), self.keep, self.full, self.suggest):
+            top.addWidget(item)
+        top.addStretch()
+        top.addWidget(self.help)
+        root.addLayout(top)
+
+        self.axes = W.QWidget()
+        axis = W.QHBoxLayout(self.axes)
+        axis.setContentsMargins(0, 0, 0, 0)
+        self.bounds = []
+        for title, high in (("失谐 Δ", 6.21), ("驱动强度 X", 10.5)):
+            low_box = number(0, 100, 0)
+            high_box = number(0, 100, high)
+            count = number(2, 51, 3, True)
+            for item in (label(title), low_box, label("至"), high_box, label("点数"), count):
+                axis.addWidget(item)
+            axis.addStretch()
+            self.bounds.extend([low_box, high_box, count])
+        root.addWidget(self.axes)
+        self.estimate = label("")
+        self.estimate.setWordWrap(True)
+        root.addWidget(self.estimate)
+        actions = W.QHBoxLayout()
+        self.run_button = button("新建批次并运行", self.choose)
+        self.run_button.setObjectName("primary")
+        self.stop_button = button("取消", self.worker.requestInterruption)
+        self.stop_button.setEnabled(False)
+        self.open_button = button("重开批次", self.browse)
+        self.export_button = W.QPushButton("导出")
+        menu = W.QMenu(self.export_button)
+        menu.addAction("逐条 CSV", self.export_csv)
+        menu.addAction("批次图表与统计", self.save_chart)
+        self.export_button.setMenu(menu)
+        self.export_button.setEnabled(False)
+        self.status = label("选择新目录保存。已有记录原样保留。")
+        self.status.setWordWrap(True)
+        for item in (self.run_button, self.stop_button, self.open_button, self.export_button):
+            actions.addWidget(item)
+        actions.addWidget(self.status, 1)
+        root.addLayout(actions)
+        self.summary = label("统计采用末帧半高峰区。候选标签供探索，独立盲评尚未完成。", "group")
+        self.summary.setWordWrap(True)
+        root.addWidget(self.summary)
+        content = W.QHBoxLayout()
+        left = W.QVBoxLayout()
+        self.layer = W.QComboBox()
+        self.legend = label("")
+        self.legend.setWordWrap(True)
+        layers = W.QHBoxLayout()
+        layers.addWidget(self.layer)
+        layers.addWidget(self.legend, 1)
+        left.addLayout(layers)
+        self.overview = chart("批次概览", "峰区数", "比率")
+        left.addWidget(self.overview, 3)
+        self.table = W.QTableWidget()
+        self.table.setStyleSheet("QTableWidget::item { padding: 0 2px }"
+                                 "QTableWidget::item:selected { background: #08675f; color: white }"
+                                 "QHeaderView::section { padding: 3px; background: #edf3f6; border: none }")
+        self.table.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setSelectionBehavior(W.QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(W.QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.verticalHeader().hide()
+        self.table.setMinimumWidth(320)
+        left.addWidget(self.table, 2)
+        self.review_panel = W.QWidget()
+        opinion = W.QHBoxLayout(self.review_panel)
+        opinion.setContentsMargins(0, 0, 0, 0)
+        self.manual = W.QComboBox()
+        self.manual.addItems(LABELS)
+        self.review_button = button("保存人工复核", self.save_review)
+        opinion.addWidget(label("独立标注"))
+        opinion.addWidget(self.manual)
+        opinion.addWidget(self.review_button)
+        opinion.addStretch()
+        self.review_panel.hide()
+        left.addWidget(self.review_panel)
+        content.addLayout(left, 5)
+
+        right = W.QVBoxLayout()
+        self.energy = chart("全程能量", "慢时间 / µs", "pJ")
+        self.wave = chart("周期波形", "快时间 / ps", "光子数")
+        self.spectrum = chart("腔内光谱", "μ", "光子数")
+        for plot in (self.energy, self.wave, self.spectrum):
+            right.addWidget(plot)
+        self.slider = W.QSlider(Qt.Qt.Orientation.Horizontal)
+        self.frame = label("点选左侧任务，拖动此处查看留存帧。")
+        self.frame.setWordWrap(True)
+        right.addWidget(self.slider)
+        right.addWidget(self.frame)
+        content.addLayout(right, 4)
+        root.addLayout(content, 1)
+
+        self.mode.currentIndexChanged.connect(self.profile)
+        for box in (self.seed, self.count, *self.bounds):
+            box.valueChanged.connect(self.preview)
+        self.keep.textChanged.connect(self.preview)
+        self.full.toggled.connect(self.preview)
+        self.suggest.toggled.connect(self.refresh_suggestions)
+        self.table.currentCellChanged.connect(self.select_row)
+        self.slider.valueChanged.connect(self.show_frame)
+        self.layer.currentIndexChanged.connect(self.redraw)
+        self.mode.setCurrentIndex(mode)
+        self.profile()
+
+    def profile(self):
+        mode = self.mode.currentIndex()
+        self.axes.setVisible(mode == 3)
+        self.count.setValue([2, 1000, 4, 9][mode])
+        self.seed.setValue(10000 if mode == 1 else 42)
+        self.preview()
+
+    def settings(self):
+        keep = () if self.full.isChecked() else tuple(
+            int(v)-1 for v in self.keep.text().replace("，", ",").split(",") if v.strip())
+        options = dict(seed=self.seed.value(), full=self.full.isChecked(), keep=keep)
+        if self.mode.currentIndex() == 2:
+            return representatives(**options)
+        if self.mode.currentIndex() == 3:
+            return grid(*(b.value() for b in self.bounds), **options)
+        return Study(count=self.count.value(), **options)
+
+    def preview(self):
+        if self.worker.isRunning():
+            return
+        self.count.setEnabled(self.mode.currentIndex() < 2)
+        self.keep.setEnabled(not self.full.isChecked())
+        try:
+            job = self.settings()
+            ram, disk = job.estimate()
+            retained = job.retained
+            names = "全部" if job.full else (", ".join(str(i+1) for i in retained) or "无")
+            if len(names) > 50:
+                names = f"{len(retained)} 条，含所选编号"
+            notes = ("先制备 200 ns，每点独立保持 1.8 µs。"
+                     if job.targets else "180 mW，Δ 终点 12.42。单条约数分钟，分布仅作描述。")
+            self.estimate.setText(
+                f"新建预览　{job.tasks} 条  ·  513 模，RK4 2.5 ps  ·  内存估算 {ram/2**20:.0f} MiB"
+                f"  ·  磁盘预算 {disk/2**20:.1f} MiB  ·  全存编号 {names}\n"
+                f"{notes} 其余保存 1.65–2 µs 复场，全部保留能量和峰数。步长敏感，科研结论待验证。")
+            self.run_button.setEnabled(True)
+        except (ValueError, ArithmeticError) as error:
+            self.estimate.setText(f"检查轴范围和任务编号（从 1 起）  ·  {error}")
+            self.run_button.setEnabled(False)
+
+    def open_guide(self):
+        spatial = self.report.spatial if self.report else self.mode.currentIndex() >= 2
+        self.parent().open_guide(section="E04" if spatial else "E03")
+
+    def show_status(self, text):
+        self.status.setText(self.fontMetrics().elidedText(text, Qt.Qt.TextElideMode.ElideMiddle, 440))
+        self.status.setToolTip(text)
+
+    def choose(self):
+        path, _ = W.QFileDialog.getSaveFileName(self, "输入新批次文件夹名称")
+        if path:
+            self.start(Path(path))
+
+    def browse(self):
+        folder = W.QFileDialog.getExistingDirectory(self, "选择包含 batch.json 的目录")
+        if folder:
+            self.reopen(Path(folder))
+
+    def start(self, path):
+        try:
+            check_output_path(path)
+            self.launch(Path(path), self.settings())
+        except (ValueError, OSError) as error:
+            self.show_status(str(error))
+
+    def reopen(self, path):
+        self.launch(Path(path), None)
+
+    def refresh_suggestions(self):
+        if self.report and self.report.spatial:
+            self.reopen(self.path)
+
+    def busy(self, active):
+        for item in (self.mode, self.axes, self.seed, self.count, self.keep, self.full,
+                     self.open_button, self.run_button, self.suggest, self.review_panel):
+            item.setEnabled(not active)
+        self.stop_button.setEnabled(active)
+        self.export_button.setEnabled(not active and self.report is not None)
+        if not active:
+            self.preview()
+
+    def launch(self, folder, job):
+        self.worker.path, self.worker.job = folder, job
+        self.worker.suggest = self.suggest.isChecked()
+        self.busy(True)
+        self.show_status("准备输入…" if job else "核验归档…")
+        self.worker.start()
+
+    def finish(self):
+        self.busy(False)
+        if self.closing:
+            super().reject()
+            return
+        if self.worker.error:
+            self.show_status(f"操作失败 · {self.worker.error}")
+        elif self.worker.stopped:
+            self.show_status(f"已取消，已写入的任务可重开 · {self.worker.path}")
+        else:
+            self.report, self.path = self.worker.report, self.worker.path
+            self.show_status(f"显示 · {self.path}")
+            self.export_button.setEnabled(True)
+            self.display()
+
+    def reject(self):
+        if self.worker.isRunning():
+            self.closing = True
+            self.worker.requestInterruption()
+            self.show_status("正在停止…")
+        else:
+            super().reject()
+
+    def display(self):
+        report = self.report
+        self.layer.blockSignals(True)
+        self.layer.clear()
+        if report.spatial:
+            self.layer.addItems([key for key in LAYERS if
+                                 self.suggest.isChecked() or key != "候选状态"])
+        else:
+            self.layer.addItems(["频率", "累计比例"])
+        self.layer.blockSignals(False)
+        self.review_panel.setVisible(report.spatial)
+        totals = Counter(row.status for row in report.rows)
+        text = "已读 E04　" if report.spatial else "已读 E03　"
+        text += "　".join(f"{STATUS[key]} {n}" for key, n in totals.items())
+        if report.spatial:
+            counts = audit(report)
+            text += (f"　未判定 {counts['undecided']} · 自动候选待独立验证" if self.suggest.isChecked()
+                     else "　盲审 · 已隐藏论文和程序建议")
+        elif report.distribution:
+            d = report.distribution
+            text += (f" / {len(report.rows)}　众数 {', '.join(map(str, d.mode))}"
+                     f"　单峰 {d.counts[1]}/{d.samples}，95% 区间 "
+                     f"{d.interval[0]:.1%}–{d.interval[1]:.1%}　与图估读 D = {d.distance:.3f}（描述）")
+        else:
+            text += "　无可统计样本，或含重复种子及其他输入"
+        self.summary.setText(text)
+        self.table.blockSignals(True)
+        self.table.clear()
+        self.table.setCurrentCell(-1, -1)
+        headings = ["编号", "种子", "状态", "峰区", "留存/采样"]
+        if report.spatial:
+            headings += ["Δ", "X", "候选", "论文", "人工"]
+        self.table.setColumnCount(len(headings))
+        self.table.setHorizontalHeaderLabels(headings)
+        self.table.setRowCount(len(report.rows))
+        for row in report.rows:
+            values = [row.index+1, row.seed, STATUS[row.status],
+                      row.diagnosis.peaks if row.diagnosis else None, f"{row.stored}/{row.samples}"]
+            if report.spatial:
+                values.extend([row.delta, row.x, row.diagnosis.candidate if row.diagnosis else None,
+                               row.paper, row.human])
+            for col, value in enumerate(values):
+                item = W.QTableWidgetItem("—" if value is None else str(value))
+                item.setToolTip(row.message)
+                self.table.setItem(row.index, col, item)
+        self.table.resizeColumnsToContents()
+        for col in range(len(headings)):
+            self.table.setColumnWidth(col, self.table.columnWidth(col)+10)
+        self.table.blockSignals(False)
+        self.redraw()
+        self.table.selectRow(next((r.index for r in report.rows if r.diagnosis), 0))
+
+    def redraw(self):
+        if self.report is None:
+            return
+        plot = self.overview
+        plot.clear()
+        self.legend.clear()
+        if not self.report.spatial:
+            plot.setTitle("末帧半高峰区 · 不判定孤子稳定性", color="#28455c")
+            plot.setLabel("bottom", "峰区数")
+            plot.setLabel("left", self.layer.currentText())
+            d = self.report.distribution
+            if not d:
+                return
+            ref = np.pad(FIGURE_COUNTS, (0, len(d.counts)-len(FIGURE_COUNTS)))/1000
+            x = np.arange(len(d.counts))
+            if self.layer.currentIndex() == 0:
+                for offset, y, color in ((-.19, d.counts/d.samples, "#087970"),
+                                         (.19, ref, "#ab7448")):
+                    plot.addItem(pg.BarGraphItem(x=x+offset, height=y, width=.37,
+                                                 brush=color, pen=None))
+            else:
+                edges = np.repeat(np.arange(len(x)+1), 2)[1:-1]
+                for y, color in ((d.cdf, "#087970"), (np.cumsum(ref), "#ab7448")):
+                    plot.plot(edges, np.repeat(y, 2), pen=pg.mkPen(color, width=2))
+            self.legend.setText("青色为本次，棕色为图 1(b) 估读")
+            plot.autoRange()
+            return
+        plot.setTitle("相同制备态 · 点击工作点查看轨迹", color="#28455c")
+        plot.setLabel("bottom", "归一化失谐 Δ")
+        plot.setLabel("left", "归一化驱动强度 X")
+        key = LAYERS[self.layer.currentText()]
+        points = []
+        for row in self.report.rows:
+            if row.delta is None:
+                continue
+            value = row.human if key == "human" else getattr(row.diagnosis, key, None)
+            points.append((row, value))
+        values = [v for r, v in points if v is not None]
+        categories = key in ("candidate", "human")
+        if categories:
+            self.legend.setText("灰 ?  ·  蓝 CW  ·  绿 SMI  ·  橙 UMI  ·  红 UCS  ·  紫 SCS")
+        elif values:
+            lo, hi = min(values), max(values)
+            self.legend.setText(f"浅 → 深　{lo:.4g} 至 {hi:.4g}　× 缺值")
+        spots = []
+        for row, v in points:
+            if v is None:
+                color = "#a4acb2"
+            elif categories:
+                color = COLORS[LABELS.index(v)]
+            else:
+                f = (v-lo)/(hi-lo) if hi > lo else .5
+                color = (int(195-190*f), int(230-144*f), int(224-144*f))
+            spots.append(dict(pos=(row.delta, row.x), data=row.index, brush=color,
+                              symbol="x" if v is None else "s"))
+        scatter = pg.ScatterPlotItem(size=14 if len(spots) < 300 else 6, pen=None)
+        scatter.addPoints(spots)
+        scatter.sigClicked.connect(self.point_clicked)
+        plot.addItem(scatter)
+        plot.autoRange()
+
+    def point_clicked(self, item, points, event):
+        self.table.selectRow(points[0].data())
+
+    def select_row(self, index, *_):
+        self.record = None
+        for plot in (self.energy, self.wave, self.spectrum):
+            plot.clear()
+        self.slider.setEnabled(False)
+        self.review_button.setEnabled(False)
+        if index < 0:
+            return
+        row = self.report.rows[index]
+        self.manual.setCurrentText(row.human or "?")
+        if not row.stored:
+            self.frame.setText(STATUS[row.status]+"　"+row.message)
+            return
+        try:
+            r = read_record(self.path, index)
+        except (ValueError, OSError, KeyError) as error:
+            self.frame.setText(str(error))
+            return
+        self.record = r
+        self.review_button.setEnabled(row.status == "completed")
+        self.energy.plot(r.time*1e6, r.energy*1e12, pen=pg.mkPen("#087970", width=1.5))
+        self.marker = pg.InfiniteLine(pen="#ae6a39")
+        self.energy.addItem(self.marker)
+        self.slider.blockSignals(True)
+        self.slider.setRange(0, len(r.indices)-1)
+        self.slider.setValue(len(r.indices)-1)
+        self.slider.blockSignals(False)
+        self.slider.setEnabled(True)
+        self.show_frame(len(r.indices)-1)
+
+    def show_frame(self, frame):
+        if self.record is None:
+            return
+        r = self.record
+        m = r.project.model
+        i = r.indices[frame]
+        a = r.fields[frame]
+        pulse = pulse_metrics(m, a)
+        self.wave.plot(pulse.time_s*1e12, pulse.intensity, clear=True,
+                       pen=pg.mkPen("#087970", width=1.5))
+        self.spectrum.plot(m.mu, abs(a)**2, clear=True, pen="#3e609a")
+        self.marker.setValue(r.time[i]*1e6)
+        width = "无" if pulse.fwhm_s is None else f"{pulse.fwhm_s*1e15:.3g} fs"
+        self.frame.setText(f"样本 {i+1}  ·  {r.time[i]*1e6:.5g} µs  ·  半高峰区 {pulse.count}"
+                           f"  ·  {pulse.peak_w:.4g} W  ·  半高宽 {width}")
+
+    def save_review(self):
+        index = self.table.currentRow()
+        value = self.manual.currentText()
+        try:
+            check_output_path(self.path)
+            review(self.path, index, value)
+            self.report.rows[index] = replace(self.report.rows[index], human=value)
+            self.table.item(index, self.table.columnCount()-1).setText(value)
+            self.redraw()
+            self.show_status(f"已追加人工复核 · 编号 {index+1}，{value}")
+        except (OSError, ValueError, KeyError) as error:
+            self.show_status(str(error))
+
+    def export_csv(self):
+        path, _ = W.QFileDialog.getSaveFileName(self, "逐条导出", "tasks.csv", "CSV (*.csv)")
+        if path:
+            try:
+                check_output_path(path)
+                export(path, self.report)
+                self.show_status(f"已导出 · {path}")
+            except (OSError, ValueError) as error:
+                self.show_status(str(error))
+
+    def save_chart(self):
+        name, ok = W.QInputDialog.getText(self, "批次图表", "原批次内的新目录名")
+        if not ok:
+            return
+        try:
+            if not name.strip() or Path(name).name != name:
+                raise ValueError("请输入单个新目录名")
+            dest = self.path/name
+            check_output_path(dest)
+            export_chart_data(self.path, dest, self.report, self.layer.currentText())
+            with new_file(dest/"overview.png") as tmp:
+                if not self.overview.grab().save(str(tmp), "PNG"):
+                    raise OSError("写入图像失败")
+            self.show_status(f"已保存图表、统计与输入索引 · {dest}")
+        except (OSError, ValueError) as error:
+            self.show_status(str(error))

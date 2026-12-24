@@ -139,6 +139,9 @@ class Window(W.QMainWindow):
         for key, title in TITLES.items():
             action = menu.addAction(title)
             action.triggered.connect(lambda checked=False, preset=key: self.load_example(preset))
+        menu.addSeparator()
+        menu.addAction("E03   多种子统计…", lambda: self.open_study(0))
+        menu.addAction("E04   工作区间与复核…", lambda: self.open_study(2))
         self.examples_button.setMenu(menu)
         header.addWidget(self.examples_button)
         self.open_button = button("打开项目", self.open_dialog)
@@ -329,10 +332,16 @@ class Window(W.QMainWindow):
     def load_example(self, preset):
         self.display_project(example(preset), TITLES[preset])
 
-    def open_guide(self):
+    def open_study(self, mode):
+        from .study_ui import StudyDialog
+
+        self.study = StudyDialog(self, mode)
+        self.study.open()
+
+    def open_guide(self, checked=False, *, section=None):
         path = EXAMPLES / "guide" / "index.html"
         url = Qt.QUrl.fromLocalFile(str(path))
-        url.setFragment(self.editor.base.preset[:3])
+        url.setFragment(section or self.editor.base.preset[:3])
         if not path.is_file() or not QtGui.QDesktopServices.openUrl(url):
             self.message.setText(f"请检查离线教程和系统浏览器    {path}")
 
