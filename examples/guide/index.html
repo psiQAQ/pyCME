@@ -40,6 +40,8 @@ input[type=range]{width:100%}output{font-weight:bold;color:var(--teal)}svg{width
 <nav aria-label="章节">
 <a href="#model">模型与数值方法</a>
 <a href="#E01">E01　边带起振</a>
+<a href="#E02">E02　功率台阶</a>
+<a href="#E05">E05　单脉冲标度</a>
 </nav>
 <article>
 <section id="model">
@@ -91,9 +93,70 @@ input[type=range]{width:100%}output{font-weight:bold;color:var(--teal)}svg{width
 <p>κ/2π=200 MHz，g₀/2π=1 Hz，κ<sub>ex</sub>/κ=0.5，FSR=100 GHz，ω₀/2π=193.5 THz。D₂=−βκ/2。面板中的瓦数和秒来自这组等效尺度，原论文只以归一化量对照。分离泵浦模算法仍保留中心模反馈。</p>
 <p>Godey 等，<a href="https://doi.org/10.1103/PhysRevA.89.063814">Phys. Rev. A 89, 063814 (2014)</a>，式 (11)、(27)、(30)–(34)，图 8、10。对照 <a href="https://arxiv.org/pdf/1111.3071#page=11">Herr 等三模推导</a> 与王正瑜《微腔光梳的热效应以及稳频研究》第 3.3.1 节。</p></details>
 </section>
+<section id="E02">
+<h2><small>E02　/　HERR · 图 3(a–c)</small>功率台阶对应什么变化？</h2>
+<p>原文蓝线展示增大失谐时的腔内平均功率。点击“示例 → E02 扫频中的功率台阶”并运行。在慢时间轴上逐帧查看归一化平均强度，同时核对快时间峰区数和谱线。先观察台阶内，再跨过下降沿。</p>
+<h3>从模号到平均强度</h3>
+<p>选择 101 个模式 μ=−50…50，输入 D₁/2π=35.2 GHz、D₂/2π=10 kHz 和 D₃/2π=−130 Hz。逐模展开冷腔频率后扣除 ω₀+μD₁。程序采用积分色散表，二阶项只计一次。</p>
+<div class="eq">D<sub>int</sub> = D₂μ²/2 + D₃μ³/6<br>ζ₀ = 2Δ₀/κ　　平均 |ψ|² = (2g₀/κ) Σ |a<sub>μ</sub>|²</div>
+<p>最后一式来自角域积分中非同阶指数项相消。腔内能量图则逐模加权 ℏω<sub>μ</sub>，单位 J。二者都不能当作直通端输出功率。泵浦取 100 mW、193 THz，临界耦合，Q=2×10⁸，所以 κ/2π=965 kHz。取 n₀=1.37、n₂=0.9×10⁻²⁰ m²/W、有效模体积 5.6×10⁻¹³ m³，用 ℏω₀²cn₂/(n₀²V) 得 g₀≈3.981×10⁻⁴ rad/s/光子。</p>
+<div class="box">
+<div class="line"><b>同帧读数 · 本地复算</b><label>初态种子 <select id="ramp"><option>42</option><option>43</option></select></label></div>
+<table><thead><tr><th>样本</th><th>ζ₀</th><th>平均 |ψ|²</th><th>半高峰区</th></tr></thead><tbody id="stairs"></tbody></table>
+<p class="figure">切换种子比较本地两次计算，样本编号从 1 开始。将程序中 PCG64 种子改成 43，点击运行，核对峰数是否相同。</p></div>
+<p>种子 42 的第 721 和 769 帧均有 5 个峰区，平均强度从 2.203 增至 2.340。到第 817 帧只剩 4 个，强度降到 2.026。可在 dB 光谱中检查梳齿的调制变化。台阶内也可以有斜率。</p>
+<details><summary>把归一化强度换算成瓦</summary><p>参考往返时间 Tᵣ=2π/D₁。等效循环平均功率为 E/Tᵣ，E=Σℏωᵤ|aᵤ|² 对各模按冷腔光子能量加权。若近似所有模光子能量均为 ℏω₀，归一化平均强度乘 ℏω₀κ/(2g₀Tᵣ) ≈ 34.28 W。直通端振幅 sᵤ=δᵤ₀sᵢₙ−√κₑₓ aᵤ，泵浦处要先相干相减，模方给出光子流率，再乘相应光子能量得到功率。这里下标 u 表示模号。</p></details>
+<details><summary>哪些条件是本地补充的？</summary>
+<p>从 ζ₀=−10 线性扫到 35，T=240 停扫，保持至 250。初始振幅取圆对称复高斯分布，每模平均半个光子。这里将名义泵频近似为冷腔中心，固定瓦数并以实际泵频换算光子流。DOP853 相对容差 10⁻⁹，绝对容差 10⁻¹⁰。原文没有给出完整时间表或随机初场数组。</p>
+<p>只将相对容差收紧为 10⁻¹⁰，第 721 帧由 5 个变为 6 个。只把窗口增至 151 模并给新增模式补零，末帧由 1 个变为 5 个。此处只作台阶与脉冲减少的定性对照，逐帧峰数未收敛。请勿用另一组 501 模计算的五脉冲位置作为本例目标。</p></details>
+<p>出处为 Herr 等，<a href="https://doi.org/10.1038/nphoton.2013.343">Nature Photonics 8, 145 (2014)</a>，Methods 与图 3 蓝线。橙色反向扫描与热漂移超出本例范围。</p>
+</section>
+<section id="E05">
+<h2><small>E05　/　COEN &amp; ERKINTALO · 图 2(a)</small>失谐加大，单脉冲变窄多少？</h2>
+<p>从制备好的单脉冲出发，固定归一化泵功率 X = F²，比较不同失谐 Δ = 2Δ₀/κ 下的半高全宽和峰值。先在示例菜单中运行 X=10、Δ=10，再选 Δ=8 或 11。这里的 Δ 与 E01 的 α 同义。</p>
+<h3>由角度得到归一化脉宽</h3>
+<p>令 d₂ = D₂/κ，归一化快时间 τ = θ/√d₂。对反常色散，<a href="#model">归一化方程</a>中的色散项变为 i∂²ψ/∂τ²。大失谐下忽略局域脉冲核心的驱动、损耗和弱背景，定态实包络近似满足 v″ − Δv + v³ = 0。代入 v=A sech(bτ)，得 b²=Δ、A²=2Δ。</p>
+<div class="eq">Y<sub>peak</sub> ≈ 2Δ　　Δτ<sub>FWHM</sub> ≈ 2 arcosh(√2) / √Δ</div>
+<p>图中横轴为 Δ/X，纵轴为宽度乘 √X 和峰值除以 X。取 X=Δ=10，近似给出 1.763 和 2。直接比较参考图的实线数值点，还要计入背景、损耗与泵浦的影响。</p>
+<div class="box">
+<div class="line"><b>复算记录 · 每行独立制备</b><label>查看 <select id="quantity"><option value="width">缩放半高宽</option><option value="peak">缩放峰值</option></select></label></div>
+<table><thead><tr><th>X</th><th>Δ</th><th>图上估读</th><th>CPU 实测</th><th>近似式</th><th>实测 − 估读</th><th>相对近似式</th></tr></thead><tbody id="points"></tbody></table>
+<p class="figure">曲线线宽对应的本地读数限约 ±0.020，另给细化变化预算 0.002。六个点与读图值的最大差为 0.00427 以内。近似式偏差单列。</p>
+</div>
+<details><summary>脉冲如何制备，收敛如何检验</summary>
+<p>取连续波方程 Y₀[1+(Δ−Y₀)²]=X 的最小正根。背景为 √X/[1+i(Δ−Y₀)]。在 θ=0 叠加解析脉冲的周期延拓，按 Fourier 系数给定初态。</p>
+<div class="eq">u<sub>μ</sub> = δ<sub>μ0</sub> ψ₀ + e<sup>iφ</sup> √(d₂/2) sech[(πμ/2)√(d₂/Δ)]<br>cos φ = √[8Δ/(π²X)]</div>
+<p>取 d₂=1，81 模，RK4 步长 0.00125，保持到 T=30，取 T=25…30。按 4096 点周期网格从最高点两侧作线性插值，不扣背景。窗口内要求单个半高峰区，能量相对峰峰差小于 10⁻⁵，并检查峰值、宽度随时间的变化。使用滑块查看尾窗，若多峰、呼吸或漂移，应停止作单脉冲解读。</p>
+<p>步长减半、扩至 113 模、快时间增加到 8192 点、保持到 T=45，四类变化最大约 0.000102。以 d₂=0.25、161 模将周期加倍，最大变化约 0.000051。等效尺度同 E01。在预设外自行改变失谐时初始脉冲不会自动重新制备。</p></details>
+<p class="note">此例只检验可维持单脉冲的形态。无法由这些点推断从噪声起振的成功率或不稳定分支。原图还有其他泵浦水平。</p>
+<p>Coen 与 Erkintalo，<a href="https://doi.org/10.1364/OL.38.001790">Optics Letters 38, 1790 (2013)</a>，式 (1)–(2) 与图 2。制备近似参考 <a href="https://arxiv.org/pdf/1211.0733#page=12">Herr 等补充材料</a>。</p>
+</section>
 </article></main>
 <script>
 const byId = id => document.getElementById(id);
+function showSteps() {
+  const power = byId('ramp').value === '43' ?
+    [[4.331,16],[1.884,4],[1.627,3],[1.218,2],[.628,1]] :
+    [[4.539,17],[2.203,5],[2.144,4],[.628,1],[.628,1]];
+  byId('stairs').innerHTML = power.map(([y,n],i)=>'<tr><td>'+[481,721,865,961,1001][i]+
+    '</td><td>'+[12.5,23.75,30.5,35,35][i]+'</td><td>'+y.toFixed(3)+'</td><td>'+n+'</td></tr>').join('');
+}
+byId('ramp').onchange = showSteps;
+showSteps();
+function showScaling() {
+  const rows = [[10,8,1.831,1.770,1.82673852,1.76768680],[10,10,1.695,2.110,1.69296189,2.10903529],
+    [10,11,1.640,2.277,1.63793768,2.27660582],[30,24,1.917,1.662,1.91429443,1.66017506],
+    [30,30,1.740,2.041,1.73582278,2.03937630],[30,33,1.666,2.231,1.66393880,2.22811816]];
+  const j = byId('quantity').value === 'peak' ? 3 : 2;
+  byId('points').innerHTML = rows.map(row => {
+    const [x, d] = row;
+    const estimate = j === 3 ? 2*d/x : 2*Math.acosh(Math.SQRT2)*Math.sqrt(x/d);
+    return '<tr>'+[x,d,row[j].toFixed(3),row[j+2].toFixed(5),estimate.toFixed(4),
+      (row[j+2]-row[j]).toFixed(5),((row[j+2]/estimate-1)*100).toFixed(2)+'%'].map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+  }).join('');
+}
+byId('quantity').onchange = showScaling;
+showScaling();
 function drawGain() {
   const rho = Number(byId('rho').value);
   const beta = Number(byId('beta').value);

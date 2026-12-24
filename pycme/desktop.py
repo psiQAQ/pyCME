@@ -296,6 +296,8 @@ class Window(W.QMainWindow):
             return
         t = result.time[index]
         self.draw(self.project, result.amplitudes[index], t)
+        if self.project.preset == "E02-ramp-v1" and result.status == "completed":
+            self.update_guide(self.project, self.changed, result, index)
         self.cursor.setValue(t)
         self.sample_info.setText(f"{index+1} / {len(result.time)}    ·    "
                                  f"t = {pg.siFormat(t, suffix='s', precision=5)}    ·    "
@@ -334,14 +336,14 @@ class Window(W.QMainWindow):
         if not path.is_file() or not QtGui.QDesktopServices.openUrl(url):
             self.message.setText(f"请检查离线教程和系统浏览器    {path}")
 
-    def update_guide(self, project, changed, result=None):
+    def update_guide(self, project, changed, result=None, index=-1):
         self.guide.setVisible(project.preset in TITLES)
         if project.preset in TITLES:
             text = f"{project.preset}  ·  "
             if changed:
                 text += "探索 · 已改变 " + "、".join(changed) + "\n"
             try:
-                text += reading(project, result)
+                text += reading(project, result, index)
             except (ValueError, ArithmeticError) as error:
                 text += f"本次读数不适用 · {error}"
             self.guide_info.setText(text)

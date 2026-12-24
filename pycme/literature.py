@@ -1,22 +1,56 @@
 """Built-in literature protocols. Project files contain the actual inputs, not code."""
 
+import numpy as np
+
+from .herr import herr
 from .instability import dominant_pairs, first_sidebands, godey, pair_slope
+from .scaling import FIGURE, coen, stationary_shape
 
 
+SCALING = {f"E05-x{x}d{d}-v1": (x, d) for x, d in FIGURE}
 TITLES = {
     "E01-pair-v1": "E01   小信号增益",
     "E01-noise-v1": "E01   小噪声起振",
+    "E02-ramp-v1": "E02   扫频中的功率台阶",
+    **{key: f"E05   单脉冲   X = {x}，Δ = {d}" for key, (x, d) in SCALING.items()},
 }
 
 
 def example(preset):
-    if preset in TITLES:
+    if preset == "E02-ramp-v1":
+        return herr()
+    if preset in SCALING:
+        return coen(*SCALING[preset])
+    if preset in ("E01-pair-v1", "E01-noise-v1"):
         return godey(noise=preset == "E01-noise-v1")
     raise ValueError("unknown literature preset")
 
 
-def reading(project, result=None):
+def reading(project, result=None, index=-1):
     """Keep the published target distinct from the current measurement."""
+    if project.preset == "E02-ramp-v1":
+        if result is None:
+            return "图 3 蓝线 · 定性对照。运行后拖动时间轴查看台阶。"
+        m = project.model
+        kappa = m.kappa[m.pump_index]
+        state = result.amplitudes[index]
+        if kappa <= 0 or m.g0 <= 0:
+            raise ValueError("需要正线宽和正 Kerr 系数")
+        mean = np.vdot(state, state).real*2*m.g0/kappa
+        delta = 2*project.detuning_at(result.time[index])/kappa
+        return f"图 3 定性对照  ·  ζ₀ = {delta:.2f}\n本帧归一化平均强度 {mean:.5g}"
+    if project.preset in SCALING:
+        x, delta = SCALING[project.preset]
+        width, peak = FIGURE[x, delta]
+        target = f"图 2 估读  ·  缩放宽 {width:.3f}，峰值 {peak:.3f}"
+        if result is None:
+            return target
+        try:
+            shape, scaled = stationary_shape(project, result)
+        except ValueError as error:
+            return target + f"\n不适用 · {error}"
+        return (target + f"\n实测缩放宽 {scaled[0]:.3f}，峰值 {scaled[1]:.3f}"
+                f"\nΔτ = {shape.width:.5g}，Y = {shape.peak:.5g}")
     if project.preset == "E01-pair-v1":
         text = "预设理论 ±8  ·  增益 0.193985"
         if result is not None:
