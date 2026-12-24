@@ -9,7 +9,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6", reason="requires the gui extra")
-from PySide6 import QtCore, QtTest, QtWidgets
+from PySide6 import QtCore, QtTest
 
 from pycme import Project, reconstruct, spectrum
 from pycme.desktop import Window
@@ -19,15 +19,14 @@ EXAMPLE = Path("examples/seven_modes.json")
 
 
 @pytest.fixture
-def window():
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-    print("Qt", app.platformName(), "PID", os.getpid())
+def window(qt_app):
+    print("Qt", qt_app.platformName(), "PID", os.getpid())
     win = Window(EXAMPLE)
     win.show()
-    app.processEvents()
+    qt_app.processEvents()
     yield win
     win.close()
-    app.processEvents()
+    qt_app.processEvents()
     assert not win.worker.isRunning()
 
 
