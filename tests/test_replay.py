@@ -182,6 +182,9 @@ def test_cli_inspects_before_replay_and_uses_one_based_task_numbers(tmp_path, ca
     assert main(["replay",str(path),"--task","2","--csv",str(csv_path)]) == 0
     response = json.loads(capsys.readouterr().out)
     assert response["completed"] == 1 and response["seed"] == 43
+    assert response["steps"] == 4000 and response["samples"] == 801
+    assert response["end_s"] == 2e-6 and response["peak_w"] > 0
+    assert response["energy_j"] > 0 and response["width_s"] is None
     assert "2,completed,,43," in csv_path.read_text(encoding="utf-8-sig")
     assert main(["replay",str(path),"--task","0"]) == 2
     assert "task" in capsys.readouterr().err
@@ -191,7 +194,34 @@ def test_cli_inspects_before_replay_and_uses_one_based_task_numbers(tmp_path, ca
     all_rows = json.loads(capsys.readouterr().out)
     assert all_rows["completed"] == sum(all_rows["peak_counts"]) == 3
     assert all_rows["failed"] == []
+    assert all_rows["status"] == "completed"
+    assert all_rows["peak_mode"] == [0] and all_rows["peak_cdf"] == [1.]*9
+    assert all_rows["single_ci_95"] == pytest.approx([0., 1-.025**(1/3)])
+    assert all_rows["figure_cdf_distance"] == pytest.approx(.994)
     assert [p.name for p in path.iterdir()] == ["seeds.json"]
+
+
+def test_cli_exposes_environment_drift_and_keeps_unblinded_labels_out_of_stdout(tmp_path, capsys):
+    from pycme.__main__ import main
+    from pycme.replay import SeedBatch
+
+    folder = tmp_path/"点"
+    SeedBatch.create(folder, Study(targets=((0., 6.3),)), radius=3, step=5e-10)
+    assert main(["replay", str(folder), "--task", "1"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["delta"] == 0 and info["x"] == 6.3
+    assert info["samples"] == 721 and info["end_s"] == 2.e-6
+    assert "candidate" not in info and "paper" not in info
+    manifest = folder/"seeds.json"
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    data["environment"]["numpy"] = "another version"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    assert main(["replay", str(folder)]) == 0
+    preview = json.loads(capsys.readouterr().out)
+    assert preview["differences"] == ["numpy"]
+    assert preview["current_values"] == {"numpy": np.__version__}
+    assert main(["replay", str(folder), "--all"]) == 2
+    assert [p.name for p in folder.iterdir()] == ["seeds.json"]
 
 
 def test_opened_snapshot_cannot_be_relabelled_or_reviewed_by_a_noninteger_index(tmp_path):

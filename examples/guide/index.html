@@ -463,6 +463,8 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
 <tr><td>全部完整</td><td>每条实际计算到的全部复场和观测量</td><td>直接逐帧回看。取消后仍需核对有效范围</td></tr>
 </tbody></table>
 <p>后两种方式要保留整个含 <code>batch.json</code> 的目录，包括编号输入、HDF5 和 E04 的 <code>preparation.h5</code>。旧批次可以重开。三种方式使用相同的计算与测量网格。默认用一个 CPU 进程，可选 2 或 4 个。不同轨迹独立积分，短任务可能受启动和回收耗时影响。取消会停止派发新任务，已开始的任务在检查点停止。</p>
+<h3>重算多久？</h3>
+<p>每组同时计算的轨迹数最多等于 CPU 进程数。1000 条轨迹用 4 个进程，需分 250 组。先把教学样本数设为 4，同样选 4 进程，测一整组。假如每组用时 3 分钟，则 250 组约 12.5 小时。实际用时受设备和负载影响。整批运行从第二组起，按已完成各组的用时估算剩余时间。E04 的一次制备、最后读档和画图另计。</p>
 <h3>为什么要记运行环境？</h3>
 <p>相同整数只有配合固定的发生器、抽样顺序、噪声强度和模号范围才能重建初态。积分还依赖预设版本、物理参数、步长、输出时刻和浮点实现。清单把这些条件与软件、系统、CPU 及线程设置一起记录。发现环境不同会显示差异并停止原样复算。请恢复原程序与环境。若需检验新算法，请新建另一批，作配对比较。</p>
 <details><summary>从源码用命令行核对</summary>
@@ -470,7 +472,7 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
 <pre style="overflow:auto"><code>python -m pycme replay two-seeds
 python -m pycme replay two-seeds --task 2
 python -m pycme replay two-seeds --all --csv two-seeds.csv</code></pre>
-<p>检查 <code>differences</code>、<code>completed</code> 和 <code>failed</code>。CLI、桌面、CSV 编号均从 1 起。Python 的 <code>batch.run(index=1)</code> 对应编号 2。</p></details>
+<p>先核对 <code>differences</code>。若有差异，比较 <code>current_values</code> 和原清单的 <code>environment</code>，不用修改清单。完成单条时核对 <code>samples</code>、<code>end_s</code> 和 <code>peaks</code>。整批核对 <code>completed</code> 和 <code>failed</code>，E03 的 <code>peak_counts</code> 从 0 峰开始，频数总和应等于完成数。省略 <code>--csv two-seeds.csv</code> 仍可看到汇总。CLI、桌面、CSV 编号均从 1 起。Python 的 <code>batch.run(index=1)</code> 对应编号 2。E04 命令行 CSV 可能包含候选，独立判读时使用桌面的隐藏模式。</p></details>
 <p>需要保存人工意见时，点“保存人工复核”。判读另行追加，和原清单及行号关联。选择“导出 → 批次图表与统计”可写出图、逐条 CSV、判读窗口和输入索引。盲审时导出不含程序建议与论文对照。保持图表目录和上一级输入清单一起移动。</p>
 </section>
 <section id="evidence">

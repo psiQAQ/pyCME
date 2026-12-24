@@ -31,6 +31,7 @@ def test_entry_points_preview_review_cancel_reopen(tmp_path, monkeypatch, qt_app
     assert dialog.settings().estimate()[1] == before[1]
     dialog.mode.setCurrentIndex(1)
     assert dialog.settings().tasks == 1000
+    assert "250 组" in dialog.estimate.text()
     dialog.mode.setCurrentIndex(3)
     assert dialog.settings().tasks == 9
     dialog.bounds[2].setValue(5)
@@ -106,6 +107,8 @@ def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_pa
     d.reopen(path)
     wait_idle(d)
     assert d.record is None
+    assert "1000 条，1000 组" in d.estimate.text()
+    assert "3 条，3 组" in d.replay_info.text()
     assert d.report.distribution is None and not d.export_button.isEnabled()
     assert d.replay_one.isEnabled() and d.replay_all.isEnabled()
     assert "复算" in d.frame.text()
@@ -115,8 +118,12 @@ def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_pa
     d.table.selectRow(1)
     assert "78" in d.empty_title.text()
     d.seed.setValue(134)
+    progress = []
+    d.worker.update.connect(progress.append)
     d.replay_one.click()
     wait_idle(d)
+    assert any("单条复算" in update and "编号 2" in update for update in progress)
+    assert not any("预计" in update for update in progress)
     assert d.table.currentRow() == 1
     assert d.report.distribution.samples == 1
     assert d.overview.isVisible() and d.wave.isVisible()
@@ -127,6 +134,12 @@ def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_pa
     assert not d.slider.isEnabled() and d.record is None
     assert d.overview.isVisible() and d.wave.isHidden()
     assert [p.name for p in path.iterdir()] == ["seeds.json"]
+    progress.clear()
+    d.replay_all.click()
+    wait_idle(d)
+    assert not any("第 1/3 组" in update and "预计" in update for update in progress)
+    assert any("第 2/3 组" in update and "预计" in update for update in progress)
+    assert d.report.distribution.samples == 3
     import json
     meta = path/"seeds.json"
     data = json.loads(meta.read_text(encoding="utf-8"))
@@ -140,6 +153,43 @@ def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_pa
     d.close()
     window.close()
     app.processEvents()
+
+
+def test_group_estimate_uses_parallel_rounds_and_excludes_preparation(tmp_path, qt_app, monkeypatch):
+    from types import SimpleNamespace
+    from pycme import study_ui
+    from pycme.replay import SeedBatch
+    from pycme.study import Study
+
+    clock = SimpleNamespace(now=0., monotonic=lambda: clock.now)
+    monkeypatch.setattr(study_ui, "time", clock)
+    worker = study_ui.StudyWorker()
+    study = Study(targets=tuple((x, 6.3) for x in range(5)), workers=2)
+    worker.batch = SeedBatch.create(tmp_path/"timing", study)
+    worker.task = worker.job = None
+    worker.suggest = False
+    updates = []
+    worker.update.connect(updates.append)
+
+    def replay(index, *, progress, completed, cancelled):
+        progress(-1, 1, 81)
+        clock.now = 300.
+        progress(0, 1, 721)
+        clock.now += 125.
+        completed(0, "completed")
+        completed(1, "completed")
+        progress(2, 1, 721)
+        clock.now += 175.
+        completed(2, "completed")
+        completed(3, "completed")
+        progress(4, 1, 721)
+
+    monkeypatch.setattr(worker.batch, "run", replay)
+    worker.run()
+    assert not worker.error
+    assert "预计" not in updates[0] and "预计" not in updates[1]
+    assert "第 2/3 组" in updates[2] and "预计剩余 5 分钟" in updates[2]
+    assert "第 3/3 组" in updates[3] and "预计剩余 3 分钟" in updates[3]
 
 
 def test_seed_only_review_has_no_hidden_solve_and_close_releases_fields(tmp_path, monkeypatch, qt_app):

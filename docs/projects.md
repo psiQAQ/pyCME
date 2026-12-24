@@ -88,7 +88,17 @@ uv run --no-sync python -m pycme replay two-seeds
 uv run --no-sync python -m pycme replay two-seeds --task 2
 ```
 
-输出应包含种子 43、完成状态和末帧半高峰区数。需要统计两条时，用 `--all` 从头重算。只有显式指定 `--csv` 才会写出逐条统计表，已有文件受到保护。若只算一条，表内其余行标记为 `not_run`。
+完成后核对种子 43、实际步数 `steps`、采样点数 `samples` 和末时刻 `end_s`。本例应有 801 帧，结束于 2 µs。末帧的 `peaks` 是周期半高连通区数，`width_s` 是最强峰的半高宽，缺少交点时为 `null`。程序还报告能量 `energy_j`、等效峰值功率 `peak_w` 和光子数加权的频率标准差 `bandwidth_hz`。E04 的 `delta`、`x` 对应跳变后的目标坐标。
+
+需要统计两条时，用 `--all` 从头重算。下面的命令不写结果文件。
+
+```powershell
+uv run --no-sync python -m pycme replay two-seeds --all
+```
+
+先核对 `status`、`completed`、`failed`。有有效 E03 样本时，`peak_counts[k]` 包含全部恰有 k 个峰区的样本，`peak_cdf[k]` 为不超过 k 个的累计比例，均从 0 峰起。核对频数之和等于完成数。`peak_mode` 列出全部众数，`single_ci_95` 给出单峰比例的精确二项 95% 区间，`figure_cdf_distance` 是与图 1(b) 估读累计比例的最大绝对差。统计口径与[离线教程 E03](../examples/guide/index.html#E03)一致。
+
+要同时保存逐条统计，在**开始运行前**加上 `--csv`。单独执行下例会再算一遍。已有文件受到保护。若只算一条，表内其余行标记为 `not_run`。E04 命令行 CSV 包含程序候选和论文对照，独立判读请使用桌面窗口的隐藏模式。
 
 ```powershell
 uv run --no-sync python -m pycme replay two-seeds --all --csv two-seeds.csv
@@ -117,4 +127,6 @@ if __name__ == "__main__":
 
 当前会话保留各行状态、观测量和最近四条轨迹。更早的 `record(i)` 会返回 `None`，可用 `run(index=i)` 单独重算。重新计算一行会替换该行，整批重算会重新统计。取消、中断、失败和未启动分开显示。重开文件后，所有计算行都回到未运行状态，无法从清单判断上次跑完了多少。需要保留统计或独立判读时，主动导出或保存复核。人工判读绑定原清单和目标顺序。
 
-发现环境差异时，程序会列出不一致的字段并阻止按原条件重算。请使用原版程序和原环境，核对 `environment.settings` 的线程变量。若有意换环境，请另建批次并独立比较。清单不包含解释器、库文件或计算结果。版本标签相同也不能保证不同机器的浮点运算逐位相等。**同环境复算一致、减小步长后收敛、与论文一致是三项独立检查。**
+发现环境差异时，程序会阻止按原条件重算。运行不带 `--task` 和 `--all` 的检查命令，将输出的 `current_values` 与 `seeds.json` 中 `environment` 的同名项比较。若只有 `settings` 不同，逐一核对启动终端中的线程设置和 NumPy 的 CPU 特性开关。未设置与显式指定 1 会分别记录。请使用原版程序和原环境，保持清单原样。若有意换环境，请另建批次并独立比较。
+
+清单不包含解释器、库文件或计算结果。版本标签相同也不能保证不同机器的浮点运算逐位相等。**同环境复算一致、减小步长后收敛、与论文一致是三项独立检查。**

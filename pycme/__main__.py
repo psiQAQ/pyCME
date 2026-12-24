@@ -11,7 +11,7 @@ from .version import runtime_info
 
 
 def replay_batch(args):
-    from .replay import SeedBatch
+    from .replay import SeedBatch, environment
     from .study import export
 
     batch = SeedBatch.open(args.folder)
@@ -22,6 +22,9 @@ def replay_batch(args):
     if not args.all and args.task is None:
         if args.csv:
             raise ValueError("use --task or --all to compute results for --csv")
+        if info["differences"]:
+            current = environment()
+            info["current_values"] = {key: current[key] for key in info["differences"]}
         print(json.dumps(dict(info, status="inputs_only", seed=study.seed)))
         return 0
     if args.task is not None and not 1 <= args.task <= study.tasks:
@@ -35,12 +38,23 @@ def replay_batch(args):
         export(args.csv, report)
     info["completed"] = sum(r.status == "completed" for r in report.rows)
     info["failed"] = [r.index+1 for r in report.rows if r.status == "failed"]
+    info["status"] = batch.last_status
     if index is not None:
         row = report.rows[index]
+        record = batch.record(index)
+        diagnosis = row.diagnosis
         info.update(seed=row.seed, status=row.status, message=row.message,
-                    peaks=row.diagnosis.peaks if row.diagnosis else None)
+                    delta=row.delta, x=row.x, samples=row.samples, end_s=row.end_s,
+                    steps=record.steps if record is not None else None,
+                    peaks=diagnosis.peaks if diagnosis else None)
+        if diagnosis:
+            info.update(energy_j=diagnosis.energy_j, bandwidth_hz=diagnosis.bandwidth_hz,
+                        peak_w=diagnosis.peak_w, width_s=diagnosis.width_s)
     elif report.distribution:
-        info["peak_counts"] = report.distribution.counts.tolist()
+        distribution = report.distribution
+        info.update(peak_counts=distribution.counts.tolist(), peak_cdf=distribution.cdf.tolist(),
+                    peak_mode=distribution.mode, single_ci_95=distribution.interval,
+                    figure_cdf_distance=distribution.distance)
     print(json.dumps(info, allow_nan=False))
     return 0 if info["completed"] == (study.tasks if args.all else 1) else 2
 

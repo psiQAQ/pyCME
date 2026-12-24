@@ -2,6 +2,7 @@
 
 from collections import Counter
 from dataclasses import replace
+from math import ceil
 from pathlib import Path
 import time
 
@@ -36,18 +37,45 @@ class StudyWorker(Qt.QThread):
         self.stopped = False
         self.changed = []
         last = -1.
+        job = self.batch.study if self.batch is not None else self.job
+        groups = ceil(job.tasks/job.workers) if job else 0
+        started = end_estimate = previous_group = None
+        successful = True
+
+        def completed(i, status):
+            nonlocal end_estimate, successful
+            successful = successful and status == "completed"
+            if not successful:
+                end_estimate = None
+            elif self.task is None and started is not None and (i+1) % job.workers == 0:
+                # Solvers return the entire group together. Exclude the shared preparation.
+                done = (i+1) // job.workers
+                end_estimate = started + (time.monotonic()-started)*groups/done
 
         def progress(i, n, total):
-            nonlocal last
+            nonlocal last, started, previous_group
             now = time.monotonic()
-            if now-last > .15:
-                job = self.batch.study if self.batch is not None else self.job
-                stage = "制备" if i < 0 else f"任务 {i+1}/{job.tasks}"
-                self.update.emit(f"{stage}  ·  已计算 {n}/{total} 帧")
-                last = now
+            group = i // job.workers + 1
+            if previous_group == group and now-last <= .15:
+                return
+            previous_group, last = group, now
+            if i < 0:
+                stage = "制备"
+            elif self.task is not None:
+                stage = f"单条复算 · 编号 {i+1}"
+            else:
+                if started is None:
+                    started = now
+                stage = f"第 {group}/{groups} 组 · 编号 {i+1}"
+            message = f"{stage} · {n}/{total} 帧"
+            if end_estimate is not None and not self.isInterruptionRequested():
+                minutes = ceil((end_estimate-now)/60)
+                if minutes > 0:
+                    message += f" · 预计剩余 {minutes} 分钟"
+            self.update.emit(message)
 
         try:
-            options = dict(cancelled=self.isInterruptionRequested, progress=progress)
+            options = dict(cancelled=self.isInterruptionRequested, progress=progress, completed=completed)
             if self.job and self.seed_only:
                 self.batch = SeedBatch.create(self.path, self.job)
             if self.batch is not None:
@@ -316,7 +344,8 @@ class StudyDialog(W.QDialog):
                 if not job.full:
                     notes += " 其余保留末段复场、全程能量和峰数。"
             self.estimate.setText(
-                f"新建预览　{job.tasks} 条  ·  513 模，RK4 2.5 ps  ·  内存估算 {ram/2**20:.0f} MiB"
+                f"新建预览　{job.tasks} 条，{ceil(job.tasks/job.workers)} 组  ·  "
+                f"513 模，RK4 2.5 ps  ·  内存估算 {ram/2**20:.0f} MiB"
                 f"  ·  {storage}\n{notes} 步长敏感，科研结论待验证。")
             self.run_button.setEnabled(True)
         except (ValueError, ArithmeticError) as error:
@@ -393,12 +422,14 @@ class StudyDialog(W.QDialog):
             if self.batch is not None:
                 self.replay_one.setEnabled(not self.worker.changed)
                 self.replay_all.setEnabled(not self.worker.changed)
-                note = "按原清单复算。仅缓存最近 4 条，关闭或切换前可导出统计。"
+                job = self.batch.study
+                note = "仅缓存最近 4 条，关闭或切换前可导出统计。"
                 if self.worker.changed:
                     note = "无法原样复算，环境不同 · " + ", ".join(self.worker.changed)
                 self.replay_info.setText(
-                    f"已载入　{2*self.batch.radius+1} 模 · {self.batch.step*1e12:g} ps"
-                    f" · 最多 {self.batch.study.workers} 进程　{note}")
+                    f"已载入　{job.tasks} 条，{ceil(job.tasks/job.workers)} 组 · "
+                    f"{2*self.batch.radius+1} 模 · {self.batch.step*1e12:g} ps"
+                    f" · 最多 {job.workers} 进程　{note}")
             self.show_status(("已取消 · " if self.worker.stopped else "显示 · ") + str(self.path))
             self.display(self.worker.task)
         elif self.worker.stopped:
