@@ -7,19 +7,49 @@
 :root{--paper:#fcfbf7;--ink:#163347;--text:#294455;--teal:#006c65;--line:#d8dfdf;--orange:#ad471c}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--text);font:16px/1.85 "Microsoft YaHei UI",sans-serif}
-header{background:#103348;color:white;padding:32px max(5vw,calc(50vw - 525px)) 36px}
+header{background:#103348;color:white;padding:22px max(5vw,calc(50vw - 532px)) 26px}
 header p{margin:2px 0;color:#c5e5df;font-size:15px}header b{color:#83dbc8;letter-spacing:.08em}
 h1,h2,h3{line-height:1.45;letter-spacing:-.015em}h1{font-size:clamp(25px,4vw,39px);margin:12px 0}
 main{margin:auto;max-width:1110px;display:grid;grid-template-columns:205px minmax(0,1fr);gap:42px;padding:28px}
-nav{position:sticky;top:20px;align-self:start;display:grid;gap:5px}
+nav{position:sticky;top:14px;align-self:start;display:grid;gap:2px;max-height:calc(100vh - 28px);overflow-y:auto}
 nav a,button{display:block;border-radius:6px;padding:8px 12px;text-decoration:none;font:inherit;font-size:14px;cursor:pointer}
+nav a{padding:5px 12px;color:var(--ink)}
+nav b{font-size:13px;color:#566c79;letter-spacing:.08em;padding:12px 12px 3px}
+nav b:first-child{padding-top:0}
+nav button{margin-top:12px;background:transparent;color:var(--teal);border:1px solid #9ab4b3;padding:5px 8px}
 nav a:hover,nav a[aria-current]{background:#dfefea;color:#055348}
+nav a[aria-current]{font-weight:bold;box-shadow:inset 3px 0 var(--teal)}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #ae5c21;outline-offset:3px}
 a{color:var(--teal);text-underline-offset:4px}h2{font-size:26px;margin:0 0 12px;color:var(--ink)}
 h2 small{font:600 15px Consolas;color:var(--teal);display:block;margin:0 0 6px}
 h3{margin-top:28px;color:var(--ink);font-size:19px}
-section{scroll-margin-top:20px;border-bottom:1px solid var(--line);padding-bottom:38px;margin-bottom:36px}
+section,[id]{scroll-margin-top:18px}
+section{border-bottom:1px solid var(--line);padding-bottom:30px;margin-bottom:28px}
+article{min-width:0}
+article.single section:not(.current){display:none}
+.route{font-size:14px;display:flex;gap:6px 18px;flex-wrap:wrap;margin:16px 0 22px}
+.route b{color:var(--ink)}
+.pager{display:flex;justify-content:space-between;gap:12px;margin-bottom:50px}
+.pager a{max-width:48%;font-weight:bold}
+.pager a:last-child{margin-left:auto;text-align:right}
+.path a{display:block;text-decoration:none;padding:5px 2px}
+.path a:hover{text-decoration:underline}
+.path{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:0 15px;font-size:15px}
+.path b{color:var(--ink);font-family:Consolas,monospace}
+.readout{margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}
+.readout div{border-top:1px solid var(--line);padding-top:6px}
+.readout output{display:block;font-variant-numeric:tabular-nums}
+.readout small{color:#496779}
+.stack{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.stack label{min-width:0}
+.stack .reading{float:right}
+.accent{color:var(--orange)}
+footer[hidden],button[hidden],a[hidden]{display:none}
 p,li{margin:10px 0}ol{padding-left:1.6em}
-.eq{padding:13px 18px;background:#eef3f4;border-left:3px solid #78a8b0;font:18px/1.85 Cambria,"Times New Roman",serif;overflow-wrap:anywhere}
+.eq{padding:13px 18px;background:#eef3f4;border-left:3px solid #78a8b0;font:18px/1.85 Cambria,"Times New Roman",serif;overflow-wrap:anywhere;margin:14px 0}
+.eq sup,.eq sub{line-height:0}
+.eq b{font:600 14px/1.7 "Microsoft YaHei UI",sans-serif;color:#32505c}
+.eq .term{display:inline-block;margin-right:1.25em;max-width:100%}
 .box{border:1px solid var(--line);background:white;padding:18px;border-radius:10px;margin:20px 0}
 .note{color:#854217;border-left:3px solid #d28c52;padding:0 14px}
 details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;color:var(--teal);font-weight:bold}
@@ -27,54 +57,213 @@ table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:ta
 th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px;vertical-align:top}th{color:var(--teal)}
 code{font-family:Consolas,monospace;overflow-wrap:anywhere}
 button{background:var(--teal);color:white;border:none}input,select{accent-color:var(--teal);font:inherit;max-width:100%}
-input[type=range]{width:100%}output{font-weight:bold;color:var(--teal)}svg{width:100%;display:block}
+input[type=range]{width:100%}output,.reading{font-weight:bold;color:var(--teal)}svg{width:100%;display:block}
 .line{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
 .figure{font-size:14px;color:#476575}
-@media(max-width:780px){main{display:block;padding:18px}nav{display:flex;position:static;flex-wrap:wrap;margin-bottom:22px}nav a{padding:4px 7px}th,td{padding:6px 4px}h2{font-size:22px}.box{padding:12px}}
-@media print{nav,button{display:none}main{display:block}body{font-size:12pt}section{break-before:page}}
+@media(max-width:780px){
+ main{display:block;padding:18px}nav{display:flex;position:static;flex-wrap:wrap;align-items:center;margin-bottom:22px;max-height:none}
+ nav a{padding:4px 7px}nav b{width:100%;padding:6px 6px 0}nav button{margin:0;padding:4px 8px}
+ th,td{padding:6px 4px}h2{font-size:22px}.box{padding:12px}.eq{font-size:17px;padding:10px 12px}
+ table{display:block;overflow-x:auto}th{white-space:nowrap}.stack{grid-template-columns:1fr}
+}
+@media print{
+ nav,button,.route,.pager{display:none}main,article.single section:not(.current){display:block}
+ header{color:var(--ink);padding:0}header b,header p{color:var(--text)}
+ body{font-size:11pt;background:white}section+section{break-before:page}tr,svg,.eq{break-inside:avoid}
+}
 </style></head>
 <body>
 <header><b>pyCME　/　实验手册</b><h1>从方程到频梳</h1>
-<p>在桌面程序中计算，在这里推导、读图并检查适用条件。全文与计算器可离线使用。</p></header>
+<p>在这里推导和读图，在桌面程序中复算。章节与交互练习均可离线使用。</p></header>
 <main>
 <nav aria-label="章节">
-<a href="#model">模型与数值方法</a>
+<b>共用基础</b>
+<a href="#model">从谐振模到 CME</a>
+<a href="#units">归一化与 LLE</a>
+<a href="#numerics">FFT 与时间积分</a>
+<a href="#observations">读谱、读峰与误差</a>
+<b>文献案例</b>
 <a href="#E01">E01　边带起振</a>
 <a href="#E02">E02　功率台阶</a>
 <a href="#E03">E03　多种子统计</a>
 <a href="#E04">E04　工作区间</a>
 <a href="#E05">E05　单脉冲标度</a>
+<b>复算与判断</b>
+<a href="#replay">种子、环境与重算</a>
 <a href="#evidence">验证等级与差异</a>
+<button id="allChapters" type="button" aria-pressed="false" hidden>展开全部章节</button>
 </nav>
-<article>
+<article id="book">
 <section id="model">
-<h2><small>MODEL</small>一个模式的光从哪里来？</h2>
-<p>把单个模式族中的光拆成离散谐振模。μ 是相对泵浦的整数编号，a<sub>μ</sub> 是在泵浦旋转参考系中缓慢变化的复振幅，模方是光子数。所有示例都使用单泵浦、无热反馈的 Kerr 耦合模方程（CME）。</p>
-<div class="eq">da<sub>μ</sub>/dt = −[κ<sub>μ</sub>/2 + i(Δ₀ + D<sub>int</sub>(μ))] a<sub>μ</sub> + ig₀ Σ<sub>j−k+l=μ</sub> a<sub>j</sub>a<sub>k</sub>*a<sub>l</sub> + δ<sub>μ0</sub> √(κ<sub>ex</sub> P / ℏω<sub>p</sub>) e<sup>iφ</sup></div>
-<p>第一项给出损耗和相位旋转。能量衰减率为 κ，场衰减率为 κ/2。Δ₀ = ω₀ − ω<sub>p</sub>，红失谐为正。扣除参考梳格 ω₀ + μD₁，剩余冷腔偏移为 D<sub>int</sub>。泵浦只直接驱动 μ = 0。三次项把光散射到满足角动量选择规则的模式。</p>
-<details open><summary>用三个模式手算一次四波混频</summary>
-<p>取 μ = −1, 0, 1，振幅依次为 1, 0, i。输出在 −1 的三次项由自相位和交叉相位贡献，得到 1 + 2×1 = 3。中心模为 0，右边为 3i。带外 −3 和 3 上的 −i 和 −1 应丢弃。直接使用 3 点 FFT 会将它们折回泵浦模。</p>
-<p>令 A(θ) = Σ a<sub>μ</sub> e<sup>iμθ</sup>。展开 |A|²A 后每一项的指数都是 j−k+l，取 Fourier 系数就得到上述三次和。连续 N 模保留窗内，任一目标和完整三次频带的最大索引距离是 2N−2，因此取 M ≥ 2N−1。按 μ mod M 排槽，用 M·IFFT 合成，FFT/M 取回。增加 M 可检验折返，增加 N 才能检验模式截断。</p></details>
-<details><summary>从 SI 单位到归一化 LLE</summary>
-<p>假设所有模的线宽相同、g₀ 为正。令 T = κt/2，u = √(2g₀/κ) a，α = 2Δ₀/κ。对原式乘 √(2g₀/κ)·2/κ，损耗系数变为 1，Kerr 系数变为 i。令 ψ = Σu<sub>μ</sub>e<sup>iμθ</sup>，二阶色散 D₂μ²/2 对应 −∂²/∂θ²。取实泵浦。</p>
-<div class="eq">∂ψ/∂T = −(1+iα)ψ − i(β/2) ∂²ψ/∂θ² + i|ψ|²ψ + F<br>β = −2D₂/κ　　F² = 8g₀κ<sub>ex</sub>P/(κ³ℏω<sub>p</sub>)</div>
-<p>这给出相同假设下的 Lugiato–Lefever 方程（LLE）。有限 CME 对应保留模上的投影。归一化慢时间 T 跟踪许多圈的演化，快时间 θ/D₁ 描述一圈内的结构。选择线宽或泵功率时留意面板使用 rad/s 与 W，频率以 Hz 给出时乘 2π。</p></details>
-<details><summary>一次 RK4 推进、采样与误差检查</summary>
-<p>记方程右端为 R(t,a)。以步长 h 依次求 k₁=R(t,a)，k₂=R(t+h/2,a+hk₁/2)，k₃=R(t+h/2,a+hk₂/2)，k₄=R(t+h,a+hk₃)。新场为 a+h(k₁+2k₂+2k₃+k₄)/6。单模纯损耗 da/dT=−a 从 1 推进 0.1 后得到 0.9048375，解析值约 0.90483742。</p>
-<p>RK4 在输出时刻前缩短末步，换输出时刻也可能改变轨迹。先保持采样和初始数组不变，把步长减半，再扩展物理模式窗并对新增模填零。若预检拒绝步长，先减小步长。未收敛时保留失败记录。DOP853 使用自适应容差。</p></details>
+<h2><small>共用基础　/　物理模型</small>一个激光频率，怎样产生一排梳齿？</h2>
+<p>微腔允许某些频率的光在一圈圈传播中相干叠加。先用一束连续激光驱动其中一个谐振模。当腔内光足够强，材料的 Kerr 非线性会让不同模式交换能量。光谱上出现边带，在一圈内又能看到起伏或局域脉冲。<strong>耦合模方程（CME）跟踪每一个模式的振幅和相位怎样随时间变化。</strong></p>
+<div class="route"><b>初次使用</b><a href="#firstRun">运行七模短例</a><a href="#units">看单位换算</a><a href="#E01">预测第一对边带</a></div>
+<h3>同一份复场的两种读法</h3>
+<p>以泵浦模为 μ = 0，旁边的模式依次编号 ±1、±2…。模振幅 a<sub>μ</sub> 是复数，|a<sub>μ</sub>|² 是该模的腔内光子数。固定一个慢时间 t，沿腔的共动角坐标 θ 把这些复振幅相干相加，得到一圈内的包络 A。</p>
+<div class="eq">A(θ,t) = Σ<sub>μ</sub> a<sub>μ</sub>(t) e<sup>iμθ</sup>　　0 ≤ θ &lt; 2π</div>
+<div class="box">
+<div class="line"><b>三条谱线合成一圈波形</b><button id="resetField" type="button">恢复初值</button></div>
+<p class="figure">取 a₀ = 1，a<sub>+q</sub> = 0.4 e<sup>−iφ</sup>，a<sub>−q</sub> = 0.4 e<sup>iφ</sup>。假定自由光谱范围 FSR 为 100 GHz，绕一圈需要 10 ps。</p>
+<div class="stack">
+<label for="order">边带模号 q <span class="reading" id="orderOut"></span><input aria-label="边带模号 q" id="order" type="range" min="1" max="8" value="3"></label>
+<label for="phase">相位 φ <span class="reading" id="phaseOut"></span><input aria-label="边带相位 φ，度" id="phase" type="range" min="0" max="360" value="0" step="5"></label>
+</div>
+<svg viewBox="0 0 660 214" id="synthesis" role="img" aria-label="左侧为三条谱线的光子数，右侧为对应强度波形。改变相位只移动波形。"></svg>
+<output id="fieldReadout" aria-live="polite"></output>
+<p class="figure">试着只拖动相位。谱线高度不变，强度 |1 + 0.8 cos(qθ − φ)|² 的峰位却在移动。这里直接合成一帧，尚未求解运动方程。</p>
+</div>
+<h3>先选好参考频率</h3>
+<p>把空腔模的角频率写为 ω<sub>μ</sub> = ω₀ + μD₁ + D<sub>int</sub>(μ)，D₁ = 2π × FSR。均匀间隔的参考梳格只占前两项。余下的积分色散 D<sub>int</sub> 可以用逐模实测表，也可以取二阶近似 D₂μ²/2。完整的积分色散表已经包含二阶项。</p>
+<p>若实验室系模振幅写成 b<sub>μ</sub> = a<sub>μ</sub> exp[−i(∫₀ᵗ ω<sub>p</sub>(s) ds + μD₁t)]，对它求导，原有的 −iω<sub>μ</sub>b<sub>μ</sub> 会和参考相位的导数相抵。剩余频差为</p>
+<div class="eq">Δ<sub>μ</sub> = ω<sub>μ</sub> − (ω<sub>p</sub> + μD₁) = Δ₀ + D<sub>int</sub>(μ)　　Δ₀ = ω₀ − ω<sub>p</sub>。</div>
+<p>因此泵频低于冷腔中心时 Δ₀ 为正，称为红失谐。扫频时，失谐已经包含泵浦相位变化。若再给驱动乘一次相同的扫描相位，会重复计入。</p>
+<h3>加入损耗、驱动和四波混频</h3>
+<p>设能量损耗率 κ<sub>μ</sub> 为内损耗和外耦合率之和。由于光子数正比于振幅的模方，振幅按 κ<sub>μ</sub>/2 衰减。入射功率 P 除以单个泵浦光子的能量 ℏω<sub>p</sub> 得光子流率，取平方根、乘外耦合振幅和输入相位因子得到驱动。这里 φ<sub>p</sub> 专指泵浦的额外相位。</p>
+<p>对瞬时 Kerr 响应展开 |A|²A，每个三次乘积都带有 e<sup>i(j−k+l)θ</sup>。投影到 μ 模时，将其乘 e<sup>−iμθ</sup> 再沿一圈平均，只有 j−k+l=μ 的项保留下来。例如泵浦与弱边带可通过 0−(−q)+0=q 耦合到另一侧。</p>
+<div class="eq"><b>单模式族、单泵浦的 Kerr CME</b><br>
+da<sub>μ</sub>/dt = −[κ<sub>μ</sub>/2 + i(Δ₀ + D<sub>int</sub>(μ))] a<sub>μ</sub><br>
+　+ ig₀ Σ<sub>j−k+l=μ</sub> a<sub>j</sub>a<sub>k</sub>*a<sub>l</sub><br>
+　+ δ<sub>μ0</sub> √[κ<sub>ex,0</sub> P / (ℏω<sub>p</sub>)] e<sup>iφₚ</sup></div>
+<p>星号表示复共轭。δ<sub>μ0</sub> 只在 μ = 0 时为 1。五组案例共用单一 Kerr 系数 g₀，不包含热反馈、拉曼或模式族间耦合。涉及温漂、锁定回路和表面散射的实验，需要另行建模。</p>
+<p class="figure">符号参考王正瑜《微腔光梳的热效应以及稳频研究》§3.3.1，式 (3.7)–(3.9)，并对照 <a href="https://arxiv.org/pdf/1111.3071#page=11">Herr 等，补充材料式 (4)–(6)</a>。Herr 在光子流中使用中心频率 ω₀，pyCME 沿用上述博士论文式 (3.8) 后的泵频 ω<sub>p</sub>。零失谐时两式相同。</p>
+<h3 id="firstRun">第一次运行，先看同一帧</h3>
+<ol><li>在桌面程序中选“示例 → 七模短时验证”。保留原参数，点“运行仿真”。这是合成输入，只用来熟悉操作。</li>
+<li>核对 7 个模式、81 个慢时间样本和完成状态。拖动慢时间滑块，观察上方腔内频谱与下方快时间波形怎样一起变化。切到 dB 视图再切回，计算结果应保持不变。</li>
+<li>选“示例 → E01 小信号增益”，点击“推导与操作”。先由公式预测边带，再对照桌面读数。手册中的控件只改变练习，修改仿真参数要在桌面进行。</li></ol>
+<h3>按研究问题选案例</h3>
+<div class="path">
+<a href="#E01"><b>E01</b>　哪对边带先增长？</a>
+<a href="#E02"><b>E02</b>　功率为何出现台阶？</a>
+<a href="#E03"><b>E03</b>　如何估计末态峰数分布？</a>
+<a href="#E04"><b>E04</b>　工作点受制备路径怎样影响？</a>
+<a href="#E05"><b>E05</b>　单脉冲宽度如何随失谐变化？</a>
+</div>
+</section>
+<section id="units">
+<h2><small>共用基础　/　归一化</small>怎样把实验参数代入论文的 LLE？</h2>
+<p>同一只腔可以用秒、瓦和弧度每秒描述，也可以用衰减时间与非线性频移作为尺度。先固定一组约定，再把各篇论文的符号映射过来。以下推导限于各模加载线宽相同、κ &gt; 0、g₀ &gt; 0 的情形。</p>
+<div class="route"><b>前置</b><a href="#model">有量纲 CME</a><a href="#ringUnits">行波腔的每圈参数</a></div>
+<h3>用场寿命计时，用线宽衡量频移</h3>
+<div class="eq"><span class="term">T = κt/2</span><span class="term">u<sub>μ</sub> = √(2g₀/κ) a<sub>μ</sub></span><span class="term">α = 2Δ₀/κ</span></div>
+<p>将 CME 两边乘以 (2/κ)√(2g₀/κ)，左侧成为 du<sub>μ</sub>/dT。线性损耗的实部化成 −1，三次项的系数由 (2/κ)g₀ × κ/(2g₀) 化成 1，保留前面的 i。令泵浦相位为零，把驱动振幅记为 F，得到</p>
+<div class="eq">du<sub>μ</sub>/dT = −[1 + i(α + 2D<sub>int</sub>(μ)/κ)] u<sub>μ</sub><br>
+　+ i Σ<sub>j−k+l=μ</sub> u<sub>j</sub>u<sub>k</sub>*u<sub>l</sub> + Fδ<sub>μ0</sub><br>
+F² = 8g₀κ<sub>ex,0</sub>P / (κ³ℏω<sub>p</sub>)</div>
+<p>把模方程乘以 e<sup>iμθ</sup> 再求和，定义 ψ(θ,T)=Σu<sub>μ</sub>e<sup>iμθ</sup>。当 D<sub>int</sub> = D₂μ²/2 时，∂²e<sup>iμθ</sup>/∂θ² = −μ²e<sup>iμθ</sup>，色散项因此变为 i(D₂/κ)∂²ψ/∂θ²。这给出 Lugiato–Lefever 方程（LLE）。</p>
+<div class="eq">∂ψ/∂T = −(1+iα)ψ − i(β/2) ∂²ψ/∂θ² + i|ψ|²ψ + F<br>β = −2D₂/κ　　ψ(θ+2π,T)=ψ(θ,T)</div>
+<p>相同近似下，有限 CME 对应 LLE 向保留模式的投影。保留有限个模式时，三次项会产生窗外频率，计算时应<a href="#numerics">剔除折回的贡献</a>。实际模表含三阶色散或逐模损耗时，上面的二阶常系数形式不再完整。</p>
+<div class="box">
+<div class="line"><b>换算练习 · E01 等效腔</b><button id="resetUnits" type="button">恢复 E01</button></div>
+<p class="figure">固定 ω₀/2π = 193.5 THz，g₀/2π = 1 Hz，D₂/2π = 4 MHz，κ<sub>ex</sub>/κ = 0.5。三个滑块分别给出加载线宽、冷腔中心减泵频、入射功率。</p>
+<div class="stack">
+<label for="linewidth">κ/2π <span class="reading" id="linewidthOut"></span><input aria-label="加载线宽，MHz" type="range" id="linewidth" min="50" max="400" step="5" value="200"></label>
+<label for="detuning">Δ₀/2π <span class="reading" id="detuningOut"></span><input aria-label="失谐，MHz" type="range" id="detuning" min="-300" max="500" step="5" value="100"></label>
+<label for="pump">P <span class="reading" id="pumpOut"></span><input aria-label="入射功率，mW" type="range" id="pump" min="0" max="50" step="0.000001" value="10.053823"></label>
+</div>
+<div class="readout" aria-live="polite">
+<div><small>场寿命 2/κ</small><output id="lifetime"></output></div>
+<div><small>归一化失谐 α</small><output id="alphaOut"></output></div>
+<div><small>色散 β</small><output id="dispersionOut"></output></div>
+<div><small>驱动强度 F²</small><output id="driveOut"></output></div></div>
+<p>手算初值，α = 2×100/200 = 1，β = −2×4/200 = −0.04，F² ≈ 1.248。把线宽减半，耦合比例保持不变，F² 将变为四倍。思考哪些物理参数也需要调整，才能保持原来的无量纲问题。</p>
+</div>
+<h3>先看符号，再看数值</h3>
+<table><thead><tr><th>同一物理量</th><th>程序或面板</th><th>案例中的写法</th></tr></thead><tbody>
+<tr><td>泵浦失谐</td><td>Δ₀，rad/s</td><td>E01 的 α，E02 的 ζ₀，E03–E05 的 Δ 均指 2Δ₀/κ</td></tr>
+<tr><td>色散</td><td>D₂，rad/s</td><td>E01 的 β = −2D₂/κ，E05 的 d₂ = D₂/κ。反常色散时 D₂ &gt; 0</td></tr>
+<tr><td>泵浦</td><td>P，W</td><td>归一化方程右端是振幅 F，E04 和 E05 的 X 为 F²。E01 的 ρ 是腔内连续波强度</td></tr>
+<tr><td>慢时间</td><td>t，s</td><td>T = κt/2。E02 的 ΔT = 0.25 是输出间隔</td></tr>
+<tr><td>快时间</td><td>θ/D₁，s</td><td>E05 用无量纲 τ = θ/√d₂。两者描述同一圈</td></tr>
+</tbody></table>
+<h3 id="ringUnits">E03 与 E04 共用的行波腔参数</h3>
+<p><a href="https://engineering.purdue.edu/~fsoptics/articles/Deterministic_single_soliton-Jaramillo.pdf#page=3">Jaramillo-Villegas 等，式 (1)–(3) 与第 2 节</a>采用每圈损耗和传播常数。为避免重名，将原文半损耗记作 ℓ = 0.00161，功率耦合系数记作 Θ = 0.00064。L = 2π × 100 µm，tᵣ = 1/(226 GHz)，γ = 1.09 W⁻¹m⁻¹，β₂ = −4.7 × 10⁻²⁶ s²/m。</p>
+<p>场每圈损耗 ℓ，平均场近似给出 κ/2 = ℓ/tᵣ。模频率偏移 δω 满足往返相位条件 tᵣ δω + β₂L δω²/2 ≈ 2πμ。先以 D₁μ 代入二阶项，再解出 δω 的二阶修正。将 |E<sub>μ</sub>|² = ℏω₀|a<sub>μ</sub>|²/tᵣ 代入非线性相移 γL|E|²，并除以往返时间。</p>
+<div class="eq"><span class="term">κ = 2ℓ/tᵣ = 7.2772 × 10⁸ s⁻¹</span><span class="term">κ<sub>ex</sub> = Θ/tᵣ = 1.4464 × 10⁸ s⁻¹</span><br>
+<span class="term">D₁ = 2π/tᵣ</span><span class="term">D₂ = −β₂LD₁²/tᵣ ≈ 1.34575 × 10⁷ rad/s</span><br>
+g₀ = γLℏω₀/tᵣ² ≈ 4.48312 rad/s/光子</div>
+<p>采用原文取整的加载 Q = 1.67 × 10⁶ 估算 ω₀ = Qκ。令 C = γLΘ/ℓ³ ≈ 105.02887465 W⁻¹，按照原文参考能量得到 |S|² = CP。pyCME 用泵频换算入射光子流，所以要乘 ω₀/ω<sub>p</sub>。由 ω<sub>p</sub> = ω₀ − Δκ/2 得</p>
+<div class="eq">F² = CP / [1 − Δ/(2Q)]</div>
+<p><a href="#E03">E03</a> 固定瓦数正向换算。<a href="#E04">E04</a> 指定目标 F² 反解瓦数。这里 β₂ 是有量纲的群速度色散，和 E01 的 β 含义不同。</p>
+</section>
+<section id="numerics">
+<h2><small>共用基础　/　数值计算</small>增加模式、补零或减小步长，各自解决什么？</h2>
+<p>固定一个慢时间，先算每个模式的导数，再沿慢时间更新复振幅。求导包含四波混频、线性项和泵浦。只有四波混频需要大量模间组合。</p>
+<div class="route"><b>前置</b><a href="#model">CME 三次项</a><a href="#units">时间与频率的尺度</a></div>
+<h3>用三个模式手算一次，再和 FFT 比较</h3>
+<p>取 μ = −1、0、1，复振幅依次为 1、0、i。在 −1 模上，自相位项为 1，另有两项交叉相位贡献，共得到 3。同理，1 模上得到 3i。三次项还会产生 −3 模上的 −i 和 3 模上的 −1。只有保留窗内的 [3, 0, 3i] 应送回 CME。</p>
+<div class="box">
+<div class="line"><b>观察带外项折返</b><label>FFT 长度 M　<select id="padLength"><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option><option value="8">8</option></select></label></div>
+<table><thead><tr><th>目标 μ</th><th>直接求和</th><th>周期卷积</th><th>折回来源</th></tr></thead><tbody id="aliased"></tbody></table>
+<p><output id="padVerdict" aria-live="polite"></output></p>
+<p class="figure">按相差 M 的整数倍合并三次项，展示周期卷积。切换到 M = 4，看哪些边带受到污染。这里特意允许不合法的 M，求解器会拒绝这类输入。</p>
+</div>
+<p>保留连续模号 [l,r]，N = r−l+1。完整三次支集为 [2l−r, 2r−l]，任意带外项距任意保留模最多 2(r−l) = 2N−2。若 M ≥ 2N−1，这些项就不能绕回保留窗。将模式放在 μ mod M 的频槽，其他槽填零。先用 M·IFFT 合成 A，再取 FFT(|A|²A)/M 的保留系数。参见 <a href="https://arxiv.org/pdf/1307.3428#page=2">Hansson 等对 Fourier 变换的说明</a>。这里另加补零以实现有限模式窗的投影。</p>
+<table><thead><tr><th>改变的量</th><th>影响</th><th>控制其余条件时怎么查</th></tr></thead><tbody>
+<tr><td>保留模式数 N</td><td>能参与动力学的频率范围</td><td>共同模的初始复振幅不变，外侧初值补零，再比较共同模和目标观测量</td></tr>
+<tr><td>Kerr FFT 长度 M</td><td>卷积是否混叠、FFT 成本和舍入</td><td>固定 N。例如 97 模至少 193 点，预设采用 196 点</td></tr>
+<tr><td>快时间测量网格</td><td>波形采样、峰位和半高宽读数</td><td>对同一帧复场加密重建，不重新积分</td></tr>
+<tr><td>积分步长 h</td><td>演化截断误差和稳定性</td><td>固定物理区间及输出时刻，连续减半；自适应方法收紧容差</td></tr>
+</tbody></table>
+<h3>为什么单独计算泵浦模？</h3>
+<p>令 p = a₀，U = A − p。把三次项按边带次数展开。</p>
+<div class="eq">|A|²A = |p|²p + 2|p|²U + p²U*<br>　+ (U+2p)|U|² + p*U²</div>
+<p><code>fft-split</code> 在频域直接计算第一行。共轭项在 μ 上要用镜像 −μ 的共轭。第二行由补零 FFT 处理，包括它给中心模的反馈。若边带极弱，这样能避免从包含巨大常数的场中提取全部弱信号。代数上没有删去泵浦、线性化或改变物理模型。可用小窗的三重直接求和核对。</p>
+<h3>从一次求导到一次积分</h3>
+<p>把完整右端记为 R(t,a)。经典四阶 Runge–Kutta 方法用四个斜率估计一步内的平均变化率。扫频时，必须在各自的时刻评价驱动和失谐。</p>
+<div class="eq">k₁ = R(t,a)<br>k₂ = R(t+h/2, a+hk₁/2)<br>k₃ = R(t+h/2, a+hk₂/2)<br>k₄ = R(t+h, a+hk₃)<br>a(t+h) ≈ a(t) + h(k₁+2k₂+2k₃+k₄)/6</div>
+<p>手算 da/dT = −a，从 1 推进 0.1 后得到 0.9048375，解析值 exp(−0.1) ≈ 0.90483742。对一般线性模式，令 z = h[−κ<sub>μ</sub>/2 − i(Δ₀+D<sub>int</sub>)]，一步会把该模式乘以下面的多项式。</p>
+<div class="eq">R₄(z) = 1+z+z²/2+z³/6+z⁴/24</div>
+<p>忽略衰减、令 z = iy，展开可得 |R₄(iy)|² = 1 + y⁶(y²−8)/576。于是 |y| &gt; √8 时纯相位旋转会被错误放大。二阶色散随 μ² 增长，扩窗后尤其要检查最外侧模式。程序检查实际线性系数和扫描分段端点。通过这一步仍可能积累相位误差，也不保证非线性稳定。</p>
+<p>固定步长 RK4 会缩短各采样区间的末步，命中输出时刻和扫频节点。更改输出网格也可能改变演化。DOP853 依据相对和绝对容差选步，在段内插值得到输出。比较两者时要固定初始复场、物理时长和判读窗口。</p>
+<p class="note">先查短时间的算子与积分，再查长时间观测量。遇到不稳定提示，优先减小步长并复核单位。改变色散或删去高阶模式会改变研究问题。</p>
+</section>
+<section id="observations">
+<h2><small>共用基础　/　观测量</small>一张图能回答哪些问题？</h2>
+<div class="route"><b>前置</b><a href="#model">一圈内的复场</a><a href="#numerics">采样与积分</a></div>
+<p>时间滑块选择一个慢时间样本。该帧对应各模的复振幅向量。光谱与快时间波形从同一个向量计算，能量曲线则串起许多帧。固定实验室位置的连续信号还需要沿传播方向取样，不能将某一帧平铺成整段演化。</p>
+<table><thead><tr><th>读数</th><th>从复场得到</th><th>检查项</th></tr></thead><tbody>
+<tr><td>腔内频谱</td><td>n<sub>μ</sub> = |a<sub>μ</sub>|²，纵轴 dB 为 10 log₁₀(n<sub>μ</sub>/1 光子)</td><td>严格为零的谱线在 dB 视图隐藏。强度谱缺少相位</td></tr>
+<tr><td>快时间波形</td><td>I = |Σa<sub>μ</sub>e<sup>iμθ</sup>|²，横轴 θ/D₁</td><td>一圈长 tᵣ = 2π/D₁。两端相接，周期平均强度等于总光子数</td></tr>
+<tr><td>腔内能量</td><td>E = Σℏω<sub>μ</sub>n<sub>μ</sub>，冷腔模加权，单位 J</td><td>等效循环平均功率为 E/tᵣ。窄带近似的等效峰值功率为 ℏω₀ max(I)/tᵣ</td></tr>
+<tr><td>直通端</td><td>s<sub>out,μ</sub> = δ<sub>μ0</sub>s<sub>in</sub> − √κ<sub>ex,μ</sub> a<sub>μ</sub></td><td>泵浦线先做复振幅相减，模方为光子流率。腔内谱不能直接作为探测器功率</td></tr>
+</tbody></table>
+<h3>半高峰区怎样计数？</h3>
+<p>按周期排序，设第 j 点的强度为 I<sub>j</sub>，阈值 H = max(I)/2。每当 I<sub>j−1</sub> ≤ H 且 I<sub>j</sub> &gt; H，就进入一个峰区。第一个点的前驱是末点。主峰半高全宽取最高点两侧最近的交点，在线性插值后相减，跨边界时补一圈，不扣背景。</p>
+<div class="box">
+<div class="line"><b>同一个半高判据</b><label>波形 <select id="shape"><option value="seam">峰跨周期边界</option><option value="twin">两峰分开</option><option value="bridge">两峰高谷相连</option><option value="cw">连续波</option></select></label></div>
+<svg viewBox="0 0 620 178" id="counterPlot" role="img" aria-label="强度波形、半高阈值与峰区起点"></svg>
+<output id="counterText" aria-live="polite"></output>
+<p class="figure">绿色为合成强度，虚线为半高，橙点标记从阈值下方进入峰区的位置。连续波没有阈值交点，主峰宽度无定义。此练习只演示计数。</p>
+</div>
+<p>常用测量网格取 max(1024, 8N)。若峰宽接近网格间距、谷值接近阈值或微弱次峰被强峰压低，要在相同复场上加密测量。单峰只能描述这个时刻的形态。还应在固定参数下检查能量、宽度、峰位和光谱在观察窗口中的变化。</p>
+<h3>把数值差异拆成可检验的问题</h3>
+<div class="eq">ε(t) = ‖a<sub>test</sub>(t) − a<sub>ref</sub>(t)‖₂ / ‖a<sub>ref</sub>(t)‖₂</div>
+<ol>
+<li><strong>同输入能否复算？</strong> 核对模式顺序、实际初态、软件环境、积分和输出时刻。仅比较公共模，给出末态与全程最大差。参考向量为零时，改报绝对差。</li>
+<li><strong>弱模是否算准？</strong> 再去掉泵浦模计算误差。强泵浦可能使全场相对差看起来很小。用小模式窗直接求和与同态短时重启分离算子误差和积分误差。</li>
+<li><strong>物理结论是否收敛？</strong> 改步长或容差、模式窗、观察窗时一次只改一项。先固定随机抽样再成对比较。长时轨迹分叉后，单独报告谱、能量、峰位、峰数或分布的变化，保留原始复场差。</li>
+</ol>
+<p>将波形整体平移 θ₀ 会给各模乘 e<sup>−iμθ₀</sup>，保留各模光子数与峰间距，却可能显著改变复场差。若功率谱和相邻间距也改变，单一平移就解释不了全部差异。见<a href="#E03">种子 43 的实测例子</a>。</p>
 </section>
 <section id="E01">
 <h2><small>E01　/　GODEY · 图 8、10</small>哪一对边带先增长？</h2>
-<p>在线性阶段检验场幅增益，再从小噪声观察饱和图样。两次计算的初态和时间范围不同。<a href="#model">先读方程推导</a></p>
+<h3>背景与目标</h3>
+<p>泵浦附近许多频率都可能从噪声中起振，但腔只允许离散模参加。<a href="https://bpb-us-e1.wpmucdn.com/blog.umd.edu/dist/3/661/files/2019/07/2014_PRA_Stability_Analysis_LLE.pdf#page=9">Godey 等的图 8</a>让我们把线性失稳和形成后的周期图样放在一起看。先用特定的小扰动测增益，再从小噪声观察饱和后的主梳间距。两次计算的初态和时间范围不同。</p>
+<div class="route"><b>用到的基础</b><a href="#units">α、β 和 F²</a><a href="#numerics">泵浦与弱边带</a><a href="#evidence">定量结论的范围</a></div>
 <h3>从连续波到二阶矩阵</h3>
 <p>连续波 ψ₀ 满足 0 = −[1+i(α−ρ)]ψ₀+F，其中 ρ=|ψ₀|²。取模方得 F²=ρ[1+(ρ−α)²]。代入 α=1，ρ=1.2 得 F²=1.248。此处 ρ 是腔内连续波强度。</p>
 <p>让 ψ=ψ₀+v，保留一阶项 2ρv+ψ₀²v*。对 (v<sub>μ</sub>, v<sub>−μ</sub>*) 写成二阶系统。矩阵第一行为 −1−iB、iψ₀²，第二行为 −i(ψ₀*)²、−1+iB。行列式给出 (λ+1)²=ρ²−B²。</p>
 <div class="eq">B = α−2ρ−βμ²/2<br>Γ<sub>μ</sub> = −1 + Re √(ρ²−B²)</div>
+<details><summary>为什么两边带必须一起算？如何制备增长模？</summary>
+<p>记 v = Σv<sub>μ</sub>e<sup>iμθ</sup>。共轭 v* 在 μ 处的系数正是 v<sub>−μ</sub>*。将 ±μ 的扰动分别写成随 e<sup>λT</sup> 变化的组合，求特征值时，矩阵行列式为 (λ+1+iB)(λ+1−iB) − |ψ₀|⁴。令它为零并取增长率较大的一支。</p>
+<div class="eq">v<sub>−μ</sub>* = [(λ+1+iB)/(iψ₀²)] v<sub>μ</sub><br>
+g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</sub>|²) }</div>
+<p>预设将上式给出的镜像分量取共轭后写入负模。这样能减少衰减本征模对初期拟合的影响。合成场幅取自然对数，随 T 做直线拟合。把两条谱线的光子数直接相加再取对数，斜率会大一倍。</p></details>
 <p>Γ 描述每单位 T 的场幅对数斜率，功率对数斜率为 2Γ。取 β=−0.04，连续最大值在 √70 ≈ 8.37。要比较相邻整数模，μ=8 的 B=−0.12，Γ≈0.193985。ρ=1 时临界模为 √50，离散的 μ=7 要到 ρ≈1.0002084 才越过零增益。</p>
 <div class="box">
 <div class="line"><b>整数模增益 · α = 1</b><button id="reset" type="button">恢复图 8 条件</button></div>
-<label>腔内强度 ρ　<output id="rval"></output><input type="range" id="rho" min="0.9" max="1.5" step="0.001" value="1.2"></label>
-<label>归一化色散 β　<output id="bval"></output><input type="range" id="beta" min="-0.10" max="-0.02" step="0.001" value="-0.04"></label>
+<label for="rho">腔内强度 ρ　<span class="reading" id="rval"></span><input aria-label="腔内强度 ρ" type="range" id="rho" min="0.9" max="1.5" step="0.001" value="1.2"></label>
+<label for="beta">归一化色散 β　<span class="reading" id="bval"></span><input aria-label="归一化色散 β" type="range" id="beta" min="-0.10" max="-0.02" step="0.001" value="-0.04"></label>
 <svg viewBox="0 0 630 224" role="img" aria-label="模号一至十六的归一化增益" id="chart"></svg>
 <output id="peak" aria-live="polite"></output>
 <p class="figure">横轴为正模号，负模对称。绿色表示增长，灰蓝色表示衰减。这里只计算线性增益，滑块不修改桌面程序。</p>
@@ -98,16 +287,24 @@ input[type=range]{width:100%}output{font-weight:bold;color:var(--teal)}svg{width
 </section>
 <section id="E02">
 <h2><small>E02　/　HERR · 图 3(a–c)</small>功率台阶对应什么变化？</h2>
-<p>原文蓝线展示增大失谐时的腔内平均功率。点击“示例 → E02 扫频中的功率台阶”并运行。在慢时间轴上逐帧查看归一化平均强度，同时核对快时间峰区数和谱线。先观察台阶内，再跨过下降沿。</p>
+<h3>背景与目标</h3>
+<p>沿着失谐向红侧扫描，泵浦背景和局域脉冲都可能改变腔内平均功率。<a href="https://arxiv.org/pdf/1211.0733">Herr 等图 3(a–c)</a>的蓝线给出一次正向计算。这里要把一段台阶的功率下降和一圈内的波形变化对应起来。仅凭下降幅度无法唯一反推出脉冲数。</p>
+<div class="route"><b>用到的基础</b><a href="#model">积分色散与扫频</a><a href="#units">ζ₀ 与慢时间</a><a href="#observations">腔内功率和直通端</a></div>
 <h3>从模号到平均强度</h3>
 <p>选择 101 个模式 μ=−50…50，输入 D₁/2π=35.2 GHz、D₂/2π=10 kHz 和 D₃/2π=−130 Hz。逐模展开冷腔频率后扣除 ω₀+μD₁。程序采用积分色散表，二阶项只计一次。</p>
 <div class="eq">D<sub>int</sub> = D₂μ²/2 + D₃μ³/6<br>ζ₀ = 2Δ₀/κ　　平均 |ψ|² = (2g₀/κ) Σ |a<sub>μ</sub>|²</div>
-<p>最后一式来自角域积分中非同阶指数项相消。腔内能量图则逐模加权 ℏω<sub>μ</sub>，单位 J。二者都不能当作直通端输出功率。泵浦取 100 mW、193 THz，临界耦合，Q=2×10⁸，所以 κ/2π=965 kHz。取 n₀=1.37、n₂=0.9×10⁻²⁰ m²/W、有效模体积 5.6×10⁻¹³ m³，用 ℏω₀²cn₂/(n₀²V) 得 g₀≈3.981×10⁻⁴ rad/s/光子。</p>
+<p>展开 |ψ|² 得 Σ<sub>j,k</sub>u<sub>j</sub>u<sub>k</sub>*e<sup>i(j−k)θ</sup>。一圈积分后只剩 j=k，每项贡献 |u<sub>j</sub>|²。若局域脉冲相距足够远、彼此形状相近，可以把平均强度近似拆成背景和若干份超出背景的面积。</p>
+<div class="eq">⟨|ψ|²⟩ ≈ I<sub>bg</sub> + K/(2π) ∫<sub>单个脉冲区</sub> (|ψ|²−I<sub>bg</sub>) dθ</div>
+<p>在这个近似下，少一个脉冲通常减少一份面积。但背景、宽度和峰值也随失谐变，台阶有斜率，实际计数还需回到快时间波形。</p>
+<p>腔内能量图逐模加权 ℏω<sub>μ</sub>，单位 J。对照原图时，区分腔内能量、归一化平均强度与直通端功率。泵浦取 100 mW、193 THz，临界耦合，Q=2×10⁸，所以 κ/2π=965 kHz。取 n₀=1.37、n₂=0.9×10⁻²⁰ m²/W、有效模体积 5.6×10⁻¹³ m³，用 ℏω₀²cn₂/(n₀²V) 得 g₀≈3.981×10⁻⁴ rad/s/光子。</p>
 <div class="box">
 <div class="line"><b>同帧读数 · 本地复算</b><label>初态种子 <select id="ramp"><option>42</option><option>43</option></select></label></div>
 <table><thead><tr><th>样本</th><th>ζ₀</th><th>平均 |ψ|²</th><th>半高峰区</th></tr></thead><tbody id="stairs"></tbody></table>
 <p class="figure">切换种子比较本地两次计算，样本编号从 1 开始。将程序中 PCG64 种子改成 43，点击运行，核对峰数是否相同。</p></div>
-<p>种子 42 的第 721 和 769 帧均有 5 个峰区，平均强度从 2.203 增至 2.340。到第 817 帧只剩 4 个，强度降到 2.026。可在 dB 光谱中检查梳齿的调制变化。台阶内也可以有斜率。</p>
+<h3>沿慢时间核对一次下降</h3>
+<ol><li>点击“示例 → E02 扫频中的功率台阶”并运行。取种子 42。扫描段样本编号 j 从 1 开始，T=(j−1)/4，ζ₀=−10+45T/240。第 721 帧对应 T=180、ζ₀=23.75，约 59.374 µs。</li>
+<li>依次查看 721、769、817 帧。前两帧均有 5 个半高峰区，平均强度从 2.203 增至 2.340。到第 817 帧只剩 4 个，强度降到 2.026。切到 dB 光谱，观察梳齿调制怎样变化。</li>
+<li>在预设中只改种子为 43，重新运行并切换表格。比较同一失谐处的峰数，分别记录哪些台阶仍存在、哪些位置变了。最后恢复文献预设。</li></ol>
 <details><summary>把归一化强度换算成瓦</summary><p>参考往返时间 Tᵣ=2π/D₁。等效循环平均功率为 E/Tᵣ，E=Σℏωᵤ|aᵤ|² 对各模按冷腔光子能量加权。若近似所有模光子能量均为 ℏω₀，归一化平均强度乘 ℏω₀κ/(2g₀Tᵣ) ≈ 34.28 W。直通端振幅 sᵤ=δᵤ₀sᵢₙ−√κₑₓ aᵤ，泵浦处要先相干相减，模方给出光子流率，再乘相应光子能量得到功率。这里下标 u 表示模号。</p></details>
 <details><summary>哪些条件是本地补充的？</summary>
 <p>从 ζ₀=−10 线性扫到 35，T=240 停扫，保持至 250。初始振幅取圆对称复高斯分布，每模平均半个光子。这里将名义泵频近似为冷腔中心，固定瓦数并以实际泵频换算光子流。DOP853 相对容差 10⁻⁹，绝对容差 10⁻¹⁰。原文没有给出完整时间表或随机初场数组。</p>
@@ -116,22 +313,24 @@ input[type=range]{width:100%}output{font-weight:bold;color:var(--teal)}svg{width
 </section>
 <section id="E03">
 <h2><small>E03　/　JARAMILLO-VILLEGAS · 图 1</small>相同扫频为何得到不同峰数？</h2>
-<p>只把起始噪声换掉，再比较多条轨迹的末帧。这一节练习如何确定统计分母，以及怎样从一个能复算的例子走到需要许多独立样本的结论。</p>
+<h3>背景与目标</h3>
+<p>一次扫频只给出一次演化。若实验关心的是“按同一条路径扫频，最后得到一个峰区的机会有多大”，就要区分扫描路径的变化与初始微扰的变化。<a href="https://engineering.purdue.edu/~fsoptics/articles/Deterministic_single_soliton-Jaramillo.pdf#page=4">原文图 1(a)</a>固定初态、改变终点。图 1(b) 固定终点 Δ = 12.42、改变噪声，累计 1000 次。这里把两个问题分开复算。</p>
+<div class="route"><b>用到的基础</b><a href="#ringUnits">器件参数与换算</a><a href="#observations">半高计数</a><a href="#replay">种子清单</a></div>
 <p class="note">教学样本已试算。科研规模预设提供 1000 条输入，尚未完成正式统计复现。当前步长对逐条长轨迹敏感，结果只作探索。</p>
-<h3>先把论文里的瓦换成程序里的光子数</h3>
-<p>按<a href="https://engineering.purdue.edu/~fsoptics/articles/Deterministic_single_soliton-Jaramillo.pdf#page=3">原文第 2 节和式 (1) 至 (3)</a>，每圈半损耗 ℓ = 0.00161，功率耦合系数 θ = 0.00064，腔长 L = 2π × 100 µm，往返时间 tᵣ = 1 / (226 GHz)。将一圈的损耗和色散除以往返时间，再按上文的场归一化，可得</p>
-<div class="eq">κ = 2ℓ/tᵣ = 7.2772 × 10⁸ s⁻¹　　κ<sub>ex</sub> = θ/tᵣ<br>
-D₁ = 2π/tᵣ　　D₂ = −β₂ L D₁² / tᵣ<br>
-g₀ = γ L ℏω₀ / tᵣ²　　Δ = 2Δ₀/κ<br>
-X = γ L θ P / ℓ³　　F² = X / [1 − Δ/(2Q)]</div>
-<p>这里 β₂ = −4.7 × 10⁻²⁶ s²/m，γ = 1.09 W⁻¹m⁻¹，近似取 ω₀ = Qκ，Q = 1.67 × 10⁶。冷腔参考能量给出 |E<sub>μ</sub>|² = ℏω₀|a<sub>μ</sub>|²/tᵣ。程序以泵浦光子能量 ℏω<sub>p</sub> 换算入射通量，因而 180 mW 下 F² 由约 18.90520 变到 18.90527。图中 18.9 是取整坐标。</p>
-<details><summary>怎样从 −150 dBm 生成噪声？</summary>
-<p>每模平均功率 10⁻³ × 10⁻¹⁵ = 10⁻¹⁸ W。取独立标准正态随机数 x、y，复振幅 a = 10⁻⁹√[tᵣ/(ℏω₀)] (x+iy)/√2。可在界面核对 RMS ≈ 5.876 × 10⁻⁶ √光子。PCG64 从 μ = −256 至 256 成对抽样，含泵浦模，只在 t = 0 加一次。该生成器、513 模窗口、FFT 长度 1029、分离泵浦的 RK4 和 2.5 ps 步长为本地设置。原文使用分步傅里叶法。</p></details>
+<h3>固定瓦数下的驱动与初始噪声</h3>
+<p>取半损耗 ℓ = 0.00161、加载 Q = 1.67 × 10⁶、往返时间 tᵣ = 1/(226 GHz)，由共用换算得 κ = 7.2772 × 10⁸ s⁻¹。按原文固定入射功率 P = 0.18 W，C ≈ 105.02887465 W⁻¹。</p>
+<div class="eq">Δ₀(t) = κΔ(t)/2　　F²(t) = CP / [1−Δ(t)/(2Q)]<br>
+Δ(t) = 12.42 × min{1, max[0, (t−1 µs)/(0.3 µs)]}</div>
+<p>入射瓦数不变，泵浦光子的能量略有变化。F² 由约 18.90520 变到 18.90527。图中 18.9 是取整坐标。</p>
+<p>−150 dBm 对应每模平均功率 10⁻³ × 10⁻¹⁵ = 10⁻¹⁸ W。令 x、y 为相互独立的标准正态变量，由平均 |a<sub>μ</sub>|² = 10⁻¹⁸tᵣ/(ℏω₀)，并利用 x²+y² 的期望是 2，构造圆对称复高斯噪声。</p>
+<div class="eq">a<sub>μ</sub>(0) = σ (x+iy)/√2　　σ = 10⁻⁹ √[tᵣ/(ℏω₀)] ≈ 5.876 × 10⁻⁶ √光子</div>
+<p>σ 是复振幅 RMS，每个实分量的标准差为 σ/√2。PCG64 从 μ = −256 至 256 成对抽样，含泵浦模，只在 t = 0 加一次。该生成器、513 模窗口、FFT 长度 1029、分离泵浦的 RK4 和 2.5 ps 步长为本地设置。原文使用分步傅里叶法，未提供同一批初始复场。</p>
 <h3>做两个只改一项的实验</h3>
 <ol><li>在“示例”打开 E03 单条。记录种子 42、终点失谐 4519141200 rad/s。前 1 µs 固定零失谐，随后 0.3 µs 线性扫描，最后保持 0.7 µs。在 2 µs 计数是本地假设。每 2.5 ns 输出，合计 801 帧。沿同一时间轴对照停扫和末帧。</li>
 <li>保持初态，把终点改为 4366320000 rad/s，即 Δ = 12。比较峰数时说明扫速也变了。这对应图 1(a) 的问题。恢复预设，再改 PCG64 种子，保留终点，对照图 1(b)。</li>
-<li>在“示例”选 E03 多种子统计。快速教学默认从 42 起跑两条，可改为从 43 起跑两条。检查预算，输入一个新目录名。CPU 单条可能需要数分钟。切换“频率”和“累计比例”，点选一行，拖动右侧滑块复查留存帧。</li>
-<li>科研规模默认 10000 至 10999，和教学试算分开。先预览时间与空间成本，只在资源足够时启动。重复种子、不同协议不得混成同一组独立样本。取消后重开目录，核对未开始、失败与已完成的数量。</li></ol>
+<li>在“示例”选 E03 多种子统计。快速教学默认从 42 起跑两条，可改为从 43 起跑两条。检查预算，输入一个新目录名。CPU 单条可能需要数分钟。切换“频率”和“累计比例”，点选一行，拖动右侧滑块复查当前轨迹。</li>
+<li>科研规模默认 10000 至 10999，和教学试算分开。先预览时间与空间成本。完成或取消后在当前会话核对各项状态和有效分母，按需导出。默认清单重开后需重算。不要把重复种子或不同协议混成一组独立样本。</li></ol>
+<h3>从一次计数推到一组概率</h3>
 <div class="box">
 <div class="line"><b>论文图 1(b) 的柱高估读</b><label>展示 <select id="histMode"><option value="freq">频数</option><option value="cdf">累计比例</option></select></label></div>
 <svg viewBox="0 0 630 220" id="hist" role="img" aria-label="论文峰数分布估读，含零峰"></svg>
@@ -139,6 +338,12 @@ X = γ L θ P / ℓ³　　F² = X / [1 − Δ/(2Q)]</div>
 </div>
 <p>本地判据为一圈内严格超过全局峰值一半的连通区，边界相接，不扣背景。统计包括 0 峰和所有大于 8 的实测值。n 为完成且可计数的独立任务数。累计比例 F(k) = Σ<sub>j≤k</sub> n<sub>j</sub>/n，D = max |F(k) − F<sub>图</sub>(k)|。程序同时显示单峰比例的双侧 95% 精确二项区间，区间只反映独立重复抽样的不确定性。未完成批次可能有选择偏差。</p>
 <p>本地 43 和 44 号分别得到 5 与 6 个峰区。两条里单峰为零，区间仍达 0 至 84.2%。两条不足以排除原图约 1.2% 的单峰比例。峰区计数可复查，孤子稳定性还需结合保持时间、能量与形态。</p>
+<details><summary>为什么 0/2 的上限会达到 84.2%？</summary>
+<p>若每次独立试验得到单峰的概率为 p，n 次均未出现的概率为 (1−p)ⁿ。双侧 95% 精确二项区间给上侧留 0.025，于是零次命中时的上限解满足 (1−p)ⁿ = 0.025。</p>
+<div class="eq">p<sub>上</sub> = 1 − 0.025<sup>1/n</sup></div>
+<label for="trials">假设仍然零次命中，试验次数 n　<span class="reading" id="trialsOut"></span><input aria-label="零次命中时的试验次数" type="range" min="1" max="1000" value="2" id="trials"></label>
+<output id="upperBound" aria-live="polite"></output>
+<p class="figure">这里是零命中的假设练习。若已经得到单峰，须使用实际命中数重算区间。更多重复无法消除计数定义不同或数值离散带来的偏差。</p></details>
 <h3>数值检查未通过时，先看哪一项变了？</h3>
 <p>每行固定同一组初始复振幅，均在 2 µs 计数。先对比前两列结果，只把步长减半。再对比后两列，保持 1.25 ps，模式窗从 μ = ±256 扩到 ±384，新增模式初值为零。三条预试轨迹均对步长敏感。这些样本没有计入正式统计。</p>
 <table>
@@ -173,20 +378,32 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
 </section>
 <section id="E04">
 <h2><small>E04　/　JARAMILLO-VILLEGAS · 图 2</small>同一制备态可以到达哪些状态？</h2>
+<h3>背景与目标</h3>
 <p>在<a href="https://engineering.purdue.edu/~fsoptics/articles/Deterministic_single_soliton-Jaramillo.pdf#page=5">图 2</a>，每个点都从同一次制备结束时的场开始。在一个时间节点同时切换失谐和功率，场连续，泵浦相位参考不变。理想瞬跳给出这一条路径下的可达图，不能用来断定系统的全部稳态或随机起振概率。</p>
-<h3>先复算制备态</h3>
-<p>选择 E04 跳变前的制备态，在 Δ = 0、F² = 6.3 保持 200 ns。由连续波关系 ρ(1+ρ²) = 6.3 得 ρ ≈ 1.667。代入 E01 的整数模增益，μ = 13、14 的场幅增长率约为 0.654、0.642。增长率很接近，需实际核对。种子 42 的末段实测为 13 峰、最强边带 ±13。间隔 13 × 226 GHz = 2.938 THz，对应 tᵣ/13 ≈ 340 fs。</p>
-<p>在 E04 界面，X 表示要精确实现的归一化驱动强度 F²。由上一节的换算反解入射瓦数。Δ、X 同时变化时需要更新泵浦光子能量。</p>
+<div class="route"><b>用到的基础</b><a href="#ringUnits">每圈量与瓦数</a><a href="#observations">峰区和观测窗</a><a href="#replay">保存与复算</a></div>
+<h3>制备阶段为什么关注 13 模？</h3>
+<p>选择 E04 跳变前的制备态，在 Δ = 0、F² = 6.3 保持 200 ns。先把归一化方程的空间导数和时间导数设为零，得到 (1−iρ)ψ₀ = √6.3，对两边取模方，解 ρ(1+ρ²) = 6.3 得 ρ ≈ 1.66706。将非线性项保留到扰动的一阶，耦合镜像模的特征值给出</p>
+<div class="eq">Γ<sub>μ</sub> = −1 + Re √{ρ² − [−2ρ + (D₂/κ)μ²]²}</div>
+<p>D₂/κ ≈ 0.018493，μ = 13、14 的场幅增长率约为 0.654、0.642。两者很接近，所以要回看实际计算。种子 42 的末段实测为 13 峰、最强边带 ±13。间隔 13 × 226 GHz = 2.938 THz，对应 tᵣ/13 ≈ 340 fs。要查看矩阵中的共轭项，可展开<a href="#E01">边带增益推导</a>。</p>
+<h3>跳变瞬间，哪些量连续？</h3>
+<p>记切换时刻为 tₛ，两个恒参方程的右端为 R₋ 和 R₊。对切换点附近的微分方程积分。有限幅度的阶跃没有冲激项，积分在区间缩小时趋于零。</p>
+<div class="eq">a(tₛ+ε)−a(tₛ−ε) = ∫<sub>tₛ−ε</sub><sup>tₛ</sup> R₋ dt + ∫<sub>tₛ</sub><sup>tₛ+ε</sup> R₊ dt → 0</div>
+<p>因此前一段末帧的每个复数都传给下一段，变化的是导数。重新加噪声、只传光子数，或用上一个目标的末态继续扫下一个点，都会改变制备路径。</p>
+<p>在 E04 界面，X 表示精确指定的驱动强度 F²。由 F² = 8g₀κ<sub>ex</sub>P/(κ³ℏω<sub>p</sub>) 反解功率，代入 ω<sub>p</sub> = ω₀−Δκ/2 及 ω₀ = Qκ。下式的 Q 为 1.67 × 10⁶，P 用 W。取 Δ = 0、X = 6.3，得到约 59.984 mW。</p>
 <div class="box">
 <div class="line"><b>从图上坐标换到 SI 输入</b><label>代表点 <select id="workpoint"><option value="0">图 2(c)</option><option value="1">图 2(d)</option><option value="2">图 2(e)</option><option value="3">图 2(f)</option></select></label></div>
 <div class="eq">Δ₀ = Δκ/2　　P = X [1 − Δ/(2Q)] / 105.02887465</div>
 <output id="power" aria-live="polite"></output>
 </div>
 <h3>观察跳变前后的动力学</h3>
-<ol><li>从“示例”打开 E04 工作区间与复核。四个代表点共享制备档，分别独立保持 1.8 µs。0.2 µs 的节点同时是上一段终点和下一段初态。无跳变的第一点给出延续参考。</li>
-<li>在“二维扫描”选择 Δ 和 X 的起止值、点数。每轴等间距，端点均计入，X 从小到大，每行 Δ 递增。先试 2 × 2 小网格，再加密。做独立复核时在重开之前取消“显示候选与论文标签”。</li>
-<li>切换图层，点击色块或表格行，在右栏观察能量、时域和光谱。带宽是按腔内光子数加权的模式频率标准差，包含泵浦。最强峰半高宽按两侧交点插值。× 表示缺值，失败点不填补。</li>
-<li>选择自己的标注并保存。复核记录按次追加，原始轨迹保持不变。重开后可并排比较原文、程序和最后一次人工判断。没有足够证据时选择问号。</li></ol>
+<ol><li>从“示例”打开 E04 工作区间与复核。独立判读时，在首次新建或重开前确认“显示候选与论文标签”未勾选。先用“四个代表点”，保留种子 42，点“新建批次并运行”，输入尚不存在的目录名。四点共享 0.2 µs 时的制备态，分别独立保持 1.8 µs。无跳变的第一点给出延续参考。</li>
+<li>完成后切换图层，点击色块或表格行。若重开的清单没有轨迹，点“复算选中”。在右栏观察能量、时域和光谱。带宽按腔内光子数加权计算模式频率标准差，包含泵浦。最强峰半高宽按两侧交点插值。× 表示缺值，失败点不填补。</li>
+<li>在“独立标注”选自己的判断，证据不足时选问号。点“保存人工复核”追加记录，轨迹不变。完成所有待判读点后再勾选“显示候选与论文标签”，并排比较原文、程序和最新的人工判断。</li>
+<li>接着试“二维扫描”。关闭建议，设 Δ 从 3.9 至 4.8、X 从 6.3 至 10.5，两轴各 2 点，另建目录运行，按上面步骤判读。两轴等间距且含端点，X 从小到大，每行 Δ 递增。这四个角中有三个与代表点重合。核对相同坐标的读数，再加密网格。没有原文标签的点只能比较程序和人工判断。</li></ol>
+<details><summary>工作区间图如何从全程数据产生？</summary>
+<p>令 n<sub>μ</sub> 为末帧光子数，w<sub>μ</sub> = n<sub>μ</sub>/Σn<sub>μ</sub>。以泵浦参考梳格计算均方根频宽，先求加权中心 μ̄ = Σμw<sub>μ</sub>，再将模号标准差乘以 FSR。</p>
+<div class="eq">B<sub>rms</sub> = (D₁/2π) √[Σw<sub>μ</sub>(μ−μ̄)²]<br>r = [max E(t) − min E(t)] / mean E(t)</div>
+<p>r 用最后 350 ns 的 141 帧计算，输出间隔 2.5 ns。等间隔采样的奈奎斯特频率为 200 MHz，离散频格约为 1/(141 × 2.5 ns) ≈ 2.84 MHz。高频振荡可能混叠，慢漂移可能没有走完一个周期。过渡区要同时检查加密采样与延长观察的结果。</p></details>
 <details><summary>展开查看四个开发点的原文标签和本地读数</summary>
 <table><thead><tr><th>Δ</th><th>X</th><th>原文</th><th>本地候选</th><th>尾窗峰区</th><th>能量相对波动</th></tr></thead>
 <tbody><tr><td>0</td><td>6.3</td><td>SMI</td><td>SMI</td><td>13</td><td>0</td></tr>
@@ -199,18 +416,24 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
 <ul><li>r &lt; 0.001 时，b &lt; 10⁻⁸ 且 c &lt; 1.01 提示连续波 CW。若半高峰区 k ≥ 2、非泵浦光子中超过 95% 落在 k 的整数倍模上，建议稳定调制图样 SMI。其余有峰且 c ≥ 4 的点提示稳定局域脉冲 SCS。</li>
 <li>r &gt; 0.02、b &gt; 0.01 时，对去均值能量序列加 Hann 窗，计算单边频谱。非零最强频点需在第 4 频格及以上，且上方至少有两格。取该点与两侧相邻格总功率占全部非直流功率的比例。超过或等于 0.6、有峰且 c ≥ 4 时，提示振荡局域脉冲 UCS。小于 0.3 且 RMS 带宽大于一个 FSR 时，提示不规则调制 UMI。</li></ul>
 <p>低频漂移、欠采样和慢暂态可能混淆判读。对有疑问的点应先延长观察、加密时间采样，再细化步长和物理模式窗。人工检查也要看脉冲间距、背景与相邻轨迹。</p></details>
-<h3>保存和复查 E03、E04</h3>
-<p>默认使用一个 CPU 进程。多条轨迹可选 2 或 4 个进程，先对照一批小样本。每个进程用同一套双精度方程独立计算，主进程按编号写盘。批次末尾不足一组时照常计算。进程启动和数据回收需要额外时间，短任务未必更快。取消会停止后续派发，已经开始的任务在下一个检查点停止。</p>
-<p>默认分层保存。E03 第一条和 E04 代表点完整保留，可用从 1 开始的逗号分隔编号指定额外全存任务。其余任务也完成同一积分和分析，随后只留 1.65–2.0 µs 的复场及全程能量、峰数。勾选“全部完整”可逐帧检查所有任务。切换策略不改变求解网格。</p>
-<p>保留整个新目录，含 batch.json、每项的 JSON 输入、HDF5 记录和 E04 的 preparation.h5。文件序号从 0 起，界面编号从 1 起。重开时选目录，核对“已读”的批次和统计分母。上方“新建预览”显示下次运行的设置。表格可另存 CSV，波形来自原复场。中断后只采信通过检查的已保存项。重算请另选目录，切勿用同一条轨迹重复增加样本数。</p>
+<p>重开后需要复核同一条轨迹时，请按<a href="#replay">种子、环境与重算</a>操作。人工复核单独保留，默认清单中的波形需要重新计算。</p>
 </section>
 <section id="E05">
 <h2><small>E05　/　COEN &amp; ERKINTALO · 图 2(a)</small>失谐加大，单脉冲变窄多少？</h2>
-<p>从制备好的单脉冲出发，固定归一化泵功率 X = F²，比较不同失谐 Δ = 2Δ₀/κ 下的半高全宽和峰值。先在示例菜单中运行 X=10、Δ=10，再选 Δ=8 或 11。这里的 Δ 与 E01 的 α 同义。</p>
+<h3>背景与目标</h3>
+<p>从噪声能否进入单脉冲状态，和已经形成的脉冲有多窄，是两项不同的研究。<a href="https://arxiv.org/pdf/1303.7078#page=2">Coen 与 Erkintalo 图 2(a)</a>把不同泵浦水平下的宽度、峰值放在同一张缩放图上。本例从制备好的单脉冲出发，固定归一化泵功率 X = F²，比较不同失谐 Δ = 2Δ₀/κ 下的形态。</p>
+<div class="route"><b>用到的基础</b><a href="#units">归一化 LLE</a><a href="#observations">半高全宽</a><a href="#evidence">证据范围</a></div>
 <h3>由角度得到归一化脉宽</h3>
-<p>令 d₂ = D₂/κ，归一化快时间 τ = θ/√d₂。对反常色散，<a href="#model">归一化方程</a>中的色散项变为 i∂²ψ/∂τ²。大失谐下忽略局域脉冲核心的驱动、损耗和弱背景，定态实包络近似满足 v″ − Δv + v³ = 0。代入 v=A sech(bτ)，得 b²=Δ、A²=2Δ。</p>
+<p>令 d₂ = D₂/κ，归一化快时间 τ = θ/√d₂。反常色散时，i d₂∂²ψ/∂θ² 变为 i∂²ψ/∂τ²。大失谐下忽略局域脉冲核心的驱动、损耗和弱背景，去掉常数相位后，定态实包络近似满足 v″ − Δv + v³ = 0。</p>
+<p>尝试 v=A sech(bτ)。由 sech(x)=1/cosh(x) 两次求导，v″=b²v−(2b²/A²)v³。要让不同 τ 的解都满足原式，一次项和三次项的系数须分别为零。</p>
+<div class="eq">(b²−Δ)v + (1−2b²/A²)v³ = 0<br>b²=Δ　　A²=2Δ</div>
+<p>强度是 v²。半高处 sech²(bτ)=1/2，即 cosh(bτ)=√2。取左右两点之差得到全宽。若误用场振幅的半高，就会把 √2 换成 2。</p>
 <div class="eq">Y<sub>peak</sub> ≈ 2Δ　　Δτ<sub>FWHM</sub> ≈ 2 arcosh(√2) / √Δ</div>
 <p>图中横轴为 Δ/X，纵轴为宽度乘 √X 和峰值除以 X。取 X=Δ=10，近似给出 1.763 和 2。直接比较参考图的实线数值点，还要计入背景、损耗与泵浦的影响。</p>
+<h3>用独立制备的六个点核对图 2(a)</h3>
+<ol><li>在“示例”中运行 E05 的 X=10、Δ=10。核对末段能量和波形，确认尾窗持续单峰。比较桌面给出的缩放宽度和缩放峰值。</li>
+<li>切换下表的读数。选中点缩放宽度为 1.69296。以本例 d₂ = 1 和 FSR = 100 GHz 还原，物理宽度为 1.69296√d₂/(√X D₁) ≈ 0.852 ps。</li>
+<li>从菜单重新选 Δ=8、11，再换 X=30 的三个预设。比较相同 Δ/X 时两条曲线的差异。如果直接编辑面板失谐，原先制备的脉冲不会随之重建。</li></ol>
 <div class="box">
 <div class="line"><b>复算记录 · 每行独立制备</b><label>查看 <select id="quantity"><option value="width">缩放半高宽</option><option value="peak">缩放峰值</option></select></label></div>
 <table><thead><tr><th>X</th><th>Δ</th><th>图上估读</th><th>CPU 实测</th><th>近似式</th><th>实测 − 估读</th><th>相对近似式</th></tr></thead><tbody id="points"></tbody></table>
@@ -218,11 +441,37 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
 </div>
 <details><summary>脉冲如何制备，收敛如何检验</summary>
 <p>取连续波方程 Y₀[1+(Δ−Y₀)²]=X 的最小正根。背景为 √X/[1+i(Δ−Y₀)]。在 θ=0 叠加解析脉冲的周期延拓，按 Fourier 系数给定初态。</p>
-<div class="eq">u<sub>μ</sub> = δ<sub>μ0</sub> ψ₀ + e<sup>iφ</sup> √(d₂/2) sech[(πμ/2)√(d₂/Δ)]<br>cos φ = √[8Δ/(π²X)]</div>
-<p>取 d₂=1，81 模，RK4 步长 0.00125，保持到 T=30，取 T=25…30。按 4096 点周期网格从最高点两侧作线性插值，不扣背景。窗口内要求单个半高峰区，能量相对峰峰差小于 10⁻⁵，并检查峰值、宽度随时间的变化。使用滑块查看尾窗，若多峰、呼吸或漂移，应停止作单脉冲解读。</p>
+<div class="eq">u<sub>μ</sub> = δ<sub>μ0</sub> ψ₀ + e<sup>iφ</sup> √(d₂/2) sech[(πμ/2)√(d₂/Δ)]<br>φ = arccos √[8Δ/(π²X)]，取 0 ≤ φ ≤ π/2</div>
+<p>上式的模系数来自把 √(2Δ) sech(θ√(Δ/d₂)) 的周期延拓展开成 Fourier 级数。各周期的积分合并成实轴积分，利用 ∫sech(x)e<sup>−ikx</sup>dx = π sech(πk/2)（积分范围为整条实轴），最后除以 2π。</p>
+<p>相位近似来自平衡脉冲损耗和泵浦补给。在忽略弱背景的核心近似下，∫v²dτ ≈ √X cosφ ∫v dτ。代入 ∫v²dτ=4√Δ 和 ∫v dτ=π√2 即得上式。若根号给出大于 1 的值，就没有满足这一近似的实相位。制备完成还要用完整有驱动、有损耗的方程积分。</p>
+<p>取 d₂=1，81 模，RK4 归一化步长 0.00125，保持到 T=30，取 T=25…30 的 51 帧。按 4096 点周期网格从最高点两侧作线性插值，不扣背景。窗口内要求单个半高峰区，能量相对峰峰差小于 10⁻⁵，缩放宽度与峰值的峰峰差各不超过 0.0005。使用滑块查看尾窗，若多峰、呼吸或漂移，应停止作稳态单脉冲解读。</p>
 <p>步长减半、扩至 113 模、快时间增加到 8192 点、保持到 T=45，四类变化最大约 0.000102。以 d₂=0.25、161 模将周期加倍，最大变化约 0.000051。等效尺度同 E01。在预设外自行改变失谐时初始脉冲不会自动重新制备。</p></details>
 <p class="note">此例只检验可维持单脉冲的形态。无法由这些点推断从噪声起振的成功率或不稳定分支。原图还有其他泵浦水平。</p>
 <p>Coen 与 Erkintalo，<a href="https://doi.org/10.1364/OL.38.001790">Optics Letters 38, 1790 (2013)</a>，式 (1)–(2) 与图 2。制备近似参考 <a href="https://arxiv.org/pdf/1211.0733#page=12">Herr 等补充材料</a>。</p>
+</section>
+<section id="replay">
+<h2><small>复算与判断　/　保存策略</small>关闭窗口后，还能找回什么？</h2>
+<p>在桌面程序的“示例”菜单中选择<a href="#E03">多种子统计</a>或<a href="#E04">工作区间与复核</a>。新建批次默认只写一份 <code>seeds.json</code>，适合愿意用重算时间换取小文件的研究。单条项目另存为 JSON 或 HDF5 的行为不变。</p>
+<h3>第一次试跑</h3>
+<ol><li>选“E03 快速教学”，起始种子 42，样本 2，选择“仅种子与环境”。核对新建预览后输入一个尚不存在的目录名。每条都求解至 2 µs，快速教学只缩小样本量。单条可能需要数分钟。</li>
+<li>完成后查看频率和累计比例，点选编号 2，核对种子 43。拖动滑块查看各帧。当前会话保留每行统计和最近四条轨迹。要带走结果，请在关闭或切换批次前主动导出。</li>
+<li>关闭批次窗口，再从“示例”打开 E03 多种子统计。点“重开批次”，选择含 <code>seeds.json</code> 的目录。确认编号与种子仍在，计算行均为“未开始”。重新选中编号 2，核对种子 43，点“复算选中”。核对结果后，再点“整批复算”从头重建全部统计。上方的“新建预览”只影响下一批。</li></ol>
+<p class="note">这一步只能重建演化。清单不保留上次的进度、失败原因、统计、初始复振幅或计算结果。若意外中断，重新开始所需的任务。需要立即回看很多帧时，请在新建时选择带结果的保存方式。</p>
+<table><thead><tr><th>新建选项</th><th>自动保留什么</th><th>重开后</th></tr></thead><tbody>
+<tr><td>仅种子与环境</td><td>起始种子与数量或制备种子与坐标、计算协议和环境</td><td>手动重算选中行或整批。E04 先重新制备</td></tr>
+<tr><td>分层保存</td><td>每条的时间、能量、峰数和末 350 ns 复场。E03 第一条、E04 代表点与指定编号存全程复场</td><td>直接查看已保存帧。额外全存编号从 1 开始，用逗号分隔</td></tr>
+<tr><td>全部完整</td><td>每条实际计算到的全部复场和观测量</td><td>直接逐帧回看。取消后仍需核对有效范围</td></tr>
+</tbody></table>
+<p>后两种方式要保留整个含 <code>batch.json</code> 的目录，包括编号输入、HDF5 和 E04 的 <code>preparation.h5</code>。旧批次可以重开。三种方式使用相同的计算与测量网格。默认用一个 CPU 进程，可选 2 或 4 个。不同轨迹独立积分，短任务可能受启动和回收耗时影响。取消会停止派发新任务，已开始的任务在检查点停止。</p>
+<h3>为什么要记运行环境？</h3>
+<p>相同整数只有配合固定的发生器、抽样顺序、噪声强度和模号范围才能重建初态。积分还依赖预设版本、物理参数、步长、输出时刻和浮点实现。清单把这些条件与软件、系统、CPU 及线程设置一起记录。发现环境不同会显示差异并停止原样复算。请恢复原程序与环境。若需检验新算法，请新建另一批，作配对比较。</p>
+<details><summary>从源码用命令行核对</summary>
+<p>在已有项目环境的仓库根目录运行。假设清单在当前目录的 <code>two-seeds</code> 文件夹内。第一行只核对条件，第二行计算编号 2，第三行重新完成整批，并显式导出到一个新文件。</p>
+<pre style="overflow:auto"><code>python -m pycme replay two-seeds
+python -m pycme replay two-seeds --task 2
+python -m pycme replay two-seeds --all --csv two-seeds.csv</code></pre>
+<p>检查 <code>differences</code>、<code>completed</code> 和 <code>failed</code>。CLI、桌面、CSV 编号均从 1 起。Python 的 <code>batch.run(index=1)</code> 对应编号 2。</p></details>
+<p>需要保存人工意见时，点“保存人工复核”。判读另行追加，和原清单及行号关联。选择“导出 → 批次图表与统计”可写出图、逐条 CSV、判读窗口和输入索引。盲审时导出不含程序建议与论文对照。保持图表目录和上一级输入清单一起移动。</p>
 </section>
 <section id="evidence">
 <h2>怎样判断一次复现支持了什么？</h2>
@@ -236,11 +485,137 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
 <div class="box"><label>判读练习 · 假设重算与原图不一致
 <select id="claim"><option value="0">改变步长后结论改变</option><option value="1">关键输入未公开</option><option value="2">数值与输入均已核验，独立复跑仍不符</option></select></label>
 <p><output id="decision"></output></p><small>这里只演示判读规则，假设情形不计入论文实测记录。</small></div>
-<p>选择“导出 → 批次图表与统计”，在原批次内输入一个新目录名。保留图表、任务 CSV、判读窗口、输入索引和上一级原始批次。E03 有可比样本时另存频数和累计比例。E04 导出人工与程序交叉表，盲审期间不会显示候选标签。CSV 编号减一后补齐六位就是原始任务文件名。</p>
+<p>读者复算时请保留参考图号、输入条件、实际观测量与结论范围。<a href="#replay">导出图表与统计</a>可保存 E03 的频数和累计比例，或 E04 的人工与程序交叉表。使用种子清单时，CSV 编号直接对应命令行的 <code>--task</code>。只有分层和完整批次才用编号减一、补齐六位的文件名。</p>
 </section>
+<footer class="pager" id="pager" hidden><a id="prev"></a><a id="next"></a></footer>
 </article></main>
 <script>
 const byId = id => document.getElementById(id);
+const put = (id, text) => { byId(id).textContent = text; };
+
+function drawField() {
+  const order = Number(byId("order").value);
+  const phase = Number(byId("phase").value);
+  put("orderOut", "±"+order);
+  put("phaseOut", phase+"°");
+  const points = [];
+  for (let j=0; j<=640; j++) {
+    const angle = 2*Math.PI*order*j/640 - phase*Math.PI/180;
+    const intensity = (1 + .8*Math.cos(angle))**2;
+    points.push((310+320*j/640).toFixed(2)+","+(168-intensity*40).toFixed(2));
+  }
+  let svg = '<g font-size="15" fill="#294455"><text x="18" y="20">各模光子数</text>'+
+            '<text x="310" y="20">强度 |A|²</text>'+
+            '<path d="M30 38V168H254 M310 38V168H630" stroke="#77909e" fill="none"/>'+
+            '<text x="12" y="48">1</text><text x="268" y="45">3.24</text>';
+  for (const m of [-order, 0, order]) {
+    const x = 142 + 13*m;
+    const h = m===0 ? 124 : 124*.16;
+    svg += '<rect x="'+(x-4)+'" y="'+(168-h)+'" width="8" height="'+h+'" fill="'+(m===0?'#ab4b1d':'#087970')+'"/>'+
+           '<text x="'+x+'" y="188" text-anchor="middle">'+m+'</text>';
+  }
+  svg += '<polyline points="'+points.join(' ')+'" fill="none" stroke="#087970" stroke-width="2.5"/>'+
+         '<text x="142" y="209" text-anchor="middle">模号 μ</text>'+
+         '<text x="310" y="188">0</text><text x="620" y="188">10</text>'+
+         '<text x="470" y="209" text-anchor="middle">快时间 / ps</text></g>';
+  byId("synthesis").innerHTML = svg;
+  const first = (phase%360)/360*10/order;
+  put("fieldReadout", "一圈 "+order+" 个峰　首个峰位 "+first.toFixed(3)+" ps　周期平均强度 1.32");
+}
+byId("order").oninput = byId("phase").oninput = drawField;
+byId("resetField").onclick = () => {
+  for (const id of ["order","phase"]) byId(id).value = byId(id).defaultValue;
+  drawField();
+};
+drawField();
+
+function convertUnits() {
+  const width = Number(byId("linewidth").value);
+  const delta = Number(byId("detuning").value);
+  const power = Number(byId("pump").value);
+  const kappa = 2*Math.PI*width*1e6;
+  const photon = 6.62607015e-34*(193.5e12-delta*1e6);
+  const f2 = 4*2*Math.PI*power*1e-3/(kappa*kappa*photon);
+  put("linewidthOut", width+" MHz");
+  put("detuningOut", delta+" MHz");
+  put("pumpOut", power.toFixed(6)+" mW");
+  put("lifetime", (2e9/kappa).toFixed(4)+" ns");
+  put("alphaOut", (2*delta/width).toFixed(4));
+  put("dispersionOut", (-8/width).toFixed(4));
+  put("driveOut", f2.toFixed(5));
+}
+for (const id of ["linewidth","detuning","pump"]) byId(id).oninput = convertUnits;
+byId("resetUnits").onclick = () => {
+  for (const id of ["linewidth","detuning","pump"]) byId(id).value = byId(id).defaultValue;
+  convertUnits();
+};
+convertUnits();
+
+function showAliasing() {
+  const length = Number(byId("padLength").value || 5);
+  const coefficients = [[-3,0,-1], [-1,3,0], [0,0,0], [1,0,3], [3,-1,0]];
+  function complex(re, im) {
+    if (!im) return String(re);
+    const sign = im<0 ? "−" : (re ? "+" : "");
+    return (re||"")+sign+(Math.abs(im)===1?"":Math.abs(im))+"i";
+  }
+  let rows = "";
+  for (const [m,re,im] of coefficients.slice(1,4)) {
+    const folded = coefficients.filter(([k])=>k!==m && (k-m)%length===0);
+    const a = folded.reduce((v,t)=>v+t[1], re);
+    const b = folded.reduce((v,t)=>v+t[2], im);
+    const source = folded.map(t=>t[0]).join("、") || "无";
+    rows += "<tr><td>"+m+"</td><td>"+complex(re,im)+"</td><td>"+complex(a,b)+"</td><td>"+source+"</td></tr>";
+  }
+  byId("aliased").innerHTML = rows;
+  put("padVerdict", length<5 ? "发生混叠。请试 M ≥ 5。" : "三个保留模都与直接求和一致。");
+}
+byId("padLength").onchange = showAliasing;
+showAliasing();
+
+function countShape() {
+  const profile = byId("shape").value || "seam";
+  const n = 512;
+  function bump(t, center) {
+    const distance = Math.abs(t-center);
+    return Math.exp(-.5*(Math.min(distance,1-distance)/.075)**2);
+  }
+  function sample(t) {
+    if (profile==="cw") return .8;
+    if (profile==="seam") return .08+bump(t,0);
+    const gap = profile==="twin" ? .38 : .222;
+    return .08+bump(t,.5-gap/2)+bump(t,.5+gap/2);
+  }
+  const y = Array.from({length:n},(_,j)=>sample(j/n));
+  const half = Math.max(...y)/2;
+  const entries = [];
+  const points = [];
+  for (let j=0; j<=n; j++) {
+    const v = y[j%n], previous = y[(j+n-1)%n];
+    if (j<n && v>half && previous<=half) entries.push((j-1+(half-previous)/(v-previous)+n)%n);
+    points.push((35+550*j/n).toFixed(2)+","+(139-105*v).toFixed(2));
+  }
+  const level = 139-105*half;
+  byId("counterPlot").innerHTML = '<g font-size="15" fill="#294455">'+
+      '<text x="34" y="18">强度</text><text x="35" y="163">0</text><text x="530" y="163">一圈末</text>'+
+      '<path d="M35 26V139H585" stroke="#77909e" fill="none"/>'+
+      '<path d="M35 '+level+'H585" stroke="#8a5a3d" stroke-width="1.5" stroke-dasharray="6 5"/>'+
+      '<text x="593" y="'+(level+5)+'">H</text>'+
+      '<polyline points="'+points.join(" ")+'" fill="none" stroke="#087970" stroke-width="3"/>'+
+      entries.map(x=>'<circle r="5" cx="'+(35+550*x/n)+'" cy="'+level+'" fill="#bd5017"/>').join("")+'</g>';
+  const notes = {seam:"首尾是同一个峰区。", twin:"谷底低于半高，两个峰区分开。",
+                 bridge:"两个局部极大值之间始终高于半高，只计一个峰区。", cw:"全圈均高于半高，没有起点。"};
+  put("counterText", "半高峰区 "+entries.length+" 个。"+notes[profile]);
+}
+byId("shape").onchange = countShape;
+countShape();
+function zeroTrials() {
+  const n = Number(byId("trials").value);
+  put("trialsOut", n);
+  put("upperBound", "单峰比例的双侧 95% 区间为 0 至 "+(100*(1-Math.pow(.025,1/n))).toFixed(2)+"%。");
+}
+byId("trials").oninput = zeroTrials;
+zeroTrials();
 function explainClaim() {
   byId("decision").textContent = [
     "数值检查未通过。保留失败输入，先检验算子和收敛。",
@@ -299,12 +674,22 @@ function showPeakPositions() {
 }
 byId("peakReadout").onchange = showPeakPositions;
 showPeakPositions();
+const stepSamples = [
+  // Frame, detuning, and [mean intensity, half-height regions] for each seed.
+  [481,  12.5,  {42:[4.539,17], 43:[4.331,16]}],
+  [721,  23.75, {42:[2.203,5],  43:[1.884,4]}],
+  [769,  26,    {42:[2.340,5],  43:[1.897,4]}],
+  [817,  28.25, {42:[2.026,4],  43:[1.539,3]}],
+  [865,  30.5,  {42:[2.144,4],  43:[1.627,3]}],
+  [961,  35,    {42:[.628,1],   43:[1.218,2]}],
+  [1001, 35,    {42:[.628,1],   43:[.628,1]}]
+];
 function showSteps() {
-  const power = byId('ramp').value === '43' ?
-    [[4.331,16],[1.884,4],[1.627,3],[1.218,2],[.628,1]] :
-    [[4.539,17],[2.203,5],[2.144,4],[.628,1],[.628,1]];
-  byId('stairs').innerHTML = power.map(([y,n],i)=>'<tr><td>'+[481,721,865,961,1001][i]+
-    '</td><td>'+[12.5,23.75,30.5,35,35][i]+'</td><td>'+y.toFixed(3)+'</td><td>'+n+'</td></tr>').join('');
+  const seed = byId('ramp').value;
+  byId('stairs').innerHTML = stepSamples.map(([frame,detuning,readings])=>{
+    const [y,n] = readings[seed];
+    return '<tr><td>'+frame+'</td><td>'+detuning+'</td><td>'+y.toFixed(3)+'</td><td>'+n+'</td></tr>';
+  }).join('');
 }
 byId('ramp').onchange = showSteps;
 showSteps();
@@ -340,12 +725,51 @@ function drawGain() {
   byId('chart').innerHTML = svg;
   byId('peak').textContent = (best>0?'最快增长 ±'+mode:'无净增长')+'　Γmax = '+best.toFixed(6)+'　F² = '+(rho*(1+(rho-1)**2)).toFixed(4);
 }
+const links = Array.from(document.querySelectorAll('nav a'));
+const chapters = links.map(link => byId(link.hash.slice(1)));
+const fullText = byId("allChapters");
+let expanded = false;
 function highlight() {
-  document.querySelectorAll('nav a').forEach(a => {
-    if (a.hash === (location.hash || '#model')) a.setAttribute('aria-current','location');
-    else a.removeAttribute('aria-current');
+  const target = document.getElementById(location.hash.slice(1));
+  const chapter = target?.closest("section") || chapters[0];
+  const index = chapters.indexOf(chapter);
+  byId("book").classList.toggle("single", !expanded);
+  chapters.forEach((section, i) => {
+    section.classList.toggle("current", i===index);
+    if (i===index) links[i].setAttribute("aria-current","location");
+    else links[i].removeAttribute("aria-current");
   });
+  fullText.hidden = false;
+  fullText.textContent = expanded ? "按章阅读" : "展开全部章节";
+  fullText.setAttribute("aria-pressed", String(expanded));
+  byId("pager").hidden = expanded;
+  for (const [id,link] of [["prev", links[index-1]],["next",links[index+1]]]) {
+    const entry = byId(id);
+    entry.hidden = !link;
+    if (link) {
+      entry.href = link.hash;
+      entry.textContent = id==="prev" ? "← "+link.textContent : link.textContent+" →";
+    }
+  }
+  if (location.hash) {
+    const anchor = target?.closest("section") ? target : chapter;
+    anchor.scrollIntoView({block:"start"});
+    anchor.setAttribute("tabindex", "-1");
+    anchor.focus({preventScroll:true});
+  }
 }
+fullText.onclick = () => {
+  expanded = !expanded;
+  highlight();
+};
+let folded = [];
+window.addEventListener("beforeprint", () => {
+  folded = Array.from(document.querySelectorAll("details:not([open])"));
+  folded.forEach(detail => { detail.open = true; });
+});
+window.addEventListener("afterprint", () => {
+  folded.forEach(detail => { detail.open = false; });
+});
 byId('reset').onclick = () => { byId('rho').value=1.2; byId('beta').value=-.04; drawGain(); };
 byId('rho').oninput = byId('beta').oninput = drawGain;
 window.addEventListener('hashchange', highlight);

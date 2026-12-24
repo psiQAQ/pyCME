@@ -334,3 +334,29 @@ def test_noise_readings_export_and_guide_url(window, tmp_path, monkeypatch):
     window.save_file(path, "csv")
     with path.open(encoding="utf-8-sig") as stream:
         assert next(csv.DictReader(stream))["preset"] == "E01-noise-v1"
+
+
+def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, monkeypatch):
+    from pycme.desktop import QtGui
+    from pycme.literature import TITLES
+
+    opened = []
+    monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
+    window.edits["detuning"].setText("0.45")
+    project = window.editor.snapshot().to_json()
+    menu = window.examples_button.menu()
+    action = next(a for a in menu.actions() if "共用基础" in a.text())
+    action.trigger()
+    assert len(opened) == 1
+    assert opened[-1].isLocalFile() and opened[-1].fragment() == "model"
+    assert window.editor.snapshot().to_json() == project
+    guide = Path(opened[-1].toLocalFile()).read_text(encoding="utf-8")
+    for section in ("model", "units", "numerics", "observations", "replay", "evidence"):
+        assert f'id="{section}"' in guide
+    for n, name in enumerate(TITLES, start=2):
+        window.load_example(name)
+        window.guide_button.click()
+        assert len(opened) == n
+        assert opened[-1].toLocalFile() == opened[0].toLocalFile()
+        assert opened[-1].fragment() == name[:3]
+        assert f'id="{name[:3]}"' in guide

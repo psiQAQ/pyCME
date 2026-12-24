@@ -119,7 +119,7 @@ class StudyDialog(W.QDialog):
         self.storage.addItems(["仅种子与环境", "分层保存", "全部完整"])
         self.keep_label = label("额外全存编号")
         self.suggest = W.QCheckBox("显示候选与论文标签")
-        self.suggest.setChecked(True)
+        self.suggest.setToolTip("独立复核前请保持关闭。完成判读后再勾选以对照三方意见。")
         self.help = button("离线教程", self.open_guide)
         top = W.QHBoxLayout()
         for item in (self.mode, label("起始种子"), self.seed, label("样本"), self.count,

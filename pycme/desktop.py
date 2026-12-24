@@ -136,6 +136,7 @@ class Window(W.QMainWindow):
             action = menu.addAction(name)
             action.triggered.connect(lambda checked=False, file=source: self.open_path(EXAMPLES / file))
         menu.addSeparator()
+        menu.addAction("共用基础与离线教程", lambda: self.open_guide(section="model"))
         for key, title in TITLES.items():
             action = menu.addAction(title)
             action.triggered.connect(lambda checked=False, preset=key: self.load_example(preset))

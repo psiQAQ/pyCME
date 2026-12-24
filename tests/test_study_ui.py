@@ -163,7 +163,7 @@ def test_seed_only_review_has_no_hidden_solve_and_close_releases_fields(tmp_path
 
     folder = tmp_path/"grid"
     SeedBatch.create(folder, Study(targets=((0., 6.3),)), radius=3, step=5e-10)
-    d.suggest.setChecked(False)
+    assert not d.suggest.isChecked()
     d.reopen(folder)
     wait_idle(d)
     assert d.report.rows[0].paper is None
