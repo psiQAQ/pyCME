@@ -139,8 +139,37 @@ X = γ L θ P / ℓ³　　F² = X / [1 − Δ/(2Q)]</div>
 </div>
 <p>本地判据为一圈内严格超过全局峰值一半的连通区，边界相接，不扣背景。统计包括 0 峰和所有大于 8 的实测值。n 为完成且可计数的独立任务数。累计比例 F(k) = Σ<sub>j≤k</sub> n<sub>j</sub>/n，D = max |F(k) − F<sub>图</sub>(k)|。程序同时显示单峰比例的双侧 95% 精确二项区间，区间只反映独立重复抽样的不确定性。未完成批次可能有选择偏差。</p>
 <p>本地 43 和 44 号分别得到 5 与 6 个峰区。两条里单峰为零，区间仍达 0 至 84.2%。两条不足以排除原图约 1.2% 的单峰比例。峰区计数可复查，孤子稳定性还需结合保持时间、能量与形态。</p>
-<details><summary>保留一次数值检查失败</summary>
-<p>种子 42，步长 2.5 ps 得 5 个末态峰区，减半得 6 个。保持 1.25 ps 并把 513 模扩至 769 模，新增模填零，仍为 6。两次同为 6 不保证复场一致。短时 2.5 ns 对照 DOP853，2.5 ps 的全场相对差约 1.36 × 10⁻⁹，去泵后约 0.323，主要来自高阶模式。将步长降至 0.0390625 ps 后去泵差约 1.05 × 10⁻⁷。这只核对短时段，不能推出长时统计已收敛。不同时间步、模式窗和计数窗需各自复核。</p></details>
+<h3>数值检查未通过时，先看哪一项变了？</h3>
+<p>每行固定同一组初始复振幅，均在 2 µs 计数。先对比前两列结果，只把步长减半。再对比后两列，保持 1.25 ps，模式窗从 μ = ±256 扩到 ±384，新增模式初值为零。三条预试轨迹均对步长敏感。这些样本没有计入正式统计。</p>
+<table>
+<thead><tr><th>种子</th><th>513 模<br>2.5 ps</th><th>513 模<br>1.25 ps</th><th>769 模<br>1.25 ps</th></tr></thead>
+<tbody><tr><td>42</td><td>5</td><td>6</td><td>6</td></tr>
+<tr><td>43</td><td>5</td><td>2</td><td>5</td></tr>
+<tr><td>44</td><td>6</td><td>4</td><td>3</td></tr></tbody></table>
+<div class="box">
+<div class="line"><b>43 号末态 · 一圈内的峰位</b><label>读数 <select id="peakReadout"><option value="positions">峰位</option><option value="gaps">相邻间距，含跨周期</option></select></label></div>
+<svg viewBox="0 0 620 180" id="peakPositions" role="img" aria-label="三种数值设置的实测峰位，依次为五峰、两峰、五峰。各行共用同一快时间原点。"></svg>
+<p class="figure">横轴为快时间，单位 fs。每条短线标出一个峰顶，线高不表示功率。下方读数按峰位从小到大排列，间距从当前峰算到下一个峰，末项跨过一圈的边界。</p>
+<output id="peakValues" aria-live="polite"></output>
+</div>
+<p>第一行和第三行的最强脉冲半高全宽都约为 44.80 fs，腔内能量相对差仅 1.06 × 10⁻⁶。切到“相邻间距”，最短间距分别约为 421 和 450 fs。整体平移保留所有间距，无法让这两组峰重合。两行同时改变了步长和窗口，只用于说明相同峰数能对应不同的场。</p>
+<p>取公共 513 模，令 a、b 分别为这两行的末态复向量。直接算 ‖b−a‖₂/‖a‖₂ 得 1.1205。把两向量分别换成逐模光子数 |b|²、|a|² 再比较，仍有 0.8845 的相对差。快时间平移只给各模乘上相位因子，无法解释这种谱差。没有做相位或位置对齐。</p>
+<details><summary>如何从源码独立复算峰位？</summary>
+<p>在仓库的 Python 项目环境执行下例。三次完整计算需要数分钟至数十分钟。半高连通区用于计数，峰位另取其中的局部极大值。这三帧每个区域恰有一个峰顶。若复算分叉，请保留软件版本、初态及实际结果。</p>
+<pre style="overflow:auto"><code>import numpy as np
+from pycme.jaramillo import fixed_power
+from pycme.observables import pulse_metrics
+
+for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
+    p = fixed_power(43, radius=radius, step=step)
+    result = p.run()
+    assert result.status == "completed", result.message
+    pulse = pulse_metrics(p.model, result.amplitudes[-1], 32768)
+    y = pulse.intensity
+    peaks = (y &gt; y.max()/2) &amp; (y &gt; np.roll(y, 1)) &amp; (y &gt; np.roll(y, -1))
+    print(pulse.count, np.round(pulse.time_s[peaks]*1e15, 2))</code></pre></details>
+<details><summary>短时间复场差很小，为什么还要检查边带？</summary>
+<p>种子 42 的最初 2.5 ns 对照 DOP853，2.5 ps 的全场相对差约 1.36 × 10⁻⁹，去泵后约 0.323，主要来自高阶模式。将步长降至 0.0390625 ps 后去泵差约 1.05 × 10⁻⁷。这只核对短时段，不能推出长时统计已收敛，也不能据此断定高阶模式导致了末态分叉。</p></details>
 </section>
 <section id="E04">
 <h2><small>E04　/　JARAMILLO-VILLEGAS · 图 2</small>同一制备态可以到达哪些状态？</h2>
@@ -241,6 +270,35 @@ byId("histMode").onchange = drawHistogram;
 byId("workpoint").onchange = convertPoint;
 drawHistogram();
 convertPoint();
+function showPeakPositions() {
+  const roundTripFs = 1e15/226e9;
+  const traces = [
+    [405.101,1148.460,1884.258,2646.792,3068.097],
+    [273.848,890.681],
+    [1141.303,1966.898,3037.579,3487.781,3984.975]
+  ];
+  const labels = ["513 · 2.5 ps", "513 · 1.25 ps", "769 · 1.25 ps"];
+  const x = t => 142 + 456*t/roundTripFs;
+  const gaps = byId("peakReadout").value === "gaps";
+  const digits = [];
+  let svg = '<g fill="#163347" font-size="17">';
+  traces.forEach((times, i) => {
+    const y = 28+46*i;
+    svg += '<text x="0" y="'+(y+6)+'">'+labels[i]+'</text><path d="M142 '+y+'h456" stroke="#93a6ac"/>';
+    for (const t of times) {
+      svg += '<path d="M'+x(t)+' '+(y-13)+'v26" stroke="#006c65" stroke-width="4"/>';
+    }
+    const values = gaps ? times.map((t,j) => (times[j+1] ?? times[0]+roundTripFs)-t) : times;
+    digits.push(labels[i]+'　'+values.map(t=>t.toFixed(1)).join('、')+' fs');
+  });
+  for (const t of [0,1000,2000,3000,4000]) {
+    svg += '<text text-anchor="middle" x="'+x(t)+'" y="162">'+t+'</text>';
+  }
+  byId("peakPositions").innerHTML = svg+'</g>';
+  byId("peakValues").innerHTML = digits.join('<br>');
+}
+byId("peakReadout").onchange = showPeakPositions;
+showPeakPositions();
 function showSteps() {
   const power = byId('ramp').value === '43' ?
     [[4.331,16],[1.884,4],[1.627,3],[1.218,2],[.628,1]] :
