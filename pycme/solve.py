@@ -95,11 +95,15 @@ def _rk4(f, state, times, step, record):
         yield state
 
 
-def _adaptive(f, state, times, rtol, atol, record):
-    solver = DOP853(f, times[0], state, times[-1], rtol=rtol, atol=atol)
+def _adaptive(f, state, times, rtol, atol, record, startup_rate):
+    # Near a stationary pump, weak fast modes can be invisible to the initial
+    # step estimator. Bound only its first trial, including at a scan corner.
+    limit = 1/float(startup_rate) if startup_rate > 0 else np.inf
+    solver = DOP853(f, times[0], state, times[-1], rtol=rtol, atol=atol, max_step=limit)
     index = 1
     while solver.status == "running":
         message = solver.step()
+        solver.max_step = np.inf
         if solver.status == "failed":
             raise FloatingPointError(message)
         record(solver.step_size)
@@ -177,7 +181,10 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft", scan=None,
         state = a
         for grid in _segments(t, scan):
             if options["method"] == "DOP853":
-                samples = _adaptive(derivative, state, grid, options["rtol"], options["atol"], record)
+                detuning = model.detuning if scan is None else scan.at(grid[0], model.detuning)
+                rate = np.max(np.abs(-model.kappa/2 - 1j*(detuning+model.dint)))
+                samples = _adaptive(derivative, state, grid, options["rtol"], options["atol"],
+                                    record, rate)
             else:
                 samples = _rk4(derivative, state, grid, options["step"], record)
             for point, state in zip(grid[1:], samples, strict=True):

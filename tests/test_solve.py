@@ -117,3 +117,16 @@ def test_cancel_inside_a_long_interval_stops_at_a_step_boundary():
                    step=.001, cancelled=lambda: next(checks, True))
     assert result.status == "cancelled" and 0 < result.steps <= 5
     np.testing.assert_array_equal(result.time, [0])
+
+
+def test_multimode_adaptive_start_does_not_overflow_on_fast_weak_modes():
+    rate = 3e6
+    model = CME(mu=[-1, 0, 1], omega0=1e15, d1=2e9, kappa0=0, kappa_ex=0,
+                g0=rate, detuning=rate, d2=70*rate)
+    times = np.array([0., .1, 1., 10.])/rate
+    initial = np.array([1e-7, 1., 1e-7])
+    run = solve(model, initial, times, rtol=1e-9, atol=1e-10)
+    assert run.status == "completed", run.message
+    reference = solve(model, initial, times, method="RK4", step=.002/rate, nonlinear="direct")
+    assert reference.status == "completed"
+    np.testing.assert_allclose(run.amplitudes, reference.amplitudes, rtol=0, atol=1e-8)
