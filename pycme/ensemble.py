@@ -41,10 +41,13 @@ class Plan:
     keep: tuple[int, ...]
     full: bool
     prepared: bool = False
+    workers: int = 1
 
     def __post_init__(self):
         if type(self.tasks) is not int or not 1 <= self.tasks <= 10000:
             raise ValueError("expected 1 to 10000 tasks")
+        if type(self.workers) is not int or self.workers not in (1, 2, 4):
+            raise ValueError("choose 1, 2 or 4 CPU processes")
         object.__setattr__(self, "window_s", scalar(self.window_s, "window_s", nonnegative=True))
         if (type(self.full) is not bool or type(self.prepared) is not bool
                 or not isinstance(self.keep, (tuple, list))):
@@ -81,13 +84,13 @@ def load_plan(folder):
     data = _json(Path(folder)/"batch.json")
     if not isinstance(data, dict) or data.pop("format", None) != "pycme-batch-1":
         raise ValueError("unsupported batch format")
-    if data.keys() - {"prepared"} != {"tasks", "window_s", "keep", "full"}:
+    if data.keys() - {"prepared", "workers"} != {"tasks", "window_s", "keep", "full"}:
         raise ValueError("invalid batch plan")
     return Plan(**data)
 
 
 def budget(projects, plan):
-    """Conservative byte estimates for serial scratch arrays and the output folder."""
+    """Estimate inputs, active solvers, transfer buffers and the output folder."""
     if len(projects) != plan.tasks:
         raise ValueError("task count mismatch")
     disk, inputs, largest = 65536, 0, 0
@@ -98,7 +101,14 @@ def budget(projects, plan):
         disk += int(1.1*(2*size + 65536 + 24*n + (16*m+8)*frames))
         inputs += size + 128*m + 8*n
         largest = max(largest, p.estimated_bytes + 8*size + 1024*m)
-    return largest + inputs, disk
+    return largest + inputs + process_bytes(plan.workers, plan.tasks, largest), disk
+
+
+def process_bytes(workers, tasks, largest):
+    if workers == 1 or tasks == 1:
+        return 0
+    # Reserve the child interpreter, its imports and space for IPC copies.
+    return min(workers, tasks)*(96*2**20 + 2*largest)
 
 
 def _store(folder, plan, i, p, result):
@@ -219,12 +229,12 @@ def inventory(folder):
     return [status for status, _ in iter_records(folder)]
 
 
-def run_batch(folder, projects, *, window_s, keep=(), full=False, cancelled=None,
+def run_batch(folder, projects, *, window_s, keep=(), full=False, workers=1, cancelled=None,
               progress=None, completed=None, preparation=None):
     """Write each original sampling grid once and only thin fields after analysis."""
     folder = Path(folder)
     jobs = tuple(projects)
-    plan = Plan(len(jobs), window_s, tuple(sorted(keep)), full, preparation is not None)
+    plan = Plan(len(jobs), window_s, tuple(sorted(keep)), full, preparation is not None, workers)
     ram, disk = budget(jobs, plan)
     if preparation is not None:
         source, prepared = preparation
@@ -246,24 +256,40 @@ def run_batch(folder, projects, *, window_s, keep=(), full=False, cancelled=None
     for i, p in enumerate(jobs):
         p.save(folder/f"{i:06d}.json")
     _write_json(folder/"batch.json", dict(format="pycme-batch-1", **vars(plan)))
+    width = min(workers, plan.tasks)
+    pool = None
+    if width > 1:
+        from .batch_workers import SolverPool
+
+        pool = SolverPool(width, plan.tasks)
     written = 0
-    for i in range(plan.tasks):
-        if cancelled is not None and cancelled():
-            break
-        p = Project.load(folder/f"{i:06d}.json")
-        (folder/f"{i:06d}.started").touch(exist_ok=False)
-        notify = None if progress is None else lambda n, total: progress(i, n, total)
-        key = (folder.resolve(), i)
-        _active.add(key)
-        try:
-            result = p.run(cancelled=cancelled, progress=notify)
-            _store(folder, plan, i, p, result)
-        finally:
-            _active.discard(key)
-        written += 1
-        if completed is not None:
-            completed(i, result.status)
-        if result.status == "cancelled":
-            break
-        del result
+    try:
+        for first in range(0, plan.tasks, width):
+            if cancelled is not None and cancelled():
+                break
+            group = range(first, min(first+width, plan.tasks))
+            inputs = [(i, Project.load(folder/f"{i:06d}.json")) for i in group]
+            for i in group:
+                (folder/f"{i:06d}.started").touch(exist_ok=False)
+            keys = {(folder.resolve(), i) for i in group}
+            _active.update(keys)
+            try:
+                if pool:
+                    results = pool.run(inputs, cancelled, progress)
+                else:
+                    notify = None if progress is None else lambda n, total: progress(first, n, total)
+                    results = [inputs[0][1].run(cancelled=cancelled, progress=notify)]
+                for (i, p), result in zip(inputs, results, strict=True):
+                    _store(folder, plan, i, p, result)
+                    written += 1
+                    if completed:
+                        completed(i, result.status)
+                if any(r.status == "cancelled" for r in results):
+                    break
+                del results, result
+            finally:
+                _active.difference_update(keys)
+    finally:
+        if pool:
+            pool.close()
     _write_json(folder/"finished.json", written)

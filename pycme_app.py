@@ -1,11 +1,13 @@
 """Desktop entry point for launching from source or building a windowed app."""
 
+from multiprocessing import freeze_support
 import sys
-
-from pycme.desktop import launch
 
 
 if __name__ == "__main__":
+    freeze_support()
+    from pycme.desktop import launch
+
     if sys.argv[1:2] == ["--self-test"]:
         from pycme.selftest import self_test
 

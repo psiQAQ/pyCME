@@ -139,6 +139,11 @@ class StudyDialog(W.QDialog):
         menu.addAction("批次图表与统计", self.save_chart)
         self.export_button.setMenu(menu)
         self.export_button.setEnabled(False)
+        self.workers = W.QComboBox()
+        self.workers.addItems(["1", "2", "4"])
+        self.workers.setToolTip("同时运行的独立轨迹上限。新进程启动需要时间和内存。")
+        actions.addWidget(label("CPU 进程"))
+        actions.addWidget(self.workers)
         self.status = label("选择新目录保存。已有记录原样保留。")
         self.status.setWordWrap(True)
         for item in (self.run_button, self.stop_button, self.open_button, self.export_button):
@@ -202,6 +207,7 @@ class StudyDialog(W.QDialog):
             box.valueChanged.connect(self.preview)
         self.keep.textChanged.connect(self.preview)
         self.full.toggled.connect(self.preview)
+        self.workers.currentIndexChanged.connect(self.preview)
         self.suggest.toggled.connect(self.refresh_suggestions)
         self.table.currentCellChanged.connect(self.select_row)
         self.slider.valueChanged.connect(self.show_frame)
@@ -219,7 +225,8 @@ class StudyDialog(W.QDialog):
     def settings(self):
         keep = () if self.full.isChecked() else tuple(
             int(v)-1 for v in self.keep.text().replace("，", ",").split(",") if v.strip())
-        options = dict(seed=self.seed.value(), full=self.full.isChecked(), keep=keep)
+        options = dict(seed=self.seed.value(), full=self.full.isChecked(), keep=keep,
+                       workers=int(self.workers.currentText()))
         if self.mode.currentIndex() == 2:
             return representatives(**options)
         if self.mode.currentIndex() == 3:
@@ -233,7 +240,16 @@ class StudyDialog(W.QDialog):
         self.keep.setEnabled(not self.full.isChecked())
         try:
             job = self.settings()
+            if job.targets:
+                self.count.blockSignals(True)
+                self.count.setMaximum(51*51)
+                self.count.setValue(job.tasks)
+                self.count.blockSignals(False)
+            else:
+                self.count.setMaximum(1000)
             ram, disk = job.estimate()
+            if ram > 1024**3:
+                raise ValueError("批次超过 1 GiB 估算上限，请减少进程数或拆分网格")
             retained = job.retained
             names = "全部" if job.full else (", ".join(str(i+1) for i in retained) or "无")
             if len(names) > 50:
@@ -282,7 +298,7 @@ class StudyDialog(W.QDialog):
             self.reopen(self.path)
 
     def busy(self, active):
-        for item in (self.mode, self.axes, self.seed, self.count, self.keep, self.full,
+        for item in (self.mode, self.axes, self.seed, self.count, self.keep, self.full, self.workers,
                      self.open_button, self.run_button, self.suggest, self.review_panel):
             item.setEnabled(not active)
         self.stop_button.setEnabled(active)

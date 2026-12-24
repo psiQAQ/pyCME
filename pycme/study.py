@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from .archive import load_result
-from .ensemble import Plan, iter_records, load_plan, read_record, run_batch
+from .ensemble import Plan, iter_records, load_plan, process_bytes, read_record, run_batch
 from .jaramillo import KAPPA, TARGETS, fixed_power, prepare, jump
 from .output import new_file
 from .project import Project
@@ -25,11 +25,12 @@ class Study:
     targets: tuple = ()
     full: bool = False
     keep: tuple = ()
+    workers: int = 1
 
     def __post_init__(self):
         if type(self.seed) is not int or self.seed < 0:
             raise ValueError("种子须为非负整数")
-        Plan(self.tasks, WINDOW_S, self.keep, self.full)
+        Plan(self.tasks, WINDOW_S, self.keep, self.full, workers=self.workers)
         for delta, x in self.targets:
             scalar(delta, "Δ")
             scalar(x, "X", nonnegative=True)
@@ -59,6 +60,7 @@ class Study:
         k = len(self.retained)
         frames = k*(721 if self.targets else 801) + (n-k)*141
         ram = 36*2**20 + 160*1024*n
+        ram += process_bytes(self.workers, n, 28*2**20)
         disk = 4*2**20 + 320*1024*n + 9200*frames
         return ram, disk
 
@@ -79,7 +81,7 @@ class Study:
         else:
             jobs = [fixed_power(seed) for seed in self.seeds]
         run_batch(folder, jobs, window_s=WINDOW_S, keep=self.retained, full=self.full,
-                  cancelled=cancelled, progress=progress, completed=completed,
+                  workers=self.workers, cancelled=cancelled, progress=progress, completed=completed,
                   preparation=source)
 
 

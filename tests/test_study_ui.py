@@ -24,10 +24,17 @@ def test_entry_points_preview_review_cancel_reopen(tmp_path, monkeypatch):
     dialog.resize(1000, 680)
     assert dialog.width() <= 1000 and dialog.height() <= 680
     assert dialog.settings().tasks == 2
+    before = dialog.settings().estimate()
+    dialog.workers.setCurrentText("4")
+    assert dialog.settings().workers == 4
+    assert dialog.settings().estimate()[0] > before[0]
+    assert dialog.settings().estimate()[1] == before[1]
     dialog.mode.setCurrentIndex(1)
     assert dialog.settings().tasks == 1000
     dialog.mode.setCurrentIndex(3)
     assert dialog.settings().tasks == 9
+    dialog.bounds[2].setValue(5)
+    assert dialog.settings().tasks == dialog.count.value() == 15
     assert "MiB" in dialog.estimate.text()
     dialog.keep.setText("0")
     assert not dialog.run_button.isEnabled()

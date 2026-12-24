@@ -153,3 +153,46 @@ def test_grid_order_does_not_carry_forward_the_previous_solution(tmp_path):
             loaded = read_record(folder, 3-i if index else i)
             np.testing.assert_array_equal(loaded.fields, separate.amplitudes)
             np.testing.assert_array_equal(loaded.fields[0], start.amplitudes[-1])
+
+
+@pytest.mark.parametrize("workers", [2, 4])
+def test_spawn_reuses_frozen_inputs_for_reordered_jobs_and_a_short_last_chunk(tmp_path, workers):
+    import multiprocessing as mp
+    from pycme.ensemble import run_batch, read_record, load_plan
+
+    jobs = [small(i) for i in [42, 43, 42, 44, 45]]
+    folder = tmp_path/"多进程"
+    active = {p.pid for p in mp.active_children()}
+    completed = []
+    run_batch(folder, jobs, window_s=.21, workers=workers,
+              completed=lambda i, status: completed.append((i, status)))
+    assert load_plan(folder).workers == workers
+    assert completed == [(i, "completed") for i in range(5)]
+    for i, p in enumerate(jobs):
+        r = read_record(folder, i)
+        expected = p.run()
+        assert r.steps == expected.steps
+        np.testing.assert_array_equal(r.fields, expected.amplitudes[r.indices])
+    assert not {p.pid for p in mp.active_children()}-active
+
+
+def test_spawn_cancel_stops_dispatch_and_releases_children(tmp_path):
+    import multiprocessing as mp
+    from pycme.ensemble import run_batch, inventory, read_record
+    from pycme.jaramillo import fixed_power
+
+    folder = tmp_path/"cancel"
+    prior = {p.pid for p in mp.active_children()}
+    jobs = [fixed_power(s) for s in [42, 43, 44]]
+    cancel = False
+
+    def notify(i, n, total):
+        nonlocal cancel
+        if n >= 2:
+            cancel = True
+
+    run_batch(folder, jobs, window_s=0, workers=2,
+              cancelled=lambda: cancel, progress=notify)
+    assert inventory(folder) == ["cancelled", "cancelled", "not_run"]
+    assert max(len(read_record(folder, i).time) for i in range(2)) >= 2
+    assert not {p.pid for p in mp.active_children()}-prior
