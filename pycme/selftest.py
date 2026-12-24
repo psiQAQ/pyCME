@@ -83,6 +83,9 @@ def _exercise(window, app, folder, report):
     window.sample_slider.setValue(len(completed.time) // 2)
     window.scale.setCurrentIndex(1)
     app.processEvents()
+    # PyQtGraph measures tick widths on paint, including in a hidden window.
+    window.grab()
+    app.processEvents()
     if not window.grab().save(str(folder / "扫频.png")):
         raise OSError("Cannot save the scan preview")
 

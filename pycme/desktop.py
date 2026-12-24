@@ -111,7 +111,8 @@ class Window(W.QMainWindow):
         super().__init__()
         self.setWindowTitle("pyCME  |  微腔光频梳")
         self.setStyleSheet(STYLE)
-        self.resize(1180, 812)
+        available = self.screen().availableGeometry()
+        self.resize(min(1180, available.width() - 24), min(812, available.height() - 48))
         self.worker = Worker(self)
         self.closing = False
         self.worker.progress.connect(self.progress)
@@ -254,7 +255,8 @@ class Window(W.QMainWindow):
         if self.scale.currentIndex() == 1:
             db = self.display_spectrum.db
             mu, values = mu[~db.mask], db.compressed()
-            axis = "相对 1 光子 (dB)"
+            # The selector above the plot states the one-photon reference.
+            axis = "dB"
             if values.size:
                 floor = np.min(values) - 3
         self.modes_plot.setLabel("left", axis, color="#395671")

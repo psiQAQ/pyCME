@@ -38,6 +38,18 @@ def wait_until(check, milliseconds=5000):
         QtTest.QTest.qWait(10)
 
 
+def test_small_desktop_keeps_the_decibel_label_inside_the_axis(window):
+    window.resize(1000, 680)
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    window.scale.setCurrentIndex(1)
+    QtTest.QTest.qWait(80)
+    axis = window.modes_plot.getAxis("left")
+    assert axis.label.sceneBoundingRect().height() <= axis.geometry().height()
+    assert "dB" in axis.labelText and "1 光子" in window.scale.currentText()
+    assert window.width() <= 1000 and window.height() <= 680
+
+
 def test_portable_exports_stay_outside_the_application(window, tmp_path, monkeypatch):
     app = tmp_path / "软件 目录"
     (app / "_internal").mkdir(parents=True)
