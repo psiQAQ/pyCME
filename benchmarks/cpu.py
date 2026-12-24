@@ -27,7 +27,7 @@ def timing(operation, batch):
     first = elapsed(1)
     elapsed(batch)
     repeats = [elapsed(batch) for _ in range(3)]
-    return dict(first_ms=first, median_ms=median(repeats),
+    return dict(first_ms=first, samples_ms=repeats, median_ms=median(repeats),
                 range_ms=[min(repeats), max(repeats)], batch=batch)
 
 
