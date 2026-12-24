@@ -7,6 +7,7 @@ from scipy.constants import hbar
 
 from .model import CME, Scan
 from .project import Perturbation, Project
+from .solve import solver_options
 from .units import scalar
 
 
@@ -70,6 +71,26 @@ def at_switch(preparation, result, *, detuning, watts, times, preset=None):
     return Project(model, result.amplitudes[-1], grid, preset=preset, **preparation.solver)
 
 
+def _jump_parameters(delta, x):
+    delta = scalar(delta, "delta")
+    x = scalar(x, "X", nonnegative=True)
+    return delta*KAPPA/2, _watts(delta, x)
+
+
+def _hold_grid(node):
+    return np.linspace(node, 2e-6, 721)
+
+
+def validate_targets(preparation, targets):
+    """Preflight the same default holds as jump(), before integrating the common state."""
+    grid = _hold_grid(preparation.time_s[-1])
+    for delta, x in targets:
+        detuning, watts = _jump_parameters(delta, x)
+        model = replace(preparation.model, detuning=detuning, power=watts)
+        solver_options(model, grid, **preparation.solver)
+    return grid
+
+
 def jump(preparation, result, delta, x, *, times=None):
     """Fig. 2, including a zero-Kerr control at the same physical drive."""
     m = preparation.model
@@ -77,10 +98,8 @@ def jump(preparation, result, delta, x, *, times=None):
             or not np.all(m.kappa_ex == COUPLING) or m.omega0 != OMEGA
             or m.g0 not in (0, G0) or m.d1 != D1 or m.d2 != D2):
         raise ValueError("Fig. 2 requires the reference resonator")
-    delta = scalar(delta, "delta")
-    x = scalar(x, "X", nonnegative=True)
-    node = result.time[-1]
+    detuning, watts = _jump_parameters(delta, x)
     if times is None:
-        times = np.linspace(node, 2e-6, 721)[1:]
-    return at_switch(preparation, result, detuning=delta*KAPPA/2, watts=_watts(delta, x),
+        times = _hold_grid(result.time[-1])[1:]
+    return at_switch(preparation, result, detuning=detuning, watts=watts,
                      times=times, preset="E04-hold-v1")

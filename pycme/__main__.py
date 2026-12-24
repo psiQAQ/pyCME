@@ -10,6 +10,41 @@ from .project import Project
 from .version import runtime_info
 
 
+def replay_batch(args):
+    from .replay import SeedBatch
+    from .study import export
+
+    batch = SeedBatch.open(args.folder)
+    study = batch.study
+    info = dict(tasks=study.tasks, study="E04" if study.targets else "E03",
+                modes=2*batch.radius+1, step_s=batch.step, workers=study.workers,
+                differences=batch.differences())
+    if not args.all and args.task is None:
+        if args.csv:
+            raise ValueError("use --task or --all to compute results for --csv")
+        print(json.dumps(dict(info, status="inputs_only", seed=study.seed)))
+        return 0
+    if args.task is not None and not 1 <= args.task <= study.tasks:
+        raise ValueError(f"choose a task between 1 and {study.tasks}")
+    if args.csv and (args.csv.exists() or not args.csv.parent.is_dir()):
+        raise ValueError("CSV already exists or its parent directory is missing")
+    index = None if args.all else args.task-1
+    batch.run(index)
+    report = batch.report()
+    if args.csv:
+        export(args.csv, report)
+    info["completed"] = sum(r.status == "completed" for r in report.rows)
+    info["failed"] = [r.index+1 for r in report.rows if r.status == "failed"]
+    if index is not None:
+        row = report.rows[index]
+        info.update(seed=row.seed, status=row.status, message=row.message,
+                    peaks=row.diagnosis.peaks if row.diagnosis else None)
+    elif report.distribution:
+        info["peak_counts"] = report.distribution.counts.tolist()
+    print(json.dumps(info, allow_nan=False))
+    return 0 if info["completed"] == (study.tasks if args.all else 1) else 2
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m pycme")
     sub = parser.add_subparsers(dest="action", required=True)
@@ -20,8 +55,16 @@ def main(argv=None):
     run.add_argument("project")
     run.add_argument("--output", type=Path, help="new HDF5 file")
     run.add_argument("--csv", type=Path, help="new final spectrum CSV")
+    replay = sub.add_parser("replay", help="inspect or recompute a seed-only E03/E04 batch")
+    replay.add_argument("folder", type=Path, help="directory containing seeds.json")
+    mode = replay.add_mutually_exclusive_group()
+    mode.add_argument("--task", type=int, help="compute one task, numbered from 1")
+    mode.add_argument("--all", action="store_true", help="compute the entire batch")
+    replay.add_argument("--csv", type=Path, help="explicitly save a new table of task results")
     args = parser.parse_args(argv)
     try:
+        if args.action == "replay":
+            return replay_batch(args)
         if args.action == "gui":
             if not all(importlib.util.find_spec(name) for name in ("PySide6", "pyqtgraph")):
                 raise ValueError("desktop dependencies missing. Install the gui extra.")

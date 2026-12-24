@@ -29,6 +29,9 @@ class SolverPool:
     """Submit at most one trajectory per child. The parent polls cancellation."""
 
     def __init__(self, workers, tasks):
+        self.executor = None
+        if workers == 1:
+            return
         ctx = mp.get_context("spawn")
         self.stop = ctx.RawValue("b", 0)
         self.samples = ctx.RawArray("i", tasks)
@@ -36,6 +39,10 @@ class SolverPool:
                                             initializer=_initialize, initargs=(self.stop, self.samples))
 
     def run(self, inputs, cancelled, progress):
+        if self.executor is None:
+            (i, p), = inputs
+            notify = None if progress is None else lambda n, total: progress(i, n, total)
+            return [p.run(cancelled=cancelled, progress=notify)]
         futures = [self.executor.submit(_solve, i, p.to_json()) for i, p in inputs]
         last = {}
         while True:
@@ -55,5 +62,6 @@ class SolverPool:
                 return [f.result() for f in futures]
 
     def close(self):
-        self.stop.value = 1
-        self.executor.shutdown(wait=True, cancel_futures=True)
+        if self.executor is not None:
+            self.stop.value = 1
+            self.executor.shutdown(wait=True, cancel_futures=True)

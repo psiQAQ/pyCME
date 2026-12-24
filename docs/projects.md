@@ -63,3 +63,58 @@ HDF5 格式 1 的 `amplitudes` 为 [慢时间样本, 模式] 的 complex128 复�
 在桌面版“示例”菜单中选择 E01。先运行“小信号增益”比较 ±8 模场幅的对数斜率，再运行“小噪声起振”查看主梳间距。点击“推导与操作”可打开[随程序提供的离线实验手册](../examples/guide/index.html#E01)。手册中的滑块只改变解析预测。
 
 保存项目时可选字段 `preset` 标识原始预设与版本，如 `E01-noise-v1`。它只提供参考来源，计算以项目中的实际 SI 参数与初始数组为准。旧版无标识项目沿用载入时的条件作比较。HDF5 中的项目 JSON 保留该标识，带标识项目导出的频谱 CSV 末列也包含它。编辑后的输入通过“另存项目”保存，频谱和 HDF5 对应已经运行的结果。重新载入修改过的预设会列出变化项，可用“恢复文献预设”返回原始条件。
+
+## 用一份种子清单复算 E03 和 E04
+
+需要重算一百次扫频时，可以只记录起始种子、样本数和复算所需的条件。每批只写一个 `seeds.json`。E03 为连续种子，E04 为一个制备种子和按顺序排列的目标坐标。文件中还记录以下信息。
+
+- 预设版本、腔参数、泵浦和失谐协议、保留模式、补零长度、噪声模式与幅度、输出时间网格、积分方法、步长和精度。
+- pyCME 的版本和计算代码标识、Python、NumPy、SciPy、系统、处理器、线程相关设置和 CPU 进程上限。源码版标识来自计算与分析所用的源码，便携版标识来自可执行文件。
+
+**种子只确定抽样的起点。** 要重建初态，程序还需按相同顺序为每个模式抽取两个正态变量。要重建轨迹，积分步长和采样时刻也须相同。RK4 为命中采样点会缩短区间末步。单独保存一个整数无法恢复这组条件。
+
+### 用命令行重算一条
+
+在仓库根目录使用已有 Python 环境。下面的例子新建一个包含种子 42 和 43 的 E03 清单。创建和检查时都不积分，路径须尚不存在。
+
+```powershell
+uv run --no-sync python -c "from pycme.replay import SeedBatch; from pycme.study import Study; SeedBatch.create('two-seeds', Study(seed=42, count=2, workers=2))"
+uv run --no-sync python -m pycme replay two-seeds
+```
+
+看到 `inputs_only` 表示只有输入。确认 `differences` 为空，再按从 1 开始的编号重算第二条。默认 513 模、2.5 ps、801 帧，单条可能需要数分钟。
+
+```powershell
+uv run --no-sync python -m pycme replay two-seeds --task 2
+```
+
+输出应包含种子 43、完成状态和末帧半高峰区数。需要统计两条时，用 `--all` 从头重算。只有显式指定 `--csv` 才会写出逐条统计表，已有文件受到保护。若只算一条，表内其余行标记为 `not_run`。
+
+```powershell
+uv run --no-sync python -m pycme replay two-seeds --all --csv two-seeds.csv
+```
+
+### 用 Python 读取复场
+
+Python API 的行号从 0 开始。将下列代码放在仓库根目录的 Python 脚本中运行。批次使用多个进程时应保留主入口保护，避免子进程重新启动整批计算。
+
+```python
+from pycme.replay import SeedBatch
+
+if __name__ == "__main__":
+    batch = SeedBatch.open("two-seeds")
+    batch.run(index=1)
+    row = batch.report().rows[1]
+    if row.status != "completed":
+        raise RuntimeError(row.message or row.status)
+    record = batch.record(1)
+    print(row.seed, record.fields.shape, record.time[-1])
+```
+
+正常输出对应种子 43，复场形状为 (801, 513)，末时刻为 2 × 10⁻⁶ s。可从 `record.project.model.mu` 读取对应的模号。E04 每次重算先从种子重新制备 200 ns，再从同一复场分别跳到请求的工作点。用 `from pycme.study import representatives` 并在新目录以 `SeedBatch.create("four-points", representatives(seed=42))` 创建四点清单。
+
+### 能找回哪些信息
+
+当前会话保留各行状态、观测量和最近四条轨迹。更早的 `record(i)` 会返回 `None`，可用 `run(index=i)` 单独重算。重新计算一行会替换该行，整批重算会重新统计。取消、中断、失败和未启动分开显示。重开文件后，所有计算行都回到未运行状态，无法从清单判断上次跑完了多少。需要保留统计或独立判读时，主动导出或保存复核。人工判读绑定原清单和目标顺序。
+
+发现环境差异时，程序会列出不一致的字段并阻止按原条件重算。请使用原版程序和原环境，核对 `environment.settings` 的线程变量。若有意换环境，请另建批次并独立比较。清单不包含解释器、库文件或计算结果。版本标签相同也不能保证不同机器的浮点运算逐位相等。**同环境复算一致、减小步长后收敛、与论文一致是三项独立检查。**

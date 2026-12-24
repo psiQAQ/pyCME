@@ -2,6 +2,7 @@
 
 from collections import Counter
 import csv
+import hashlib
 import json
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
@@ -9,8 +10,8 @@ from pathlib import Path
 import numpy as np
 
 from .archive import load_result
-from .ensemble import Plan, iter_records, load_plan, process_bytes, read_record, run_batch
-from .jaramillo import KAPPA, TARGETS, fixed_power, prepare, jump
+from .ensemble import Plan, _json, iter_records, load_plan, process_bytes, read_record, run_batch
+from .jaramillo import KAPPA, TARGETS, fixed_power, prepare, jump, validate_targets
 from .output import new_file
 from .project import Project
 from .research import Diagnosis, Distribution, FIGURE_COUNTS, LABELS, WINDOW_S, diagnose, distribution
@@ -64,20 +65,26 @@ class Study:
         disk = 4*2**20 + 320*1024*n + 9200*frames
         return ram, disk
 
+    def preparation(self, cancelled, progress, *, radius=256, step=2.5e-12):
+        p = prepare(self.seed, radius=radius, step=step)
+        validate_targets(p, self.targets)
+        callback = None if progress is None else lambda n, total: progress(-1, n, total)
+        result = p.run(cancelled=cancelled, progress=callback)
+        if result.status == "cancelled":
+            return None
+        if result.status != "completed":
+            raise ValueError(result.message)
+        return p, result
+
     def run(self, folder, *, cancelled=None, progress=None, completed=None):
         if Path(folder).exists():
             raise FileExistsError("请选择新目录，不会覆盖原批次")
         source = None
         if self.targets:
-            p = prepare(self.seed)
-            callback = None if progress is None else lambda n, total: progress(-1, n, total)
-            result = p.run(cancelled=cancelled, progress=callback)
-            if result.status == "cancelled":
+            source = self.preparation(cancelled, progress)
+            if source is None:
                 return
-            if result.status != "completed":
-                raise ValueError(result.message)
-            source = (p, result)
-            jobs = [jump(p, result, d, x) for d, x in self.targets]
+            jobs = [jump(*source, d, x) for d, x in self.targets]
         else:
             jobs = [fixed_power(seed) for seed in self.seeds]
         run_batch(folder, jobs, window_s=WINDOW_S, keep=self.retained, full=self.full,
@@ -119,10 +126,16 @@ class Report:
     rows: list[Row]
     spatial: bool
     distribution: Distribution | None
+    seed_identity: str | None = None
 
 
-def _human(folder, index):
-    files = sorted(folder.glob(f"review-{index:06d}-*.txt"))
+def seed_identity(data):
+    """Bind explicit annotations to the complete ordered input, not just a row number."""
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def _human(folder, index, *, binding=""):
+    files = sorted(folder.glob(f"{binding}review-{index:06d}-*.txt"))
     if files:
         if files[-1].stat().st_size > 16:
             raise ValueError("invalid review")
@@ -136,9 +149,14 @@ def review(folder, index, value):
     """Append a new independent human decision. Never change the simulation."""
     folder = Path(folder)
     r = read_record(folder, index)
-    if r.status != "completed" or r.project.preset != "E04-hold-v1" or value not in LABELS:
+    _save_review(folder, index, r, value)
+
+
+def _save_review(folder, index, r, value, *, binding=""):
+    if (r is None or r.status != "completed" or r.project.preset != "E04-hold-v1"
+            or value not in LABELS):
         raise ValueError("请选择已完成的工作点和有效的标注")
-    prefix = f"review-{index:06d}-"
+    prefix = f"{binding}review-{index:06d}-"
     version = 1 + len(list(folder.glob(prefix+"*.txt")))
     with new_file(folder/f"{prefix}{version:06d}.txt") as temp:
         temp.write_text(value, encoding="utf-8")
@@ -229,11 +247,16 @@ def export_chart_data(folder, destination, report, layer):
     folder, destination = Path(folder), Path(destination)
     if destination.resolve().parent != folder.resolve():
         raise ValueError("请在原批次目录内新建图表目录")
+    if report.seed_identity and seed_identity(_json(folder/"seeds.json")) != report.seed_identity:
+        raise ValueError("原种子记录已更改，无法关联图表")
     destination.mkdir()
     export(destination/"tasks.csv", report)
     info = dict(layer=layer, observation_window_s=WINDOW_S, input_folder="..",
                 input_index="CSV index minus one, zero-padded to 6 digits",
                 calculation="pyCME E04-v1" if report.spatial else "pyCME E03-v1")
+    if report.seed_identity:
+        info.update(input_file="../seeds.json", seed_identity=report.seed_identity,
+                    input_index="CSV index = one-based replay --task number")
     if report.spatial:
         summary = audit(report)
         with (destination/"review.csv").open("x", encoding="utf-8-sig", newline="") as out:
@@ -242,7 +265,8 @@ def export_chart_data(folder, destination, report, layer):
             for pair, n in sorted(summary.pop("confusion").items()):
                 writer.writerow([*pair, n])
         info.update(summary)
-        info["preparation"] = "../preparation.h5"
+        info["preparation"] = ("recompute from ../seeds.json" if report.seed_identity
+                               else "../preparation.h5")
         info["jump_s"] = 2e-7
     elif report.distribution:
         d = report.distribution

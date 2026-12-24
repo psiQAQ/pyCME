@@ -9,6 +9,7 @@ import h5py
 import numpy as np
 
 from .archive import _metadata, _read, load_result, save_result
+from .batch_workers import SolverPool
 from .observables import cavity_energy, pulse_metrics
 from .output import new_file
 from .project import Project, _unique_fields
@@ -111,11 +112,21 @@ def process_bytes(workers, tasks, largest):
     return min(workers, tasks)*(96*2**20 + 2*largest)
 
 
+def analyze_record(p, result):
+    """Use the original output grid before choosing what to keep."""
+    if result.project_json != p.to_json():
+        raise ValueError("trajectory does not match its project")
+    energy = cavity_energy(p.model, result.amplitudes)
+    counts = np.array([pulse_metrics(p.model, a).count for a in result.amplitudes], dtype="i8")
+    return Record(p, result.status, result.message, result.steps, np.arange(len(result.time)),
+                  result.amplitudes, energy, counts)
+
+
 def _store(folder, plan, i, p, result):
     n = len(result.time)
     indices = plan.indices(i, p.time_s, n)
-    energy = cavity_energy(p.model, result.amplitudes)
-    counts = np.array([pulse_metrics(p.model, a).count for a in result.amplitudes], dtype="i8")
+    record = analyze_record(p, result)
+    energy, counts = record.energy, record.counts
     with new_file(folder/f"{i:06d}.h5") as temp:
         with h5py.File(temp, "w") as f:
             f.attrs.update(_metadata(p))
@@ -257,11 +268,7 @@ def run_batch(folder, projects, *, window_s, keep=(), full=False, workers=1, can
         p.save(folder/f"{i:06d}.json")
     _write_json(folder/"batch.json", dict(format="pycme-batch-1", **vars(plan)))
     width = min(workers, plan.tasks)
-    pool = None
-    if width > 1:
-        from .batch_workers import SolverPool
-
-        pool = SolverPool(width, plan.tasks)
+    pool = SolverPool(width, plan.tasks)
     written = 0
     try:
         for first in range(0, plan.tasks, width):
@@ -274,11 +281,7 @@ def run_batch(folder, projects, *, window_s, keep=(), full=False, workers=1, can
             keys = {(folder.resolve(), i) for i in group}
             _active.update(keys)
             try:
-                if pool:
-                    results = pool.run(inputs, cancelled, progress)
-                else:
-                    notify = None if progress is None else lambda n, total: progress(first, n, total)
-                    results = [inputs[0][1].run(cancelled=cancelled, progress=notify)]
+                results = pool.run(inputs, cancelled, progress)
                 for (i, p), result in zip(inputs, results, strict=True):
                     _store(folder, plan, i, p, result)
                     written += 1
@@ -290,6 +293,5 @@ def run_batch(folder, projects, *, window_s, keep=(), full=False, workers=1, can
             finally:
                 _active.difference_update(keys)
     finally:
-        if pool:
-            pool.close()
+        pool.close()
     _write_json(folder/"finished.json", written)
