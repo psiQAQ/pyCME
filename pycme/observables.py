@@ -114,13 +114,14 @@ class HoldStatistics:
 
 
 def hold_statistics(project, result, *, start_s=None, cancelled=None):
-    """Peak-to-peak changes over stored samples at and after the end of a scan."""
+    """Peak-to-peak changes during a hold or an explicit constant-drive window."""
     if result.project_json != project.to_json():
         raise ValueError("result does not belong to this project")
-    if project.scan is None:
+    if project.scan is None and start_s is None:
         return None
-    start = project.scan.stop_s if start_s is None else start_s
-    if not project.scan.stop_s <= start <= project.time_s[-1]:
+    hold = project.scan.stop_s if project.scan is not None else project.time_s[0]
+    start = hold if start_s is None else start_s
+    if not hold <= start <= project.time_s[-1]:
         raise ValueError("start_s must lie within the hold")
     first = np.searchsorted(result.time, start)
     tail = result.amplitudes[first:]
