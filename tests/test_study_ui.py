@@ -1,4 +1,5 @@
 import os
+from types import SimpleNamespace
 
 import pytest
 
@@ -89,7 +90,7 @@ def wait_idle(dialog):
         QtTest.QTest.qWait(10)
 
 
-def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_path, qt_app):
+def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_path, qt_app, monkeypatch):
     from pycme.replay import SeedBatch
     from pycme.study import Study
     from pycme.jaramillo import fixed_power
@@ -109,6 +110,9 @@ def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_pa
     assert d.record is None
     assert "1000 条，1000 组" in d.estimate.text()
     assert "3 条，3 组" in d.replay_info.text()
+    copies = []
+    monkeypatch.setattr(QtWidgets.QApplication, "clipboard", lambda: SimpleNamespace(setText=copies.append))
+    assert not d.copy_counts.isVisible()
     assert d.report.distribution is None and not d.export_button.isEnabled()
     assert d.replay_one.isEnabled() and d.replay_all.isEnabled()
     assert "复算" in d.frame.text()
@@ -126,6 +130,10 @@ def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_pa
     assert not any("预计" in update for update in progress)
     assert d.table.currentRow() == 1
     assert d.report.distribution.samples == 1
+    assert d.copy_counts.isVisible() and copies == []
+    d.copy_counts.trigger()
+    assert copies == [str(d.report.distribution.counts.tolist())]
+    assert "1/3" in d.status.text()
     assert d.overview.isVisible() and d.wave.isVisible()
     expected = fixed_power(78, radius=3, step=5e-10).run()
     np.testing.assert_array_equal(d.record.fields,expected.amplitudes)
@@ -140,6 +148,9 @@ def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_pa
     assert not any("第 1/3 组" in update and "预计" in update for update in progress)
     assert any("第 2/3 组" in update and "预计" in update for update in progress)
     assert d.report.distribution.samples == 3
+    assert len(copies) == 1
+    d.copy_counts.trigger()
+    assert copies[-1] == str(d.report.distribution.counts.tolist())
     import json
     meta = path/"seeds.json"
     data = json.loads(meta.read_text(encoding="utf-8"))
@@ -148,6 +159,7 @@ def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_pa
     d.reopen(path)
     wait_idle(d)
     assert not d.replay_one.isEnabled() and not d.replay_all.isEnabled()
+    assert not d.copy_counts.isVisible()
     assert "scipy" in d.replay_info.text()
     assert "环境" in d.frame.text() and "点击" not in d.frame.text()
     d.close()
@@ -156,7 +168,6 @@ def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_pa
 
 
 def test_group_estimate_uses_parallel_rounds_and_excludes_preparation(tmp_path, qt_app, monkeypatch):
-    from types import SimpleNamespace
     from pycme import study_ui
     from pycme.replay import SeedBatch
     from pycme.study import Study
@@ -223,6 +234,7 @@ def test_seed_only_review_has_no_hidden_solve_and_close_releases_fields(tmp_path
     d.replay_all.click()
     wait_idle(d)
     assert d.report.rows[0].diagnosis.candidate is None
+    assert not d.copy_counts.isVisible()
     original = d.record
     d.manual.setCurrentText("SMI")
     d.review_button.click()

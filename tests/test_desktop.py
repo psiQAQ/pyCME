@@ -362,6 +362,30 @@ def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, mon
         assert f'id="{name[:3]}"' in guide
 
 
+def test_guide_uses_the_same_distribution_as_the_desktop(qt_app):
+    from PySide6.QtQml import QJSEngine
+    from pycme.research import distribution
+
+    guide = Path("examples/guide/index.html").read_text(encoding="utf-8")
+    script = guide.split('<script id="frequencyCheck">')[1].split('</script>')[0]
+    engine = QJSEngine()
+    loaded = engine.evaluate(script)
+    assert not loaded.isError(), loaded.toString()
+    read = engine.globalObject().property("readDistribution")
+    for peaks in ([0], [5, 5], [1, 1], [0, 1, 1, 5, 13], [0]*9999+[1]):
+        expected = distribution(peaks)
+        actual = read.call([str(expected.counts.tolist())]).toVariant()
+        assert (actual["n"], actual["single"]) == (len(peaks), peaks.count(1))
+        np.testing.assert_allclose(actual["interval"], expected.interval, rtol=0, atol=1e-11)
+        assert actual["distance"] == pytest.approx(expected.distance, abs=1e-14)
+        assert [r["k"] for r in actual["rows"]] == sorted(set(range(9)) | set(peaks))
+        for row in actual["rows"]:
+            assert row["count"] == expected.counts[row["k"]]
+            assert row["cdf"] == expected.cdf[row["k"]]
+    for invalid in ("[0, 0]", "[10001]", "[-1, 2]", "[0.5]", "[true]", "null", "abc"):
+        assert read.call([invalid]).isNull()
+
+
 def comparison_fields(window):
     window.compare_button.click()
     panel = QtWidgets.QApplication.activeModalWidget()

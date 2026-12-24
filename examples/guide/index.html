@@ -60,6 +60,12 @@ button{background:var(--teal);color:white;border:none}input,select{accent-color:
 input[type=range]{width:100%}output,.reading{font-weight:bold;color:var(--teal)}svg{width:100%;display:block}
 .line{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
 .figure{font-size:14px;color:#476575}
+#peakCounts{width:100%;padding:8px 10px;border:1px solid #92adb4;border-radius:5px;margin:8px 0;color:var(--ink);font-family:Consolas,monospace}
+#peakCounts[aria-invalid=true]{border-color:var(--orange)}
+#countTable{overflow:auto;max-height:28em;margin-top:10px}
+#countTable thead{position:sticky;top:0;background:#fff}
+#countRows .maximum{background:#dfefea}
+@media print{#countTable{max-height:none;overflow:visible}}
 @media(max-width:780px){
  main{display:block;padding:18px}nav{display:flex;position:static;flex-wrap:wrap;align-items:center;margin-bottom:22px;max-height:none}
  nav a{padding:4px 7px}nav b{width:100%;padding:6px 6px 0}nav button{margin:0;padding:4px 8px}
@@ -338,9 +344,21 @@ g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</su
 </div>
 <p>本地判据为一圈内严格超过全局峰值一半的连通区，边界相接，不扣背景。统计包括 0 峰和所有大于 8 的实测值。n 为完成且可计数的独立任务数。累计比例 F(k) = Σ<sub>j≤k</sub> n<sub>j</sub>/n，D = max |F(k) − F<sub>图</sub>(k)|。程序同时显示单峰比例的双侧 95% 精确二项区间，区间只反映独立重复抽样的不确定性。未完成批次可能有选择偏差。</p>
 <p>本地 43 和 44 号分别得到 5 与 6 个峰区。两条里单峰为零，区间仍达 0 至 84.2%。两条不足以排除原图约 1.2% 的单峰比例。峰区计数可复查，孤子稳定性还需结合保持时间、能量与形态。</p>
+<div class="box" id="checkCounts">
+<div class="line"><b>用自己的频数复核分布</b><button id="resetCounts">恢复教学频数</button></div>
+<p>桌面端选“导出 → 复制峰区频数”，或从命令行复制 <code>peak_counts</code> 数组，粘贴到下方。默认是 42 和 43 号，两条都在 5 峰一档。若想改成 43 和 44 号，把第六项改为 1，第七项也改为 1。</p>
+<label for="peakCounts">频数数组，依次填写 0 峰、1 峰、2 峰……的样本数</label>
+<input id="peakCounts" type="text" autocomplete="off" spellcheck="false" value="[0, 0, 0, 0, 0, 2, 0, 0, 0]">
+<output id="countReadout" for="peakCounts" aria-live="polite"></output>
+<div id="countTable" role="region" aria-label="本地频数与原图对照" tabindex="0">
+<table><thead><tr><th>峰区数 k</th><th>频数</th><th>频率</th><th>本地累计</th><th>图上累计</th><th>绝对差</th></tr></thead><tbody id="countRows"></tbody></table>
+</div>
+<p class="figure">着色行标出最大差值。8 峰以上只列出本地非空的档，按图上九柱已覆盖全部样本计算。若只完成部分任务，分母只含已计数样本。请另行核对计划条数、运行条件、抽样独立性与漏算原因。这里仅做算术复核，不能确定文献复现是否通过。</p>
+</div>
 <details><summary>为什么 0/2 的上限会达到 84.2%？</summary>
 <p>若每次独立试验得到单峰的概率为 p，n 次均未出现的概率为 (1−p)ⁿ。双侧 95% 精确二项区间给上侧留 0.025，于是零次命中时的上限解满足 (1−p)ⁿ = 0.025。</p>
 <div class="eq">p<sub>上</sub> = 1 − 0.025<sup>1/n</sup></div>
+<p>一般地，令 Y 为 n 次独立、同概率试验中的单峰次数，服从二项分布。实测 x 次时，下限满足 P(Y ≥ x) = 0.025，上限满足 P(Y ≤ x) = 0.025。若 x = 0，下限取 0。若 x = n，上限取 1。上表按这两个尾概率反求 Clopper–Pearson 区间。</p>
 <label for="trials">假设仍然零次命中，试验次数 n　<span class="reading" id="trialsOut"></span><input aria-label="零次命中时的试验次数" type="range" min="1" max="1000" value="2" id="trials"></label>
 <output id="upperBound" aria-live="polite"></output>
 <p class="figure">这里是零命中的假设练习。若已经得到单峰，须使用实际命中数重算区间。更多重复无法消除计数定义不同或数值离散带来的偏差。</p></details>
@@ -491,6 +509,61 @@ python -m pycme replay two-seeds --all --csv two-seeds.csv</code></pre>
 </section>
 <footer class="pager" id="pager" hidden><a id="prev"></a><a id="next"></a></footer>
 </article></main>
+<script id="frequencyCheck">
+const paperCounts = [6,12,38,117,277,312,194,37,7];
+// Normalise at the mode so the binomial mass never starts in an underflowed tail.
+function binomialCdf(k, n, p) {
+  const mode = Math.floor((n+1)*p);
+  let total = 1, below = mode <= k ? 1 : 0, weight = 1;
+  for (let j=mode; j>0; j--) {
+    weight *= j/(n-j+1)*((1-p)/p);
+    total += weight;
+    if (j-1 <= k) below += weight;
+  }
+  weight = 1;
+  for (let j=mode; j<n; j++) {
+    weight *= (n-j)/(j+1)*(p/(1-p));
+    total += weight;
+    if (j+1 <= k) below += weight;
+  }
+  return below/total;
+}
+function upperLimit(k, n) {
+  if (k === n) return 1;
+  if (k === 0) return 1-Math.pow(.025,1/n);
+  let lo = k/n, hi = 1;
+  for (let i=0; i<52; i++) {
+    const mid = (lo+hi)/2;
+    if (binomialCdf(k,n,mid) > .025) lo = mid;
+    else hi = mid;
+  }
+  return (lo+hi)/2;
+}
+function readDistribution(raw) {
+  if (raw.length > 250000 || !/^[0-9,\s\[\]]+$/.test(raw)) return null;
+  let counts;
+  try { counts = JSON.parse(raw); } catch (error) { return null; }
+  if (!Array.isArray(counts) || counts.length > 32769 ||
+      !counts.every(x=>Number.isInteger(x) && x>=0 && x<=10000)) return null;
+  const n = counts.reduce((a,b)=>a+b,0);
+  if (n<1 || n>10000) return null;
+  const single = counts[1] || 0;
+  const interval = [1-upperLimit(n-single,n), upperLimit(single,n)];
+  // Compare integer numerators before rounding to preserve all ties.
+  let local = 0, paper = 0, maxScaledDifference = 0;
+  const rows = [];
+  for (let k=0; k<Math.max(counts.length,paperCounts.length); k++) {
+    const count = counts[k] || 0;
+    if (!count && k >= paperCounts.length) continue;
+    local += count;
+    paper += paperCounts[k] || 0;
+    const scaledDifference = Math.abs(local*1000-paper*n);
+    maxScaledDifference = Math.max(maxScaledDifference,scaledDifference);
+    rows.push({k,count,cdf:local/n,ref:paper/1000,difference:scaledDifference/(1000*n)});
+  }
+  return {n,single,interval,rows,distance:maxScaledDifference/(1000*n)};
+}
+</script>
 <script>
 const byId = id => document.getElementById(id);
 const put = (id, text) => { byId(id).textContent = text; };
@@ -614,7 +687,7 @@ countShape();
 function zeroTrials() {
   const n = Number(byId("trials").value);
   put("trialsOut", n);
-  put("upperBound", "单峰比例的双侧 95% 区间为 0 至 "+(100*(1-Math.pow(.025,1/n))).toFixed(2)+"%。");
+  put("upperBound", "单峰比例的双侧 95% 区间为 0 至 "+(100*upperLimit(0,n)).toFixed(2)+"%。");
 }
 byId("trials").oninput = zeroTrials;
 zeroTrials();
@@ -629,15 +702,41 @@ byId("claim").onchange = explainClaim;
 explainClaim();
 function drawHistogram() {
   const cumulative = byId("histMode").value === "cdf";
-  const bars = [6,12,38,117,277,312,194,37,7];
   let sum = 0;
-  byId("hist").innerHTML = bars.map((value,i) => {
+  byId("hist").innerHTML = paperCounts.map((value,i) => {
     sum += value;
     const h = cumulative ? sum*.16 : value*.5;
     const x = 38+69*i;
     return '<g text-anchor="middle" fill="#163347" font-size="15"><rect x="'+(x-22)+'" y="'+(185-h)+'" width="44" height="'+h+'" fill="#087970"/><text x="'+x+'" y="'+(178-h)+'">'+(cumulative?(sum/1000).toFixed(3):value)+'</text><text x="'+x+'" y="206">'+i+'</text></g>';
   }).join("");
 }
+function readCounts() {
+  const field = byId("peakCounts");
+  const data = readDistribution(field.value);
+  field.setAttribute("aria-invalid", String(!data));
+  byId("countTable").hidden = !data;
+  if (!data) {
+    put("countReadout","请输入方括号内的非负整数，用英文逗号分隔。从 0 峰起，最高 32768 峰，合计 1 至 10000 条。");
+    byId("countRows").innerHTML = "";
+    return;
+  }
+  const {n,single,interval,rows,distance} = data;
+  const percent = x=>(x*100).toFixed(4)+"%";
+  put("countReadout","已计数 "+n+" 条，单峰 "+single+" 条（"+percent(single/n)+"），95% 区间 "+
+    interval.map(percent).join(" 至 ")+"，D = "+distance.toFixed(5)+"。");
+  byId("countRows").innerHTML = rows.map(row=>{
+    const style = row.difference === distance && distance > 0 ? ' class="maximum"' : "";
+    const cells = [row.k,row.count,(row.count/n).toFixed(5),row.cdf.toFixed(5),
+      row.ref.toFixed(5),row.difference.toFixed(5)];
+    return "<tr"+style+"><td>"+cells.join("</td><td>")+"</td></tr>";
+  }).join("");
+}
+byId("peakCounts").oninput = readCounts;
+byId("resetCounts").onclick = () => {
+  byId("peakCounts").value = byId("peakCounts").defaultValue;
+  readCounts();
+};
+readCounts();
 function convertPoint() {
   const [d,x] = [[0,6.3],[3.9,10.5],[4.8,10.5],[4.8,6.3]][Number(byId("workpoint").value || 0)];
   const watts = x*(1-d/3340000)/105.02887465;

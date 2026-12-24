@@ -100,6 +100,8 @@ uv run --no-sync python -m pycme replay two-seeds --all
 
 先核对 `status`、`completed`、`failed`。有有效 E03 样本时，`peak_counts[k]` 包含全部恰有 k 个峰区的样本，`peak_cdf[k]` 为不超过 k 个的累计比例，均从 0 峰起。核对频数之和等于完成数。`peak_mode` 列出全部众数，`single_ci_95` 给出单峰比例的精确二项 95% 区间，`figure_cdf_distance` 是与图 1(b) 估读累计比例的最大绝对差。统计口径与[离线教程 E03](../examples/guide/index.html#E03)一致。
 
+要手工复核，在桌面窗口选“导出 → 复制峰区频数”，或复制上面命令返回的 `peak_counts` 数组，粘贴到[教程的频数练习](../examples/guide/index.html#checkCounts)。种子 42、43 对应的教学输入为 `[0, 0, 0, 0, 0, 2, 0, 0, 0]`。两条都在 5 峰一档，单峰比例的 95% 区间为 0 至 84.19%，累计比例的最大绝对差为 0.4500。部分完成时只会复制已计数的频数，需另行核对完成数和原计划数。这一步无需写结果文件。
+
 要同时保存逐条统计，在**开始运行前**加上 `--csv`。单独执行下例会再算一遍。已有文件受到保护。若只算一条，表内其余行标记为 `not_run`。E04 命令行 CSV 包含程序候选和论文对照，独立判读请使用桌面窗口的隐藏模式。
 
 ```powershell

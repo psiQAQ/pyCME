@@ -183,6 +183,8 @@ class StudyDialog(W.QDialog):
         menu = W.QMenu(self.export_button)
         menu.addAction("逐条 CSV", self.export_csv)
         menu.addAction("批次图表与统计", self.save_chart)
+        self.copy_counts = menu.addAction("复制峰区频数", self.copy_distribution)
+        self.copy_counts.setVisible(False)
         self.export_button.setMenu(menu)
         self.export_button.setEnabled(False)
         self.workers = W.QComboBox()
@@ -454,6 +456,7 @@ class StudyDialog(W.QDialog):
 
     def display(self, selected=None):
         report = self.report
+        self.copy_counts.setVisible(report.distribution is not None)
         self.layer.blockSignals(True)
         self.layer.clear()
         if report.spatial:
@@ -679,6 +682,11 @@ class StudyDialog(W.QDialog):
                 self.show_status(f"已导出 · {path}")
             except (OSError, ValueError) as error:
                 self.show_status(str(error))
+
+    def copy_distribution(self):
+        distribution = self.report.distribution
+        W.QApplication.clipboard().setText(str(distribution.counts.tolist()))
+        self.show_status(f"已复制 {distribution.samples}/{len(self.report.rows)} 条的频数，可粘贴至 E03 离线教程。")
 
     def save_chart(self):
         name, ok = W.QInputDialog.getText(self, "批次图表", "原批次内的新目录名")
