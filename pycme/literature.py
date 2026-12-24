@@ -3,13 +3,20 @@
 import numpy as np
 
 from .herr import herr
-from .instability import dominant_pairs, first_sidebands, godey, pair_slope
+from .instability import dominant_pairs, first_sidebands, gain, godey, pair_slope
 from .jaramillo import fixed_power, prepare
 from .observables import pulse_metrics
 from .scaling import FIGURE, coen, stationary_shape
 
 
 SCALING = {f"E05-x{x}d{d}-v1": (x, d) for x, d in FIGURE}
+PAIR_GAIN = float(gain(8, alpha=1., beta=-.04, rho=1.2))
+# Independent runs with the six original presets, also tabulated in the offline guide.
+SCALED_CPU = {
+    (10, 8): (1.82673852, 1.76768680), (10, 10): (1.69296189, 2.10903529),
+    (10, 11): (1.63793768, 2.27660582), (30, 24): (1.91429443, 1.66017506),
+    (30, 30): (1.73582278, 2.03937630), (30, 33): (1.66393880, 2.22811816),
+}
 TITLES = {
     "E01-pair-v1": "E01   小信号增益",
     "E01-noise-v1": "E01   小噪声起振",
@@ -34,24 +41,55 @@ def example(preset):
     raise ValueError("unknown literature preset")
 
 
-def reading(project, result=None, index=-1):
-    """Keep the published target distinct from the current measurement."""
+def references(preset):
+    """Published target, analytic expectation and independent CPU checks of the preset."""
+    if preset == "E01-pair-v1":
+        return ("Godey 等，式 (32)\n核对连续波两侧弱边带的场幅增长率。",
+                "Γ = −1 + Re √[ρ² − (α−2ρ−βμ²/2)²]\n"
+                f"代入 μ = ±8，Γ = {PAIR_GAIN:.12f}。",
+                "T = 0…4，按合成场幅取对数拟合。\nCPU 斜率 0.193984924524。")
+    if preset == "E01-noise-v1":
+        return ("Godey 等，图 8(d)\n主梳线间距 8 FSR。",
+                "μ² ≈ 2(α−2ρ)/β = 70。比较整数模，±8 模增益最大。末态形态另测。",
+                "种子 42 在 T = 51 首次越过幅度阈值。末帧最强三对镜像模为 8、16、24。")
+    if preset == "E02-ramp-v1":
+        return ("Herr 等，图 3(a–c) 蓝线\n定性核对功率台阶与同帧脉冲变化。",
+                "归一化平均强度 = (2g₀/κ) Σ|aμ|²。台阶高度还受背景和脉冲形状影响。",
+                "种子 42，第 769 至 817 帧\n平均强度 2.340 → 2.026，半高峰区 5 → 4。")
+    if preset == "E03-ramp-v1":
+        return ("Jaramillo-Villegas 等，图 1(b)\n估读 1000 次，众数 5，单峰约 1.2%。",
+                "180 mW 扫至 Δ = 12.42。没有逐条峰数解析预测，单条轨迹不能给出成功率。",
+                "种子 42，513 模，2 µs 计数。步长从 2.5 ps 减半后，峰区从 5 变为 6。逐条未收敛。")
+    if preset == "E04-prep-v1":
+        return ("Jaramillo-Villegas 等，图 2(c)\n核对跳变前的 13 峰制备态。",
+                "Δ = 0 时 ρ(1+ρ²) = 6.3。ρ ≈ 1.667。13 与 14 模线性增益接近，需看末帧。",
+                "种子 42，制备 200 ns。三组步长和模式窗组合均有 13 个峰区，最强边带为 ±13。")
+    if preset in SCALING:
+        x, delta = SCALING[preset]
+        width, peak = FIGURE[x, delta]
+        cpu_width, cpu_peak = SCALED_CPU[x, delta]
+        estimate = 2*np.arccosh(np.sqrt(2))*np.sqrt(x/delta)
+        return (f"Coen 与 Erkintalo，图 2(a) 估读\n缩放宽 {width:.3f}，缩放峰值 {peak:.3f}。",
+                f"大失谐近似\n缩放宽 2 arcosh(√2) √(X/Δ) ≈ {estimate:.3f}\n缩放峰值 2Δ/X = {2*delta/x:.3f}",
+                f"预设缩放宽 {cpu_width:.3f}，缩放峰值 {cpu_peak:.3f}。\n仅适用尾窗持续平稳的单脉冲。")
+    raise ValueError("unknown literature preset")
+
+
+def observation(project, result, index=-1):
+    """Measure the actual run without attaching a preset's published claim."""
+    if result.status != "completed":
+        raise ValueError("轨迹未完成")
     if project.preset in ("E03-ramp-v1", "E04-prep-v1"):
-        text = ("图 1 · 180 mW，约数分钟。单次不代表概率。"
-                if project.preset == "E03-ramp-v1" else "图 2 · 目标 13 峰，最强边带 ±13")
-        if result is not None:
-            state = result.amplitudes[-1]
-            count = pulse_metrics(project.model, state).count
-            text += f"\n末帧半高峰区 {count}"
-            if project.preset == "E04-prep-v1":
-                power = abs(state)**2
-                power[project.model.pump_index] = 0.
-                if power.max() > 0:
-                    text += f" · 最强边带 μ = {project.model.mu[power.argmax()]}"
+        state = result.amplitudes[-1]
+        count = pulse_metrics(project.model, state).count
+        text = f"末帧半高峰区 {count}"
+        if project.preset == "E04-prep-v1":
+            power = abs(state)**2
+            power[project.model.pump_index] = 0.
+            if power.max() > 0:
+                text += f" · 最强边带 μ = {project.model.mu[power.argmax()]}"
         return text
     if project.preset == "E02-ramp-v1":
-        if result is None:
-            return "图 3 蓝线 · 定性对照。运行后拖动时间轴查看台阶。"
         m = project.model
         kappa = m.kappa[m.pump_index]
         state = result.amplitudes[index]
@@ -59,31 +97,45 @@ def reading(project, result=None, index=-1):
             raise ValueError("需要正线宽和正 Kerr 系数")
         mean = np.vdot(state, state).real*2*m.g0/kappa
         delta = 2*project.detuning_at(result.time[index])/kappa
-        return f"图 3 定性对照  ·  ζ₀ = {delta:.2f}\n本帧归一化平均强度 {mean:.5g}"
+        return f"ζ₀ = {delta:.2f}\n本帧归一化平均强度 {mean:.5g}"
     if project.preset in SCALING:
-        x, delta = SCALING[project.preset]
-        width, peak = FIGURE[x, delta]
-        target = f"图 2 估读  ·  缩放宽 {width:.3f}，峰值 {peak:.3f}"
-        if result is None:
-            return target
         try:
             shape, scaled = stationary_shape(project, result)
         except ValueError as error:
-            return target + f"\n不适用 · {error}"
-        return (target + f"\n实测缩放宽 {scaled[0]:.3f}，峰值 {scaled[1]:.3f}"
+            return f"不适用 · {error}"
+        return (f"实测缩放宽 {scaled[0]:.3f}，峰值 {scaled[1]:.3f}"
                 f"\nΔτ = {shape.width:.5g}，Y = {shape.peak:.5g}")
     if project.preset == "E01-pair-v1":
-        text = "预设理论 ±8  ·  增益 0.193985"
-        if result is not None:
-            text += f"\n±8 场幅斜率  ·  实测 {pair_slope(project, result, 8):.6f}"
-        return text
+        return f"±8 场幅斜率  ·  实测 {pair_slope(project, result, 8):.6f}"
     if project.preset == "E01-noise-v1":
-        if result is None:
-            return "图 8(d) 对照目标 8 FSR  ·  运行后查看最强镜像谱线"
         crossing = first_sidebands(project, result)
         first = f"T={crossing[0]:g}，μ={crossing[1]}" if crossing else "未越线"
         pairs = dominant_pairs(project.model, result.amplitudes[-1])
         spacing = f"{pairs[0]} FSR" if len(pairs) > 1 and pairs[1] == 2*pairs[0] else "未确认"
-        return (f"图 8(d) 8 FSR  ·  本次主间距 {spacing}\n首次越线 {first}"
-                f"\n末态镜像模 {pairs or '不成对'}")
+        return f"本次主间距 {spacing}\n首次越线 {first}\n末态镜像模 {pairs or '不成对'}"
     raise ValueError("unknown literature preset")
+
+
+def reading(project, result=None, index=-1):
+    """Compact guidance next to the parameter editor."""
+    preset = project.preset
+    if preset == "E03-ramp-v1":
+        target = "图 1 · 180 mW，约数分钟。单次不代表概率。"
+    elif preset == "E04-prep-v1":
+        target = "图 2 · 目标 13 峰，最强边带 ±13"
+    elif preset == "E02-ramp-v1":
+        if result is None:
+            return "图 3 蓝线 · 定性对照。运行后拖动时间轴查看台阶。"
+        return "图 3 定性对照  ·  " + observation(project, result, index)
+    elif preset in SCALING:
+        width, peak = FIGURE[SCALING[preset]]
+        target = f"图 2 估读  ·  缩放宽 {width:.3f}，峰值 {peak:.3f}"
+    elif preset == "E01-pair-v1":
+        target = f"预设理论 ±8  ·  增益 {PAIR_GAIN:.6f}"
+    elif preset == "E01-noise-v1":
+        if result is None:
+            return "图 8(d) 对照目标 8 FSR  ·  运行后查看最强镜像谱线"
+        return "图 8(d) 8 FSR  ·  " + observation(project, result, index)
+    else:
+        raise ValueError("unknown literature preset")
+    return target if result is None else target + "\n" + observation(project, result, index)

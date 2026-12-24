@@ -9,7 +9,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6", reason="requires the gui extra")
-from PySide6 import QtCore, QtTest
+from PySide6 import QtCore, QtTest, QtWidgets
 
 from pycme import Project, reconstruct, spectrum
 from pycme.desktop import Window
@@ -360,3 +360,88 @@ def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, mon
         assert opened[-1].toLocalFile() == opened[0].toLocalFile()
         assert opened[-1].fragment() == name[:3]
         assert f'id="{name[:3]}"' in guide
+
+
+def comparison_fields(window):
+    window.compare_button.click()
+    panel = QtWidgets.QApplication.activeModalWidget()
+    assert panel and panel.isVisible()
+    layout = panel.layout()
+    fields = {"标题": layout.itemAtPosition(0, 0).widget().text(),
+              "说明": layout.itemAtPosition(3, 0).widget().text()}
+    for frame in panel.findChildren(QtWidgets.QFrame, "panel"):
+        heading, content = frame.findChildren(QtWidgets.QLabel)
+        fields[heading.text()] = content.text()
+    panel.close()
+    return fields
+
+
+def test_references_keep_the_published_target_separate_from_each_run(window):
+    from pycme.literature import TITLES
+
+    assert not window.compare_button.isVisible()
+    for preset in TITLES:
+        window.load_example(preset)
+        initial = window.editor.snapshot().to_json()
+        fields = comparison_fields(window)
+        assert preset in fields["标题"] and "尚未计算" in fields["本次输出"]
+        assert fields["文献目标"] and fields["解析预期"] and fields["本地基准"]
+        assert window.editor.snapshot().to_json() == initial
+    window.load_example("E05-x10d10-v1")
+    point = comparison_fields(window)
+    assert "1.695" in point["文献目标"] and "1.693" in point["本地基准"]
+    assert "1.763" in point["解析预期"]
+    window.load_example("E01-pair-v1")
+    window.run_button.click()
+    assert not window.compare_button.isEnabled()
+    wait_until(lambda: window.status == "completed")
+    original = comparison_fields(window)
+    assert "实测 0.193985" in original["本次输出"]
+    window.edits["d2"].setText("10000000")
+    pending = comparison_fields(window)
+    assert "上次运行" in pending["说明"] and "d2" in pending["说明"]
+    assert pending["本次输出"] == original["本次输出"]
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    changed = comparison_fields(window)
+    assert "探索" in changed["本次输出"] and "d2" in changed["本次输出"]
+    assert "0.193984924528" in changed["解析预期"]
+    assert "实测 -0.146372" in changed["本次输出"]
+    for heading in ("文献目标", "解析预期", "本地基准"):
+        assert original[heading] == changed[heading]
+    window.edits["power"].setText("0.02")
+    pending = comparison_fields(window)
+    assert pending["本次输出"] == changed["本次输出"]
+    assert "power" in pending["说明"] and "d2" not in pending["说明"]
+    window.edits["power"].setText("-1")
+    window.run_button.click()
+    failed = comparison_fields(window)
+    assert "失败" in failed["本次输出"] and "实测" not in failed["本次输出"]
+    assert "上次运行" in failed["说明"]
+    window.restore_button.click()
+    assert "尚未计算" in comparison_fields(window)["本次输出"]
+
+
+def test_power_step_comparison_tracks_the_frame_not_the_last_sample(window):
+    window.load_example("E02-ramp-v1")
+    window.run_button.click()
+    assert window.worker.wait(30000)
+    wait_until(lambda: window.status == "completed")
+    for frame, delta, intensity, peaks in [(769, "26.00", "2.3399", 5), (817, "28.25", "2.0257", 4)]:
+        window.sample_slider.setValue(frame-1)
+        text = comparison_fields(window)["本次输出"]
+        assert f"第 {frame} 帧" in text and f"ζ₀ = {delta}" in text
+        assert f"平均强度 {intensity}" in text and f"半高峰区 {peaks}" in text
+
+
+def test_incomplete_and_invalid_trajectories_have_no_final_measurement(window):
+    window.load_example("E03-ramp-v1")
+    window.run_button.click()
+    window.cancel_button.click()
+    wait_until(lambda: window.status == "cancelled")
+    text = comparison_fields(window)["本次输出"]
+    assert "取消" in text and "末帧半高峰区" not in text
+    window.edits["power"].setText("-1")
+    window.run_button.click()
+    assert window.status == "failed"
+    assert "暂无可对照的结果" in comparison_fields(window)["本次输出"]

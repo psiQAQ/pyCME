@@ -11,7 +11,7 @@ import pyqtgraph as pg
 from . import Project, spectrum
 from .archive import export_spectrum, save_result
 from .editor import Editor
-from .literature import TITLES, example, reading
+from .literature import TITLES, example, observation, reading, references
 from .observables import cavity_energy, hold_statistics, pulse_metrics
 
 
@@ -28,6 +28,10 @@ def changed_conditions(project, base):
     """Use versioned presets only when their original protocol is known."""
     if project.preset in TITLES:
         base = example(project.preset)
+    return changed_fields(project, base)
+
+
+def changed_fields(project, base):
     a, b = project.to_dict(), base.to_dict()
     changed = []
     for section in ("model_si", "solver", "scan"):
@@ -174,8 +178,10 @@ class Window(W.QMainWindow):
         guide_layout.addWidget(self.guide_info)
         controls = W.QHBoxLayout()
         self.guide_button = button("推导与操作", self.open_guide)
+        self.compare_button = button("读数对照", self.compare_example)
         self.restore_button = button("恢复文献预设", lambda: self.load_example(self.editor.base.preset))
         controls.addWidget(self.guide_button)
+        controls.addWidget(self.compare_button)
         controls.addWidget(self.restore_button)
         guide_layout.addLayout(controls)
         left.addWidget(self.guide)
@@ -318,6 +324,7 @@ class Window(W.QMainWindow):
         self.hold_text.setVisible(self.result is not None and bool(self.hold_text.text()))
         self.cancel_button.setEnabled(busy)
         self.restore_button.setEnabled(not busy)
+        self.compare_button.setEnabled(not busy)
         for item in (self.run_button, self.examples_button, self.open_button, self.save_button, self.editor):
             item.setEnabled(not busy)
         for item in (self.h5_button, self.csv_button):
@@ -350,6 +357,72 @@ class Window(W.QMainWindow):
         url.setFragment(section or self.editor.base.preset[:3])
         if not path.is_file() or not QtGui.QDesktopServices.openUrl(url):
             self.message.setText(f"请检查离线教程和系统浏览器    {path}")
+
+    def compare_example(self):
+        preset = self.editor.base.preset
+        published, analytic, benchmark = references(preset)
+        note = "前三栏对应原始预设。修改条件后需独立核对收敛。"
+        if self.status == "failed":
+            current = "本次运行失败，暂无可对照的结果。请查看主窗口的错误提示。"
+            if self.result is not None and self.pending.isVisible():
+                note = "参数检查失败，已有图表仍对应上次运行。"
+        elif self.result is None:
+            current = "尚未计算。"
+        elif self.result.status != "completed":
+            current = "运行已取消。未完成的轨迹不用于文献对照。"
+        else:
+            index = self.sample_slider.value()
+            try:
+                current = observation(self.project, self.result, index)
+                if preset == "E02-ramp-v1":
+                    peaks = pulse_metrics(self.project.model, self.result.amplitudes[index]).count
+                    current = f"第 {index+1} 帧 · 半高峰区 {peaks}\n{current}"
+            except (ValueError, ArithmeticError) as error:
+                current = f"读数不适用 · {error}"
+            if self.changed:
+                current = "探索 · 已改变 " + "、".join(self.changed) + "\n" + current
+            if self.pending.isVisible():
+                try:
+                    pending = changed_fields(self.editor.snapshot(), self.project)
+                except (ValueError, ArithmeticError, RecursionError, OSError):
+                    note = "当前输入未通过检查。读数仍对应上次运行。"
+                else:
+                    if pending:
+                        note = "读数对应上次运行。面板已改动 " + "、".join(pending) + "，尚未重算。"
+
+        panel = W.QDialog(self)
+        panel.setAttribute(Qt.Qt.WidgetAttribute.WA_DeleteOnClose)
+        panel.setWindowTitle("读数对照 · pyCME")
+        panel.resize(680, 380)
+        layout = W.QGridLayout(panel)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(12)
+        layout.addWidget(label(TITLES[preset] + "    ·    " + preset, "title"), 0, 0, 1, 2)
+        sections = [("文献目标", published), ("解析预期", analytic),
+                    ("本地基准", benchmark), ("本次输出", current)]
+        for i, (heading, text) in enumerate(sections):
+            card = W.QFrame()
+            card.setObjectName("panel")
+            box = W.QVBoxLayout(card)
+            box.setContentsMargins(14, 10, 14, 12)
+            box.addWidget(label(heading, "group"))
+            value = label(text)
+            value.setWordWrap(True)
+            value.setTextInteractionFlags(Qt.Qt.TextInteractionFlag.TextSelectableByMouse)
+            box.addWidget(value)
+            box.addStretch()
+            layout.addWidget(card, 1+i//2, i%2)
+        for column in (0, 1):
+            layout.setColumnStretch(column, 1)
+        footer = label(note)
+        footer.setWordWrap(True)
+        layout.addWidget(footer, 3, 0, 1, 2)
+        actions = W.QHBoxLayout()
+        actions.addStretch()
+        actions.addWidget(button("推导与操作", self.open_guide))
+        actions.addWidget(button("返回仿真", panel.accept))
+        layout.addLayout(actions, 4, 0, 1, 2)
+        panel.open()
 
     def update_guide(self, project, changed, result=None, index=-1):
         self.guide.setVisible(project.preset in TITLES)
