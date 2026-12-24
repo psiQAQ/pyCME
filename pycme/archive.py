@@ -63,12 +63,12 @@ def save_result(path, project, result):
             raise ValueError("result verification failed")
 
 
-def _read(f, key, shape, dtype):
+def _read(f, key, shape, dtype, units=None):
     if not isinstance(f.get(key, getlink=True), h5py.HardLink):
         raise ValueError(f"missing or linked dataset: {key}")
     ds = f[key]
     if (not isinstance(ds, h5py.Dataset) or ds.is_virtual or ds.external
-            or ds.attrs.get("units") != UNITS[key] or ds.dtype != np.dtype(dtype)):
+            or ds.attrs.get("units") != (units or UNITS[key]) or ds.dtype != np.dtype(dtype)):
         raise ValueError(f"invalid dataset or units: {key}")
     if shape is None:
         if ds.ndim != 1 or not 0 < ds.size <= MAX_JSON_BYTES:
