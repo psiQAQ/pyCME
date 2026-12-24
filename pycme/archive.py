@@ -140,10 +140,12 @@ def export_spectrum(path, project, result, index=-1):
     with new_file(path) as temp:
         with temp.open("w", encoding="utf-8-sig", newline="") as stream:
             writer = csv.writer(stream)
+            header = ("preset",) if project.preset else ()
+            origin = (project.preset,) if project.preset else ()
             writer.writerow(("status", "time_s", "mu", "reference_rad_s", "cold_rad_s",
-                             "photons", "phase_rad", "real_sqrt_photon", "imag_sqrt_photon"))
+                             "photons", "phase_rad", "real_sqrt_photon", "imag_sqrt_photon", *header))
             for i, mu in enumerate(project.model.mu):
                 phase = "" if spec.phase.mask[i] else spec.phase[i]
                 writer.writerow((result.status, result.time[index], mu, spec.reference_omega[i],
                                  spec.cold_omega[i], spec.photons[i], phase,
-                                 state[i].real, state[i].imag))
+                                 state[i].real, state[i].imag, *origin))

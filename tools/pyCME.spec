@@ -8,7 +8,8 @@ analysis = Analysis(
     [str(root / "pycme_app.py")],
     pathex=[str(root)],
     datas=[(str(root / "examples" / name), "examples")
-           for name in ("seven_modes.json", "fixed_power.json")],
+           for name in ("seven_modes.json", "fixed_power.json")]
+          + [(str(root / "examples" / "guide" / "index.html"), "examples/guide")],
     excludes=["pytest"],
 )
 

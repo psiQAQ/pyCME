@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从方程到频梳 · pyCME 实验手册</title>
+<style>
+:root{--paper:#fcfbf7;--ink:#163347;--text:#294455;--teal:#006c65;--line:#d8dfdf;--orange:#ad471c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--text);font:16px/1.85 "Microsoft YaHei UI",sans-serif}
+header{background:#103348;color:white;padding:32px max(5vw,calc(50vw - 525px)) 36px}
+header p{margin:2px 0;color:#c5e5df;font-size:15px}header b{color:#83dbc8;letter-spacing:.08em}
+h1,h2,h3{line-height:1.45;letter-spacing:-.015em}h1{font-size:clamp(25px,4vw,39px);margin:12px 0}
+main{margin:auto;max-width:1110px;display:grid;grid-template-columns:205px minmax(0,1fr);gap:42px;padding:28px}
+nav{position:sticky;top:20px;align-self:start;display:grid;gap:5px}
+nav a,button{display:block;border-radius:6px;padding:8px 12px;text-decoration:none;font:inherit;font-size:14px;cursor:pointer}
+nav a:hover,nav a[aria-current]{background:#dfefea;color:#055348}
+a{color:var(--teal);text-underline-offset:4px}h2{font-size:26px;margin:0 0 12px;color:var(--ink)}
+h2 small{font:600 15px Consolas;color:var(--teal);display:block;margin:0 0 6px}
+h3{margin-top:28px;color:var(--ink);font-size:19px}
+section{scroll-margin-top:20px;border-bottom:1px solid var(--line);padding-bottom:38px;margin-bottom:36px}
+p,li{margin:10px 0}ol{padding-left:1.6em}
+.eq{padding:13px 18px;background:#eef3f4;border-left:3px solid #78a8b0;font:18px/1.85 Cambria,"Times New Roman",serif;overflow-wrap:anywhere}
+.box{border:1px solid var(--line);background:white;padding:18px;border-radius:10px;margin:20px 0}
+.note{color:#854217;border-left:3px solid #d28c52;padding:0 14px}
+details{border-top:1px solid var(--line);padding:12px 0}summary{cursor:pointer;color:var(--teal);font-weight:bold}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px;vertical-align:top}th{color:var(--teal)}
+code{font-family:Consolas,monospace;overflow-wrap:anywhere}
+button{background:var(--teal);color:white;border:none}input,select{accent-color:var(--teal);font:inherit;max-width:100%}
+input[type=range]{width:100%}output{font-weight:bold;color:var(--teal)}svg{width:100%;display:block}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
+.figure{font-size:14px;color:#476575}
+@media(max-width:780px){main{display:block;padding:18px}nav{display:flex;position:static;flex-wrap:wrap;margin-bottom:22px}nav a{padding:4px 7px}th,td{padding:6px 4px}h2{font-size:22px}.box{padding:12px}}
+@media print{nav,button{display:none}main{display:block}body{font-size:12pt}section{break-before:page}}
+</style></head>
+<body>
+<header><b>pyCME　/　实验手册</b><h1>从方程到频梳</h1>
+<p>在桌面程序中计算，在这里推导、读图并检查适用条件。全文与计算器可离线使用。</p></header>
+<main>
+<nav aria-label="章节">
+<a href="#model">模型与数值方法</a>
+<a href="#E01">E01　边带起振</a>
+</nav>
+<article>
+<section id="model">
+<h2><small>MODEL</small>一个模式的光从哪里来？</h2>
+<p>把单个模式族中的光拆成离散谐振模。μ 是相对泵浦的整数编号，a<sub>μ</sub> 是在泵浦旋转参考系中缓慢变化的复振幅，模方是光子数。所有示例都使用单泵浦、无热反馈的 Kerr 耦合模方程（CME）。</p>
+<div class="eq">da<sub>μ</sub>/dt = −[κ<sub>μ</sub>/2 + i(Δ₀ + D<sub>int</sub>(μ))] a<sub>μ</sub> + ig₀ Σ<sub>j−k+l=μ</sub> a<sub>j</sub>a<sub>k</sub>*a<sub>l</sub> + δ<sub>μ0</sub> √(κ<sub>ex</sub> P / ℏω<sub>p</sub>) e<sup>iφ</sup></div>
+<p>第一项给出损耗和相位旋转。能量衰减率为 κ，场衰减率为 κ/2。Δ₀ = ω₀ − ω<sub>p</sub>，红失谐为正。扣除参考梳格 ω₀ + μD₁，剩余冷腔偏移为 D<sub>int</sub>。泵浦只直接驱动 μ = 0。三次项把光散射到满足角动量选择规则的模式。</p>
+<details open><summary>用三个模式手算一次四波混频</summary>
+<p>取 μ = −1, 0, 1，振幅依次为 1, 0, i。输出在 −1 的三次项由自相位和交叉相位贡献，得到 1 + 2×1 = 3。中心模为 0，右边为 3i。带外 −3 和 3 上的 −i 和 −1 应丢弃。直接使用 3 点 FFT 会将它们折回泵浦模。</p>
+<p>令 A(θ) = Σ a<sub>μ</sub> e<sup>iμθ</sup>。展开 |A|²A 后每一项的指数都是 j−k+l，取 Fourier 系数就得到上述三次和。连续 N 模保留窗内，任一目标和完整三次频带的最大索引距离是 2N−2，因此取 M ≥ 2N−1。按 μ mod M 排槽，用 M·IFFT 合成，FFT/M 取回。增加 M 可检验折返，增加 N 才能检验模式截断。</p></details>
+<details><summary>从 SI 单位到归一化 LLE</summary>
+<p>假设所有模的线宽相同、g₀ 为正。令 T = κt/2，u = √(2g₀/κ) a，α = 2Δ₀/κ。对原式乘 √(2g₀/κ)·2/κ，损耗系数变为 1，Kerr 系数变为 i。令 ψ = Σu<sub>μ</sub>e<sup>iμθ</sup>，二阶色散 D₂μ²/2 对应 −∂²/∂θ²。取实泵浦。</p>
+<div class="eq">∂ψ/∂T = −(1+iα)ψ − i(β/2) ∂²ψ/∂θ² + i|ψ|²ψ + F<br>β = −2D₂/κ　　F² = 8g₀κ<sub>ex</sub>P/(κ³ℏω<sub>p</sub>)</div>
+<p>这给出相同假设下的 Lugiato–Lefever 方程（LLE）。有限 CME 对应保留模上的投影。归一化慢时间 T 跟踪许多圈的演化，快时间 θ/D₁ 描述一圈内的结构。选择线宽或泵功率时留意面板使用 rad/s 与 W，频率以 Hz 给出时乘 2π。</p></details>
+<details><summary>一次 RK4 推进、采样与误差检查</summary>
+<p>记方程右端为 R(t,a)。以步长 h 依次求 k₁=R(t,a)，k₂=R(t+h/2,a+hk₁/2)，k₃=R(t+h/2,a+hk₂/2)，k₄=R(t+h,a+hk₃)。新场为 a+h(k₁+2k₂+2k₃+k₄)/6。单模纯损耗 da/dT=−a 从 1 推进 0.1 后得到 0.9048375，解析值约 0.90483742。</p>
+<p>RK4 在输出时刻前缩短末步，换输出时刻也可能改变轨迹。先保持采样和初始数组不变，把步长减半，再扩展物理模式窗并对新增模填零。若预检拒绝步长，先减小步长。未收敛时保留失败记录。DOP853 使用自适应容差。</p></details>
+</section>
+<section id="E01">
+<h2><small>E01　/　GODEY · 图 8、10</small>哪一对边带先增长？</h2>
+<p>在线性阶段检验场幅增益，再从小噪声观察饱和图样。两次计算的初态和时间范围不同。<a href="#model">先读方程推导</a></p>
+<h3>从连续波到二阶矩阵</h3>
+<p>连续波 ψ₀ 满足 0 = −[1+i(α−ρ)]ψ₀+F，其中 ρ=|ψ₀|²。取模方得 F²=ρ[1+(ρ−α)²]。代入 α=1，ρ=1.2 得 F²=1.248。此处 ρ 是腔内连续波强度。</p>
+<p>让 ψ=ψ₀+v，保留一阶项 2ρv+ψ₀²v*。对 (v<sub>μ</sub>, v<sub>−μ</sub>*) 写成二阶系统。矩阵第一行为 −1−iB、iψ₀²，第二行为 −i(ψ₀*)²、−1+iB。行列式给出 (λ+1)²=ρ²−B²。</p>
+<div class="eq">B = α−2ρ−βμ²/2<br>Γ<sub>μ</sub> = −1 + Re √(ρ²−B²)</div>
+<p>Γ 描述每单位 T 的场幅对数斜率，功率对数斜率为 2Γ。取 β=−0.04，连续最大值在 √70 ≈ 8.37。要比较相邻整数模，μ=8 的 B=−0.12，Γ≈0.193985。ρ=1 时临界模为 √50，离散的 μ=7 要到 ρ≈1.0002084 才越过零增益。</p>
+<div class="box">
+<div class="line"><b>整数模增益 · α = 1</b><button id="reset" type="button">恢复图 8 条件</button></div>
+<label>腔内强度 ρ　<output id="rval"></output><input type="range" id="rho" min="0.9" max="1.5" step="0.001" value="1.2"></label>
+<label>归一化色散 β　<output id="bval"></output><input type="range" id="beta" min="-0.10" max="-0.02" step="0.001" value="-0.04"></label>
+<svg viewBox="0 0 630 224" role="img" aria-label="模号一至十六的归一化增益" id="chart"></svg>
+<output id="peak" aria-live="polite"></output>
+<p class="figure">横轴为正模号，负模对称。绿色表示增长，灰蓝色表示衰减。这里只计算线性增益，滑块不修改桌面程序。</p>
+</div>
+<h3>自己复算</h3>
+<ol>
+<li>打开“示例 → E01 小信号增益”。取相应的连续波与增长本征向量，正边带归一化振幅 10⁻⁶，对应 0.01 √光子。运行后，用 T=0…4 的 ±8 模合成场幅对数斜率与 Γ 对照。</li>
+<li>选择“E01 小噪声起振”，运行至 T=100。改用 dB 纵轴，拖动慢时间滑块查看 ±8 和谐波。Kerr 运算分离泵浦模，减小强背景对弱边带的舍入误差。</li>
+<li>在小噪声预设把 D₂ 从约 25132741.23 改为 50265482.46 rad/s，先在上图把 β 调到 −0.08，预测最大增益在 ±6。点击“运行仿真”再查看末态。该预设的每模归一化 RMS 10⁻⁶ 对应面板 0.01 √光子。</li>
+<li>用“另存项目”保存输入 JSON，用“导出 HDF5”保存上次运行的复场，“导出频谱”保存选中帧。打开 JSON 核对 E01-noise-v1 和已改字段，再点“恢复文献预设”。导出的原始结果保留。</li>
+</ol>
+<table><thead><tr><th>检查项</th><th>参考</th><th>本地 CPU 复算</th></tr></thead><tbody>
+<tr><td>线性增益</td><td>式 (32)，0.193984924528</td><td>0.193984924524</td></tr>
+<tr><td>首次达到 |u| ≥ 0.001</td><td>本地诊断，间隔 0.5</td><td>T=51，μ=±8</td></tr>
+<tr><td>主梳间距</td><td>图 8(d)，8 FSR</td><td>双侧最强三线在 8、16、24</td></tr></tbody></table>
+<p>图 8 未指定全部噪声样本。这里采用 PCG64 种子 42，在 μ=−32…32 施加每模复振幅 RMS 10⁻⁶ 的圆对称复高斯噪声。97 模、M=196、RK4 步长 ΔT=0.01。步长减半，全程最大复场相对差 5.96×10⁻¹⁰。扩至 193 模并减半步长，公共模最大相对差 3.89×10⁻⁷。主梳间距均为 8 FSR。</p>
+<p class="note">这里验证了线性增益和该样本的主梳间距。图灵卷态的八个周期不能当作八个孤子。换用噪声样本后先增长的模和末态主梳可能改变。</p>
+<details><summary>等效尺度和来源</summary>
+<p>κ/2π=200 MHz，g₀/2π=1 Hz，κ<sub>ex</sub>/κ=0.5，FSR=100 GHz，ω₀/2π=193.5 THz。D₂=−βκ/2。面板中的瓦数和秒来自这组等效尺度，原论文只以归一化量对照。分离泵浦模算法仍保留中心模反馈。</p>
+<p>Godey 等，<a href="https://doi.org/10.1103/PhysRevA.89.063814">Phys. Rev. A 89, 063814 (2014)</a>，式 (11)、(27)、(30)–(34)，图 8、10。对照 <a href="https://arxiv.org/pdf/1111.3071#page=11">Herr 等三模推导</a> 与王正瑜《微腔光梳的热效应以及稳频研究》第 3.3.1 节。</p></details>
+</section>
+</article></main>
+<script>
+const byId = id => document.getElementById(id);
+function drawGain() {
+  const rho = Number(byId('rho').value);
+  const beta = Number(byId('beta').value);
+  byId('rval').textContent = rho.toFixed(3);
+  byId('bval').textContent = beta.toFixed(3);
+  let best = -Infinity, mode = 0;
+  let svg = '<path d="M46 78H622" stroke="#607885"/><g fill="#466176" font-size="13"><text x="4" y="20">+0.5</text><text x="18" y="82">0</text><text x="9" y="203">−1</text></g>';
+  for (let m = 1; m <= 16; m++) {
+    const B = 1 - 2*rho - beta*m*m/2;
+    const rate = Math.sqrt(Math.max(0, rho*rho - B*B)) - 1;
+    if (rate > best) { best = rate; mode = m; }
+    const x = 48 + (m-1)*36;
+    svg += '<rect x="'+x+'" y="'+(78-Math.max(0,rate)*120)+'" width="25" height="'+Math.abs(rate)*120+'" fill="'+(rate>0?'#087970':'#a2b5c1')+'"/>';
+    svg += '<text x="'+(x+12)+'" text-anchor="middle" y="219" fill="#294455" font-size="14">'+m+'</text>';
+  }
+  byId('chart').innerHTML = svg;
+  byId('peak').textContent = (best>0?'最快增长 ±'+mode:'无净增长')+'　Γmax = '+best.toFixed(6)+'　F² = '+(rho*(1+(rho-1)**2)).toFixed(4);
+}
+function highlight() {
+  document.querySelectorAll('nav a').forEach(a => {
+    if (a.hash === (location.hash || '#model')) a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
+  });
+}
+byId('reset').onclick = () => { byId('rho').value=1.2; byId('beta').value=-.04; drawGain(); };
+byId('rho').oninput = byId('beta').oninput = drawGain;
+window.addEventListener('hashchange', highlight);
+drawGain();
+highlight();
+</script>
+</body></html>

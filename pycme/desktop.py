@@ -11,6 +11,7 @@ import pyqtgraph as pg
 from . import Project, spectrum
 from .archive import export_spectrum, save_result
 from .editor import Editor
+from .literature import TITLES, example, reading
 from .observables import cavity_energy, hold_statistics, pulse_metrics
 
 
@@ -24,9 +25,9 @@ def check_output_path(path):
 
 
 def changed_conditions(project, base):
-    """Compare scan variants against the distributed reference even after reopening."""
-    if project.scan is not None:
-        base = Project.load(EXAMPLES / "fixed_power.json")
+    """Use versioned presets only when their original protocol is known."""
+    if project.preset in TITLES:
+        base = example(project.preset)
     a, b = project.to_dict(), base.to_dict()
     changed = []
     for section in ("model_si", "solver", "scan"):
@@ -134,6 +135,10 @@ class Window(W.QMainWindow):
         for name, source in (("七模短时验证", "seven_modes.json"), ("固定功率扫频", "fixed_power.json")):
             action = menu.addAction(name)
             action.triggered.connect(lambda checked=False, file=source: self.open_path(EXAMPLES / file))
+        menu.addSeparator()
+        for key, title in TITLES.items():
+            action = menu.addAction(title)
+            action.triggered.connect(lambda checked=False, preset=key: self.load_example(preset))
         self.examples_button.setMenu(menu)
         header.addWidget(self.examples_button)
         self.open_button = button("打开项目", self.open_dialog)
@@ -150,6 +155,26 @@ class Window(W.QMainWindow):
         left = W.QVBoxLayout()
         body.addLayout(left)
         self.editor = Editor()
+        self.pending = label("输入已编辑。图表和结果导出仍对应上次运行。", "warning")
+        self.pending.setWordWrap(True)
+        self.pending.hide()
+        left.addWidget(self.pending)
+        for field in self.editor.edits.values():
+            field.textChanged.connect(self.mark_edited)
+        self.editor.method.currentTextChanged.connect(self.mark_edited)
+        self.guide = W.QWidget()
+        guide_layout = W.QVBoxLayout(self.guide)
+        guide_layout.setContentsMargins(0, 0, 0, 0)
+        self.guide_info = label("", "group")
+        self.guide_info.setWordWrap(True)
+        guide_layout.addWidget(self.guide_info)
+        controls = W.QHBoxLayout()
+        self.guide_button = button("推导与操作", self.open_guide)
+        self.restore_button = button("恢复文献预设", lambda: self.load_example(self.editor.base.preset))
+        controls.addWidget(self.guide_button)
+        controls.addWidget(self.restore_button)
+        guide_layout.addLayout(controls)
+        left.addWidget(self.guide)
         self.editor.setObjectName("editor")
         self.edits = self.editor.edits
         scroll = W.QScrollArea()
@@ -286,15 +311,46 @@ class Window(W.QMainWindow):
         self.sample_slider.setVisible(self.result is not None)
         self.hold_text.setVisible(self.result is not None and bool(self.hold_text.text()))
         self.cancel_button.setEnabled(busy)
+        self.restore_button.setEnabled(not busy)
         for item in (self.run_button, self.examples_button, self.open_button, self.save_button, self.editor):
             item.setEnabled(not busy)
         for item in (self.h5_button, self.csv_button):
             item.setEnabled(not busy and self.result is not None)
 
     def load_project(self, path):
-        project = Project.load(path)
+        self.display_project(Project.load(path), path)
+
+    def mark_edited(self):
+        if getattr(self, "result", None) is not None:
+            self.pending.show()
+
+    def load_example(self, preset):
+        self.display_project(example(preset), TITLES[preset])
+
+    def open_guide(self):
+        path = EXAMPLES / "guide" / "index.html"
+        url = Qt.QUrl.fromLocalFile(str(path))
+        url.setFragment(self.editor.base.preset[:3])
+        if not path.is_file() or not QtGui.QDesktopServices.openUrl(url):
+            self.message.setText(f"请检查离线教程和系统浏览器    {path}")
+
+    def update_guide(self, project, changed, result=None):
+        self.guide.setVisible(project.preset in TITLES)
+        if project.preset in TITLES:
+            text = f"{project.preset}  ·  "
+            if changed:
+                text += "探索 · 已改变 " + "、".join(changed) + "\n"
+            try:
+                text += reading(project, result)
+            except (ValueError, ArithmeticError) as error:
+                text += f"本次读数不适用 · {error}"
+            self.guide_info.setText(text)
+
+    def display_project(self, project, path):
         self.draw(project, project.initial, project.time_s[0])
         self.editor.load(project)
+        self.pending.hide()
+        self.update_guide(project, changed_conditions(project, project))
         self.result = None
         self.filename.setText(self.fontMetrics().elidedText(
             Path(path).name, Qt.Qt.TextElideMode.ElideMiddle, 245))
@@ -306,10 +362,12 @@ class Window(W.QMainWindow):
         try:
             self.worker.project = self.editor.snapshot()
             self.changed = changed_conditions(self.worker.project, self.editor.base)
+            self.update_guide(self.worker.project, self.changed)
         except (ValueError, ArithmeticError, RecursionError, OSError) as error:
             self.show_status("failed", f"请检查参数    {error}")
             return
         self.result = None
+        self.pending.hide()
         self.hold_text.clear()
         self.show_status("running", "正在计算…   " + self.worker.project.cost_notice)
         self.worker.start()
@@ -350,8 +408,10 @@ class Window(W.QMainWindow):
             return
         text = {"completed": "计算完成", "failed": "计算失败", "cancelled": "已取消"}[result.status]
         if self.changed:
-            source = "合成案例" if self.project.scan else "载入项目"
+            source = "文献预设" if self.project.preset in TITLES else "载入项目"
             text += f"（相对{source}变动 {', '.join(self.changed)}，请重新核对收敛）"
+        if result.status == "completed":
+            self.update_guide(self.project, self.changed, result)
         hold = self.worker.hold
         if hold is not None:
             width = "未定义" if hold.width_span_s is None else pg.siFormat(hold.width_span_s, suffix="s")

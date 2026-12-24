@@ -249,7 +249,7 @@ def test_log_spectrum_preserves_weak_modes_and_hides_only_zeros(window):
     np.testing.assert_array_equal(window.modes_curve.getData()[0], p.model.mu)
 
 
-def test_scan_labels_hold_statistics_and_lists_changed_fields_after_reload(window, tmp_path):
+def test_unlabelled_scan_reports_hold_without_assuming_a_literature_source(window, tmp_path):
     from pycme import CME, Scan
 
     m = CME(mu=[0,1], omega0=100, d1=10, kappa0=2, kappa_ex=0, detuning=0)
@@ -260,11 +260,16 @@ def test_scan_labels_hold_statistics_and_lists_changed_fields_after_reload(windo
     window.run_button.click()
     wait_until(lambda: window.status != "running")
     assert window.status == "completed"
-    assert "power" in window.message.text() and "end_rad_s" in window.message.text()
+    assert not window.changed and not window.guide.isVisible()
+    window.edits["power"].setText("1e-36")
+    window.edits["end_rad_s"].setText("3")
     assert "3" in window.hold_text.text()
     hold = window.worker.hold
     assert hold.samples == 3 and hold.count_range == (1,1)
     assert hold.energy_span_j > 0 and hold.peak_span_w > 0 and hold.width_span_s < 1e-12
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    assert "相对载入项目变动 power, end_rad_s" in window.message.text()
 
 
 def test_changing_only_rms_scales_loaded_older_numpy_perturbation(window):
@@ -282,9 +287,51 @@ def test_changing_only_rms_scales_loaded_older_numpy_perturbation(window):
 def test_bundled_examples_load_from_a_foreign_directory_without_creating_outputs(window, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     menu = window.examples_button.menu()
-    for action, expected in zip(menu.actions(), (7, 97), strict=True):
+    for action, expected in zip(menu.actions()[:2], (7, 97), strict=True):
         action.trigger()
         assert window.editor.base.model.mu.size == expected
         assert window.status == "ready"
     assert window.editor.base.perturbation.seed == 42
     assert not list(tmp_path.iterdir())
+
+
+def test_literature_pair_reports_measured_growth_and_preserves_changed_inputs(window, tmp_path):
+    actions = window.examples_button.menu().actions()
+    next(a for a in actions if "E01" in a.text() and "增益" in a.text()).trigger()
+    assert window.editor.snapshot().preset == "E01-pair-v1"
+    assert "±8" in window.guide_info.text()
+    assert window.guide_button.isVisible()
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    assert "实测 0.193985" in window.guide_info.text()
+    window.edits["d2"].setText("10000000")
+    assert window.pending.isVisible()
+    path = tmp_path / "改色散.json"
+    window.save_file(path, "json")
+    window.open_path(path)
+    assert "d2" in window.guide_info.text()
+    window.restore_button.click()
+    assert window.editor.snapshot().model.d2 != 10000000
+    assert Project.load(path).model.d2 == 10000000
+
+
+def test_noise_readings_export_and_guide_url(window, tmp_path, monkeypatch):
+    import csv
+    from pycme.desktop import QtGui
+
+    window.load_example("E01-noise-v1")
+    opened = []
+    monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
+    window.guide_button.click()
+    assert opened[0].fragment() == "E01"
+    assert 'id="E01"' in Path(opened[0].toLocalFile()).read_text(encoding="utf-8")
+    window.run_button.click()
+    assert window.worker.wait(15000)
+    wait_until(lambda: window.status != "running")
+    assert window.status == "completed", window.message.text()
+    for item in ("E01-noise-v1", "8 FSR", "T=51", "8, 16, 24"):
+        assert item in window.guide_info.text()
+    path = tmp_path / "复算.csv"
+    window.save_file(path, "csv")
+    with path.open(encoding="utf-8-sig") as stream:
+        assert next(csv.DictReader(stream))["preset"] == "E01-noise-v1"
