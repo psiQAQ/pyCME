@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .fourier import _kerr_fft, fft_length
+from .fourier import FFT_METHODS, _kerr_fft, _split_kerr, fft_length
 from .model import complex_state, mode_numbers
 from .units import scalar
 
@@ -31,7 +31,7 @@ def _direct(modes, state, check_stop=None):
 
 def make_rhs(model, nonlinear, check_stop=None, scan=None):
     """Bind run-constant coefficients once. No time or field state is cached."""
-    if nonlinear == "fft":
+    if nonlinear in FFT_METHODS:
         size = fft_length(None, 2 * model.mu.size - 1)
         bins = model.mu % size
     elif nonlinear == "direct":
@@ -55,8 +55,12 @@ def make_rhs(model, nonlinear, check_stop=None, scan=None):
             derivative = (linear - 1j*detuning) * state
             forcing = coupling * model.incident_at(detuning)
         if model.g0 != 0:
-            cubic = (_direct(modes, state, check_stop) if nonlinear == "direct"
-                     else _kerr_fft(state, bins, size))
+            if nonlinear == "direct":
+                cubic = _direct(modes, state, check_stop)
+            elif nonlinear == "fft-split":
+                cubic = _split_kerr(state, bins, size, pump)
+            else:
+                cubic = _kerr_fft(state, bins, size)
             derivative += 1j * model.g0 * cubic
         derivative[pump] += forcing
         return derivative

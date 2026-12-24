@@ -9,6 +9,7 @@ from scipy.integrate import DOP853
 from scipy.linalg import norm
 
 from .dynamics import make_rhs
+from .fourier import FFT_METHODS
 from .model import Scan, complex_state
 from .units import numeric_array, scalar
 
@@ -112,7 +113,7 @@ def _adaptive(f, state, times, rtol, atol, record):
 def solver_options(model, t, *, method="DOP853", nonlinear="fft", rtol=None,
                    atol=None, step=None, scan=None):
     """Validate controls and resolve defaults before any integration starts."""
-    if nonlinear not in ("fft", "direct"):
+    if nonlinear not in FFT_METHODS and nonlinear != "direct":
         raise ValueError(f"unknown nonlinear method: {nonlinear!r}")
     if scan is not None:
         if not isinstance(scan, Scan) or not t[0] <= scan.start_s < scan.stop_s <= t[-1]:

@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, dataclass, fields, replace
 import json
+import re
 from pathlib import Path
 from types import MappingProxyType
 
@@ -82,7 +83,11 @@ def _check_keys(value, name, required, optional=()):
 class Project:
     """A snapshot of the model, actual initial amplitudes and output grid."""
 
-    def __init__(self, model, initial, time_s, *, scan=None, **solver):
+    def __init__(self, model, initial, time_s, *, scan=None, preset=None, **solver):
+        if preset is not None and (not isinstance(preset, str)
+                                   or not re.fullmatch(r"E[0-9]{2}-[a-z0-9]{1,24}-v[1-9][0-9]{0,3}", preset)):
+            raise ValueError("invalid preset identifier")
+        self.preset = preset
         self.model = model
         self.perturbation = None
         if isinstance(initial, Perturbation):
@@ -129,6 +134,8 @@ class Project:
             "time_s": self.time_s.tolist(),
             "solver": dict(self.solver),
         }
+        if self.preset is not None:
+            data["preset"] = self.preset
         if self.scan is not None:
             data["scan"] = asdict(self.scan)
         if self.perturbation is not None:
@@ -150,7 +157,9 @@ class Project:
         if len(text.encode("utf-8")) > MAX_JSON_BYTES:
             raise ValueError("project JSON exceeds 16 MiB")
         data = json.loads(text, object_pairs_hook=_unique_fields)
-        _check_keys(data, "project", ("version", "model_si", "initial", "time_s", "solver"), ("scan",))
+        _check_keys(data, "project", ("version", "model_si", "initial", "time_s", "solver"), ("scan", "preset"))
+        if "preset" in data and data["preset"] is None:
+            raise ValueError("preset cannot be null")
         if type(data["version"]) is not int or data["version"] != 1:
             raise ValueError("unsupported project version")
         _check_keys(data["initial"], "initial", ("real", "imag"), ("perturbation",))
@@ -178,7 +187,7 @@ class Project:
         if "scan" in data:
             _check_keys(data["scan"], "scan", ("start_s", "stop_s", "end_rad_s"))
             scan = Scan(**data["scan"])
-        project = cls(model, state, data["time_s"], scan=scan, **data["solver"])
+        project = cls(model, state, data["time_s"], scan=scan, preset=data.get("preset"), **data["solver"])
         if "perturbation" in data["initial"]:
             noise = data["initial"]["perturbation"]
             _check_keys(noise, "perturbation", [f.name for f in fields(Perturbation)])

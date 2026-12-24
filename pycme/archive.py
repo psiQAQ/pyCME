@@ -6,7 +6,7 @@ from types import MappingProxyType
 import h5py
 import numpy as np
 
-from .fourier import fft_length
+from .fourier import FFT_METHODS, fft_length
 from .observables import reference_frequencies, spectrum
 from .output import new_file
 from .project import MAX_JSON_BYTES, Project
@@ -28,7 +28,7 @@ def _axes(project, times):
 
 def _metadata(project):
     size = (fft_length(None, 2*project.model.mu.size - 1)
-            if project.solver["nonlinear"] == "fft" and project.model.g0 else 0)
+            if project.solver["nonlinear"] in FFT_METHODS and project.model.g0 else 0)
     return dict(model="single-family-kerr-v1", frame="pump + mu*D1", fft_length=size,
                 fft_norm="backward" if size else "unused",
                 sampling="end at each sample" if project.solver["method"] == "RK4"

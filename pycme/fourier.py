@@ -7,6 +7,8 @@ from scipy.fft import fft, ifft, next_fast_len
 
 from .model import complex_state, mode_numbers
 
+FFT_METHODS = ("fft", "fft-split")
+
 
 def fft_length(size, minimum):
     if size is None:
@@ -29,6 +31,23 @@ def _field(state, bins, size):
 def _kerr_fft(state, bins, size):
     field = _field(state, bins, size)
     return fft(field * np.abs(field)**2)[bins] / size
+
+
+def _split_kerr(state, bins, size, pump):
+    """Evaluate the constant and linear terms in the sidebands before adding the FFT."""
+    p = state[pump]
+    side = state.copy()
+    side[pump] = 0
+    u = _field(side, bins, size)
+    residual = (u + 2*p) * np.abs(u)**2 + p.conjugate() * u**2
+    cubic = fft(residual)[bins] / size
+    cubic += (2*abs(p)**2) * side
+    cubic[pump] += abs(p)**2 * p
+    # Missing reflected modes are zero, including on asymmetric windows.
+    radius = min(pump, len(state)-pump-1)
+    pair = slice(pump-radius, pump+radius+1)
+    cubic[pair] += p**2 * side[pair][::-1].conj()
+    return cubic
 
 
 @np.errstate(over="raise", invalid="raise")

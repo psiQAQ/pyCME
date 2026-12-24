@@ -47,6 +47,6 @@ def test_default_cme_uses_truncated_mixing_and_allows_explicit_reference():
     from pycme import CME, rhs
 
     model = CME(mu=[-1, 0, 1], omega0=100, d1=1, g0=1, kappa0=0, kappa_ex=0)
-    for options in ({}, {"nonlinear": "fft"}, {"nonlinear": "direct"}):
+    for options in ({}, {"nonlinear": "fft"}, {"nonlinear": "fft-split"}, {"nonlinear": "direct"}):
         result = rhs(0, [1, 0, 1j], model, **options)
         np.testing.assert_allclose(result, [3j, 0, -3], rtol=0, atol=3e-12)
