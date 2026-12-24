@@ -335,6 +335,11 @@ class Window(W.QMainWindow):
     def open_study(self, mode):
         from .study_ui import StudyDialog
 
+        if getattr(self, "study", None) is not None:
+            if self.study.isVisible():
+                self.study.raise_()
+                return
+            self.study.deleteLater()
         self.study = StudyDialog(self, mode)
         self.study.open()
 
@@ -469,6 +474,12 @@ class Window(W.QMainWindow):
             export_spectrum(path, self.project, self.result, self.sample_slider.value())
 
     def closeEvent(self, event):
+        if getattr(self, "study", None) is not None and self.study.worker.isRunning():
+            event.ignore()
+            if not self.study.closing:
+                self.study.finished.connect(self.close)
+                self.study.reject()
+            return
         if self.status == "running":
             self.closing = True
             self.stop()

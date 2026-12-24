@@ -13,6 +13,7 @@ from .desktop import button, check_output_path, label
 from .ensemble import read_record
 from .observables import pulse_metrics
 from .output import new_file
+from .replay import SeedBatch
 from .research import FIGURE_COUNTS, LABELS
 from .study import Study, audit, export, export_chart_data, grid, representatives, review, summarize
 
@@ -33,29 +34,43 @@ class StudyWorker(Qt.QThread):
         self.error = ""
         self.report = None
         self.stopped = False
+        self.changed = []
         last = -1.
 
         def progress(i, n, total):
             nonlocal last
             now = time.monotonic()
             if now-last > .15:
-                stage = "制备" if i < 0 else f"任务 {i+1}/{self.job.tasks}"
+                job = self.batch.study if self.batch is not None else self.job
+                stage = "制备" if i < 0 else f"任务 {i+1}/{job.tasks}"
                 self.update.emit(f"{stage}  ·  已计算 {n}/{total} 帧")
                 last = now
 
         try:
-            if self.job:
-                self.job.run(self.path, cancelled=self.isInterruptionRequested, progress=progress)
-                self.stopped = self.isInterruptionRequested()
-                if self.stopped:
-                    return
-            self.update.emit("正在逐条核对输入、峰数与复场…")
-            self.report = summarize(self.path, recommend=self.suggest,
-                                    cancelled=self.isInterruptionRequested)
+            options = dict(cancelled=self.isInterruptionRequested, progress=progress)
+            if self.job and self.seed_only:
+                self.batch = SeedBatch.create(self.path, self.job)
+            if self.batch is not None:
+                self.batch.run(self.task, **options)
+            elif self.job:
+                self.job.run(self.path, **options)
+            elif (self.path/"seeds.json").is_file():
+                self.batch = SeedBatch.open(self.path)
+            self.stopped = self.isInterruptionRequested()
+            if self.batch is not None:
+                self.changed = self.batch.differences()
+                self.report = self.batch.report(recommend=self.suggest)
+            elif not self.stopped:
+                self.update.emit("正在逐条核对输入、峰数与复场…")
+                self.report = summarize(self.path, recommend=self.suggest,
+                                        cancelled=self.isInterruptionRequested)
         except InterruptedError:
             self.stopped = True
         except Exception as error:
             self.error = str(error) or type(error).__name__
+            if self.batch is not None:
+                self.changed = self.batch.differences()
+                self.report = self.batch.report(recommend=self.suggest)
 
 
 def chart(title, x, y):
@@ -89,8 +104,9 @@ class StudyDialog(W.QDialog):
         self.worker = StudyWorker(self)
         self.worker.update.connect(self.show_status)
         self.worker.finished.connect(self.finish)
+        self.finished.connect(self.release_results)
         self.closing = False
-        self.report = self.path = self.record = None
+        self.report = self.path = self.record = self.batch = None
         root = W.QVBoxLayout(self)
         self.mode = W.QComboBox()
         self.mode.addItems(["E03  快速教学", "E03  科研规模", "E04  四个代表点", "E04  二维扫描"])
@@ -99,13 +115,15 @@ class StudyDialog(W.QDialog):
         self.keep = W.QLineEdit()
         self.keep.setPlaceholderText("如 2,4")
         self.keep.setMaximumWidth(95)
-        self.full = W.QCheckBox("全部完整")
+        self.storage = W.QComboBox()
+        self.storage.addItems(["仅种子与环境", "分层保存", "全部完整"])
+        self.keep_label = label("额外全存编号")
         self.suggest = W.QCheckBox("显示候选与论文标签")
         self.suggest.setChecked(True)
         self.help = button("离线教程", self.open_guide)
         top = W.QHBoxLayout()
         for item in (self.mode, label("起始种子"), self.seed, label("样本"), self.count,
-                     label("额外全存编号"), self.keep, self.full, self.suggest):
+                     self.storage, self.keep_label, self.keep, self.suggest):
             top.addWidget(item)
         top.addStretch()
         top.addWidget(self.help)
@@ -150,6 +168,18 @@ class StudyDialog(W.QDialog):
             actions.addWidget(item)
         actions.addWidget(self.status, 1)
         root.addLayout(actions)
+        self.replay_bar = W.QWidget()
+        replay = W.QHBoxLayout(self.replay_bar)
+        replay.setContentsMargins(0, 0, 0, 0)
+        self.replay_one = button("复算选中", lambda: self.repeat(self.table.currentRow()))
+        self.replay_all = button("整批复算", lambda: self.repeat(None))
+        self.replay_info = label("")
+        self.replay_info.setWordWrap(True)
+        replay.addWidget(self.replay_one)
+        replay.addWidget(self.replay_all)
+        replay.addWidget(self.replay_info, 1)
+        self.replay_bar.hide()
+        root.addWidget(self.replay_bar)
         self.summary = label("统计采用末帧半高峰区。候选标签供探索，独立盲评尚未完成。", "group")
         self.summary.setWordWrap(True)
         root.addWidget(self.summary)
@@ -189,6 +219,20 @@ class StudyDialog(W.QDialog):
         content.addLayout(left, 5)
 
         right = W.QVBoxLayout()
+        self.empty = W.QFrame()
+        self.empty.setObjectName("panel")
+        intro = W.QVBoxLayout(self.empty)
+        intro.setContentsMargins(24, 22, 24, 22)
+        self.empty_title = label("从新计算或已有批次开始", "title")
+        self.empty_title.setWordWrap(True)
+        self.empty_detail = label("新建批次时，上方选项决定参数和保存方式。\n\n"
+                                  "重开目录时，按原输入读取，不会自动计算。")
+        self.empty_detail.setWordWrap(True)
+        intro.addWidget(self.empty_title)
+        intro.addSpacing(10)
+        intro.addWidget(self.empty_detail)
+        intro.addStretch()
+        right.addWidget(self.empty, 1)
         self.energy = chart("全程能量", "慢时间 / µs", "pJ")
         self.wave = chart("周期波形", "快时间 / ps", "光子数")
         self.spectrum = chart("腔内光谱", "μ", "光子数")
@@ -199,6 +243,10 @@ class StudyDialog(W.QDialog):
         self.frame.setWordWrap(True)
         right.addWidget(self.slider)
         right.addWidget(self.frame)
+        self.show_trajectory(False)
+        self.overview.hide()
+        self.layer.hide()
+        self.legend.hide()
         content.addLayout(right, 4)
         root.addLayout(content, 1)
 
@@ -206,7 +254,7 @@ class StudyDialog(W.QDialog):
         for box in (self.seed, self.count, *self.bounds):
             box.valueChanged.connect(self.preview)
         self.keep.textChanged.connect(self.preview)
-        self.full.toggled.connect(self.preview)
+        self.storage.currentIndexChanged.connect(self.preview)
         self.workers.currentIndexChanged.connect(self.preview)
         self.suggest.toggled.connect(self.refresh_suggestions)
         self.table.currentCellChanged.connect(self.select_row)
@@ -223,9 +271,9 @@ class StudyDialog(W.QDialog):
         self.preview()
 
     def settings(self):
-        keep = () if self.full.isChecked() else tuple(
+        keep = () if self.storage.currentIndex() != 1 else tuple(
             int(v)-1 for v in self.keep.text().replace("，", ",").split(",") if v.strip())
-        options = dict(seed=self.seed.value(), full=self.full.isChecked(), keep=keep,
+        options = dict(seed=self.seed.value(), full=self.storage.currentIndex() == 2, keep=keep,
                        workers=int(self.workers.currentText()))
         if self.mode.currentIndex() == 2:
             return representatives(**options)
@@ -237,7 +285,10 @@ class StudyDialog(W.QDialog):
         if self.worker.isRunning():
             return
         self.count.setEnabled(self.mode.currentIndex() < 2)
-        self.keep.setEnabled(not self.full.isChecked())
+        layered = self.storage.currentIndex() == 1
+        self.keep.setEnabled(layered)
+        self.keep.setVisible(layered)
+        self.keep_label.setVisible(layered)
         try:
             job = self.settings()
             if job.targets:
@@ -247,7 +298,8 @@ class StudyDialog(W.QDialog):
                 self.count.blockSignals(False)
             else:
                 self.count.setMaximum(1000)
-            ram, disk = job.estimate()
+            seed_only = self.storage.currentIndex() == 0
+            ram, disk = SeedBatch.estimate(job) if seed_only else job.estimate()
             if ram > 1024**3:
                 raise ValueError("批次超过 1 GiB 估算上限，请减少进程数或拆分网格")
             retained = job.retained
@@ -256,10 +308,16 @@ class StudyDialog(W.QDialog):
                 names = f"{len(retained)} 条，含所选编号"
             notes = ("先制备 200 ns，每点独立保持 1.8 µs。"
                      if job.targets else "180 mW，Δ 终点 12.42。单条约数分钟，分布仅作描述。")
+            if seed_only:
+                storage = f"清单预算 {disk/1024:.1f} KiB"
+                notes += " 只保存复算输入，关闭后需重算。"
+            else:
+                storage = f"磁盘预算 {disk/2**20:.1f} MiB  ·  全存编号 {names}"
+                if not job.full:
+                    notes += " 其余保留末段复场、全程能量和峰数。"
             self.estimate.setText(
                 f"新建预览　{job.tasks} 条  ·  513 模，RK4 2.5 ps  ·  内存估算 {ram/2**20:.0f} MiB"
-                f"  ·  磁盘预算 {disk/2**20:.1f} MiB  ·  全存编号 {names}\n"
-                f"{notes} 其余保存 1.65–2 µs 复场，全部保留能量和峰数。步长敏感，科研结论待验证。")
+                f"  ·  {storage}\n{notes} 步长敏感，科研结论待验证。")
             self.run_button.setEnabled(True)
         except (ValueError, ArithmeticError) as error:
             self.estimate.setText(f"检查轴范围和任务编号（从 1 起）  ·  {error}")
@@ -279,7 +337,7 @@ class StudyDialog(W.QDialog):
             self.start(Path(path))
 
     def browse(self):
-        folder = W.QFileDialog.getExistingDirectory(self, "选择包含 batch.json 的目录")
+        folder = W.QFileDialog.getExistingDirectory(self, "选择含 seeds.json 或 batch.json 的目录")
         if folder:
             self.reopen(Path(folder))
 
@@ -293,40 +351,67 @@ class StudyDialog(W.QDialog):
     def reopen(self, path):
         self.launch(Path(path), None)
 
+    def repeat(self, index):
+        self.launch(self.path, None, batch=self.batch, task=index)
+
     def refresh_suggestions(self):
         if self.report and self.report.spatial:
-            self.reopen(self.path)
+            if self.batch is None:
+                self.reopen(self.path)
+            else:
+                self.report = self.batch.report(recommend=self.suggest.isChecked())
+                self.display(self.table.currentRow())
 
     def busy(self, active):
-        for item in (self.mode, self.axes, self.seed, self.count, self.keep, self.full, self.workers,
-                     self.open_button, self.run_button, self.suggest, self.review_panel):
+        for item in (self.mode, self.axes, self.seed, self.count, self.keep, self.storage, self.workers,
+                     self.open_button, self.run_button, self.suggest, self.review_panel,
+                     self.table, self.replay_bar, self.layer):
             item.setEnabled(not active)
         self.stop_button.setEnabled(active)
-        self.export_button.setEnabled(not active and self.report is not None)
+        self.export_button.setEnabled(not active and self.report is not None and
+                                      (self.batch is None or any(r.samples for r in self.report.rows)))
         if not active:
             self.preview()
 
-    def launch(self, folder, job):
+    def launch(self, folder, job, *, batch=None, task=None):
         self.worker.path, self.worker.job = folder, job
+        self.worker.batch, self.worker.task = batch, task
+        self.worker.seed_only = self.storage.currentIndex() == 0
         self.worker.suggest = self.suggest.isChecked()
         self.busy(True)
-        self.show_status("准备输入…" if job else "核验归档…")
+        self.show_status("准备输入…" if job or batch else "核验归档…")
         self.worker.start()
 
     def finish(self):
-        self.busy(False)
         if self.closing:
             super().reject()
             return
-        if self.worker.error:
-            self.show_status(f"操作失败 · {self.worker.error}")
+        if self.worker.report is not None:
+            self.batch = self.worker.batch
+            self.report, self.path = self.worker.report, self.worker.path
+            self.replay_bar.setVisible(self.batch is not None)
+            if self.batch is not None:
+                self.replay_one.setEnabled(not self.worker.changed)
+                self.replay_all.setEnabled(not self.worker.changed)
+                note = "按原清单复算。仅缓存最近 4 条，关闭或切换前可导出统计。"
+                if self.worker.changed:
+                    note = "无法原样复算，环境不同 · " + ", ".join(self.worker.changed)
+                self.replay_info.setText(
+                    f"已载入　{2*self.batch.radius+1} 模 · {self.batch.step*1e12:g} ps"
+                    f" · 最多 {self.batch.study.workers} 进程　{note}")
+            self.show_status(("已取消 · " if self.worker.stopped else "显示 · ") + str(self.path))
+            self.display(self.worker.task)
         elif self.worker.stopped:
             self.show_status(f"已取消，已写入的任务可重开 · {self.worker.path}")
-        else:
-            self.report, self.path = self.worker.report, self.worker.path
-            self.show_status(f"显示 · {self.path}")
-            self.export_button.setEnabled(True)
-            self.display()
+        if self.worker.error:
+            self.show_status(f"操作失败 · {self.worker.error}")
+        self.busy(False)
+
+    def release_results(self):
+        self.worker.batch = self.worker.report = None
+        self.batch = self.record = self.report = None
+        for plot in (self.energy, self.wave, self.spectrum, self.overview):
+            plot.clear()
 
     def reject(self):
         if self.worker.isRunning():
@@ -336,7 +421,7 @@ class StudyDialog(W.QDialog):
         else:
             super().reject()
 
-    def display(self):
+    def display(self, selected=None):
         report = self.report
         self.layer.blockSignals(True)
         self.layer.clear()
@@ -349,6 +434,8 @@ class StudyDialog(W.QDialog):
         self.review_panel.setVisible(report.spatial)
         totals = Counter(row.status for row in report.rows)
         text = "已读 E04　" if report.spatial else "已读 E03　"
+        if self.batch is not None:
+            text += "本次会话　"
         text += "　".join(f"{STATUS[key]} {n}" for key, n in totals.items())
         if report.spatial:
             counts = audit(report)
@@ -359,21 +446,29 @@ class StudyDialog(W.QDialog):
             text += (f" / {len(report.rows)}　众数 {', '.join(map(str, d.mode))}"
                      f"　单峰 {d.counts[1]}/{d.samples}，95% 区间 "
                      f"{d.interval[0]:.1%}–{d.interval[1]:.1%}　与图估读 D = {d.distance:.3f}（描述）")
+        elif self.batch is not None:
+            text += "　完成复算后显示峰区分布"
         else:
             text += "　无可统计样本，或含重复种子及其他输入"
+        has_overview = report.spatial or report.distribution is not None
+        for item in (self.overview, self.layer, self.legend):
+            item.setVisible(has_overview)
         self.summary.setText(text)
         self.table.blockSignals(True)
         self.table.clear()
         self.table.setCurrentCell(-1, -1)
-        headings = ["编号", "种子", "状态", "峰区", "留存/采样"]
+        headings = ["编号", "种子", "状态", "峰区", "缓存/采样" if self.batch else "留存/采样"]
         if report.spatial:
             headings += ["Δ", "X", "候选", "论文", "人工"]
         self.table.setColumnCount(len(headings))
         self.table.setHorizontalHeaderLabels(headings)
         self.table.setRowCount(len(report.rows))
         for row in report.rows:
+            frames = row.stored
+            if self.batch and self.batch.record(row.index) is not None:
+                frames = row.samples
             values = [row.index+1, row.seed, STATUS[row.status],
-                      row.diagnosis.peaks if row.diagnosis else None, f"{row.stored}/{row.samples}"]
+                      row.diagnosis.peaks if row.diagnosis else None, f"{frames}/{row.samples}"]
             if report.spatial:
                 values.extend([row.delta, row.x, row.diagnosis.candidate if row.diagnosis else None,
                                row.paper, row.human])
@@ -386,7 +481,10 @@ class StudyDialog(W.QDialog):
             self.table.setColumnWidth(col, self.table.columnWidth(col)+10)
         self.table.blockSignals(False)
         self.redraw()
-        self.table.selectRow(next((r.index for r in report.rows if r.diagnosis), 0))
+        if selected is None:
+            selected = next((r.index for r in report.rows if r.diagnosis and
+                             (self.batch is None or self.batch.record(r.index) is not None)), 0)
+        self.table.selectRow(selected)
 
     def redraw(self):
         if self.report is None:
@@ -452,25 +550,52 @@ class StudyDialog(W.QDialog):
     def point_clicked(self, item, points, event):
         self.table.selectRow(points[0].data())
 
+    def show_trajectory(self, visible):
+        self.empty.setVisible(not visible)
+        for item in (self.energy, self.wave, self.spectrum, self.slider):
+            item.setVisible(visible)
+
     def select_row(self, index, *_):
         self.record = None
         for plot in (self.energy, self.wave, self.spectrum):
             plot.clear()
         self.slider.setEnabled(False)
         self.review_button.setEnabled(False)
+        self.show_trajectory(False)
         if index < 0:
             return
         row = self.report.rows[index]
+        title = f"编号 {index+1}   ·   种子 {row.seed}"
+        if self.report.spatial and row.delta is not None:
+            title += f"   ·   Δ = {row.delta:g}，X = {row.x:g}"
+        self.empty_title.setText(title)
+        self.empty_detail.setText(STATUS[row.status]+"　"+row.message)
         self.manual.setCurrentText(row.human or "?")
-        if not row.stored:
+        if self.batch is not None:
+            r = self.batch.record(index)
+            if r is None:
+                if self.worker.changed:
+                    self.empty_detail.setText("请核对清单中的运行环境，恢复原环境后重开。")
+                    self.frame.setText("环境有差异，已停用复算。")
+                    return
+                action = ("从同一初态制备 200 ns，再跳到选中的工作点。"
+                          if self.report.spatial else "从选中种子重新生成初态，执行扫频和停扫演化。")
+                self.empty_detail.setText(
+                    "清单只保存输入。上方新建选项不影响复算。\n\n"
+                    f"复算选中\n{action}\n\n整批复算\n清空本次会话的统计，按原顺序重算全部任务。")
+                self.frame.setText("点击“复算选中”重建该轨迹，已有统计不会重复计数。")
+                return
+        elif not row.stored:
             self.frame.setText(STATUS[row.status]+"　"+row.message)
             return
-        try:
-            r = read_record(self.path, index)
-        except (ValueError, OSError, KeyError) as error:
-            self.frame.setText(str(error))
-            return
+        else:
+            try:
+                r = read_record(self.path, index)
+            except (ValueError, OSError, KeyError) as error:
+                self.frame.setText(str(error))
+                return
         self.record = r
+        self.show_trajectory(True)
         self.review_button.setEnabled(row.status == "completed")
         self.energy.plot(r.time*1e6, r.energy*1e12, pen=pg.mkPen("#087970", width=1.5))
         self.marker = pg.InfiniteLine(pen="#ae6a39")
@@ -503,7 +628,10 @@ class StudyDialog(W.QDialog):
         value = self.manual.currentText()
         try:
             check_output_path(self.path)
-            review(self.path, index, value)
+            if self.batch is None:
+                review(self.path, index, value)
+            else:
+                self.batch.review(index, value)
             self.report.rows[index] = replace(self.report.rows[index], human=value)
             self.table.item(index, self.table.columnCount()-1).setText(value)
             self.redraw()
