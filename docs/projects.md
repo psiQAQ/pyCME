@@ -90,6 +90,8 @@ uv run --no-sync python -m pycme replay two-seeds --task 2
 
 完成后核对种子 43、实际步数 `steps`、采样点数 `samples` 和末时刻 `end_s`。本例应有 801 帧，结束于 2 µs。末帧的 `peaks` 是周期半高连通区数，`width_s` 是最强峰的半高宽，缺少交点时为 `null`。程序还报告能量 `energy_j`、等效峰值功率 `peak_w` 和光子数加权的频率标准差 `bandwidth_hz`。E04 的 `delta`、`x` 对应跳变后的目标坐标。
 
+E03 保持入射瓦数不变。失谐变化时，泵浦光子的能量也会变化。命令行的 `scan_end_delta` 为预定终点失谐 12.42，`initial_x` 为初始归一化泵浦强度约 18.90520。末态的 X 约为 18.90527。逐条 CSV 沿用 `delta` 和 `x` 两列，E03 分别取上述终点失谐与初始强度，E04 则同为目标点坐标。
+
 需要统计两条时，用 `--all` 从头重算。下面的命令不写结果文件。
 
 ```powershell

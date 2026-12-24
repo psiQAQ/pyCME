@@ -44,9 +44,13 @@ def replay_batch(args):
         record = batch.record(index)
         diagnosis = row.diagnosis
         info.update(seed=row.seed, status=row.status, message=row.message,
-                    delta=row.delta, x=row.x, samples=row.samples, end_s=row.end_s,
+                    samples=row.samples, end_s=row.end_s,
                     steps=record.steps if record is not None else None,
                     peaks=diagnosis.peaks if diagnosis else None)
+        if report.spatial:
+            info.update(delta=row.delta, x=row.x)
+        else:
+            info.update(scan_end_delta=row.delta, initial_x=row.x)
         if diagnosis:
             info.update(energy_j=diagnosis.energy_j, bandwidth_hz=diagnosis.bandwidth_hz,
                         peak_w=diagnosis.peak_w, width_s=diagnosis.width_s)

@@ -184,6 +184,9 @@ def test_cli_inspects_before_replay_and_uses_one_based_task_numbers(tmp_path, ca
     assert response["completed"] == 1 and response["seed"] == 43
     assert response["steps"] == 4000 and response["samples"] == 801
     assert response["end_s"] == 2e-6 and response["peak_w"] > 0
+    assert response["scan_end_delta"] == 12.42
+    assert response["initial_x"] == pytest.approx(18.905197437, abs=1e-9)
+    assert "x" not in response
     assert response["energy_j"] > 0 and response["width_s"] is None
     assert "2,completed,,43," in csv_path.read_text(encoding="utf-8-sig")
     assert main(["replay",str(path),"--task","0"]) == 2
