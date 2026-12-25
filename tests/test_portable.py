@@ -84,7 +84,9 @@ def test_desktop_self_test_from_unrelated_working_directory(tmp_path):
         rows = list(csv.DictReader(stream))
     assert len(rows) == 7
     _, partial = load_result(output / "扫频 中止.h5")
-    assert partial.status == "cancelled" and 1 < len(partial.time) < 641
+    # The CPU solver first reports progress just after the initial frame and one sample.
+    assert partial.status == "cancelled"
+    assert report["cancelled_samples"] == len(partial.time) == 2
     _, completed = load_result(output / "扫频 完整.h5")
     assert completed.status == "completed" and completed.amplitudes.shape == (641, 97)
     assert report["scan_samples"] == 641

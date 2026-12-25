@@ -65,11 +65,15 @@ def _exercise(window, app, folder, report):
         raise ValueError("Saved CSV and HDF5 fields differ")
 
     window.load_project(EXAMPLES / "fixed_power.json")
-    # The queued click requires a running worker and a responsive GUI thread.
+    # During this check only, hold the worker at its first saved sample until
+    # the GUI thread handles the real click. A slow first paint can otherwise
+    # delay the request until after the entire scan has finished.
     connection = window.worker.progress.connect(
-        window.cancel_button.click, QtCore.Qt.ConnectionType.QueuedConnection)
-    _run(window, app, "cancelled")
-    QtCore.QObject.disconnect(connection)
+        window.cancel_button.click, QtCore.Qt.ConnectionType.BlockingQueuedConnection)
+    try:
+        _run(window, app, "cancelled")
+    finally:
+        QtCore.QObject.disconnect(connection)
     partial_path = folder / "扫频 中止.h5"
     window.save_file(partial_path, "h5")
     scan, partial = load_result(partial_path)
