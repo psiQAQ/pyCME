@@ -1,0 +1,45 @@
+"""Device references for dimensionless CME runs. Values here are in SI."""
+
+from dataclasses import replace
+
+import numpy as np
+
+from .model import CME
+from .normalized import scales
+from .project import Project
+from .units import scalar
+
+
+def calibrate(project, *, omega0, d1, g0, kappa0, kappa_ex):
+    """Supply the dimensional scales without changing the initial u or fixed-X ramp."""
+    if project.physical:
+        raise ValueError("只有未标定的归一化工程需要填写参考尺度")
+    old = project.model
+    if old.mode_table_csv or np.any(old.kappa != old.kappa[old.pump_index]):
+        raise ValueError("模式表或逐模损耗需要逐模标定，不能用统一线宽替换")
+    kappa_ex = scalar(kappa_ex, "kappa_ex", positive=True)
+    rate = (scalar(kappa0, "kappa0", nonnegative=True) + kappa_ex)/2
+    old_rate, old_amplitude = scales(old)
+    ratio = rate/old_rate
+    model = CME(mu=old.mu, omega0=omega0, d1=d1, g0=g0, phase=old.phase,
+                kappa0=kappa0, kappa_ex=kappa_ex, fixed_x=True,
+                d2=old.d2*ratio, detuning=old.detuning*ratio)
+    amplitude = old_amplitude/scales(model)[1]
+    model = replace(model, power=model.pump_power(old.drive*ratio*amplitude))
+    options = dict(project.solver)
+    if "step" in options:
+        options["step"] /= ratio
+    if "atol" in options:
+        options["atol"] *= amplitude
+    scan = project.scan
+    if scan:
+        scan = replace(scan, end_rad_s=scan.end_rad_s*ratio, start_s=scan.start_s/ratio,
+                       stop_s=scan.stop_s/ratio)
+    initial = project.initial*amplitude
+    noise = project.perturbation
+    if noise and noise.numpy_version == np.__version__:
+        initial = replace(noise, rms=noise.rms*amplitude)
+    # The two individual rates are the newly supplied device inputs.
+    locks = [name for name in project.locks if name not in ("kappa0", "kappa_ex")]
+    return Project(model, initial, project.time_s/ratio, normalized=True, calibrated=True,
+                   scan=scan, locks=locks, **options)

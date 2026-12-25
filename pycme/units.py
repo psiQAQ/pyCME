@@ -4,6 +4,7 @@ import math
 from numbers import Real
 
 import numpy as np
+from scipy.constants import hbar
 
 
 # SI value per editor unit. Decay rates use the full energy linewidth.
@@ -35,6 +36,65 @@ def engineering_input(key, value):
     if key == "phase" and not 0 <= value <= 1:
         raise ValueError("phase 泵浦相位请输入 0 到 1 之间的数")
     return value * ENGINEERING.get(key, 1.)
+
+
+def pump_value(rate, pump):
+    return rate[pump] if np.ndim(rate) else rate
+
+
+def normalized_factors(values, pump):
+    """Multipliers from SI to the pump-mode convention, evaluated at scan start."""
+    external = pump_value(values["kappa_ex"], pump)
+    k = pump_value(values["kappa0"], pump) + external
+    if k <= 0:
+        return {}
+    factors = dict.fromkeys(("start_s", "stop_s", "finish_s", "step"), k/2)
+    factors.update(detuning=2/k, end_rad_s=2/k, d2=1/k, kappa0=1/k, kappa_ex=1/k)
+    omega = values["omega0"] - values["detuning"]
+    if values["g0"] > 0:
+        factors["rms"] = factors["atol"] = math.sqrt(2*values["g0"]/k)
+        if external > 0 and omega > 0:
+            factors["power"] = 8*values["g0"]*external / (k**3*hbar*omega)
+    return factors
+
+
+def change_parameter(values, pump, locked, key, value, normalized=False):
+    """Resolve losses first, then detuning, then the incident photon flux."""
+    old = normalized_factors(values, pump)
+    updated = values.copy()
+    if key in ("kappa0", "kappa_ex"):
+        other = "kappa_ex" if key == "kappa0" else "kappa0"
+        if normalized:
+            if other in locked:
+                raise ValueError("两个损耗比的和必须为 1，请先解锁另一侧的比例")
+            ratio = pump_value(value, pump)
+            if not 0 <= ratio < 1 or pump_value(values[other], pump) <= 0:
+                raise ValueError("损耗比例不能唯一确定线宽，请输入实际损耗")
+            k = pump_value(values[other], pump)/(1-ratio)
+            value = (np.asarray(value)*k).tolist()
+        elif other in locked:
+            previous = pump_value(values[key], pump)
+            if previous <= 0 or pump_value(value, pump) <= 0:
+                raise ValueError("无法保持损耗比，请先解锁另一侧的比例")
+            scale = pump_value(value, pump)/previous
+            updated[other] = (np.asarray(values[other])*scale).tolist()
+    elif normalized:
+        if key not in old:
+            raise ValueError(f"{key} 缺少换算尺度")
+        value /= old[key]
+    updated[key] = value
+    new = normalized_factors(updated, pump)
+    for name in ("detuning", "end_rad_s", "d2", "start_s", "stop_s", "finish_s",
+                 "step", "atol", "rms", "power"):
+        if name == key or name not in locked or values.get(name) is None:
+            continue
+        if name == "power":
+            new = normalized_factors(updated, pump)
+        if name not in old or name not in new:
+            raise ValueError(f"{name} 锁定的归一化量无法换算，请检查线宽、耦合与 g₀")
+        if old[name] != new[name]:
+            updated[name] = values[name]*(old[name]/new[name])
+    return updated
 
 
 def numeric_array(value, name):

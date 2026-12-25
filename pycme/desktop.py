@@ -9,8 +9,9 @@ from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 import pyqtgraph as pg
 
 from . import Project, run_project, spectrum
-from .archive import export_spectrum, save_result
+from .archive import export_spectrum, load_result, save_result
 from .editor import Editor
+from .normalized import normalized_project, scales
 from .literature import TITLES, example, observation, reading, references
 from .observables import cavity_energy, hold_statistics, pulse_metrics
 
@@ -157,6 +158,8 @@ class Window(W.QMainWindow):
         header.addWidget(label("pyCME", "brand"))
         self.filename = label("")
         header.addWidget(self.filename, 1)
+        self.new_button = button("新建", self.create_dialog)
+        header.addWidget(self.new_button)
         self.examples_button = W.QPushButton("示例")
         menu = W.QMenu(self.examples_button)
         for name, source in (("七模短时验证", "seven_modes.json"), ("固定功率扫频", "fixed_power.json")):
@@ -180,19 +183,22 @@ class Window(W.QMainWindow):
             header.addWidget(item)
         layout.addLayout(header)
 
-        body = W.QHBoxLayout()
-        body.setSpacing(14)
-        layout.addLayout(body, 1)
-        left = W.QVBoxLayout()
-        body.addLayout(left)
+        body = W.QSplitter()
+        body.setChildrenCollapsible(False)
+        body.setHandleWidth(12)
+        layout.addWidget(body, 1)
+        pane = W.QWidget()
+        left = W.QVBoxLayout(pane)
+        left.setContentsMargins(0, 0, 0, 0)
+        body.addWidget(pane)
         self.editor = Editor()
         self.pending = label("输入已编辑。图表和结果导出仍对应上次运行。", "warning")
         self.pending.setWordWrap(True)
         self.pending.hide()
         left.addWidget(self.pending)
-        for field in self.editor.edits.values():
-            field.textChanged.connect(self.mark_edited)
-        self.editor.method.currentTextChanged.connect(self.mark_edited)
+        self.editor.edited.connect(self.mark_edited)
+        self.editor.reference_button.clicked.connect(self.reference_dialog)
+        self.editor.view_changed.connect(self.change_units)
         self.guide = W.QWidget()
         guide_layout = W.QVBoxLayout(self.guide)
         guide_layout.setContentsMargins(0, 0, 0, 0)
@@ -213,7 +219,7 @@ class Window(W.QMainWindow):
         scroll = W.QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(self.editor)
-        scroll.setFixedWidth(max(350, self.editor.minimumSizeHint().width()+24))
+        scroll.setMinimumWidth(332)
         left.addWidget(scroll, 1)
         self.run_button = button("运行仿真", self.start)
         self.run_button.setObjectName("primary")
@@ -225,16 +231,29 @@ class Window(W.QMainWindow):
         actions.addWidget(self.run_button, 1)
         actions.addWidget(self.cancel_button)
         left.addLayout(actions)
-        right = W.QVBoxLayout()
+        plots = W.QWidget()
+        right = W.QVBoxLayout(plots)
+        right.setContentsMargins(0, 0, 0, 0)
         right.setSpacing(12)
-        body.addLayout(right, 1)
+        body.addWidget(plots)
+        body.setSizes([505, max(self.width()-557, 400)])
 
         self.details = label("")
         self.scale = W.QComboBox()
         self.scale.setAccessibleName("光谱纵轴")
         self.scale.addItems(["光子数", "dB · 参考 1 光子"])
         self.scale.currentIndexChanged.connect(self.refresh_spectrum)
-        self.modes_plot = self.chart(right, "腔内频谱", "模式编号 μ", "光子数", self.details, self.scale)
+        self.frequency = W.QComboBox()
+        self.frequency.setAccessibleName("光谱横轴")
+        self.frequency.addItems(["模号 μ", "冷腔 THz", "参考 THz", "相对 GHz"])
+        self.frequency.setToolTip("参考频率为泵浦频率加 μ 倍 FSR，相对频率以泵浦为零点。")
+        self.frequency.currentIndexChanged.connect(self.refresh_spectrum)
+        axes = W.QWidget()
+        axis_layout = W.QHBoxLayout(axes)
+        axis_layout.setContentsMargins(0, 0, 0, 0)
+        axis_layout.addWidget(self.frequency)
+        axis_layout.addWidget(self.scale)
+        self.modes_plot = self.chart(right, "腔内频谱", "模式编号 μ", "光子数", self.details, axes)
         self.stems = self.modes_plot.plot(pen=pg.mkPen("#10857d", width=2), connect="pairs")
         self.modes_curve = self.modes_plot.plot(pen=None, symbol="o", symbolSize=8,
                                                 symbolBrush="#10857d", symbolPen="w")
@@ -276,7 +295,8 @@ class Window(W.QMainWindow):
             row.addSpacing(8)
             row.addWidget(control)
         row.addStretch()
-        row.addWidget(info)
+        info.setWordWrap(True)
+        row.addWidget(info, 1)
         layout.addLayout(row)
         plot = pg.PlotWidget(background="w")
         plot.setMinimumSize(320, 110)
@@ -297,10 +317,25 @@ class Window(W.QMainWindow):
         model = project.model
         spec = spectrum(model, state, detuning=project.detuning_at(t))
         pulse = pulse_metrics(model, state)
+        norm = self.normalized_view(project)
+        self.field_factor = scales(model)[1]**2 if norm else 1.
         self.display_mu, self.display_spectrum = model.mu, spec
+        self.display_d1 = model.d1
+        self.frequency.setEnabled(project.physical and not norm)
+        self.scale.setItemText(0, "|uμ|²" if norm else "光子数")
+        self.scale.setItemText(1, "dB · 参考 |uμ|² = 1" if norm else "dB · 参考 1 光子")
         self.refresh_spectrum()
-        self.pulse_curve.setData(pulse.time_s*1e12, pulse.intensity)
+        self.pulse_plot.setLabel("bottom", "方位角 θ / rad" if norm else "快时间 τ / ps")
+        self.pulse_plot.setLabel("left", "|u(θ)|²" if norm else "包络强度 |A|²")
+        self.pulse_curve.setData(pulse.time_s*(model.d1 if norm else 1e12),
+                                 pulse.intensity*self.field_factor)
         self.pulse_plot.enableAutoRange()
+        if norm:
+            self.details.setText(f"{model.mu.size} 模 · Σ|uμ|² = {spec.photons.sum()*self.field_factor:.6g}")
+            width = "—" if pulse.fwhm_s is None else f"{model.d1*pulse.fwhm_s:.5g} rad"
+            self.sampling.setText(f"半高峰区 {pulse.count}  ·  宽度 {width}  ·  "
+                                  f"峰值 {pulse.intensity.max()*self.field_factor:.6g}")
+            return
         self.details.setText(f"{model.mu.size} 个模式    ·    总光子数 {spec.photons.sum():.6g}")
         width = "—" if pulse.fwhm_s is None else width_text(pulse.fwhm_s)
         self.sampling.setText(f"半高峰区 {pulse.count}    ·    主峰宽度 {width}    ·    "
@@ -308,11 +343,20 @@ class Window(W.QMainWindow):
 
     def refresh_spectrum(self):
         mu = self.display_mu
-        values = self.display_spectrum.photons
+        index = self.frequency.currentIndex() if self.frequency.isEnabled() else 0
+        if index == 1:
+            mu = self.display_spectrum.cold_omega/(2*np.pi*1e12)
+        elif index == 2:
+            mu = self.display_spectrum.reference_omega/(2*np.pi*1e12)
+        elif index == 3:
+            mu = self.display_mu*(self.display_d1/(2*np.pi*1e9))
+        names = ("模式编号 μ", "冷腔频率 / THz", "参考频率 / THz", "相对参考频率 / GHz")
+        self.modes_plot.setLabel("bottom", names[index])
+        values = self.display_spectrum.photons*self.field_factor
         floor = 0.
-        axis = "光子数"
+        axis = self.scale.itemText(0)
         if self.scale.currentIndex() == 1:
-            db = self.display_spectrum.db
+            db = self.display_spectrum.db + 10*np.log10(self.field_factor)
             mu, values = mu[~db.mask], db.compressed()
             # The selector above the plot states the one-photon reference.
             axis = "dB"
@@ -332,10 +376,44 @@ class Window(W.QMainWindow):
         self.draw(self.project, result.amplitudes[index], t)
         if self.project.preset == "E02-ramp-v1" and result.status == "completed":
             self.update_guide(self.project, self.changed, result, index)
+        if self.normalized_view(self.project):
+            rate, _ = scales(self.project.model)
+            self.cursor.setValue(t*rate)
+            self.sample_info.setText(f"{index+1} / {len(result.time)}  ·  T = {t*rate:.7g}  ·  "
+                                     f"α = {self.project.detuning_at(t)/rate:.7g}")
+            return
         self.cursor.setValue(t*1e6)
         self.sample_info.setText(f"{index+1} / {len(result.time)}    ·    "
                                  f"t = {t*1e6:.7g} μs    ·    "
                                  f"Δ₀/2π = {self.project.detuning_at(t)/(2*np.pi*1e6):.7g} MHz")
+
+    def normalized_view(self, project):
+        m = project.model
+        return not project.physical or (self.editor.view.currentIndex() == 2
+                                        and m.g0 > 0 and m.kappa[m.pump_index] > 0)
+
+    def change_units(self):
+        if not hasattr(self, "result"):
+            return
+        if self.result is None:
+            p = self.editor.base
+            self.draw(p, p.initial, p.time_s[0])
+        else:
+            self.draw_energy()
+            self.select_sample(self.sample_slider.value())
+            self.show_hold()
+
+    def draw_energy(self):
+        m, r = self.project.model, self.result
+        norm = self.normalized_view(self.project)
+        self.energy_plot.setLabel("left", "Σ|uμ|²" if norm else "能量 / pJ")
+        self.energy_plot.setLabel("bottom", "慢时间 T" if norm else "慢时间 t / μs")
+        if norm:
+            rate, factor = scales(m)
+            self.energy_curve.setData(r.time*rate, np.sum(abs(r.amplitudes)**2, axis=1)*factor**2)
+        else:
+            self.energy_curve.setData(r.time*1e6, cavity_energy(m, r.amplitudes)*1e12)
+        self.energy_plot.enableAutoRange()
 
     def show_status(self, status, message):
         self.status = status
@@ -349,7 +427,7 @@ class Window(W.QMainWindow):
         self.cancel_button.setEnabled(busy)
         self.restore_button.setEnabled(not busy)
         self.compare_button.setEnabled(not busy)
-        for item in (self.backend, self.run_button, self.examples_button, self.open_button,
+        for item in (self.backend, self.run_button, self.examples_button, self.new_button, self.open_button,
                      self.save_button, self.editor):
             item.setEnabled(not busy)
         for item in (self.h5_button, self.csv_button):
@@ -362,7 +440,15 @@ class Window(W.QMainWindow):
             self.show_status("ready", f"下次运行使用 {self.backend.currentText()} · complex128")
 
     def load_project(self, path):
-        self.display_project(Project.load(path), path)
+        if Path(path).suffix.lower() in (".h5", ".hdf5"):
+            project, result = load_result(path)
+            self.display_project(project, path)
+            self.worker.project, self.worker.result = project, result
+            self.worker.hold, self.worker.error = None, ""
+            self.changed = changed_conditions(project, project)
+            self.show_result()
+        else:
+            self.display_project(Project.load(path), path)
 
     def mark_edited(self):
         if getattr(self, "result", None) is not None:
@@ -370,6 +456,75 @@ class Window(W.QMainWindow):
 
     def load_example(self, preset):
         self.display_project(example(preset), TITLES[preset])
+
+    def new_project(self, normalized, modes, sweep):
+        # Start within the linear RK4 limit of the default dispersion window.
+        step = .005
+        while step*.12*(modes//2)**2 > 2.5:
+            step /= 2
+        p = normalized_project(modes=modes, end_alpha=3.1 if sweep else None, step=step)
+        if not normalized:
+            p = Project(p.model, p.perturbation, p.time_s, scan=p.scan, **p.solver)
+        self.display_project(p, "新建归一化工程" if normalized else "新建器件工程")
+
+    def create_dialog(self):
+        panel = W.QDialog(self)
+        panel.setWindowTitle("新建工程")
+        layout = W.QFormLayout(panel)
+        kind = W.QComboBox()
+        kind.addItems(["实际器件 · 固定输入功率", "独立归一化 · 固定 X"])
+        modes = W.QSpinBox()
+        modes.setRange(1, 32768)
+        modes.setSingleStep(2)
+        modes.setValue(97)
+        protocol = W.QComboBox()
+        protocol.addItems(["线性扫频与停扫", "固定工作点"])
+        layout.addRow("模型", kind)
+        layout.addRow("物理模式数", modes)
+        layout.addRow("演化", protocol)
+        layout.addRow(label("从示例参数开始。新建将替换当前面板，已有文件不受影响。"))
+        layout.addRow(button("新建", panel.accept))
+        if panel.exec():
+            try:
+                self.new_project(kind.currentIndex() == 1, modes.value(), protocol.currentIndex() == 0)
+            except (ValueError, ArithmeticError) as error:
+                self.message.setText(f"新建失败 · {error}")
+
+    def apply_reference(self, omega0, d1, g0, kappa0, kappa_ex):
+        from .device import calibrate
+        from .units import engineering_input
+
+        names = ("omega0", "d1", "g0", "kappa0", "kappa_ex")
+        inputs = zip(names, (omega0, d1, g0, kappa0, kappa_ex), strict=True)
+        p = calibrate(self.editor.snapshot(), **{k: engineering_input(k, v) for k, v in inputs})
+        self.display_project(p, "已标定归一化工程")
+
+    def reference_dialog(self):
+        from .editor import FIELDS
+
+        panel = W.QDialog(self)
+        panel.setWindowTitle("填写器件参考尺度")
+        layout = W.QFormLayout(panel)
+        layout.addRow(label("保留归一化初态与固定 X 协议，按参考器件创建工程。"))
+        fields = []
+        for key in ("omega0", "d1", "g0", "kappa0", "kappa_ex"):
+            field = W.QLineEdit()
+            fields.append(field)
+            layout.addRow(FIELDS[key], field)
+        message = label("", "warning")
+        message.setWordWrap(True)
+        layout.addRow(message)
+
+        def submit():
+            try:
+                self.apply_reference(*(float(field.text()) for field in fields))
+            except (ValueError, ArithmeticError) as error:
+                message.setText(f"请检查参考尺度 · {error}")
+            else:
+                panel.accept()
+
+        layout.addRow(button("按此尺度换算", submit))
+        panel.exec()
 
     def open_study(self, mode):
         from .study_ui import StudyDialog
@@ -473,8 +628,8 @@ class Window(W.QMainWindow):
             self.guide_info.setText(text)
 
     def display_project(self, project, path):
-        self.draw(project, project.initial, project.time_s[0])
         self.editor.load(project)
+        self.draw(project, project.initial, project.time_s[0])
         self.pending.hide()
         self.update_guide(project, changed_conditions(project, project))
         self.result = None
@@ -523,9 +678,7 @@ class Window(W.QMainWindow):
             return
         result = self.result
         try:
-            energy = cavity_energy(self.project.model, result.amplitudes)
-            self.energy_curve.setData(result.time*1e6, energy*1e12)
-            self.energy_plot.enableAutoRange()
+            self.draw_energy()
             with Qt.QSignalBlocker(self.sample_slider):
                 self.sample_slider.setRange(0, len(result.time)-1)
                 self.sample_slider.setValue(len(result.time)-1)
@@ -539,8 +692,18 @@ class Window(W.QMainWindow):
             text += f"（相对{source}变动 {', '.join(self.changed)}，请重新核对收敛）"
         if result.status == "completed":
             self.update_guide(self.project, self.changed, result)
+        self.show_hold()
+        self.show_status(result.status, f"{text}    ·    {len(result.time)} 个样本    ·    "
+                         f"{result.steps} 步    ·    {result.runtime['backend'].upper()} / complex128    "
+                         f"{result.runtime['device']}    {result.message}")
+
+    def show_hold(self):
         hold = self.worker.hold
-        if hold is not None:
+        if hold is not None and self.normalized_view(self.project):
+            energy = self.energy_curve.getData()[1]
+            self.hold_text.setText(f"停扫后 {hold.samples} 点 · 峰区 {hold.count_range[0]}–{hold.count_range[1]}"
+                                   f" · Σ|uμ|² 峰峰差 {np.ptp(energy[-hold.samples:]):.5g}")
+        elif hold is not None:
             width = "未定义" if hold.width_span_s is None else width_text(hold.width_span_s)
             self.hold_text.setText(
                 f"停扫后 {hold.samples} 点   ·   峰区 {hold.count_range[0]}–{hold.count_range[1]}   ·   "
@@ -548,12 +711,9 @@ class Window(W.QMainWindow):
                 f"等效峰值 {hold.peak_span_w:.4g} W    半高宽 {width}")
         elif self.worker.error:
             self.hold_text.setText(f"统计失败    {self.worker.error}")
-        self.show_status(result.status, f"{text}    ·    {len(result.time)} 个样本    ·    "
-                         f"{result.steps} 步    ·    {result.runtime['backend'].upper()} / complex128    "
-                         f"{result.runtime['device']}    {result.message}")
 
     def open_dialog(self):
-        path, _ = W.QFileDialog.getOpenFileName(self, "打开项目", "", "JSON (*.json)")
+        path, _ = W.QFileDialog.getOpenFileName(self, "打开项目或单次结果", "", "pyCME (*.json *.h5 *.hdf5)")
         if path:
             self.open_path(path)
 
