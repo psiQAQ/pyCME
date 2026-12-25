@@ -210,7 +210,7 @@ class StudyDialog(W.QDialog):
         replay.addWidget(self.replay_info, 1)
         self.replay_bar.hide()
         root.addWidget(self.replay_bar)
-        self.summary = label("统计采用末帧半高峰区。候选标签供探索，独立盲评尚未完成。", "group")
+        self.summary = label("按末帧半高峰区统计。判读工作点时请先记录自己的判断，再查看候选。", "group")
         self.summary.setWordWrap(True)
         root.addWidget(self.summary)
         content = W.QHBoxLayout()
@@ -473,7 +473,7 @@ class StudyDialog(W.QDialog):
         text += "　".join(f"{STATUS[key]} {n}" for key, n in totals.items())
         if report.spatial:
             counts = audit(report)
-            text += (f"　未判定 {counts['undecided']} · 自动候选待独立验证" if self.suggest.isChecked()
+            text += (f"　未判定 {counts['undecided']} · 候选供探索，请结合时序复核" if self.suggest.isChecked()
                      else "　盲审 · 已隐藏论文和程序建议")
         elif report.distribution:
             d = report.distribution
