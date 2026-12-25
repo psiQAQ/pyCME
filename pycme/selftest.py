@@ -2,6 +2,7 @@
 
 import csv
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import platform
@@ -13,12 +14,15 @@ from PySide6 import QtCore, QtWidgets
 
 from .archive import load_result
 from .desktop import EXAMPLES, Window, check_output_path
+from .literature import TITLES
+from .replay import SeedBatch
 from .solve import solve
+from .study import Study, grid, representatives
 
 
-def _run(window, app, expected):
+def _run(window, app, expected, *, timeout=60):
     window.run_button.click()
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + timeout
     while window.status == "running":
         app.processEvents()
         if time.monotonic() > deadline:
@@ -90,7 +94,147 @@ def _exercise(window, app, folder, report):
         raise OSError("Cannot save the scan preview")
 
 
-def self_test(directory):
+def _wait_for_study(dialog, app):
+    children = set()
+    deadline = time.monotonic() + 3600
+    while dialog.worker.isRunning():
+        children.update(child.pid for child in multiprocessing.active_children())
+        dialog.worker.wait(100)
+        app.processEvents()
+        if time.monotonic() >= deadline:
+            dialog.worker.requestInterruption()
+            raise TimeoutError("Teaching batch timed out")
+    app.processEvents()
+    if dialog.worker.error or dialog.report is None:
+        raise RuntimeError(dialog.worker.error or "Missing teaching batch report")
+    if multiprocessing.active_children():
+        raise RuntimeError("Teaching batch process still running")
+    return sorted(children)
+
+
+def _check_preview(dialog, spatial):
+    if dialog.storage.currentIndex() != 0 or dialog.suggest.isChecked():
+        raise ValueError("Unexpected storage or review defaults")
+    default = representatives() if spatial else Study()
+    mode = 2 if spatial else 0
+    if dialog.mode.currentIndex() != mode or dialog.settings() != default:
+        raise ValueError("Teaching menu opened the wrong study")
+    dialog.mode.setCurrentIndex(mode+1)
+    plan = grid(0., 6.21, 3, 0., 10.5, 3) if spatial else Study(seed=10000, count=1000)
+    ram, disk = SeedBatch.estimate(plan)
+    preview = dialog.estimate.text()
+    expected = (f"{plan.tasks} 条，{plan.tasks} 组", f"{ram/2**20:.0f} MiB", f"{disk/1024:.1f} KiB")
+    if (dialog.settings() != plan or not dialog.run_button.isEnabled()
+            or not all(item in preview for item in expected)):
+        raise ValueError("Wrong study preview or budget")
+    dialog.mode.setCurrentIndex(mode)
+    dialog.workers.setCurrentText(str(default.tasks))
+    if (dialog.settings().tasks != default.tasks or dialog.settings().workers != default.tasks
+            or dialog.settings().seed != 42):
+        raise ValueError("Teaching batch size or seed mismatch")
+    return default.tasks
+
+
+def _check_batch(dialog, app, path, report, *, ramp=None, preparation=None):
+    case = path.name
+    spatial = case == "E04"
+    count = _check_preview(dialog, spatial)
+    dialog.start(path)
+    if not spatial:
+        connection = dialog.worker.update.connect(
+            dialog.stop_button.click, QtCore.Qt.ConnectionType.QueuedConnection)
+        report["cancel_processes"] = _wait_for_study(dialog, app)
+        QtCore.QObject.disconnect(connection)
+        if dialog.batch.last_status != "cancelled":
+            raise ValueError("Expected E03 cancellation")
+        report["batch_cancelled"] = True
+        dialog.replay_all.click()
+    children = _wait_for_study(dialog, app)
+    if (dialog.batch.last_status != "completed" or len(dialog.report.rows) != count
+            or len(children) != count or dialog.table.rowCount() != count):
+        raise ValueError(f"Incomplete {case} process batch")
+    frames = 721 if spatial else 801
+    for i, row in enumerate(dialog.report.rows):
+        dialog.table.selectRow(i)
+        app.processEvents()
+        record = dialog.record
+        if (record is None or record is not dialog.batch.record(i) or row.status != "completed"
+                or record.fields.shape != (frames, 513) or not np.isfinite(record.fields).all()
+                or row.diagnosis.peaks != record.counts[-1] or row.diagnosis.candidate is not None
+                or row.paper is not None or dialog.slider.maximum()+1 != frames):
+            raise ValueError(f"Invalid {case} teaching result {i+1}")
+        if spatial and not np.array_equal(preparation, record.fields[0]):
+            raise ValueError("E04 branches did not start from the prepared field")
+    if not spatial:
+        if (dialog.report.distribution.samples != count
+                or dialog.batch.record(0).project.to_json() != ramp.to_json()):
+            raise ValueError("Incorrect E03 denominator or ramp")
+        expected_replay_fields = dialog.record.fields.copy()
+    report[case] = dict(tasks=count, samples=frames, processes=children)
+    dialog.reopen(path)
+    _wait_for_study(dialog, app)
+    if (dialog.worker.changed or dialog.batch.last_status != "inputs_only" or dialog.record
+            or any(row.status != "not_run" for row in dialog.report.rows)):
+        raise ValueError("Seed manifest did not reopen in input-only mode")
+    if not spatial:
+        dialog.table.selectRow(count-1)
+        dialog.replay_one.click()
+        _wait_for_study(dialog, app)
+        if (dialog.report.rows[0].status != "not_run" or dialog.record is None
+                or not np.array_equal(expected_replay_fields, dialog.record.fields)):
+            raise ValueError("Single-task replay did not reproduce the process result")
+        report["replay_equal"] = True
+    dialog.close()
+    app.processEvents()
+    if (dialog.isVisible() or dialog.batch is not None or dialog.worker.batch is not None
+            or dialog.record is not None or [p.name for p in path.iterdir()] != ["seeds.json"]):
+        raise ValueError("Expected released fields and one seed manifest")
+
+
+def _exercise_examples(window, app, folder, report):
+    guide = (EXAMPLES / "guide/index.html").read_text(encoding="utf-8")
+    for section in ("E01", "E02", "E03", "E04", "E05", "model", "units",
+                    "numerics", "observations", "replay", "evidence"):
+        if f'id="{section}"' not in guide:
+            raise ValueError(f"Missing offline chapter {section}")
+    window.show()
+    app.processEvents()
+    actions = {a.text(): a for a in window.examples_button.menu().actions()}
+    if "共用基础与离线教程" not in actions or not actions["共用基础与离线教程"].isEnabled():
+        raise ValueError("Missing shared tutorial menu entry")
+    required = {"E01-pair-v1", "E01-noise-v1", "E02-ramp-v1", "E03-ramp-v1", "E04-prep-v1",
+                "E05-x10d8-v1", "E05-x10d10-v1", "E05-x10d11-v1",
+                "E05-x30d24-v1", "E05-x30d30-v1", "E05-x30d33-v1"}
+    if missing := required.difference(TITLES):
+        raise ValueError(f"Missing presets: {sorted(missing)}")
+    report["presets"] = {}
+    for name, title in TITLES.items():
+        actions[title].trigger()
+        app.processEvents()
+        project = window.editor.snapshot()
+        if project.preset != name or not window.guide_button.isVisible():
+            raise ValueError(f"Missing example or guide for {name}")
+        # The E03 teaching batch below already integrates this exact ramp.
+        if name == "E03-ramp-v1":
+            ramp = project
+            continue
+        _run(window, app, "completed", timeout=600)
+        result = window.result
+        if (window.changed or not np.array_equal(result.time, project.time_s)
+                or not np.isfinite(result.amplitudes).all()):
+            raise ValueError(f"Incomplete preset {name}")
+        report["presets"][name] = dict(samples=len(result.time), steps=result.steps)
+        if name == "E04-prep-v1":
+            preparation = result.amplitudes[-1].copy()
+    actions["E03   多种子统计…"].trigger()
+    app.processEvents()
+    _check_batch(window.study, app, folder / "E03", report, ramp=ramp)
+    actions["E04   工作区间与复核…"].trigger()
+    app.processEvents()
+    _check_batch(window.study, app, folder / "E04", report, preparation=preparation)
+
+
+def self_test(directory, *, examples=False):
     """Return a process exit code. Only create files inside a fresh directory."""
     try:
         folder = Path(directory).resolve()
@@ -105,7 +249,10 @@ def self_test(directory):
     window = None
     try:
         window = Window(EXAMPLES / "seven_modes.json")
-        _exercise(window, app, folder, report)
+        if examples:
+            _exercise_examples(window, app, folder, report)
+        else:
+            _exercise(window, app, folder, report)
         report["status"] = "passed"
     except Exception as error:
         report["error"] = f"{type(error).__name__}: {error}"
@@ -113,6 +260,8 @@ def self_test(directory):
         if window is not None:
             window.close()
             stopped = window.worker.wait(5000)
+            if examples and getattr(window, "study", None) is not None:
+                stopped = window.study.worker.wait(5000) and stopped
             if stopped:
                 app.processEvents()
             else:

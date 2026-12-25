@@ -19,7 +19,34 @@ def test_existing_directory_is_never_reused(tmp_path):
     sentinel = tmp_path / "report.json"
     sentinel.write_bytes(b"existing result")
     assert self_test(tmp_path) != 0
+    assert self_test(tmp_path, examples=True) == 2
     assert sentinel.read_bytes() == b"existing result"
+
+
+def test_missing_lesson_stops_the_examples_check(tmp_path, monkeypatch, qt_app):
+    import shutil
+
+    shutil.copy("examples/seven_modes.json", tmp_path)
+    (tmp_path / "guide").mkdir()
+    (tmp_path / "guide/index.html").write_text('<section id="E01"></section>', encoding="utf-8")
+    monkeypatch.setattr("pycme.selftest.EXAMPLES", tmp_path)
+    output = tmp_path / "示例 自检"
+    assert self_test(output, examples=True) == 1
+    report = json.loads((output / "report.json").read_text(encoding="utf-8"))
+    assert report["status"] == "failed" and report["worker_stopped"]
+    assert "E02" in report["error"]
+    assert [p.name for p in output.iterdir()] == ["report.json"]
+
+
+def test_missing_preset_in_both_the_menu_and_catalog_is_detected(tmp_path, monkeypatch, qt_app):
+    from pycme.literature import TITLES
+
+    monkeypatch.delitem(TITLES, "E02-ramp-v1")
+    monkeypatch.setattr("pycme.selftest._run", lambda *a, **kw: pytest.fail("incomplete catalog"))
+    output = tmp_path / "incomplete"
+    assert self_test(output, examples=True) == 1
+    report = json.loads((output / "report.json").read_text(encoding="utf-8"))
+    assert "E02" in report["error"] and report["worker_stopped"]
 
 
 def test_stalled_worker_leaves_a_failure_report(tmp_path, monkeypatch):
