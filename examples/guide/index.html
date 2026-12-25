@@ -63,6 +63,12 @@ input[type=range]{width:100%}output,.reading{font-weight:bold;color:var(--teal)}
 .figure{font-size:14px;color:#476575}
 #peakCounts{width:100%;padding:8px 10px;border:1px solid #92adb4;border-radius:5px;margin:8px 0;color:var(--ink);font-family:Consolas,monospace}
 #peakCounts[aria-invalid=true]{border-color:var(--orange)}
+#countComparison{margin-top:14px}
+#countComparison th,#countComparison td{padding:4px 6px;vertical-align:middle;white-space:nowrap}
+#countComparison :is(th,td):not(:nth-child(2)){width:1%;text-align:right}
+#countComparison span{display:block;height:6px;background:var(--teal)}
+#countComparison span+span{margin-top:3px;background:var(--orange)}
+#countComparison td:nth-child(2){background:linear-gradient(to right,transparent 49.8%,#e7e9eb 50%,transparent 50.2%)}
 #countTable{overflow:auto;max-height:28em;margin-top:10px}
 #countTable thead{position:sticky;top:0;background:#fff}
 #countRows .maximum{background:#dfefea}
@@ -367,6 +373,14 @@ g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</su
 <label for="peakCounts">频数数组，依次填写 0 峰、1 峰、2 峰……的样本数</label>
 <input id="peakCounts" type="text" autocomplete="off" spellcheck="false" value="[0, 0, 0, 0, 0, 2, 0, 0, 0]">
 <output id="countReadout" for="peakCounts" aria-live="polite"></output>
+<div id="countComparison">
+<div class="line"><b>图 1(b) 估读与当前输入</b><label>比较 <select id="comparisonMode"><option value="freq">各档频率</option><option value="cdf">累计比例</option></select></label></div>
+<table aria-label="两组峰区分布对照">
+<thead><tr><th>峰区</th><th>0 至 100%</th><th>上 · 原图</th><th class="accent">下 · 输入</th></tr></thead>
+<tbody id="barRows"></tbody>
+</table>
+<p class="figure">每组分别除以本组总数，原图按 1000 条计。图上把 9 峰及以上合为一行，下表与 D 仍按实测峰区数逐档计算。累计模式的最后一行表示全部样本。</p>
+</div>
 <div id="countTable" role="region" aria-label="本地频数与原图对照" tabindex="0">
 <table><thead><tr><th>峰区数 k</th><th>频数</th><th>频率</th><th>本地累计</th><th>图上累计</th><th>绝对差</th></tr></thead><tbody id="countRows"></tbody></table>
 </div>
@@ -670,6 +684,7 @@ python -m pycme replay two-seeds --all --csv two-seeds.csv</code></pre>
 </article></main>
 <script id="frequencyCheck">
 const paperCounts = [6,12,38,117,277,312,194,37,7];
+const paperTotal = paperCounts.reduce((a,b) => a+b, 0);
 // Normalise at the mode so the binomial mass never starts in an underflowed tail.
 function binomialCdf(k, n, p) {
   const mode = Math.floor((n+1)*p);
@@ -716,11 +731,22 @@ function readDistribution(raw) {
     if (!count && k >= paperCounts.length) continue;
     local += count;
     paper += paperCounts[k] || 0;
-    const scaledDifference = Math.abs(local*1000-paper*n);
+    const scaledDifference = Math.abs(local*paperTotal-paper*n);
     maxScaledDifference = Math.max(maxScaledDifference,scaledDifference);
-    rows.push({k,count,cdf:local/n,ref:paper/1000,difference:scaledDifference/(1000*n)});
+    rows.push({k,count,cdf:local/n,ref:paper/paperTotal,difference:scaledDifference/(paperTotal*n)});
   }
-  return {n,single,interval,rows,distance:maxScaledDifference/(1000*n)};
+  return {n,single,interval,rows,distance:maxScaledDifference/(paperTotal*n)};
+}
+function comparisonRows(data, cumulative) {
+  const bins = paperCounts.length;
+  const chart = data.rows.slice(0, bins).map(row => ({
+    label: String(row.k),
+    local: cumulative ? row.cdf : row.count/data.n,
+    paper: cumulative ? row.ref : paperCounts[row.k]/paperTotal
+  }));
+  const tail = data.rows.slice(bins).reduce((sum,row) => sum+row.count, 0);
+  chart.push({label:"≥"+bins, local:cumulative ? 1 : tail/data.n, paper:cumulative ? 1 : 0});
+  return chart;
 }
 </script>
 <script>
@@ -864,9 +890,9 @@ function drawHistogram() {
   let sum = 0;
   byId("hist").innerHTML = paperCounts.map((value,i) => {
     sum += value;
-    const h = cumulative ? sum*.16 : value*.5;
+    const h = cumulative ? 160*sum/paperTotal : value*.5;
     const x = 38+69*i;
-    return '<g text-anchor="middle" fill="#163347" font-size="15"><rect x="'+(x-22)+'" y="'+(185-h)+'" width="44" height="'+h+'" fill="#087970"/><text x="'+x+'" y="'+(178-h)+'">'+(cumulative?(sum/1000).toFixed(3):value)+'</text><text x="'+x+'" y="206">'+i+'</text></g>';
+    return '<g text-anchor="middle" fill="#163347" font-size="15"><rect x="'+(x-22)+'" y="'+(185-h)+'" width="44" height="'+h+'" fill="#087970"/><text x="'+x+'" y="'+(178-h)+'">'+(cumulative?(sum/paperTotal).toFixed(3):value)+'</text><text x="'+x+'" y="206">'+i+'</text></g>';
   }).join("");
 }
 function readCounts() {
@@ -874,15 +900,23 @@ function readCounts() {
   const data = readDistribution(field.value);
   field.setAttribute("aria-invalid", String(!data));
   byId("countTable").hidden = !data;
+  byId("countComparison").hidden = !data;
   if (!data) {
     put("countReadout","请输入方括号内的非负整数，用英文逗号分隔。从 0 峰起，最高 32768 峰，合计 1 至 10000 条。");
     byId("countRows").innerHTML = "";
+    byId("barRows").innerHTML = "";
     return;
   }
   const {n,single,interval,rows,distance} = data;
-  const percent = x=>(x*100).toFixed(4)+"%";
-  put("countReadout","已计数 "+n+" 条，单峰 "+single+" 条（"+percent(single/n)+"），95% 区间 "+
-    interval.map(percent).join(" 至 ")+"，D = "+distance.toFixed(5)+"。");
+  const percent = (value,digits) => (value*100).toFixed(digits)+"%";
+  put("countReadout","已计数 "+n+" 条，单峰 "+single+" 条（"+percent(single/n,4)+"），95% 区间 "+
+    interval.map(value=>percent(value,4)).join(" 至 ")+"，D = "+distance.toFixed(5)+"。");
+  const cumulative = byId("comparisonMode").value === "cdf";
+  const bar = value => '<span style="width:'+value*100+'%"></span>';
+  byId("barRows").innerHTML = comparisonRows(data,cumulative).map(row =>
+    '<tr><th scope="row">'+row.label+'</th><td aria-hidden="true">'+bar(row.paper)+bar(row.local)+
+    '</td><td>'+percent(row.paper,2)+'</td><td>'+percent(row.local,2)+'</td></tr>'
+  ).join("");
   byId("countRows").innerHTML = rows.map(row=>{
     const style = row.difference === distance && distance > 0 ? ' class="maximum"' : "";
     const cells = [row.k,row.count,(row.count/n).toFixed(5),row.cdf.toFixed(5),
@@ -891,6 +925,7 @@ function readCounts() {
   }).join("");
 }
 byId("peakCounts").oninput = readCounts;
+byId("comparisonMode").onchange = readCounts;
 byId("resetCounts").onclick = () => {
   byId("peakCounts").value = byId("peakCounts").defaultValue;
   readCounts();

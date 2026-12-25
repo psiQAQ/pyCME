@@ -364,7 +364,7 @@ def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, mon
 
 def test_guide_uses_the_same_distribution_as_the_desktop(qt_app):
     from PySide6.QtQml import QJSEngine
-    from pycme.research import distribution
+    from pycme.research import FIGURE_COUNTS, distribution
 
     guide = Path("examples/guide/index.html").read_text(encoding="utf-8")
     script = guide.split('<script id="frequencyCheck">')[1].split('</script>')[0]
@@ -372,9 +372,11 @@ def test_guide_uses_the_same_distribution_as_the_desktop(qt_app):
     loaded = engine.evaluate(script)
     assert not loaded.isError(), loaded.toString()
     read = engine.globalObject().property("readDistribution")
-    for peaks in ([0], [5, 5], [1, 1], [0, 1, 1, 5, 13], [0]*9999+[1]):
+    compare = engine.globalObject().property("comparisonRows")
+    for peaks in ([0], [5, 5], [1, 1], [0, 1, 1, 5, 13], [8, 9, 10, 10, 22], [0]*9999+[1]):
         expected = distribution(peaks)
-        actual = read.call([str(expected.counts.tolist())]).toVariant()
+        result = read.call([str(expected.counts.tolist())])
+        actual = result.toVariant()
         assert (actual["n"], actual["single"]) == (len(peaks), peaks.count(1))
         np.testing.assert_allclose(actual["interval"], expected.interval, rtol=0, atol=1e-11)
         assert actual["distance"] == pytest.approx(expected.distance, abs=1e-14)
@@ -382,6 +384,15 @@ def test_guide_uses_the_same_distribution_as_the_desktop(qt_app):
         for row in actual["rows"]:
             assert row["count"] == expected.counts[row["k"]]
             assert row["cdf"] == expected.cdf[row["k"]]
+        local = np.bincount(np.minimum(peaks, 9), minlength=10)
+        paper = np.array([*FIGURE_COUNTS, 0])
+        for cumulative in (False, True):
+            plotted = compare.call([result, cumulative]).toVariant()
+            assert [row["label"] for row in plotted] == [*map(str, range(9)), "≥9"]
+            np.testing.assert_array_equal([row["local"] for row in plotted],
+                                          (local.cumsum() if cumulative else local) / len(peaks))
+            np.testing.assert_array_equal([row["paper"] for row in plotted],
+                                          (paper.cumsum() if cumulative else paper) / 1000)
     for invalid in ("[0, 0]", "[10001]", "[-1, 2]", "[0.5]", "[true]", "null", "abc"):
         assert read.call([invalid]).isNull()
 
