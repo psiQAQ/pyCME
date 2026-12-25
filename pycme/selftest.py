@@ -209,6 +209,7 @@ def _check_batch(dialog, app, path, report, *, ramp=None, preparation=None):
 def _exercise_examples(window, app, folder, report):
     guide = (EXAMPLES / "guide/index.html").read_text(encoding="utf-8")
     for section in ("E01", "E02", "E03", "E04", "E05", "model", "units",
+                    "panel", "drive", "noise", "grid", "hold", "storage",
                     "numerics", "observations", "replay", "evidence"):
         if f'id="{section}"' not in guide:
             raise ValueError(f"Missing offline chapter {section}")
@@ -256,7 +257,80 @@ def _exercise_examples(window, app, folder, report):
     _check_batch(window.study, app, folder / "E04", report, preparation=preparation)
 
 
-def self_test(directory, *, examples=False):
+def _exercise_panel(window, app, folder, report):
+    """Check real controls and frozen imports on a bounded two-row experiment."""
+    window.show()
+    window.load_project(EXAMPLES / "fixed_power.json")
+    editor = window.editor
+    if float(editor.edits["d2"].text()) != 24 or float(editor.normal["detuning"].text()) != -2:
+        raise ValueError("The engineering panel does not match the example")
+    editor.locks["detuning"].setChecked(True)
+    editor.edits["kappa0"].setText("300")
+    if float(editor.edits["detuning"].text()) != -400:
+        raise ValueError("Normalized detuning lock failed")
+    window.new_project(True, 97, True)
+    editor.normal["stop_s"].setText("0.05")
+    editor.normal["finish_s"].setText("0.1")
+    editor.edits["samples"].setText("21")
+    _run(window, app, "completed")
+    runtime = dict(window.result.runtime)
+    report["runtime"] = runtime
+    path = folder / "归一化.h5"
+    window.save_file(path, "h5")
+    saved = window.result.amplitudes
+    window.load_project(path)
+    if (window.project.physical or not np.array_equal(saved, window.result.amplitudes)
+            or runtime["backend"] != window.backend.currentData()):
+        raise ValueError("Inconsistent normalized project or backend")
+    window.grid_button.click()
+    d = window.grid
+
+    def wait():
+        deadline = time.monotonic()+60
+        while d.busy:
+            app.processEvents()
+            if time.monotonic() > deadline:
+                raise TimeoutError("Grid task timed out")
+            time.sleep(.005)
+        if d.worker.error or d.result is None or d.result.status != "completed":
+            raise RuntimeError(d.status.text())
+
+    d.mode.setCurrentIndex(d.mode.findData("scan"))
+    d.columns.setValue(2)
+    d.rows.setValue(2)
+    d.duration.setText("0.1")
+    d.samples.setValue(21)
+    d.run_button.click()
+    wait()
+    report["grid_points"] = len(d.result.points)
+    if d.result.runtime["backend"] != runtime["backend"] or report["grid_points"] != 4:
+        raise ValueError("Wrong grid size or backend")
+    path = folder / "扫描.h5"
+    d.save_path(path)
+    wait()
+    original = d.result
+    d.open_path(path)
+    wait()
+    if d.result is original or any(not np.array_equal(a.field, b.field)
+                                   for a, b in zip(original.points, d.result.points, strict=True)):
+        raise ValueError("Grid archive failed to preserve fields")
+    d.hold_duration.setText("0.05")
+    d.hold_samples.setValue(11)
+    d.select_all_button.click()
+    d.hold_button.click()
+    wait()
+    report["hold_points"] = len(d.result.points)
+    if (d.result.kind != "hold" or report["hold_points"] != 4
+            or not np.array_equal(d.result.hold_inputs, np.stack([p.field for p in original.points]))):
+        raise ValueError("The held branches did not start at the saved fields")
+    d.save_path(folder / "独立停扫.h5")
+    wait()
+    if not d.grab().save(str(folder / "停扫.png")):
+        raise OSError("Cannot save the grid preview")
+    d.close()
+
+
+def self_test(directory, *, examples=False, panel=False):
     """Return a process exit code. Only create files inside a fresh directory."""
     try:
         folder = Path(directory).resolve()
@@ -271,7 +345,9 @@ def self_test(directory, *, examples=False):
     window = None
     try:
         window = Window(EXAMPLES / "seven_modes.json")
-        if examples:
+        if panel:
+            _exercise_panel(window, app, folder, report)
+        elif examples:
             _exercise_examples(window, app, folder, report)
         else:
             _exercise(window, app, folder, report)
@@ -282,6 +358,8 @@ def self_test(directory, *, examples=False):
         if window is not None:
             window.close()
             stopped = window.worker.wait(5000)
+            if panel and getattr(window, "grid", None) is not None:
+                stopped = window.grid.worker.wait(5000) and stopped
             if examples and getattr(window, "study", None) is not None:
                 stopped = window.study.worker.wait(5000) and stopped
             if stopped:

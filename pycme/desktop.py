@@ -19,6 +19,25 @@ from .observables import cavity_energy, hold_statistics, pulse_metrics
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
+def diagnostic(error, project):
+    text = str(error)
+    # Solver messages may contain the equivalent cavity's internal seconds.
+    if "is linearly unstable for mode " in text:
+        detail = text.split("is linearly unstable for mode ")[-1].split(". Reduce")[0]
+        step = "步长（ps）" if project.physical else "归一化步长 ΔT"
+        return f"RK4 线性稳定性检查未通过，模式 {detail}。请减小{step}。"
+    if not project.physical and "photon balance" in text.lower():
+        return "场强平衡或有限值检查失败。请减小归一化步长 ΔT。"
+    return {
+        "power must be nonnegative": "驱动下限不能为负数。",
+        "duration_s must be positive": "时长须大于零。",
+        "step must be positive": "步长须大于零。",
+        "scan requires at least two detunings": "连续扫频至少需要两个失谐点。",
+        "at most 65536 points including both directions": "含往返在内，最多可计算 65536 点。",
+        "use positive pre_s only for a common preparation": "制备时长须大于零。",
+    }.get(text, text)
+
+
 def width_text(seconds):
     if 0 < seconds < 1e-12:
         return f"{seconds*1e15:.5g} fs"
@@ -160,6 +179,8 @@ class Window(W.QMainWindow):
         header.addWidget(self.filename, 1)
         self.new_button = button("新建", self.create_dialog)
         header.addWidget(self.new_button)
+        self.grid_button = button("二维扫描", self.open_grid)
+        header.addWidget(self.grid_button)
         self.examples_button = W.QPushButton("示例")
         menu = W.QMenu(self.examples_button)
         for name, source in (("七模短时验证", "seven_modes.json"), ("固定功率扫频", "fixed_power.json")):
@@ -290,7 +311,8 @@ class Window(W.QMainWindow):
         layout = W.QVBoxLayout(panel)
         layout.setContentsMargins(16, 12, 16, 8)
         row = W.QHBoxLayout()
-        row.addWidget(label(title, "title"))
+        heading = label(title, "title")
+        row.addWidget(heading)
         if control is not None:
             row.addSpacing(8)
             row.addWidget(control)
@@ -299,6 +321,7 @@ class Window(W.QMainWindow):
         row.addWidget(info, 1)
         layout.addLayout(row)
         plot = pg.PlotWidget(background="w")
+        plot.heading = heading
         plot.setMinimumSize(320, 110)
         plot.setMenuEnabled(False)
         plot.hideButtons()
@@ -406,6 +429,7 @@ class Window(W.QMainWindow):
     def draw_energy(self):
         m, r = self.project.model, self.result
         norm = self.normalized_view(self.project)
+        self.energy_plot.heading.setText("归一化平均强度" if norm else "腔内能量")
         self.energy_plot.setLabel("left", "Σ|uμ|²" if norm else "能量 / pJ")
         self.energy_plot.setLabel("bottom", "慢时间 T" if norm else "慢时间 t / μs")
         if norm:
@@ -427,7 +451,8 @@ class Window(W.QMainWindow):
         self.cancel_button.setEnabled(busy)
         self.restore_button.setEnabled(not busy)
         self.compare_button.setEnabled(not busy)
-        for item in (self.backend, self.run_button, self.examples_button, self.new_button, self.open_button,
+        for item in (self.backend, self.run_button, self.grid_button, self.examples_button,
+                     self.new_button, self.open_button,
                      self.save_button, self.editor):
             item.setEnabled(not busy)
         for item in (self.h5_button, self.csv_button):
@@ -456,6 +481,25 @@ class Window(W.QMainWindow):
 
     def load_example(self, preset):
         self.display_project(example(preset), TITLES[preset])
+
+    def open_grid(self):
+        from .grid_ui import GridDialog
+
+        previous = getattr(self, "grid", None)
+        if previous is not None and previous.isVisible():
+            previous.raise_()
+            previous.activateWindow()
+            self.message.setText("已打开的扫描使用创建窗口时的参数。更新输入后请重新打开扫描窗口。")
+            return
+        try:
+            project = self.editor.snapshot()
+            self.grid = GridDialog(project, self.backend.currentData(), self)
+        except (ValueError, ArithmeticError, RecursionError, OSError) as error:
+            self.message.setText(f"检查扫描输入 · {diagnostic(error, self.editor.base)}")
+            return
+        if previous is not None:
+            previous.deleteLater()
+        self.grid.show()
 
     def new_project(self, normalized, modes, sweep):
         # Start within the linear RK4 limit of the default dispersion window.
@@ -646,7 +690,7 @@ class Window(W.QMainWindow):
             self.changed = changed_conditions(self.worker.project, self.editor.base)
             self.update_guide(self.worker.project, self.changed)
         except (ValueError, ArithmeticError, RecursionError, OSError) as error:
-            self.show_status("failed", f"请检查参数    {error}")
+            self.show_status("failed", f"请检查参数    {diagnostic(error, self.editor.base)}")
             return
         self.result = None
         self.pending.hide()
@@ -674,7 +718,7 @@ class Window(W.QMainWindow):
         self.project = self.worker.project
         self.result = self.worker.result
         if self.result is None:
-            self.show_status("failed", f"运行失败    {self.worker.error}")
+            self.show_status("failed", f"运行失败    {diagnostic(self.worker.error, self.project)}")
             return
         result = self.result
         try:
@@ -695,7 +739,7 @@ class Window(W.QMainWindow):
         self.show_hold()
         self.show_status(result.status, f"{text}    ·    {len(result.time)} 个样本    ·    "
                          f"{result.steps} 步    ·    {result.runtime['backend'].upper()} / complex128    "
-                         f"{result.runtime['device']}    {result.message}")
+                         f"{result.runtime['device']}    {diagnostic(result.message, self.project)}")
 
     def show_hold(self):
         hold = self.worker.hold
@@ -746,6 +790,14 @@ class Window(W.QMainWindow):
             export_spectrum(path, self.project, self.result, self.sample_slider.value())
 
     def closeEvent(self, event):
+        if getattr(self, "grid", None) is not None and self.grid.busy:
+            event.ignore()
+            if not getattr(self, "waiting_grid", False):
+                self.waiting_grid = True
+                self.grid.finished.connect(self.close)
+            if not self.grid.closing:
+                self.grid.reject()
+            return
         if getattr(self, "study", None) is not None and self.study.worker.isRunning():
             event.ignore()
             if not self.study.closing:

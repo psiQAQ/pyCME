@@ -15,6 +15,16 @@ from pycme.archive import load_result
 from pycme.selftest import self_test
 
 
+def test_packaged_workflow_includes_dimensionless_grid_and_reopened_holds(qt_app, tmp_path):
+    target = tmp_path / "参数与停扫"
+    code = self_test(target, panel=True)
+    report = json.loads((target / "report.json").read_text(encoding="utf-8"))
+    assert code == 0, report
+    assert report["worker_stopped"] and report["status"] == "passed"
+    assert report["grid_points"] == report["hold_points"] == 4
+    assert report["runtime"]["backend"] == "cpu"
+
+
 def test_existing_directory_is_never_reused(tmp_path):
     sentinel = tmp_path / "report.json"
     sentinel.write_bytes(b"existing result")
