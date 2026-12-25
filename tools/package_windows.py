@@ -1,6 +1,7 @@
-"""Assemble and checksum the Windows test ZIP. All inputs are local."""
+"""Write the Windows test ZIP and its SHA-256 file to the repository's dist/ directory."""
 
 import argparse
+from contextlib import contextmanager
 import filecmp
 import hashlib
 from importlib import metadata
@@ -9,6 +10,7 @@ from pathlib import Path
 import platform
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from build_cuda import IMAGE_NAME
@@ -67,6 +69,51 @@ def license_files(texts, components):
     return files
 
 
+def checksum_line(path):
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    return f"{digest}  {path.name}\n".encode("ascii")
+
+
+@contextmanager
+def staged_zip(filename):
+    destination = ROOT / "dist"
+    destination.mkdir(exist_ok=True)
+    if destination.resolve() != destination or Path(filename).name != filename:
+        raise ValueError("Expected a ZIP in the repository dist directory")
+    output = destination / filename
+    checksum = output.with_suffix(".zip.sha256")
+    with TemporaryDirectory(dir=destination, prefix=".pycme-") as folder:
+        staged = Path(folder) / filename
+        yield staged
+        with ZipFile(staged) as archive:
+            bad = archive.testzip()
+            if bad:
+                raise ValueError(f"Corrupt ZIP entry: {bad}")
+        line = checksum_line(staged)
+        staged_sum = staged.with_suffix(".zip.sha256")
+        staged_sum.write_bytes(line)
+
+        previous = None
+        if output.is_symlink() or checksum.is_symlink():
+            raise FileExistsError(f"Refusing to replace linked package files: {output}")
+        if output.exists() or checksum.exists():
+            previous = checksum_line(output) if output.is_file() else None
+            if previous is None or not checksum.is_file() or checksum.read_bytes() != previous:
+                raise FileExistsError(f"Refusing to replace an unmatched ZIP and checksum: {output}")
+        # Windows may allow replacing the checksum while a reader holds the ZIP open.
+        staged_sum.replace(checksum)
+        try:
+            staged.replace(output)
+        except OSError:
+            if previous is None:
+                checksum.unlink()
+            else:
+                checksum.write_bytes(previous)
+            raise
+    print(output, output.stat().st_size, line.split()[0].decode("ascii"))
+
+
 def package(build, texts):
     app = build / "dist" / "pyCME"
     info, components = verify_build(app)
@@ -100,11 +147,8 @@ def package(build, texts):
     notices = "\n\n".join(url + "\n\n" + license_blocks(texts, name)
                             for name, url in qt.items())
     mesa = license_blocks(texts, "Mesa-11.2.2.html")
-    output = build.parent / f"pyCME-{info['version']}-windows-x64-{target}.zip"
-    checksum = output.with_suffix(".zip.sha256")
-    if checksum.exists():
-        raise FileExistsError(checksum)
-    with ZipFile(output, "x", compression=ZIP_DEFLATED) as archive:
+    filename = f"pyCME-{info['version']}-windows-x64-{target}.zip"
+    with staged_zip(filename) as staged, ZipFile(staged, "x", compression=ZIP_DEFLATED) as archive:
         for name, source in sorted(entries.items()):
             archive.write(source, "pyCME/" + name)
         if target == "gpu":
@@ -113,15 +157,6 @@ def package(build, texts):
         archive.writestr("pyCME/licenses/Qt-6.12.1-notices.txt", notices + "\n")
         archive.writestr("pyCME/licenses/Mesa-11.2.2.txt", mesa + "\n")
         archive.writestr("pyCME/licenses/sources.json", json.dumps(sources, indent=2) + "\n")
-    with ZipFile(output) as archive:
-        bad = archive.testzip()
-        if bad:
-            raise ValueError(f"Corrupt ZIP entry: {bad}")
-    with output.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    with checksum.open("x", encoding="ascii", newline="\n") as stream:
-        stream.write(f"{digest}  {output.name}\n")
-    print(output, output.stat().st_size, digest)
 
 
 if __name__ == "__main__":
