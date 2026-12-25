@@ -1,0 +1,13 @@
+<div class="box">
+  <div class="line"><b>这一刻，场在朝哪里变化？</b><button type="button" id="term-reset">全选</button></div>
+  <fieldset class="term-group"><legend>保留的方程项</legend>
+    <label><input type="checkbox" checked id="term-loss">损耗</label>
+    <label><input type="checkbox" checked id="term-detune">失谐</label>
+    <label><input type="checkbox" checked id="term-disp">色散</label>
+    <label><input type="checkbox" checked id="term-kerr">Kerr</label>
+    <label><input type="checkbox" checked id="term-pump">驱动</label>
+  </fieldset>
+  <svg id="terms-plot" viewBox="0 0 660 248" role="img" aria-label="给定实包络的瞬时慢时间导数，实部和虚部分开绘制"></svg>
+  <output id="terms-answers" aria-live="polite"></output>
+  <p class="figure">选择实包络 U = 1 + 0.35 cos(4θ)，α = 1.5，d₂ = 0.05，F = 1。导数的实部用实线、虚部用虚线，一圈内逐点代入，尚未推进时间。</p>
+</div>

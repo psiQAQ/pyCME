@@ -334,11 +334,12 @@ def test_literature_pair_reports_measured_growth_and_preserves_changed_inputs(wi
     assert Project.load(path).model.d2 == 10000000
 
 
-def test_noise_readings_export_and_guide_url(window, tmp_path, monkeypatch):
+def test_noise_readings_export_and_guide_url(window, tmp_path, monkeypatch, guide_file):
     import csv
     from pycme.desktop import QtGui
 
     window.load_example("E01-noise-v1")
+    monkeypatch.setattr("pycme.desktop.EXAMPLES", guide_file.parents[1])
     opened = []
     monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
     window.guide_button.click()
@@ -356,10 +357,11 @@ def test_noise_readings_export_and_guide_url(window, tmp_path, monkeypatch):
         assert next(csv.DictReader(stream))["preset"] == "E01-noise-v1"
 
 
-def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, monkeypatch):
+def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, monkeypatch, guide_file):
     from pycme.desktop import QtGui
     from pycme.literature import TITLES
 
+    monkeypatch.setattr("pycme.desktop.EXAMPLES", guide_file.parents[1])
     opened = []
     monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
     window.edits["detuning"].setText(str(.45 / (2*np.pi*1e6)))
@@ -382,11 +384,11 @@ def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, mon
         assert f'id="{name[:3]}"' in guide
 
 
-def test_guide_uses_the_same_distribution_as_the_desktop(qt_app):
+def test_guide_uses_the_same_distribution_as_the_desktop(qt_app, guide_file):
     from PySide6.QtQml import QJSEngine
     from pycme.research import FIGURE_COUNTS, distribution
 
-    guide = Path("examples/guide/index.html").read_text(encoding="utf-8")
+    guide = guide_file.read_text(encoding="utf-8")
     script = guide.split('<script id="frequencyCheck">')[1].split('</script>')[0]
     engine = QJSEngine()
     loaded = engine.evaluate(script)
@@ -417,11 +419,11 @@ def test_guide_uses_the_same_distribution_as_the_desktop(qt_app):
         assert read.call([invalid]).isNull()
 
 
-def test_guide_rk4_damping_matches_complex_propagation(qt_app):
+def test_guide_rk4_damping_matches_complex_propagation(qt_app, guide_file):
     from PySide6.QtQml import QJSEngine
     from pycme.jaramillo import D2, KAPPA
 
-    guide = Path("examples/guide/index.html").read_text(encoding="utf-8")
+    guide = guide_file.read_text(encoding="utf-8")
     script = guide.split('<script id="linearResponse">')[1].split('</script>')[0]
     engine = QJSEngine()
     loaded = engine.evaluate(script)
@@ -441,7 +443,7 @@ def test_guide_rk4_damping_matches_complex_propagation(qt_app):
             assert result["phase"] == pytest.approx(angle, abs=2e-11)
 
 
-def test_guide_preserves_gpu_time_slices_and_unknown_grid_points(qt_app):
+def test_guide_preserves_gpu_time_slices_and_unknown_grid_points(qt_app, guide_file):
     import json
     import re
     from itertools import zip_longest
@@ -449,7 +451,7 @@ def test_guide_preserves_gpu_time_slices_and_unknown_grid_points(qt_app):
     from PySide6.QtQml import QJSEngine
     from pycme.research import distribution
 
-    guide = Path("examples/guide/index.html").read_text(encoding="utf-8")
+    guide = guide_file.read_text(encoding="utf-8")
     engine = QJSEngine()
 
     def evaluate(script):
@@ -621,3 +623,77 @@ def test_incomplete_and_invalid_trajectories_have_no_final_measurement(window):
     window.run_button.click()
     assert window.status == "failed"
     assert "暂无可对照的结果" in comparison_fields(window)["本次输出"]
+
+
+def test_source_guide_build_is_explicit_and_preserves_target(window, tmp_path, monkeypatch):
+    from pycme import desktop
+
+    examples = tmp_path / "examples"
+    folder = examples / "guide"
+    folder.mkdir(parents=True)
+    (folder / "book.json").write_bytes(b"{}")
+    builder = tmp_path / "tools/guide/build.mjs"
+    builder.parent.mkdir(parents=True)
+    builder.write_text(
+        "import fs from 'node:fs'; fs.writeFileSync('examples/guide/index.html','fresh');",
+        encoding="utf-8")
+    monkeypatch.setattr(desktop, "EXAMPLES", examples)
+    opened = []
+    monkeypatch.setattr(desktop.QtGui.QDesktopServices, "openUrl",
+                        lambda url: opened.append(url.fragment()) or True)
+    monkeypatch.setattr(window, "confirm_guide_build", lambda reason: False)
+    window.open_guide(section="E02")
+    index = folder / "index.html"
+    assert not index.exists() and not opened
+    monkeypatch.setattr(window, "confirm_guide_build", lambda reason: True)
+    window.open_guide(section="E02")
+    wait_until(lambda: opened == ["E02"])
+    assert index.read_bytes() == b"fresh"
+    index.write_bytes(b"stale")
+    os.utime(index, ns=(1_000_000_000, 1_000_000_000))
+    builder.write_text("process.exit(1)", encoding="utf-8")
+    window.open_guide(section="E03")
+    wait_until(lambda: "构建失败" in window.statusBar().currentMessage())
+    assert opened == ["E02"] and index.read_bytes() == b"stale"
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    window.open_guide(section="E04")
+    assert opened == ["E02", "E04"]
+
+
+def test_close_cancels_a_slow_guide_build_and_running_solver(window, tmp_path, monkeypatch):
+    from threading import Event
+    from pycme import desktop
+
+    examples = tmp_path / "examples"
+    (examples / "guide").mkdir(parents=True)
+    builder = tmp_path / "tools/guide/build.mjs"
+    builder.parent.mkdir(parents=True)
+    builder.write_text("setInterval(() => {}, 1000);", encoding="utf-8")
+    monkeypatch.setattr(desktop, "EXAMPLES", examples)
+    opened = []
+    monkeypatch.setattr(desktop.QtGui.QDesktopServices, "openUrl",
+                        lambda url: opened.append(url.fragment()) or True)
+    entered, release = Event(), Event()
+
+    def checkpoint(done, total):
+        entered.set()
+        release.wait(8)
+
+    window.worker.progress.connect(checkpoint, QtCore.Qt.ConnectionType.DirectConnection)
+    window.run_button.click()
+    try:
+        wait_until(entered.is_set)
+        original = window.message.text()
+        window.open_guide(section="E02", rebuild=True)
+        wait_until(lambda: window.guide_job and window.guide_job.state() == QtCore.QProcess.Running)
+        print("Guide subprocess", window.guide_job.processId())
+        assert window.message.text() == original
+        window.close()
+        assert window.worker.isInterruptionRequested()
+    finally:
+        release.set()
+        if window.guide_job and not window.worker.isInterruptionRequested():
+            window.guide_job.kill()
+    wait_until(lambda: window.guide_job is None and not window.worker.isRunning())
+    assert not window.isVisible() and not opened
+    assert window.status == "cancelled"

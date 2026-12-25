@@ -1,0 +1,9 @@
+<div class="box">
+  <div class="line"><b>水平驱动线与响应曲线的交点</b><button type="button" id="cw-reset">恢复三根示例</button></div>
+  <div class="stack">
+    <label>失谐 α　<output id="cw-alpha-value"></output><input type="range" id="cw-alpha" min="0" max="3.5" value="2.5" step=".05"></label>
+    <label>驱动 X　<output id="cw-drive-value"></output><input type="range" id="cw-drive" min=".05" max="6" value="2.5" step=".05"></label>
+  </div>
+  <svg id="cw-plot" viewBox="0 0 660 248" role="img" aria-label="横轴为腔内强度，纵轴为所需驱动。水平线与三次曲线的交点给出各稳态。"></svg>
+  <output id="cw-answers" aria-live="polite"></output>
+</div>

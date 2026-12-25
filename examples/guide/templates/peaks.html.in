@@ -1,0 +1,6 @@
+<div class="box">
+<div class="line"><b>同一个半高判据</b><label>波形 <select id="shape"><option value="seam">峰跨周期边界</option><option value="twin">两峰分开</option><option value="bridge">两峰高谷相连</option><option value="cw">连续波</option></select></label></div>
+<svg viewBox="0 0 620 178" id="counterPlot" role="img" aria-label="强度波形、半高阈值与峰区起点"></svg>
+<output id="counterText" aria-live="polite"></output>
+<p class="figure">绿色为合成强度，虚线为半高，橙点标记从阈值下方进入峰区的位置。连续波没有阈值交点，主峰宽度无定义。此练习只演示计数。</p>
+</div>

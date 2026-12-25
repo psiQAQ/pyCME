@@ -19,6 +19,22 @@ from .observables import cavity_energy, hold_statistics, pulse_metrics
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
+def guide_build_reason(path):
+    """Use file times only for local previews. Portable builds ship a verified book."""
+    if not path.is_file():
+        return "尚未生成离线教材。"
+    output_time = path.stat().st_mtime_ns
+    tools = path.parents[2] / "tools" / "guide"
+    for source in path.parent.rglob("*"):
+        if (source.suffix in {".md", ".json", ".css", ".in", ".js", ".svg", ".txt"}
+                and source.stat().st_mtime_ns > output_time):
+            return "教材内容已更新。"
+    for source in tools.glob("*"):
+        if source.suffix in {".mjs", ".json"} and source.stat().st_mtime_ns > output_time:
+            return "教材构建工具已更新。"
+    return ""
+
+
 def diagnostic(error, project):
     text = str(error)
     # Solver messages may contain the equivalent cavity's internal seconds.
@@ -188,6 +204,10 @@ class Window(W.QMainWindow):
             action.triggered.connect(lambda checked=False, file=source: self.open_path(EXAMPLES / file))
         menu.addSeparator()
         menu.addAction("共用基础与离线教程", lambda: self.open_guide(section="model"))
+        self.guide_job = None
+        self.guide_closing = False
+        if not getattr(sys, "frozen", False):
+            menu.addAction("构建并打开离线教程", lambda: self.open_guide(section="model", rebuild=True))
         for key, title in TITLES.items():
             action = menu.addAction(title)
             action.triggered.connect(lambda checked=False, preset=key: self.load_example(preset))
@@ -581,12 +601,68 @@ class Window(W.QMainWindow):
         self.study = StudyDialog(self, mode)
         self.study.open()
 
-    def open_guide(self, checked=False, *, section=None):
+    def confirm_guide_build(self, reason):
+        dialog = W.QMessageBox(self)
+        dialog.setWindowTitle("离线教程")
+        dialog.setText(reason)
+        dialog.setInformativeText("使用本机 Node.js 和已安装的教材构建工具。不会自动下载依赖。")
+        build = dialog.addButton("构建并打开", W.QMessageBox.AcceptRole)
+        dialog.addButton("取消", W.QMessageBox.RejectRole)
+        dialog.exec()
+        return dialog.clickedButton() == build
+
+    def open_guide(self, checked=False, *, section=None, rebuild=False):
         path = EXAMPLES / "guide" / "index.html"
         url = Qt.QUrl.fromLocalFile(str(path))
         url.setFragment(section or self.editor.base.preset[:3])
-        if not path.is_file() or not QtGui.QDesktopServices.openUrl(url):
-            self.message.setText(f"请检查离线教程和系统浏览器    {path}")
+
+        def show_book():
+            if not path.is_file() or not QtGui.QDesktopServices.openUrl(url):
+                self.statusBar().showMessage(f"请检查离线教程和系统浏览器    {path}")
+
+        if getattr(sys, "frozen", False):
+            show_book()
+            return
+        if self.guide_job is not None:
+            self.statusBar().showMessage("正在构建离线教材，请稍候。")
+            return
+        if not rebuild:
+            reason = guide_build_reason(path)
+            if not reason:
+                show_book()
+                return
+            if not self.confirm_guide_build(reason):
+                return
+
+        job = self.guide_job = Qt.QProcess(self)
+        job.setWorkingDirectory(str(EXAMPLES.parent))
+        bar = self.statusBar()
+        bar.setToolTip("")
+        bar.showMessage("正在构建离线教材…")
+
+        def finished(code, status):
+            if self.guide_job is not job:
+                return
+            self.guide_job = None
+            error = bytes(job.readAllStandardError()).decode("utf-8", errors="replace").strip()
+            job.deleteLater()
+            if self.guide_closing:
+                Qt.QTimer.singleShot(0, self.close)
+                return
+            if code or status != Qt.QProcess.NormalExit or not path.is_file():
+                bar.showMessage("教材构建失败。请检查 Node.js 24 和构建依赖，见 examples/guide/README.md。")
+                bar.setToolTip(error or job.errorString())
+                return
+            bar.showMessage("离线教材已更新。", 6000)
+            show_book()
+
+        def failed(error):
+            if error == Qt.QProcess.FailedToStart:
+                finished(1, Qt.QProcess.CrashExit)
+
+        job.errorOccurred.connect(failed)
+        job.finished.connect(finished)
+        job.start("node", ["tools/guide/build.mjs"])
 
     def compare_example(self):
         preset = self.editor.base.preset
@@ -790,6 +866,21 @@ class Window(W.QMainWindow):
             export_spectrum(path, self.project, self.result, self.sample_slider.value())
 
     def closeEvent(self, event):
+        job = self.guide_job
+        if job is not None and not self.guide_closing:
+            self.guide_closing = True
+            self.statusBar().showMessage("正在停止教材构建…")
+
+            def stop_builder():
+                # This QProcess owns the specific builder started by this window.
+                if self.guide_job is job and job.state() == Qt.QProcess.Running:
+                    job.terminate()
+                    Qt.QTimer.singleShot(1500, lambda: self.guide_job is job and job.kill())
+
+            if job.state() == Qt.QProcess.Starting:
+                job.started.connect(stop_builder)
+            else:
+                stop_builder()
         if getattr(self, "grid", None) is not None and self.grid.busy:
             event.ignore()
             if not getattr(self, "waiting_grid", False):
@@ -807,6 +898,8 @@ class Window(W.QMainWindow):
         if self.status == "running":
             self.closing = True
             self.stop()
+            event.ignore()
+        elif self.guide_job is not None:
             event.ignore()
         else:
             event.accept()

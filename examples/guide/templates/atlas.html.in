@@ -1,0 +1,17 @@
+<div class="box">
+  <div class="line">
+    <label>取样范围
+      <select id="atlas-view">
+        <option value="grid">17 × 17 全网格</option>
+        <option value="coarse">9 × 9 子集</option>
+        <option value="cuts">4 条精确截线</option>
+      </select>
+    </label>
+    <label>失谐 Δ　<select id="atlas-delta"></select></label>
+    <label>驱动 X　<select id="atlas-x"></select></label>
+  </div>
+  <svg id="atlas-plot" viewBox="0 0 684 525" role="img" aria-label="种子 42 的工作点图。纵轴是驱动强度，横轴是失谐。用上方两个坐标框可读出每个点的候选和观测量。"></svg>
+  <output id="atlas-value" aria-live="polite"></output>
+  <p id="atlas-counts" class="figure"></p>
+  <p class="figure">点选色格或选择坐标。格内标记 C、M、m、S、s 依次表示 CW、SMI、UMI、SCS、UCS。问号表示判据不足。每个格子只代表一个实测坐标，格间没有插值。9 × 9 取自细网格，四条截线按列等距排版，横轴间距不代表实际失谐差。</p>
+</div>

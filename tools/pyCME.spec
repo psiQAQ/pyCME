@@ -7,7 +7,7 @@ import sys
 root = Path(SPECPATH).parent
 datas = [(str(root / "examples" / name), "examples")
          for name in ("seven_modes.json", "fixed_power.json")]
-datas.append((str(root / "examples" / "guide" / "index.html"), "examples/guide"))
+datas.append((os.environ["PYCME_BUILD_GUIDE"], "examples/guide"))
 binaries = []
 hidden = []
 exclude = ["pytest", "nvmath", "cuda.core"]

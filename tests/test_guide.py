@@ -1,0 +1,122 @@
+"""Check the numerical examples visible in the offline textbook."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from pycme import kerr_direct, kerr_fft
+from pycme.herr import herr
+from pycme.observables import cavity_energy, pulse_metrics
+
+
+def test_hand_worked_aliases_and_legitimate_lengths():
+    mu = np.arange(-1, 2)
+    for last, expected in ((1, {3: [3, 2, 3], 4: [4, 0, 4]}),
+                           (1j, {3: [3, -1-1j, 3j], 4: [2, 0, 2j]})):
+        state = np.array([1, 0, last], dtype=np.complex128)
+        reference = kerr_direct(mu, state)
+        np.testing.assert_allclose(reference, [3, 0, 3*last], rtol=0, atol=1e-14)
+        for size, target in expected.items():
+            # Intentionally bypass padding only here, in the textbook's counterexample.
+            a = np.zeros(size, dtype=np.complex128)
+            a[mu] = state
+            u = np.fft.ifft(a) * size
+            aliased = np.fft.fft(abs(u)**2 * u)[mu] / size
+            np.testing.assert_allclose(aliased, target, rtol=0, atol=1e-14)
+            with pytest.raises(ValueError):
+                kerr_fft(mu, state, size)
+        for size in (5, 8):
+            np.testing.assert_allclose(kerr_fft(mu, state, size), reference, rtol=0, atol=1e-14)
+
+
+def test_linked_staircase_frames_match_the_scan_observables_and_published_table():
+    data = json.loads(Path("examples/guide/data/staircase.json").read_text(encoding="utf-8"))
+    for seed, means, counts in (
+        (42, [4.539, 2.203, 2.340, 2.026, 2.144, .628, .628], [17, 5, 5, 4, 4, 1, 1]),
+        (43, [4.331, 1.884, 1.897, 1.539, 1.627, 1.218, .628], [16, 4, 4, 3, 3, 2, 1]),
+    ):
+        project = herr(seed=seed)
+        model = project.model
+        kappa = model.kappa[model.pump_index]
+        series = data[str(seed)]
+        assert len(series["trace"]) == len(project.time_s) == 1001
+        assert len(series["energy_pj"]) == len(series["trace"])
+        assert np.all(np.isfinite(series["trace"]))
+        assert np.all(np.isfinite(series["energy_pj"])) and min(series["energy_pj"]) >= 0
+        for frame, mean, count in zip(series["frames"], means, counts, strict=True):
+            sample = frame["sample"] - 1
+            real, imaginary = np.array(frame["modes"]).T
+            u = real + 1j * imaginary
+            observed = series["trace"][sample]
+            # Stored trace has seven decimal places. The reprocessed modal fields
+            # have eleven and must also reproduce the same half-maximum regions.
+            assert abs(np.vdot(u, u).real - observed) <= 5.1e-8
+            assert round(observed, 3) == mean
+            state = u * np.sqrt(kappa / (2 * model.g0))
+            energy = cavity_energy(model, state) * 1e12
+            assert abs(series["energy_pj"][sample] - energy) <= 5.1e-9 + 2e-10 * energy
+            assert pulse_metrics(model, state).count == frame["count"] == count
+            delta = 2 * project.detuning_at(project.time_s[sample]) / kappa
+            assert abs(delta - frame["detuning"]) < 1e-11
+
+
+def test_e04_grid_and_exact_cuts_match_the_published_counts_and_68_readings():
+    from collections import Counter
+
+    root = Path("examples/guide")
+    data = json.loads((root / "data/atlas.json").read_text(encoding="utf-8"))
+    full, cuts = data["grid"], data["cuts"]
+    assert (len(full), len(cuts)) == (289, 51)
+    points = {(p["delta"], p["x"]): p for p in full + cuts}
+    ds = np.linspace(0, 6.21, 17).round(10)
+    xs = np.linspace(0, 10.5, 17)
+    assert len(points) == 340
+    assert set(points) == {(d, x) for d in [*ds, 2.5, 3.9, 4.8] for x in xs}
+    for (_, x), point in points.items():
+        assert np.isfinite(point["span"]) and point["span"] >= 0
+        assert isinstance(point["peaks"], int) and point["peaks"] >= 0
+        if x == 0:
+            assert point["candidate"] == "?" and point["energy_pj"] == 0
+        else:
+            assert np.isfinite(point["energy_pj"]) and point["energy_pj"] > 0
+
+    def frequencies(rows):
+        counts = Counter(p["candidate"] for p in rows)
+        return [counts[name] for name in ("CW", "SMI", "UMI", "UCS", "SCS", "?")]
+
+    coarse = [points[d, x] for d in ds[::2] for x in xs[::2]]
+    assert frequencies(coarse) == [22, 9, 10, 8, 6, 26]
+    assert frequencies(full) == [91, 30, 34, 27, 23, 84]
+    assert frequencies(cuts) == [17, 1, 8, 5, 9, 11]
+    manuscript = (root / "chapters/cases/E04-lab.md").read_text(encoding="utf-8")
+    for x in xs:
+        labels = [points[d, x]["candidate"] for d in (0, 2.5, 3.9, 4.8)]
+        assert "| " + " | ".join([f"{x:.6g}", *labels]) + " |" in manuscript
+
+
+def test_e01_spectral_growth_threshold_and_principal_harmonics():
+    from pycme.instability import gain, godey
+
+    spectra = json.loads(Path("examples/guide/data/sidebands.json").read_text(encoding="utf-8"))
+    for name in ("pair", "noise"):
+        project = godey(noise=name == "noise")
+        model = project.model
+        scale = 2 * model.g0 / model.kappa[model.pump_index]
+        np.testing.assert_allclose(spectra[name]["0"], abs(project.initial)**2 * scale,
+                                   rtol=5e-10, atol=0)
+    p = model.pump_index
+    pair = spectra["pair"]
+    for i in (p - 8, p + 8):
+        rate = np.log(pair["4"][i] / pair["0"][i]) / 8
+        assert abs(rate - gain(8, alpha=1, beta=-.04, rho=1.2)) < 1e-9
+    noise = spectra["noise"]
+    modes = model.mu != 0
+    bright = model.mu[modes][np.argmax(np.array(noise["4"])[modes])]
+    assert bright == -4
+    np.testing.assert_array_equal(model.mu[modes & (np.array(noise["51"]) >= 1e-6)], [-8, 8])
+    for side in (1, -1):
+        indices = np.arange(1, p + 1)
+        values = np.array(noise["100"])[p + side * indices]
+        np.testing.assert_array_equal(indices[np.argsort(-values)[:3]], [8, 16, 24])

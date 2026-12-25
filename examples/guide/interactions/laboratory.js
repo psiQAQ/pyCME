@@ -1,0 +1,187 @@
+(() => {
+  'use strict';
+  const el = id => document.getElementById(id);
+  const tau = 2 * Math.PI;
+  const green = '#006d69', clay = '#b3451b', ink = '#193949';
+  function sample(id) {
+    const input = el(id);
+    el(id + '-value').textContent = input.value;
+    return Number(input.value);
+  }
+  function wire(ids, reset, draw) {
+    const inputs = ids.map(el);
+    inputs.forEach(e => e.addEventListener('input', draw));
+    if (reset) el(reset).onclick = () => {
+      for (const e of inputs) {
+        if (e.type === 'checkbox') e.checked = e.defaultChecked;
+        else e.value = e.dataset.reset ?? e.defaultValue;
+      }
+      draw();
+    };
+    draw();
+  }
+  function words(x, y, content, anchor = 'middle', color = ink) {
+    return '<text font-size="14" x="' + x + '" y="' + y + '" text-anchor="' + anchor +
+      '" fill="' + color + '">' + content + '</text>';
+  }
+  function line(x, y, endX, endY, color = '#cedbdf', dashed = false) {
+    return '<path d="M' + x + ' ' + y + ' L' + endX + ' ' + endY + '" stroke="' + color +
+      '" stroke-width="1.4" ' + (dashed ? 'stroke-dasharray="5 4"' : '') + '/>';
+  }
+  function trace(n, point, color, dash = false) {
+    const data = Array.from({ length: n + 1 }, (_, i) =>
+      point(i/n).map(v => v.toFixed(2)).join(',')).join(' ');
+    return '<polyline points="' + data + '" fill="none" stroke="' + color +
+      '" stroke-width="2.6" ' + (dash ? 'stroke-dasharray="7 4"' : '') + '/>';
+  }
+  function axes(x0, x1, y0, y1, xTitle, yTitle, xStep, yStep) {
+    const x = v => 52 + 582*(v-x0)/(x1-x0);
+    const y = v => 202 - 165*(v-y0)/(y1-y0);
+    let html = words(12, 20, yTitle, 'start') + words(342, 242, xTitle);
+    for (let i = x0; i <= x1+1e-8; i+=xStep)
+      html += words(x(i),222,Number(i.toFixed(3))) + line(x(i),37,x(i),202);
+    for (let j = y0; j <= y1+1e-8; j+=yStep)
+      html += words(44,y(j)+4,Number(j.toFixed(2)),'end') + line(52,y(j),634,y(j));
+    return { html:html + line(52,y(0),634,y(0),'#748991'), x, y };
+  }
+
+  wire(['pair-m', 'pair-2', 'pair-3'], 'pair-reset', () => {
+    const m=sample('pair-m'), d2=sample('pair-2'), d3=sample('pair-3') / 1000;
+    const dint=n=>d2*n*n/2 + d3*n*n*n/6;
+    const mean=(dint(m)+dint(-m))/2;
+    const {html,x,y}=axes(-10,10,-80,80,'模号 μ','积分色散 / 2π（MHz）',2,40);
+    let plot=html + line(52,y(mean),634,y(mean),clay,true);
+    for (let n=-10; n<=10; n++) {
+      const selected=Math.abs(n)===m;
+      const color=selected?clay:green;
+      plot+=line(x(n),y(0),x(n),y(dint(n)),color) +
+        '<circle cx="'+x(n)+'" cy="'+y(dint(n))+'" r="'+(selected?5:3)+'" fill="'+color+'"/>';
+    }
+    el('pair-plot').innerHTML=plot;
+    el('pair-answers').textContent='−'+m+' 模偏移 '+dint(-m).toFixed(3)+' MHz，+'+m+
+      ' 模偏移 '+dint(m).toFixed(3)+' MHz。两者之和 '+(2*mean).toFixed(3)+' MHz。';
+  });
+
+  // The turning points partition the cubic into monotone intervals, including double roots.
+  function continuousWave() {
+    const a=sample('cw-alpha'), pump=sample('cw-drive');
+    const drive = r => r*(1+(a-r)**2);
+    const cuts = [0, 6];
+    if (a*a > 3) cuts.splice(1, 0, (2*a-Math.sqrt(a*a-3))/3, (2*a+Math.sqrt(a*a-3))/3);
+    const roots = cuts.filter(v => Math.abs(drive(v)-pump)<1e-12);
+    for (let i=1; i<cuts.length; i++) {
+      let lo=cuts[i-1], hi=cuts[i];
+      if ((drive(lo)-pump)*(drive(hi)-pump)>=0) continue;
+      for (let j=0; j<60; j++) {
+        const mid=(lo+hi)/2;
+        if ((drive(lo)-pump)*(drive(mid)-pump)<=0) hi=mid;
+        else lo=mid;
+      }
+      roots.push((lo+hi)/2);
+    }
+    const sorted = roots.sort((a,b)=>a-b).filter((v,i,r) => !i || v-r[i-1]>1e-7);
+    const {html,x,y}=axes(0,5,0,8,'腔内强度 ρ','所需驱动 X',1,2);
+    let plot=html + '<clipPath id="cw-bounds"><rect x="51" width="584" y="35" height="169"/></clipPath>' +
+      '<g clip-path="url(#cw-bounds)">' + trace(450,t=>[x(5*t),y(drive(5*t))],green) +
+      '</g>' + line(52,y(pump),634,y(pump),clay,true);
+    for (const r of sorted) plot+='<circle cx="'+x(r)+'" cy="'+y(pump)+'" r="5" fill="'+clay+'"/>';
+    el('cw-plot').innerHTML=plot;
+    el('cw-answers').textContent='不同实根共 '+sorted.length+' 个，ρ = '+sorted.map(v=>v.toFixed(5)).join('、')+'。交点数不等于稳定解的数量。';
+  }
+  wire(['cw-alpha','cw-drive'],'cw-reset',continuousWave);
+
+  wire(['sol-alpha'], null, () => {
+    const alpha=sample('sol-alpha');
+    const width=2*Math.acosh(Math.SQRT2)*Math.sqrt(.02/alpha);
+    const {html,x,y}=axes(-.25,.25,0,40,'角坐标 θ / rad','强度',.125,10);
+    const intensity=(z,a)=>2*a/Math.cosh(z*Math.sqrt(a/.02))**2;
+    const curve=(a,c,dash)=>trace(400,t=>[x(t/2-.25),y(intensity(t/2-.25,a))],c,dash);
+    el('sol-plot').innerHTML=html+curve(5,'#879a9e',true)+curve(alpha,green)+
+      line(x(-width/2),y(alpha),x(width/2),y(alpha),clay);
+    el('sol-answers').textContent='峰值 '+(2*alpha).toFixed(1)+'，强度半高全宽 '+width.toFixed(5)+' rad。';
+  });
+
+  wire(['shift-frac'], 'shift-reset', () => {
+    const angle=tau*sample('shift-frac');
+    const modes=Array.from({length:17},(_,i)=>i-8);
+    const amp=m=>Math.exp(-m*m/16);
+    const sum=f=>modes.reduce((s,m)=>s+f(m),0);
+    const power=t=>sum(m=>amp(m)*Math.cos(m*t))**2;
+    const err=Math.sqrt(sum(m=>4*amp(m)**2*Math.sin(m*angle/2)**2)/sum(m=>amp(m)**2));
+    let plot=words(147,24,'每模光子数')+words(484,24,'角域强度')+
+      line(23,192,278,192)+line(335,192,642,192);
+    for(const m of modes) {
+      const x=150+14*m;
+      plot+='<rect x="'+(x-4)+'" y="'+(192-138*amp(m)**2)+'" width="8" height="'+
+        (138*amp(m)**2)+'" fill="'+green+'"/>';
+      if(m%4===0) plot+=words(x,213,m);
+    }
+    const draw=(shift,c,dash)=>trace(380,t=>[335+307*t,192-138*power(tau*t-Math.PI-shift)/power(0)],c,dash);
+    el('shift-plot').innerHTML=plot+draw(0,clay,true)+draw(angle,green,false)+
+      words(344,213,'−π')+words(489,213,'0')+words(637,213,'π');
+    el('shift-answers').textContent='复场相对差 '+err.toFixed(6)+'，光子数谱相对差 0，'+
+      '总光子数 '+sum(m=>amp(m)**2).toFixed(5)+'，平移后与平移前的能量比 1，峰值 '+power(0).toFixed(4)+'。';
+  });
+
+  const controls=['loss','detune','disp','kerr','pump'].map(k=>'term-'+k);
+  wire(controls, 'term-reset', () => {
+    const [loss,detune,disp,kerr,pump]=controls.map(k=>Number(el(k).checked));
+    const u=t=>1+.35*Math.cos(4*t);
+    const real=t=>pump-loss*u(t);
+    const imaginary=t=>-1.5*detune*u(t)-.28*disp*Math.cos(4*t)+kerr*u(t)**3;
+    const {html,x,y}=axes(0,1,-3,3,'角坐标 θ / 2π','∂U/∂T',.25,1);
+    el('terms-plot').innerHTML=html+trace(300,t=>[x(t),y(real(t*tau))],green)+
+      trace(300,t=>[x(t),y(imaginary(t*tau))],clay,true);
+    el('terms-answers').textContent='θ = 0 时，实部 '+real(0).toFixed(4)+'，虚部 '+imaginary(0).toFixed(4)+'。';
+  });
+
+  const chain=[
+    ['物理协议','线宽、功率、路径','给定同一终点，扫速与制备历史仍会改变进入该点的复场。','锁定时间表、单位和共振参考，比较固定功率与固定驱动对应的实际入射光子流。','drive'],
+    ['初始场','种子、相位、带宽','每一对微扰在增长本征模上的投影会改变起振时间，进而影响模式竞争。','逐项保存共同模的实际复振幅，然后只改变一个受控扰动。','noise'],
+    ['模式窗','物理模号 N','截断既改变波形可分辨的最短尺度，也会改变边缘模对中心模的反馈。','加宽窗口，外侧补零，固定合法的共同 M 和稳定步长，检查谱尾及公共模。','paddingStudy'],
+    ['Kerr 算子','FFT 长度 M、分泵','欠补零产生伪边带。合法长度的微小舍入差与这种结构性错误要分开检查。','同一帧先对直接求和，再改 M 或只切换分泵计算。','numerics'],
+    ['积分与后端','步长、容差、舍入','步长影响高频相位和阻尼。改变运算顺序可能改变弱边带的舍入。','同态重启、缩短计算、减半步长，核对 CPU 与 GPU 的一步及完整轨迹。','damping'],
+    ['非线性演化','增长、饱和、归宿','扰动可能衰减、沿中性方向漂移、在不稳定区增长或进入其他吸引域。','监测同一小扰动在多段时间内的增减，改变扰动方向，延长保持。','sensitivity'],
+    ['测量与判读','采样、端口、阈值','半高线穿过局部极值时，细小连续变化可以使峰数突然改变。','同一复场加密重建。同一段轨迹先做降采样，再和直接稀输出区分。','observations'],
+    ['研究结论','谱、峰宽、分布','过度筛选轨迹、只取最后一帧或遗漏未定样本都会使成功率产生偏差。','为问题预先指定可观测量，分别报告数值细化和独立抽样的不确定度。','protocol']
+  ];
+  const evidence = [
+    ['同一扫频方案在 1.30 μs 停扫，至 2.00 μs 时，1000 条轨迹中有 208 条峰区数改变。这组数据比较读数时刻，没有单独估计扫速效应。','checkCounts'],
+    ['E02 只换种子，样本 961 的半高峰区数分别是 1 和 2。到样本 1001 都是 1。','fig-steps'],
+    ['E04 取 M = 2058，从 769 扩至 1025 模，公共模式上全程最大相对差为 1.83 × 10⁻⁸。','paddingStudy'],
+    ['97 模种子 42 的第 241 帧，三种合法 FFT 长度对直接求和的最大相对差只有 3.97 × 10⁻¹⁵。','evidence'],
+    ['97 模种子 42 的 CPU 轨迹步长减半，全程最大复场差为 6.04 × 10⁻⁵，末态仍为一个峰区。','evidence'],
+    ['E04 的未定点继续保持至 3.8 μs，尾窗仍有 3 至 17 个峰区。仅凭峰数波动还不能判为混沌。','E04'],
+    ['E03 末帧单峰的 11 条中，2 条在最后 350 ns 内改变过峰数。改变保持条件会改变事件定义。','checkCounts'],
+    ['E03 的千样本累计分布最大差为 0.047。若论文的峰区判据并不相同，不能据此宣布统计等价。','checkCounts']
+  ];
+  const svg=el('chain-plot'), selector=el('chain-select');
+  let flow='<defs><marker id="pipeline-tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#79919a"/></marker></defs>';
+  chain.forEach(([title,sub],i)=>{
+    selector.add(new Option(title, String(i)));
+    const x=10+170*(i<4?i:7-i), y=i<4?26:169;
+    if (i!==7) flow+='<path d="'+(i===3?'M593 112V160':i<3?'M'+(x+147)+' 69h19':'M'+x+' 212h-19')+'" stroke="#79919a" stroke-width="2" fill="none" marker-end="url(#pipeline-tip)"/>';
+    flow+='<g role="button" aria-label="'+title+'" tabindex="0" data-step="'+i+'" transform="translate('+x+' '+y+')">'+
+      '<rect width="146" height="86" rx="8"/>'+words(73,32,title)+words(73,59,sub)+'</g>';
+  });
+  svg.innerHTML=flow+words(18,143,'先问输入是否相同，再查首次偏离发生在哪里。','start');
+  const buttons=[...svg.querySelectorAll('[data-step]')];
+  function note(i) {
+    const [title,,mechanism,check,ref]=chain[i];
+    return '<h4>'+title+'</h4><p>'+mechanism+'</p><p><strong>独立检查</strong>　'+check+
+      ' <a href="#'+ref+'">检查方法</a></p><p><strong>已有读数</strong>　'+evidence[i][0]+
+      ' <a href="#'+evidence[i][1]+'">查看数据</a></p>';
+  }
+  function choose(i) {
+    selector.value=String(i);
+    buttons.forEach((btn,j)=>btn.setAttribute('aria-pressed',String(i===j)));
+    el('chain-explain').innerHTML=note(i);
+  }
+  buttons.forEach((btn,i)=>{
+    btn.onclick=()=>choose(i);
+    btn.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(i);}};
+  });
+  selector.onchange=()=>choose(Number(selector.value));
+  el('chain-print').innerHTML=chain.map((_,i)=>note(i)).join('');
+  choose(0);
+})();

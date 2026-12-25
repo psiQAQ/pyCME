@@ -10,10 +10,10 @@ import sys
 import time
 
 import numpy as np
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets
 
 from .archive import load_result
-from .desktop import EXAMPLES, Window, check_output_path
+from .desktop import EXAMPLES, Window, check_output_path, guide_build_reason
 from .literature import TITLES
 from .replay import SeedBatch
 from .cuda_replay import CudaBatch, GROUP_SIZE
@@ -206,13 +206,36 @@ def _check_batch(dialog, app, path, report, *, ramp=None, preparation=None):
         raise ValueError("Expected released fields and one seed manifest")
 
 
+class _GuideLink(QtCore.QObject):
+    """Capture Qt's actual file URL without starting the user's default browser."""
+
+    @QtCore.Slot(QtCore.QUrl)
+    def receive(self, url):
+        self.urls.append(url)
+
+    def check(self, trigger, path, fragment):
+        self.urls = []
+        QtGui.QDesktopServices.setUrlHandler("file", self, "receive")
+        try:
+            trigger()
+        finally:
+            QtGui.QDesktopServices.unsetUrlHandler("file")
+        if (len(self.urls) != 1 or Path(self.urls[0].toLocalFile()) != path
+                or self.urls[0].fragment() != fragment):
+            raise ValueError(f"Wrong offline guide link for {fragment}")
+
+
 def _exercise_examples(window, app, folder, report):
-    guide = (EXAMPLES / "guide/index.html").read_text(encoding="utf-8")
+    path = EXAMPLES / "guide/index.html"
+    guide = path.read_text(encoding="utf-8")
     for section in ("E01", "E02", "E03", "E04", "E05", "model", "units",
                     "panel", "drive", "noise", "grid", "hold", "storage",
-                    "numerics", "observations", "replay", "evidence"):
+                    "numerics", "observations", "replay", "evidence", "search", "printBook",
+                    "fig-causal", "fig-steps", "fig-waveform", "answers", "J"):
         if f'id="{section}"' not in guide:
             raise ValueError(f"Missing offline chapter {section}")
+    if "<math " not in guide or "data:font/woff2;base64," not in guide:
+        raise ValueError("Offline mathematics or fonts missing")
     window.show()
     app.processEvents()
     actions = {a.text(): a for a in window.examples_button.menu().actions()}
@@ -223,6 +246,11 @@ def _exercise_examples(window, app, folder, report):
                 "E05-x30d24-v1", "E05-x30d30-v1", "E05-x30d33-v1"}
     if missing := required.difference(TITLES):
         raise ValueError(f"Missing presets: {sorted(missing)}")
+    if not getattr(sys, "frozen", False) and guide_build_reason(path):
+        raise ValueError("Rebuild the offline guide with node tools/guide/build.mjs")
+    links = _GuideLink()
+    links.check(actions["共用基础与离线教程"].trigger, path, "model")
+    report["guide_links"] = ["model"]
     report["presets"] = {}
     chosen = window.backend.currentData()
     for name, title in TITLES.items():
@@ -234,6 +262,8 @@ def _exercise_examples(window, app, folder, report):
         project = window.editor.snapshot()
         if project.preset != name or not window.guide_button.isVisible():
             raise ValueError(f"Missing example or guide for {name}")
+        links.check(window.guide_button.click, path, name[:3])
+        report["guide_links"].append(name[:3])
         # The E03 teaching batch below already integrates this exact ramp.
         if name == "E03-ramp-v1":
             ramp = project

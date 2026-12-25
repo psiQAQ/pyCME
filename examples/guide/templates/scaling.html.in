@@ -1,0 +1,5 @@
+<div class="box">
+<div class="line"><b>复算记录 · 每行独立制备</b><label>查看 <select id="quantity"><option value="width">缩放半高宽</option><option value="peak">缩放峰值</option></select></label></div>
+<table><thead><tr><th>X</th><th>Δ</th><th>图上估读</th><th>CPU 实测</th><th>近似式</th><th>实测 − 估读</th><th>相对近似式</th></tr></thead><tbody id="points"></tbody></table>
+<p class="figure">曲线线宽对应的本地读数限约 ±0.020，另给细化变化预算 0.002。六个点与读图值的最大差为 0.00427 以内。近似式偏差单列。</p>
+</div>

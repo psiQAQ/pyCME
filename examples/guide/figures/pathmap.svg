@@ -1,0 +1,16 @@
+<svg viewBox="0 0 754 234" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pathTitle">
+  <title id="pathTitle">相同工作点可以由跳变、连续扫描、点间继承到达。稳态不能仅从控制量曲线判断。</title>
+  <g stroke="#b0c3c6" fill="none">
+    <path d="M30 37V178H238M276 37V178H484M522 37V178H730"/>
+    <path stroke-dasharray="3 4" d="M30 60H238M276 60H484M522 60H730"/>
+  </g>
+  <g fill="none" stroke="#147470" stroke-width="3" stroke-linejoin="round">
+    <path d="M30 152H101V60H238M276 152H304L440 60H484M522 152H563V129H604V106H645V83H686V60H730"/>
+  </g>
+  <g font-size="15" text-anchor="middle" fill="#243d50">
+    <text x="133" y="23">制备后跳变</text><text x="380" y="23">连续扫频后停扫</text><text x="626" y="23">点间继承</text>
+    <text x="133" y="204">目标点独立保持</text><text x="380" y="204">经过中间失谐</text><text x="626" y="204">各点驻留并传递末场</text>
+    <text x="380" y="229" font-size="13">横轴为慢时间，纵轴为失谐。虚线标出同一目标值。</text>
+  </g>
+  <path stroke="#ba5228" stroke-width="6" d="M183 60H238M440 60H484M686 60H730"/>
+</svg>

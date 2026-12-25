@@ -1,0 +1,7 @@
+<div class="box">
+  <div class="line"><b>平移波形，观察复场距离</b><button id="shift-reset" type="button">回到原点</button></div>
+  <label>平移量占一圈的比例　<output id="shift-frac-value"></output><input id="shift-frac" type="range" min="0" max="1" step=".005" value=".18" data-reset="0"></label>
+  <svg id="shift-plot" viewBox="0 0 660 232" role="img" aria-label="左边是平移前后完全重合的模态功率谱，右边是沿环平移的局域波形"></svg>
+  <output id="shift-answers" aria-live="polite"></output>
+  <p class="figure">取 μ = −8…8，振幅为 exp(−μ²/16)。虚线标出原始波形。功率谱差的理论值为零，复场差由每个模的真实相位差合成。</p>
+</div>

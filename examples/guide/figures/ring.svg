@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 294" role="img" aria-labelledby="ringTitle ringDesc">
+  <title id="ringTitle">耦合波导、行波微环和一组冷腔共振谷</title>
+  <desc id="ringDesc">光从左向右进入总线波导，与左边的环形腔交换能量。右边是三条相隔一个自由光谱范围的透射谷。</desc>
+  <defs>
+    <linearGradient id="busFlow"><stop stop-color="#ce562c"/><stop offset=".57" stop-color="#ed9f55"/><stop offset="1" stop-color="#a8c6c9"/></linearGradient>
+    <linearGradient id="ringFlow" x2=".3" y2="1"><stop stop-color="#146c6e"/><stop offset="1" stop-color="#61c6ba"/></linearGradient>
+    <marker id="ringArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L8 4L0 8Z" fill="#176d6b"/></marker>
+  </defs>
+  <g font-size="15" fill="#203948">
+    <path d="M367 25V265" stroke="#cfdbdb"/>
+    <text x="23" y="27" font-weight="bold">光从哪里来</text>
+    <text x="398" y="27" font-weight="bold">扫频时在直通端测量</text>
+    <circle cx="177" cy="126" r="81" fill="none" stroke="#dbe7e7" stroke-width="19"/>
+    <circle cx="177" cy="126" r="81" fill="none" stroke="url(#ringFlow)" stroke-width="11"/>
+    <path d="M223 174a66 66 0 0 0 2-94" stroke="#176d6b" stroke-width="2" fill="none" marker-end="url(#ringArrow)"/>
+    <text x="167" y="122" text-anchor="middle">腔内场</text>
+    <text x="167" y="147" text-anchor="middle" font-family="Georgia" font-style="italic" font-size="22">a(t)</text>
+    <path d="M25 231H332" stroke="#e2e9eb" stroke-width="19" stroke-linecap="round"/>
+    <path d="M25 231H332" stroke="url(#busFlow)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M61 224l13 7-13 7zM287 224l13 7-13 7z" fill="#863f20"/>
+    <path d="M195 218l79-33h59" stroke="#738a94" stroke-dasharray="4 3" fill="none"/>
+    <text x="273" y="178">耦合区</text><text x="22" y="265">连续泵浦</text><text x="283" y="265">输出</text>
+    <path d="M414 49V231H735" stroke="#657a85" fill="none"/>
+    <path d="M430 84C472 84 465 85 471 154S487 220 491 154S491 84 538 84C565 84 567 85 573 154S589 220 593 154S595 84 640 84C667 84 669 85 675 154S691 220 695 154S698 84 733 84" fill="none" stroke="#176d6b" stroke-width="3"/>
+    <path d="M481 72V225M583 72V225M685 72V225" stroke="#86a59e" stroke-dasharray="4 4" fill="none"/>
+    <path d="M483 61H581" stroke="#176d6b" stroke-width="1.8" marker-start="url(#ringArrow)" marker-end="url(#ringArrow)"/>
+    <text x="533" y="54" text-anchor="middle">FSR</text>
+    <text x="402" y="148" transform="rotate(-90 402 148)" text-anchor="middle">透射率</text>
+    <text x="570" y="265" text-anchor="middle">泵浦光频率增加 →</text>
+    <path d="M569 144H597M596 144l31-20" stroke="#b65229" stroke-width="2"/><text x="610" y="116" fill="#a1431f">线宽</text>
+  </g>
+</svg>

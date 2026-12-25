@@ -1,0 +1,11 @@
+<div class="box">
+<div class="line"><b>三条谱线合成一圈波形</b><button id="resetField" type="button">恢复初值</button></div>
+<p class="figure">取 a₀ = 1，a<sub>+q</sub> = 0.4 e<sup>−iφ</sup>，a<sub>−q</sub> = 0.4 e<sup>iφ</sup>。假定自由光谱范围 FSR 为 100 GHz，绕一圈需要 10 ps。</p>
+<div class="stack">
+<label for="order">边带模号 q <span class="reading" id="orderOut"></span><input aria-label="边带模号 q" id="order" type="range" min="1" max="8" value="3"></label>
+<label for="phase">相位 φ <span class="reading" id="phaseOut"></span><input aria-label="边带相位 φ，度" id="phase" type="range" min="0" max="360" value="0" step="5"></label>
+</div>
+<svg viewBox="0 0 660 214" id="synthesis" role="img" aria-label="左侧为三条谱线的光子数，右侧为对应强度波形。改变相位只移动波形。"></svg>
+<output id="fieldReadout" aria-live="polite"></output>
+<p class="figure">试着只拖动相位。谱线高度不变，强度 |1 + 0.8 cos(qθ − φ)|² 的峰位却在移动。这里直接合成一帧，尚未求解运动方程。</p>
+</div>

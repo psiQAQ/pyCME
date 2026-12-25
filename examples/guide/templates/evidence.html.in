@@ -1,0 +1,3 @@
+<div class="box"><label>判读练习 · 假设重算与原图不一致
+<select id="claim"><option value="0">改变步长后结论改变</option><option value="1">关键输入未公开</option><option value="2">数值与输入均已核验，独立复跑仍不符</option></select></label>
+<p><output id="decision"></output></p><small>这里只演示判读规则，假设情形不计入论文实测记录。</small></div>

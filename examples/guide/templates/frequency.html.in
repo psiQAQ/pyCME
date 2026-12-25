@@ -1,0 +1,23 @@
+<div class="box" id="checkCounts">
+<div class="line"><b>用自己的频数复核分布</b><button id="resetCounts">恢复 CPU 教学</button></div>
+<p>桌面端选“导出 → 复制峰区频数”，或从命令行复制 <code>peak_counts</code> 数组，粘贴到下方。默认是本地 CPU 的 42 和 43 号，两条都在 5 峰一档。若改用 CPU 的 43 和 44 号，把第六项改为 1，第七项也改为 1。</p>
+<p>同样的 42 和 43 号，本机 GPU 快速教学得到 1 和 3 个峰区。试填 <code>[0, 1, 0, 1]</code>，单峰比例变为 50%，95% 区间却横跨 1.26% 至 98.74%。此处只省略末尾的零。两条轨迹无法推断哪个后端的分布更接近原文。</p>
+<div class="line"><label>GPU 计数时刻 <select id="gpuTime"><option value="2.00">2.00 µs · 末态</option><option value="1.825">1.825 µs</option><option value="1.65">1.65 µs</option><option value="1.475">1.475 µs</option><option value="1.30">1.30 µs · 停扫</option></select></label><button id="loadCounts">载入 1000 条频数</button></div>
+<p class="figure">载入会替换当前数组。这五组来自同一批轨迹，不能合计为 5000 次。只有 2.00 µs 是本地预定的主对照时刻。试切换到停扫时刻，观察高峰数端怎样变化。</p>
+<p><output id="countOrigin" aria-live="polite">本地 CPU 教学 · 种子 42、43，2.00 µs</output></p>
+<label for="peakCounts">频数数组，依次填写 0 峰、1 峰、2 峰……的样本数</label>
+<input id="peakCounts" type="text" autocomplete="off" spellcheck="false" value="[0, 0, 0, 0, 0, 2, 0, 0, 0]">
+<output id="countReadout" for="peakCounts" aria-live="polite"></output>
+<div id="countComparison">
+<div class="line"><b>图 1(b) 估读与当前输入</b><label>比较 <select id="comparisonMode"><option value="freq">各档频率</option><option value="cdf">累计比例</option></select></label></div>
+<table aria-label="两组峰区分布对照">
+<thead><tr><th>峰区</th><th>0 至 100%</th><th>上 · 原图</th><th class="accent">下 · 输入</th></tr></thead>
+<tbody id="barRows"></tbody>
+</table>
+<p class="figure">每组分别除以本组总数，原图按 1000 条计。图上把 9 峰及以上合为一行，下表与 D 仍按实测峰区数逐档计算。累计模式的最后一行表示全部样本。</p>
+</div>
+<div id="countTable" role="region" aria-label="本地频数与原图对照" tabindex="0">
+<table><thead><tr><th>峰区数 k</th><th>频数</th><th>频率</th><th>本地累计</th><th>图上累计</th><th>绝对差</th></tr></thead><tbody id="countRows"></tbody></table>
+</div>
+<p class="figure">着色行标出最大差值。8 峰以上只列出本地非空的档，按图上九柱已覆盖全部样本计算。若只完成部分任务，分母只含已计数样本。请另行核对计划条数、运行条件、抽样独立性与漏算原因。这里仅做算术复核，不能确定文献复现是否通过。</p>
+</div>

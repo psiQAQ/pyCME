@@ -1,0 +1,38 @@
+<svg viewBox="0 0 750 331" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="transformTitle transformDesc">
+  <title id="transformTitle">从腔模和逐圈传播推到同一个受驱场</title>
+  <desc id="transformDesc">左侧量子化腔模经经典场近似得到耦合模方程，右侧逐圈传播经平均场近似得到 LLE。在相同模型空间内，傅里叶合成和模式投影连接两者。</desc>
+  <defs>
+    <marker id="transformArrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path fill="#147470" d="M0 0 7 3.5 0 7Z"/>
+    </marker>
+  </defs>
+  <g fill="#fff" stroke="#adcbc5">
+    <rect x="20" y="20" width="262" height="54" rx="5"/>
+    <rect x="468" y="20" width="262" height="54" rx="5"/>
+    <rect x="20" y="108" width="262" height="54" rx="5"/>
+    <rect x="468" y="108" width="262" height="54" rx="5"/>
+    <rect fill="#deeee8" x="20" y="224" width="262" height="84" rx="5"/>
+    <rect fill="#deeee8" x="468" y="224" width="262" height="84" rx="5"/>
+  </g>
+  <g fill="none" stroke="#147470" stroke-width="2" marker-end="url(#transformArrow)">
+    <path d="M151 74v30"/><path d="M599 74v30"/>
+    <path d="M151 162v57"/><path d="M599 162v57"/>
+    <path d="M282 246H463"/><path d="M468 286H287"/>
+  </g>
+  <g font-size="16" fill="#15394b" text-anchor="middle">
+    <text x="151" y="52">腔模量子化与相互作用能</text>
+    <text x="599" y="52">麦克斯韦方程与慢变包络</text>
+    <text x="151" y="141">开放腔的算符方程</text>
+    <text x="599" y="141">传播与耦合器逐圈映射</text>
+    <text x="151" y="251" font-weight="bold">频域 · CME</text>
+    <text x="151" y="283">各个模的复振幅</text>
+    <text x="599" y="251" font-weight="bold">角域 · LLE</text>
+    <text x="599" y="283">环上一圈的复包络</text>
+    <g fill="#9e431b" font-size="15">
+      <text x="224" y="196">经典场近似</text>
+      <text x="672" y="196">平均场近似</text>
+      <text x="375" y="236">傅里叶合成</text>
+      <text x="375" y="277">模式投影</text>
+    </g>
+  </g>
+</svg>

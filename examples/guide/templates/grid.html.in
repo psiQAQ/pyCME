@@ -1,0 +1,10 @@
+<div class="box">
+<h3>估算连续扫频的工作量</h3>
+<div class="stack">
+<label>模式数<select id="gridModes"><option>97</option><option>257</option><option selected>513</option></select></label>
+<label>每轴点数<select id="gridSize"><option>5</option><option>9</option><option selected>17</option><option>33</option><option>51</option></select></label>
+<label>方向<select id="gridLegs"><option value="1">正向</option><option value="2">往返</option></select></label>
+</div>
+<output id="gridCost" aria-live="polite"></output>
+<p>每点保留 N 个 complex128 复数，每个占 16 字节。估算不含元数据、统计量及另存的停扫分支。若逐点独立起算，任务数等于网格点数。</p>
+</div>

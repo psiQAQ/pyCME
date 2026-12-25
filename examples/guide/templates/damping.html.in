@@ -1,0 +1,11 @@
+<div class="box" id="damping">
+<h3>算得稳定，为什么边带仍然会偏小？</h3>
+<p>借用 E03 开头的失谐和二阶色散，单独检查一个没有外力和非线性项的模式。这里 κ = 7.2772 × 10⁸ s⁻¹，D₂ ≈ 1.345745 × 10⁷ rad/s。令 z = (−κ/2 − iD₂μ²/2)h，n = 2.5 ns / h。解析场乘以 exp(nz)，RK4 则乘以 R₄(z)ⁿ。</p>
+<div class="stack">
+<label for="edgeMode">模式 |μ| <span class="reading" id="edgeModeOut"></span><input id="edgeMode" type="range" min="0" max="256" value="256" step="1"></label>
+<label>步长 h（ps） <select id="edgeStep"><option value="0">2.5</option><option value="1">1.25</option><option value="2">0.625</option><option value="3">0.3125</option><option value="4">0.15625</option><option value="5">0.078125</option><option value="6">0.0390625</option></select></label>
+</div>
+<p class="readout"><output id="modeGain"></output><output id="modeRatio"></output><output id="modePhase"></output></p>
+<p class="figure">振幅比 = |R₄(z)|ⁿ / exp(n Re z)。1 表示衰减量正确。累计相位差 = n [arg R₄(z) − Im z]，不折回到一圈内。极小的差值也含双精度舍入。</p>
+<p>先选 256 模、2.5 ps。单步因子模小于 1，1000 步后振幅却只剩解析值的约 2.35 × 10⁻⁵。把步长减半两次，观察比值怎样接近 1。再把模号降到 13，比较同一步长的相位误差。此处只检查线性项，见 <a href="#E03">E03 的短时非线性对照</a>。</p>
+</div>

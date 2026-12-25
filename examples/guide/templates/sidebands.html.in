@@ -1,0 +1,16 @@
+<div class="box">
+  <div class="line">
+    <label>对照时刻
+      <select id="pair-time">
+        <option value="0">两个预设的初场</option>
+        <option value="4" selected>两个预设在 T = 4</option>
+        <option value="51">小噪声首次越线</option>
+        <option value="100">小噪声形成主梳</option>
+      </select>
+    </label>
+    <label>读出模号 μ <input id="pair-line" type="number" min="-48" max="48" value="8" step="1"></label>
+  </div>
+  <svg id="sideband-spectra" viewBox="0 0 690 414" role="img" aria-label="上图为增长本征向量预设，下图为噪声预设。两条光谱共用同一光子数标尺。"></svg>
+  <output id="sideband-values" aria-live="polite"></output>
+  <p class="figure">纵轴为 10 log₁₀ |uμ|²，单位 dB，零分贝取 |uμ|² = 1。低于 −160 dB 的谱线不画。水平虚线标记归一化场幅 0.001，竖线标记选中的模号。受控实验在 T = 4 停止。</p>
+</div>

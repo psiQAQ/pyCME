@@ -15,7 +15,7 @@ from importlib import metadata
 
 ROOT = Path(__file__).resolve().parents[1]
 INPUTS = ["pycme", "pycme_app.py", "examples", "pyproject.toml", "uv.lock", "LICENSE",
-          "docs", "native", "tools/build_cuda.py", "tools/build_windows.py", "tools/pyCME.spec",
+          "docs", "native", "tools/guide", "tools/build_cuda.py", "tools/build_windows.py", "tools/pyCME.spec",
           "tools/package_windows.py", "tools/windows_notices.py", "tools/windows-readme.txt",
           "tools/windows-gpu.txt", "tools/windows-notice.txt"]
 
@@ -117,6 +117,32 @@ def create_build_directory(out=None, *, gpu=False):
     return out
 
 
+def build_guide(out):
+    """Generate into this build only. A source-tree preview is never a fallback."""
+    target = out / "guide" / "index.html"
+    log = out / "guide.log"
+    if target.exists():
+        raise SystemExit("Use an empty guide build directory")
+    command = ["node", ROOT / "tools" / "guide" / "build.mjs", "--out", target]
+    with log.open("xb") as stream:
+        try:
+            with subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=stream) as child:
+                print(f"Guide PID {child.pid}, see {log}", flush=True)
+                status = child.wait()
+        except OSError as error:
+            raise SystemExit(f"Cannot launch Node.js for the guide: {error}") from error
+    if status or not target.is_file() or not target.stat().st_size:
+        raise SystemExit(f"Cannot build guide, see {log} and examples/guide/README.md")
+    return target
+
+
+def verify_guide(internal, generated):
+    bundled = internal / "examples" / "guide" / "index.html"
+    if (not generated.is_file() or not bundled.is_file()
+            or not filecmp.cmp(bundled, generated, shallow=False)):
+        raise ValueError("Missing or stale offline guide")
+
+
 def build(out=None, *, gpu=False):
     if (sys.platform != "win32" or platform.machine() != "AMD64"
             or sys.version_info[:2] != (3, 12) or sys.maxsize <= 2**32
@@ -134,12 +160,14 @@ def build(out=None, *, gpu=False):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     out = create_build_directory(out, gpu=gpu)
     print(f"Build directory: {out}", flush=True)
+    guide = build_guide(out)
     image = None
     if gpu:
         from tools.build_cuda import compile_image
         with (out / "nvcc.log").open("xb") as log:
             image = compile_image(out / "native", log=log)
     env = os.environ.copy()
+    env["PYCME_BUILD_GUIDE"] = str(guide)
     for name in ("PYTHONHOME", "PYTHONPATH", "CONDA_PREFIX", "VIRTUAL_ENV", "QT_PLUGIN_PATH",
                  "QT_QPA_PLATFORM", "QML2_IMPORT_PATH", "PYINSTALLER_RESET_ENVIRONMENT",
                  "PYCME_CUDA_IMAGE", "PYCME_BUILD_CUDA", "CUDA_HOME", "CUPY_CUDA_LIB_PATH", "NVCC"):
@@ -167,6 +195,7 @@ def build(out=None, *, gpu=False):
             if child.wait():
                 raise SystemExit("PyInstaller failed, see build.log")
     app = out / "dist" / "pyCME"
+    verify_guide(app / "_internal", guide)
     verify_target(app / "_internal", image)
     info = dict(version=version, application_revision=revision, python=platform.python_version(),
                 os=platform.platform(), architecture="Windows x64 CUDA" if gpu else "Windows x64 CPU",

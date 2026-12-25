@@ -1,0 +1,7 @@
+<div class="box flow-lab">
+  <div class="line"><b>从输入到结论</b><span>选择环节查看独立核对办法</span></div>
+  <svg id="chain-plot" viewBox="0 0 678 282" role="group" aria-label="从物理模型、初始微扰、模式窗、非线性和积分到演化、观测和结论的八个可选环节"></svg>
+  <label class="chain-select">当前环节 <select id="chain-select" aria-label="选择计算链路环节"></select></label>
+  <div id="chain-explain" aria-live="polite"></div>
+  <div class="print-only" id="chain-print"></div>
+</div>

@@ -1,0 +1,2181 @@
+[
+  {
+    "id": "case-bao2016",
+    "type": "article-journal",
+    "title": "Observation of Fermi-Pasta-Ulam Recurrence Induced by Breather Solitons in an Optical Microresonator",
+    "author": [
+      {
+        "family": "Bao",
+        "given": "Chengying"
+      },
+      {
+        "family": "Jaramillo-Villegas",
+        "given": "Jose A."
+      },
+      {
+        "family": "Xuan",
+        "given": "Yi"
+      },
+      {
+        "family": "Leaird",
+        "given": "Daniel E."
+      },
+      {
+        "family": "Qi",
+        "given": "Minghao"
+      },
+      {
+        "family": "Weiner",
+        "given": "Andrew M."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2016
+        ]
+      ]
+    },
+    "container-title": "Physical Review Letters",
+    "volume": "117",
+    "issue": "16",
+    "page": "163901",
+    "DOI": "10.1103/PhysRevLett.117.163901"
+  },
+  {
+    "id": "case-qi2019",
+    "type": "article-journal",
+    "title": "Dissipative cnoidal waves (Turing rolls) and the soliton limit in microring resonators",
+    "author": [
+      {
+        "family": "Qi",
+        "given": "Zhen"
+      },
+      {
+        "family": "Wang",
+        "given": "Shaokang"
+      },
+      {
+        "family": "Jaramillo-Villegas",
+        "given": "José"
+      },
+      {
+        "family": "Qi",
+        "given": "Minghao"
+      },
+      {
+        "family": "Weiner",
+        "given": "Andrew M."
+      },
+      {
+        "family": "D’Aguanno",
+        "given": "Giuseppe"
+      },
+      {
+        "family": "Carruthers",
+        "given": "Thomas F."
+      },
+      {
+        "family": "Menyuk",
+        "given": "Curtis R."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    },
+    "container-title": "Optica",
+    "volume": "6",
+    "issue": "9",
+    "page": "1220–1232",
+    "DOI": "10.1364/OPTICA.6.001220"
+  },
+  {
+    "id": "case-qi2020",
+    "type": "article-journal",
+    "title": "Deterministic access of broadband frequency combs in microresonators using cnoidal waves in the soliton crystal limit",
+    "author": [
+      {
+        "family": "Qi",
+        "given": "Zhen"
+      },
+      {
+        "family": "Leshem",
+        "given": "Amir"
+      },
+      {
+        "family": "Jaramillo-Villegas",
+        "given": "Jose A."
+      },
+      {
+        "family": "D’Aguanno",
+        "given": "Giuseppe"
+      },
+      {
+        "family": "Carruthers",
+        "given": "Thomas F."
+      },
+      {
+        "family": "Gat",
+        "given": "Omri"
+      },
+      {
+        "family": "Weiner",
+        "given": "Andrew M."
+      },
+      {
+        "family": "Menyuk",
+        "given": "Curtis R."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    },
+    "container-title": "Optics Express",
+    "volume": "28",
+    "issue": "24",
+    "page": "36304–36315",
+    "DOI": "10.1364/OE.405655"
+  },
+  {
+    "id": "case-zhou2019",
+    "type": "article-journal",
+    "title": "Soliton bursts and deterministic dissipative Kerr soliton generation in auxiliary-assisted microcavities",
+    "author": [
+      {
+        "family": "Zhou",
+        "given": "Heng"
+      },
+      {
+        "family": "Geng",
+        "given": "Yong"
+      },
+      {
+        "family": "Cui",
+        "given": "Wenwen"
+      },
+      {
+        "family": "Huang",
+        "given": "Shu-Wei"
+      },
+      {
+        "family": "Zhou",
+        "given": "Qiang"
+      },
+      {
+        "family": "Qiu",
+        "given": "Kun"
+      },
+      {
+        "family": "Wong",
+        "given": "Chee Wei"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    },
+    "container-title": "Light: Science & Applications",
+    "volume": "8",
+    "issue": "1",
+    "page": "50",
+    "DOI": "10.1038/s41377-019-0161-y"
+  },
+  {
+    "id": "cav-brasch2016",
+    "type": "thesis",
+    "title": "Soliton Kerr Frequency Combs Generated in Integrated Photonic Chips",
+    "author": [
+      {
+        "family": "Brasch",
+        "given": "Victor"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2016
+        ]
+      ]
+    },
+    "publisher": "École polytechnique fédérale de Lausanne",
+    "genre": "博士学位论文",
+    "DOI": "10.5075/EPFL-THESIS-7178"
+  },
+  {
+    "id": "cav-chembo2010",
+    "type": "article-journal",
+    "title": "Modal expansion approach to optical-frequency-comb generation with monolithic whispering-gallery-mode resonators",
+    "author": [
+      {
+        "family": "Chembo",
+        "given": "Yanne K."
+      },
+      {
+        "family": "Yu",
+        "given": "Nan"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2010
+        ]
+      ]
+    },
+    "container-title": "Physical Review A",
+    "volume": "82",
+    "issue": "3",
+    "page": "033801",
+    "DOI": "10.1103/PhysRevA.82.033801"
+  },
+  {
+    "id": "cav-chembo2013",
+    "type": "article-journal",
+    "title": "Spatiotemporal Lugiato-Lefever formalism for Kerr-comb generation in whispering-gallery-mode resonators",
+    "author": [
+      {
+        "family": "Chembo",
+        "given": "Yanne K."
+      },
+      {
+        "family": "Menyuk",
+        "given": "Curtis R."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2013
+        ]
+      ]
+    },
+    "container-title": "Physical Review A",
+    "volume": "87",
+    "issue": "5",
+    "page": "053852",
+    "DOI": "10.1103/PhysRevA.87.053852"
+  },
+  {
+    "id": "cav-coen2013",
+    "type": "article-journal",
+    "title": "Modeling of octave-spanning Kerr frequency combs using a generalized mean-field Lugiato–Lefever model",
+    "author": [
+      {
+        "family": "Coen",
+        "given": "Stéphane"
+      },
+      {
+        "family": "Randle",
+        "given": "Hamish G."
+      },
+      {
+        "family": "Sylvestre",
+        "given": "Thibaut"
+      },
+      {
+        "family": "Erkintalo",
+        "given": "Miro"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2013
+        ]
+      ]
+    },
+    "container-title": "Optics Letters",
+    "volume": "38",
+    "issue": "1",
+    "page": "37-39",
+    "DOI": "10.1364/OL.38.000037"
+  },
+  {
+    "id": "cav-cole2018",
+    "type": "thesis",
+    "title": "Beyond Modelocking: High Repetition-Rate Frequency Combs Derived from a Continuous Wave Laser",
+    "author": [
+      {
+        "family": "Cole",
+        "given": "Daniel C."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2018
+        ]
+      ]
+    },
+    "publisher": "University of Colorado Boulder",
+    "genre": "博士学位论文"
+  },
+  {
+    "id": "cav-gardiner1985",
+    "type": "article-journal",
+    "title": "Input and output in damped quantum systems: Quantum stochastic differential equations and the master equation",
+    "author": [
+      {
+        "family": "Gardiner",
+        "given": "C. W."
+      },
+      {
+        "family": "Collett",
+        "given": "M. J."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          1985
+        ]
+      ]
+    },
+    "container-title": "Physical Review A",
+    "volume": "31",
+    "issue": "6",
+    "page": "3761-3774",
+    "DOI": "10.1103/PhysRevA.31.3761"
+  },
+  {
+    "id": "cav-guidry2022",
+    "type": "article-journal",
+    "title": "Quantum optics of soliton microcombs",
+    "author": [
+      {
+        "family": "Guidry",
+        "given": "Melissa A."
+      },
+      {
+        "family": "Lukin",
+        "given": "Daniil M."
+      },
+      {
+        "family": "Yang",
+        "given": "Ki Youl"
+      },
+      {
+        "family": "Trivedi",
+        "given": "Rahul"
+      },
+      {
+        "family": "Vučković",
+        "given": "Jelena"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2022
+        ]
+      ]
+    },
+    "container-title": "Nature Photonics",
+    "volume": "16",
+    "issue": "1",
+    "page": "52-58",
+    "DOI": "10.1038/s41566-021-00901-z",
+    "URL": "https://arxiv.org/abs/2103.10517"
+  },
+  {
+    "id": "cav-hansson2015",
+    "type": "article-journal",
+    "title": "Frequency comb generation beyond the Lugiato–Lefever equation: multi-stability and super cavity solitons",
+    "author": [
+      {
+        "family": "Hansson",
+        "given": "Tobias"
+      },
+      {
+        "family": "Wabnitz",
+        "given": "Stefan"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    },
+    "container-title": "Journal of the Optical Society of America B",
+    "volume": "32",
+    "issue": "7",
+    "page": "1259-1266",
+    "DOI": "10.1364/JOSAB.32.001259",
+    "URL": "https://arxiv.org/abs/1503.03274"
+  },
+  {
+    "id": "cav-hansson2016",
+    "type": "article-journal",
+    "title": "Dynamics of microresonator frequency comb generation: models and stability",
+    "author": [
+      {
+        "family": "Hansson",
+        "given": "Tobias"
+      },
+      {
+        "family": "Wabnitz",
+        "given": "Stefan"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2016
+        ]
+      ]
+    },
+    "container-title": "Nanophotonics",
+    "volume": "5",
+    "issue": "2",
+    "page": "231-243",
+    "DOI": "10.1515/nanoph-2016-0012"
+  },
+  {
+    "id": "cav-herr2012",
+    "type": "article-journal",
+    "title": "Universal formation dynamics and noise of Kerr-frequency combs in microresonators",
+    "author": [
+      {
+        "family": "Herr",
+        "given": "T."
+      },
+      {
+        "family": "Hartinger",
+        "given": "K."
+      },
+      {
+        "family": "Riemensberger",
+        "given": "J."
+      },
+      {
+        "family": "Wang",
+        "given": "C. Y."
+      },
+      {
+        "family": "Gavartin",
+        "given": "E."
+      },
+      {
+        "family": "Holzwarth",
+        "given": "R."
+      },
+      {
+        "family": "Gorodetsky",
+        "given": "M. L."
+      },
+      {
+        "family": "Kippenberg",
+        "given": "T. J."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2012
+        ]
+      ]
+    },
+    "container-title": "Nature Photonics",
+    "volume": "6",
+    "issue": "7",
+    "page": "480-487",
+    "DOI": "10.1038/nphoton.2012.127"
+  },
+  {
+    "id": "cav-herr2013",
+    "type": "thesis",
+    "title": "Solitons and Dynamics of Frequency Comb Formation in Optical Microresonators",
+    "author": [
+      {
+        "family": "Herr",
+        "given": "Tobias"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2013
+        ]
+      ]
+    },
+    "publisher": "École polytechnique fédérale de Lausanne",
+    "genre": "博士学位论文",
+    "DOI": "10.5075/EPFL-THESIS-5877"
+  },
+  {
+    "id": "cav-herr2014",
+    "type": "article-journal",
+    "title": "Temporal solitons in optical microresonators",
+    "author": [
+      {
+        "family": "Herr",
+        "given": "T."
+      },
+      {
+        "family": "Brasch",
+        "given": "V."
+      },
+      {
+        "family": "Jost",
+        "given": "J. D."
+      },
+      {
+        "family": "Wang",
+        "given": "C. Y."
+      },
+      {
+        "family": "Kondratiev",
+        "given": "N. M."
+      },
+      {
+        "family": "Gorodetsky",
+        "given": "M. L."
+      },
+      {
+        "family": "Kippenberg",
+        "given": "T. J."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2014
+        ]
+      ]
+    },
+    "container-title": "Nature Photonics",
+    "volume": "8",
+    "issue": "2",
+    "page": "145-152",
+    "DOI": "10.1038/nphoton.2013.343"
+  },
+  {
+    "id": "cav-lugiato1987",
+    "type": "article-journal",
+    "title": "Spatial Dissipative Structures in Passive Optical Systems",
+    "author": [
+      {
+        "family": "Lugiato",
+        "given": "L. A."
+      },
+      {
+        "family": "Lefever",
+        "given": "R."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          1987
+        ]
+      ]
+    },
+    "container-title": "Physical Review Letters",
+    "volume": "58",
+    "issue": "21",
+    "page": "2209-2211",
+    "DOI": "10.1103/PhysRevLett.58.2209"
+  },
+  {
+    "id": "cav-quesada2017",
+    "type": "article-journal",
+    "title": "Why you should not use the electric field to quantize in nonlinear optics",
+    "author": [
+      {
+        "family": "Quesada",
+        "given": "Nicolás"
+      },
+      {
+        "family": "Sipe",
+        "given": "J. E."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "container-title": "Optics Letters",
+    "volume": "42",
+    "issue": "17",
+    "page": "3443-3446",
+    "DOI": "10.1364/OL.42.003443",
+    "URL": "https://arxiv.org/abs/1707.01686"
+  },
+  {
+    "id": "cav-vernon2017",
+    "type": "thesis",
+    "title": "Microresonators for Nonlinear Quantum Optics",
+    "author": [
+      {
+        "family": "Vernon",
+        "given": "Zachary"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "publisher": "University of Toronto",
+    "genre": "博士学位论文"
+  },
+  {
+    "id": "cav-walls2008",
+    "type": "book",
+    "title": "Quantum Optics",
+    "author": [
+      {
+        "family": "Walls",
+        "given": "D. F."
+      },
+      {
+        "family": "Milburn",
+        "given": "Gerard J."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2008
+        ]
+      ]
+    },
+    "publisher": "Springer",
+    "edition": "2",
+    "DOI": "10.1007/978-3-540-28574-8"
+  },
+  {
+    "id": "cav-wan2020",
+    "type": "thesis",
+    "title": "片上氮化硅微环腔的制备及孤子频梳的研究",
+    "author": [
+      {
+        "literal": "万帅"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    },
+    "publisher": "中国科学技术大学",
+    "genre": "博士学位论文"
+  },
+  {
+    "id": "cav-wang2023",
+    "type": "thesis",
+    "title": "微腔光梳的热效应以及稳频研究",
+    "author": [
+      {
+        "literal": "王正瑜"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2023
+        ]
+      ]
+    },
+    "publisher": "中国科学技术大学",
+    "genre": "博士学位论文"
+  },
+  {
+    "id": "cav-yang2019",
+    "type": "thesis",
+    "title": "Nonlinear Physics in Soliton Microcombs",
+    "author": [
+      {
+        "family": "Yang",
+        "given": "Qifan"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    },
+    "publisher": "California Institute of Technology",
+    "genre": "博士学位论文",
+    "DOI": "10.7907/DWMX-S056"
+  },
+  {
+    "id": "comb-delhaye",
+    "type": "article-journal",
+    "author": [
+      {
+        "family": "Del’Haye",
+        "given": "P."
+      },
+      {
+        "family": "Schliesser",
+        "given": "A."
+      },
+      {
+        "family": "Arcizet",
+        "given": "O."
+      },
+      {
+        "family": "Wilken",
+        "given": "T."
+      },
+      {
+        "family": "Holzwarth",
+        "given": "R."
+      },
+      {
+        "family": "Kippenberg",
+        "given": "T. J."
+      }
+    ],
+    "title": "Optical frequency comb generation from a monolithic microresonator",
+    "container-title": "Nature",
+    "volume": "450",
+    "page": "1214–1217",
+    "issued": {
+      "date-parts": [
+        [
+          2007
+        ]
+      ]
+    },
+    "DOI": "10.1038/nature06401"
+  },
+  {
+    "id": "comb-nist",
+    "type": "webpage",
+    "author": [
+      {
+        "literal": "National Institute of Standards and Technology"
+      }
+    ],
+    "title": "Optical Frequency Combs",
+    "URL": "https://www.nist.gov/topics/physics/optical-frequency-combs",
+    "issued": {
+      "date-parts": [
+        [
+          2024,
+          9,
+          26
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lab-bao",
+    "type": "article-journal",
+    "title": "Direct soliton generation in microresonators",
+    "author": [
+      {
+        "given": "Chengying",
+        "family": "Bao"
+      },
+      {
+        "given": "Yi",
+        "family": "Xuan"
+      },
+      {
+        "given": "Jose A.",
+        "family": "Jaramillo-Villegas"
+      },
+      {
+        "given": "Daniel E.",
+        "family": "Leaird"
+      },
+      {
+        "given": "Minghao",
+        "family": "Qi"
+      },
+      {
+        "given": "Andrew M.",
+        "family": "Weiner"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017,
+          7,
+          1
+        ]
+      ]
+    },
+    "container-title": "Optics Letters",
+    "DOI": "10.1364/ol.42.002519",
+    "volume": "42",
+    "issue": "13",
+    "page": "2519"
+  },
+  {
+    "id": "lab-basin",
+    "type": "article-journal",
+    "title": "Potentials and limits to basin stability estimation",
+    "author": [
+      {
+        "given": "Paul",
+        "family": "Schultz"
+      },
+      {
+        "given": "Peter J",
+        "family": "Menck"
+      },
+      {
+        "given": "Jobst",
+        "family": "Heitzig"
+      },
+      {
+        "given": "Jürgen",
+        "family": "Kurths"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017,
+          2,
+          2
+        ]
+      ]
+    },
+    "container-title": "New Journal of Physics",
+    "DOI": "10.1088/1367-2630/aa5a7b",
+    "volume": "19",
+    "issue": "2",
+    "page": "023005"
+  },
+  {
+    "id": "lab-chaos",
+    "type": "article-journal",
+    "title": "Routes to spatiotemporal chaos in Kerr optical frequency combs",
+    "author": [
+      {
+        "given": "Aurélien",
+        "family": "Coillet"
+      },
+      {
+        "given": "Yanne K.",
+        "family": "Chembo"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2014,
+          3,
+          1
+        ]
+      ]
+    },
+    "container-title": "Chaos: An Interdisciplinary Journal of Nonlinear Science",
+    "DOI": "10.1063/1.4863298",
+    "volume": "24",
+    "issue": "1"
+  },
+  {
+    "id": "lab-cp",
+    "type": "article-journal",
+    "title": "The use of confidence or fiducial limits illustrated in the case of the binomial",
+    "author": [
+      {
+        "given": "C. J.",
+        "family": "Clopper"
+      },
+      {
+        "given": "E. S.",
+        "family": "Pearson"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          1934
+        ]
+      ]
+    },
+    "container-title": "Biometrika",
+    "DOI": "10.1093/biomet/26.4.404",
+    "volume": "26",
+    "issue": "4",
+    "page": "404-413"
+  },
+  {
+    "id": "lab-dkw",
+    "type": "article-journal",
+    "title": "The Tight Constant in the Dvoretzky-Kiefer-Wolfowitz Inequality",
+    "author": [
+      {
+        "given": "P.",
+        "family": "Massart"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          1990,
+          7,
+          1
+        ]
+      ]
+    },
+    "container-title": "The Annals of Probability",
+    "DOI": "10.1214/aop/1176990746",
+    "volume": "18",
+    "issue": "3",
+    "page": "1269-1283"
+  },
+  {
+    "id": "lab-dns",
+    "type": "article-journal",
+    "title": "Estimating uncertainties in statistics computed from direct numerical simulation",
+    "author": [
+      {
+        "given": "Todd A.",
+        "family": "Oliver"
+      },
+      {
+        "given": "Nicholas",
+        "family": "Malaya"
+      },
+      {
+        "given": "Rhys",
+        "family": "Ulerich"
+      },
+      {
+        "given": "Robert D.",
+        "family": "Moser"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2014,
+          3,
+          1
+        ]
+      ]
+    },
+    "container-title": "Physics of Fluids",
+    "DOI": "10.1063/1.4866813",
+    "volume": "26",
+    "issue": "3"
+  },
+  {
+    "id": "lab-fft",
+    "type": "article-journal",
+    "title": "On the numerical simulation of Kerr frequency combs using coupled mode equations",
+    "author": [
+      {
+        "given": "T.",
+        "family": "Hansson"
+      },
+      {
+        "given": "D.",
+        "family": "Modotto"
+      },
+      {
+        "given": "S.",
+        "family": "Wabnitz"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2014,
+          2
+        ]
+      ]
+    },
+    "container-title": "Optics Communications",
+    "DOI": "10.1016/j.optcom.2013.09.017",
+    "volume": "312",
+    "page": "134-136"
+  },
+  {
+    "id": "lab-forecast",
+    "type": "webpage",
+    "title": "Quantifying forecast uncertainty",
+    "author": [
+      {
+        "literal": "ECMWF"
+      }
+    ],
+    "URL": "https://www.ecmwf.int/en/research/modelling-and-prediction/quantifying-forecast-uncertainty"
+  },
+  {
+    "id": "lab-lock",
+    "type": "webpage",
+    "title": "How to pin down uncertainty in weather forecasting",
+    "author": [
+      {
+        "literal": "ECMWF"
+      }
+    ],
+    "URL": "https://www.ecmwf.int/en/about/media-centre/news/2017/how-pin-down-uncertainty-weather-forecasting",
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lab-lorenz",
+    "type": "article-journal",
+    "title": "Deterministic Nonperiodic Flow",
+    "author": [
+      {
+        "given": "Edward N.",
+        "family": "Lorenz"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          1963,
+          3
+        ]
+      ]
+    },
+    "container-title": "Journal of the Atmospheric Sciences",
+    "DOI": "10.1175/1520-0469(1963)020<0130:dnf>2.0.co;2",
+    "volume": "20",
+    "issue": "2",
+    "page": "130-141"
+  },
+  {
+    "id": "lab-palmer",
+    "type": "article-journal",
+    "title": "The ECMWF ensemble prediction system: Looking back (more than) 25 years and projecting forward 25 years",
+    "author": [
+      {
+        "given": "Tim",
+        "family": "Palmer"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2019,
+          9
+        ]
+      ]
+    },
+    "container-title": "Quarterly Journal of the Royal Meteorological Society",
+    "DOI": "10.1002/qj.3383",
+    "volume": "145",
+    "issue": "S1",
+    "page": "12-24"
+  },
+  {
+    "id": "lab-plasma",
+    "type": "article-journal",
+    "title": "Validation of nonlinear gyrokinetic transport models using turbulence measurements",
+    "author": [
+      {
+        "given": "A. E.",
+        "family": "White"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2019,
+          2
+        ]
+      ]
+    },
+    "container-title": "Journal of Plasma Physics",
+    "DOI": "10.1017/s0022377818001253",
+    "volume": "85",
+    "issue": "1"
+  },
+  {
+    "id": "lab-plasmacode",
+    "type": "article-journal",
+    "title": "Linear and nonlinear verification of gyrokinetic microstability codes",
+    "author": [
+      {
+        "given": "R. V.",
+        "family": "Bravenec"
+      },
+      {
+        "given": "J.",
+        "family": "Candy"
+      },
+      {
+        "given": "M.",
+        "family": "Barnes"
+      },
+      {
+        "given": "C.",
+        "family": "Holland"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2011,
+          12,
+          1
+        ]
+      ]
+    },
+    "container-title": "Physics of Plasmas",
+    "DOI": "10.1063/1.3671907",
+    "volume": "18",
+    "issue": "12"
+  },
+  {
+    "id": "lab-precision",
+    "type": "article-journal",
+    "title": "Periodic orbits in chaotic systems simulated at low precision",
+    "author": [
+      {
+        "given": "Milan",
+        "family": "Klöwer"
+      },
+      {
+        "given": "Peter V.",
+        "family": "Coveney"
+      },
+      {
+        "given": "E. Adam",
+        "family": "Paxton"
+      },
+      {
+        "given": "Tim N.",
+        "family": "Palmer"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2023,
+          7,
+          14
+        ]
+      ]
+    },
+    "container-title": "Scientific Reports",
+    "DOI": "10.1038/s41598-023-37004-4",
+    "volume": "13",
+    "issue": "1"
+  },
+  {
+    "id": "lab-quantum",
+    "type": "article-journal",
+    "title": "Quantum diffusion of microcavity solitons",
+    "author": [
+      {
+        "given": "Chengying",
+        "family": "Bao"
+      },
+      {
+        "given": "Myoung-Gyun",
+        "family": "Suh"
+      },
+      {
+        "given": "Boqiang",
+        "family": "Shen"
+      },
+      {
+        "given": "Kemal",
+        "family": "Şafak"
+      },
+      {
+        "given": "Anan",
+        "family": "Dai"
+      },
+      {
+        "given": "Heming",
+        "family": "Wang"
+      },
+      {
+        "given": "Lue",
+        "family": "Wu"
+      },
+      {
+        "given": "Zhiquan",
+        "family": "Yuan"
+      },
+      {
+        "given": "Qi-Fan",
+        "family": "Yang"
+      },
+      {
+        "given": "Andrey B.",
+        "family": "Matsko"
+      },
+      {
+        "given": "Franz X.",
+        "family": "Kärtner"
+      },
+      {
+        "given": "Kerry J.",
+        "family": "Vahala"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2021,
+          4
+        ]
+      ]
+    },
+    "container-title": "Nature Physics",
+    "DOI": "10.1038/s41567-020-01152-5",
+    "volume": "17",
+    "issue": "4",
+    "page": "462-466"
+  },
+  {
+    "id": "sol-chembo-spectrum",
+    "type": "article-journal",
+    "title": "Spectrum and Dynamics of Optical Frequency Combs Generated with Monolithic Whispering Gallery Mode Resonators",
+    "author": [
+      {
+        "family": "Chembo",
+        "given": "Yanne K."
+      },
+      {
+        "family": "Strekalov",
+        "given": "Dmitry V."
+      },
+      {
+        "family": "Yu",
+        "given": "Nan"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2010
+        ]
+      ]
+    },
+    "container-title": "Physical Review Letters",
+    "volume": "104",
+    "issue": "10",
+    "page": "103902",
+    "DOI": "10.1103/PhysRevLett.104.103902"
+  },
+  {
+    "id": "sol-coen",
+    "type": "article-journal",
+    "title": "Universal scaling laws of Kerr frequency combs",
+    "author": [
+      {
+        "family": "Coen",
+        "given": "Stéphane"
+      },
+      {
+        "family": "Erkintalo",
+        "given": "Miro"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2013
+        ]
+      ]
+    },
+    "container-title": "Optics Letters",
+    "volume": "38",
+    "issue": "11",
+    "page": "1790–1792",
+    "DOI": "10.1364/OL.38.001790"
+  },
+  {
+    "id": "sol-cole",
+    "type": "article-journal",
+    "title": "Soliton crystals in Kerr resonators",
+    "author": [
+      {
+        "family": "Cole",
+        "given": "Daniel C."
+      },
+      {
+        "family": "Lamb",
+        "given": "Erin S."
+      },
+      {
+        "family": "Del’Haye",
+        "given": "Pascal"
+      },
+      {
+        "family": "Diddams",
+        "given": "Scott A."
+      },
+      {
+        "family": "Papp",
+        "given": "Scott B."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "container-title": "Nature Photonics",
+    "volume": "11",
+    "issue": "10",
+    "page": "671–676",
+    "DOI": "10.1038/s41566-017-0009-z"
+  },
+  {
+    "id": "sol-pm",
+    "type": "article-journal",
+    "title": "Kerr-microresonator solitons from a chirped background",
+    "author": [
+      {
+        "family": "Cole",
+        "given": "Daniel C."
+      },
+      {
+        "family": "Stone",
+        "given": "Jordan R."
+      },
+      {
+        "family": "Erkintalo",
+        "given": "Miro"
+      },
+      {
+        "family": "Yang",
+        "given": "Ki Youl"
+      },
+      {
+        "family": "Yi",
+        "given": "Xu"
+      },
+      {
+        "family": "Vahala",
+        "given": "Kerry J."
+      },
+      {
+        "family": "Papp",
+        "given": "Scott B."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2018
+        ]
+      ]
+    },
+    "container-title": "Optica",
+    "volume": "5",
+    "issue": "10",
+    "page": "1304",
+    "DOI": "10.1364/OPTICA.5.001304"
+  },
+  {
+    "id": "sol-gartner",
+    "type": "article-journal",
+    "title": "Bandwidth and conversion efficiency analysis of dissipative Kerr soliton frequency combs based on bifurcation theory",
+    "author": [
+      {
+        "family": "Gärtner",
+        "given": "J."
+      },
+      {
+        "family": "Trocha",
+        "given": "P."
+      },
+      {
+        "family": "Mandel",
+        "given": "R."
+      },
+      {
+        "family": "Koos",
+        "given": "C."
+      },
+      {
+        "family": "Jahnke",
+        "given": "T."
+      },
+      {
+        "family": "Reichel",
+        "given": "W."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    },
+    "container-title": "Physical Review A",
+    "volume": "100",
+    "issue": "3",
+    "page": "033819",
+    "DOI": "10.1103/PhysRevA.100.033819"
+  },
+  {
+    "id": "sol-godey",
+    "type": "article-journal",
+    "title": "Stability analysis of the spatiotemporal Lugiato-Lefever model for Kerr optical frequency combs in the anomalous and normal dispersion regimes",
+    "author": [
+      {
+        "family": "Godey",
+        "given": "Cyril"
+      },
+      {
+        "family": "Balakireva",
+        "given": "Irina V."
+      },
+      {
+        "family": "Coillet",
+        "given": "Aurélien"
+      },
+      {
+        "family": "Chembo",
+        "given": "Yanne K."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2014
+        ]
+      ]
+    },
+    "container-title": "Physical Review A",
+    "volume": "89",
+    "issue": "6",
+    "page": "063814",
+    "DOI": "10.1103/PhysRevA.89.063814"
+  },
+  {
+    "id": "sol-guo-intermode",
+    "type": "article-journal",
+    "title": "Intermode Breather Solitons in Optical Microresonators",
+    "author": [
+      {
+        "family": "Guo",
+        "given": "Hairun"
+      },
+      {
+        "family": "Lucas",
+        "given": "Erwan"
+      },
+      {
+        "family": "Pfeiffer",
+        "given": "Martin H. P."
+      },
+      {
+        "family": "Karpov",
+        "given": "Maxim"
+      },
+      {
+        "family": "Anderson",
+        "given": "Miles"
+      },
+      {
+        "family": "Liu",
+        "given": "Junqiu"
+      },
+      {
+        "family": "Geiselmann",
+        "given": "Michael"
+      },
+      {
+        "family": "Jost",
+        "given": "John D."
+      },
+      {
+        "family": "Kippenberg",
+        "given": "Tobias J."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "container-title": "Physical Review X",
+    "volume": "7",
+    "issue": "4",
+    "page": "041055",
+    "DOI": "10.1103/PhysRevX.7.041055"
+  },
+  {
+    "id": "sol-guo-switch",
+    "type": "article-journal",
+    "title": "Universal dynamics and deterministic switching of dissipative Kerr solitons in optical microresonators",
+    "author": [
+      {
+        "family": "Guo",
+        "given": "H."
+      },
+      {
+        "family": "Karpov",
+        "given": "M."
+      },
+      {
+        "family": "Lucas",
+        "given": "E."
+      },
+      {
+        "family": "Kordts",
+        "given": "A."
+      },
+      {
+        "family": "Pfeiffer",
+        "given": "M. H. P."
+      },
+      {
+        "family": "Brasch",
+        "given": "V."
+      },
+      {
+        "family": "Lihachev",
+        "given": "G."
+      },
+      {
+        "family": "Lobanov",
+        "given": "V. E."
+      },
+      {
+        "family": "Gorodetsky",
+        "given": "M. L."
+      },
+      {
+        "family": "Kippenberg",
+        "given": "T. J."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "container-title": "Nature Physics",
+    "volume": "13",
+    "issue": "1",
+    "page": "94–102",
+    "DOI": "10.1038/nphys3893"
+  },
+  {
+    "id": "sol-hansson-mi",
+    "type": "article-journal",
+    "title": "Dynamics of the modulational instability in microresonator frequency combs",
+    "author": [
+      {
+        "family": "Hansson",
+        "given": "T."
+      },
+      {
+        "family": "Modotto",
+        "given": "D."
+      },
+      {
+        "family": "Wabnitz",
+        "given": "S."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2013
+        ]
+      ]
+    },
+    "container-title": "Physical Review A",
+    "volume": "88",
+    "issue": "2",
+    "page": "023819",
+    "DOI": "10.1103/PhysRevA.88.023819"
+  },
+  {
+    "id": "sol-herr-mode",
+    "type": "article-journal",
+    "title": "Mode Spectrum and Temporal Soliton Formation in Optical Microresonators",
+    "author": [
+      {
+        "family": "Herr",
+        "given": "T."
+      },
+      {
+        "family": "Brasch",
+        "given": "V."
+      },
+      {
+        "family": "Jost",
+        "given": "J. D."
+      },
+      {
+        "family": "Mirgorodskiy",
+        "given": "I."
+      },
+      {
+        "family": "Lihachev",
+        "given": "G."
+      },
+      {
+        "family": "Gorodetsky",
+        "given": "M. L."
+      },
+      {
+        "family": "Kippenberg",
+        "given": "T. J."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2014
+        ]
+      ]
+    },
+    "container-title": "Physical Review Letters",
+    "volume": "113",
+    "issue": "12",
+    "page": "123901",
+    "DOI": "10.1103/PhysRevLett.113.123901"
+  },
+  {
+    "id": "sol-jaramillo",
+    "type": "article-journal",
+    "title": "Deterministic single soliton generation and compression in microring resonators avoiding the chaotic region",
+    "author": [
+      {
+        "family": "Jaramillo-Villegas",
+        "given": "Jose A."
+      },
+      {
+        "family": "Xue",
+        "given": "Xiaoxiao"
+      },
+      {
+        "family": "Wang",
+        "given": "Pei-Hsun"
+      },
+      {
+        "family": "Leaird",
+        "given": "Daniel E."
+      },
+      {
+        "family": "Weiner",
+        "given": "Andrew M."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    },
+    "container-title": "Optics Express",
+    "volume": "23",
+    "issue": "8",
+    "page": "9618–9626",
+    "DOI": "10.1364/OE.23.009618"
+  },
+  {
+    "id": "sol-karpov",
+    "type": "article-journal",
+    "title": "Dynamics of soliton crystals in optical microresonators",
+    "author": [
+      {
+        "family": "Karpov",
+        "given": "Maxim"
+      },
+      {
+        "family": "Pfeiffer",
+        "given": "Martin H. P."
+      },
+      {
+        "family": "Guo",
+        "given": "Hairun"
+      },
+      {
+        "family": "Weng",
+        "given": "Wenle"
+      },
+      {
+        "family": "Liu",
+        "given": "Junqiu"
+      },
+      {
+        "family": "Kippenberg",
+        "given": "Tobias J."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    },
+    "container-title": "Nature Physics",
+    "volume": "15",
+    "issue": "10",
+    "page": "1071–1077",
+    "DOI": "10.1038/s41567-019-0635-0"
+  },
+  {
+    "id": "sol-kippenberg2004",
+    "type": "article-journal",
+    "title": "Kerr-Nonlinearity Optical Parametric Oscillation in an Ultrahigh-Q Toroid Microcavity",
+    "author": [
+      {
+        "family": "Kippenberg",
+        "given": "T. J."
+      },
+      {
+        "family": "Spillane",
+        "given": "S. M."
+      },
+      {
+        "family": "Vahala",
+        "given": "K. J."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2004
+        ]
+      ]
+    },
+    "container-title": "Physical Review Letters",
+    "volume": "93",
+    "issue": "8",
+    "page": "083904",
+    "DOI": "10.1103/PhysRevLett.93.083904"
+  },
+  {
+    "id": "sol-leo",
+    "type": "article-journal",
+    "title": "Dynamics of one-dimensional Kerr cavity solitons",
+    "author": [
+      {
+        "family": "Leo",
+        "given": "François"
+      },
+      {
+        "family": "Gelens",
+        "given": "Lendert"
+      },
+      {
+        "family": "Emplit",
+        "given": "Philippe"
+      },
+      {
+        "family": "Haelterman",
+        "given": "Marc"
+      },
+      {
+        "family": "Coen",
+        "given": "Stéphane"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2013
+        ]
+      ]
+    },
+    "container-title": "Optics Express",
+    "volume": "21",
+    "issue": "7",
+    "page": "9180–9191",
+    "DOI": "10.1364/OE.21.009180"
+  },
+  {
+    "id": "sol-lobanov",
+    "type": "article-journal",
+    "title": "Frequency combs and platicons in optical microresonators with normal GVD",
+    "author": [
+      {
+        "family": "Lobanov",
+        "given": "V.E."
+      },
+      {
+        "family": "Lihachev",
+        "given": "G."
+      },
+      {
+        "family": "Kippenberg",
+        "given": "T. J."
+      },
+      {
+        "family": "Gorodetsky",
+        "given": "M.L."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    },
+    "container-title": "Optics Express",
+    "volume": "23",
+    "issue": "6",
+    "page": "7713–7721",
+    "DOI": "10.1364/OE.23.007713"
+  },
+  {
+    "id": "sol-lucas",
+    "type": "article-journal",
+    "title": "Detuning-dependent properties and dispersion-induced instabilities of temporal dissipative Kerr solitons in optical microresonators",
+    "author": [
+      {
+        "family": "Lucas",
+        "given": "Erwan"
+      },
+      {
+        "family": "Guo",
+        "given": "Hairun"
+      },
+      {
+        "family": "Jost",
+        "given": "John D."
+      },
+      {
+        "family": "Karpov",
+        "given": "Maxim"
+      },
+      {
+        "family": "Kippenberg",
+        "given": "Tobias J."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "container-title": "Physical Review A",
+    "volume": "95",
+    "issue": "4",
+    "page": "043822",
+    "DOI": "10.1103/PhysRevA.95.043822"
+  },
+  {
+    "id": "sol-matsko2005",
+    "type": "article-journal",
+    "title": "Optical hyperparametric oscillations in a whispering-gallery-mode resonator: Threshold and phase diffusion",
+    "author": [
+      {
+        "family": "Matsko",
+        "given": "Andrey B."
+      },
+      {
+        "family": "Savchenkov",
+        "given": "Anatoliy A."
+      },
+      {
+        "family": "Strekalov",
+        "given": "Dmitry"
+      },
+      {
+        "family": "Ilchenko",
+        "given": "Vladimir S."
+      },
+      {
+        "family": "Maleki",
+        "given": "Lute"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2005
+        ]
+      ]
+    },
+    "container-title": "Physical Review A",
+    "volume": "71",
+    "issue": "3",
+    "page": "033804",
+    "DOI": "10.1103/PhysRevA.71.033804"
+  },
+  {
+    "id": "sol-wang",
+    "type": "article-journal",
+    "title": "Intracavity characterization of micro-comb generation in the single-soliton regime",
+    "author": [
+      {
+        "family": "Wang",
+        "given": "Pei-Hsun"
+      },
+      {
+        "family": "Jaramillo-Villegas",
+        "given": "Jose A."
+      },
+      {
+        "family": "Xuan",
+        "given": "Yi"
+      },
+      {
+        "family": "Xue",
+        "given": "Xiaoxiao"
+      },
+      {
+        "family": "Bao",
+        "given": "Chengying"
+      },
+      {
+        "family": "Leaird",
+        "given": "Daniel E."
+      },
+      {
+        "family": "Qi",
+        "given": "Minghao"
+      },
+      {
+        "family": "Weiner",
+        "given": "Andrew M."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2016
+        ]
+      ]
+    },
+    "container-title": "Optics Express",
+    "volume": "24",
+    "issue": "10",
+    "page": "10890–10897",
+    "DOI": "10.1364/OE.24.010890"
+  },
+  {
+    "id": "sol-xue-dark",
+    "type": "article-journal",
+    "title": "Mode-locked dark pulse Kerr combs in normal-dispersion microresonators",
+    "author": [
+      {
+        "family": "Xue",
+        "given": "Xiaoxiao"
+      },
+      {
+        "family": "Xuan",
+        "given": "Yi"
+      },
+      {
+        "family": "Liu",
+        "given": "Yang"
+      },
+      {
+        "family": "Wang",
+        "given": "Pei-Hsun"
+      },
+      {
+        "family": "Chen",
+        "given": "Steven"
+      },
+      {
+        "family": "Wang",
+        "given": "Jian"
+      },
+      {
+        "family": "Leaird",
+        "given": "Dan E."
+      },
+      {
+        "family": "Qi",
+        "given": "Minghao"
+      },
+      {
+        "family": "Weiner",
+        "given": "Andrew M."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    },
+    "container-title": "Nature Photonics",
+    "volume": "9",
+    "issue": "9",
+    "page": "594–600",
+    "DOI": "10.1038/nphoton.2015.137"
+  },
+  {
+    "id": "sol-xue-efficiency",
+    "type": "article-journal",
+    "title": "Microresonator Kerr frequency combs with high conversion efficiency",
+    "author": [
+      {
+        "family": "Xue",
+        "given": "Xiaoxiao"
+      },
+      {
+        "family": "Wang",
+        "given": "Pei‐Hsun"
+      },
+      {
+        "family": "Xuan",
+        "given": "Yi"
+      },
+      {
+        "family": "Qi",
+        "given": "Minghao"
+      },
+      {
+        "family": "Weiner",
+        "given": "Andrew M."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "container-title": "Laser & Photonics Reviews",
+    "volume": "11",
+    "issue": "1",
+    "page": "1600276",
+    "DOI": "10.1002/lpor.201600276"
+  },
+  {
+    "id": "sol-xue-ring",
+    "type": "article-journal",
+    "title": "Normal-dispersion microcombs enabled by controllable mode interactions",
+    "author": [
+      {
+        "family": "Xue",
+        "given": "Xiaoxiao"
+      },
+      {
+        "family": "Xuan",
+        "given": "Yi"
+      },
+      {
+        "family": "Wang",
+        "given": "Pei-Hsun"
+      },
+      {
+        "family": "Liu",
+        "given": "Yang"
+      },
+      {
+        "family": "Leaird",
+        "given": "Dan E."
+      },
+      {
+        "family": "Qi",
+        "given": "Minghao"
+      },
+      {
+        "family": "Weiner",
+        "given": "Andrew M."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    },
+    "container-title": "Laser & Photonics Reviews",
+    "volume": "9",
+    "issue": "4",
+    "page": "L23–L28",
+    "DOI": "10.1002/lpor.201500107"
+  },
+  {
+    "id": "sol-yu",
+    "type": "article-journal",
+    "title": "Breather soliton dynamics in microresonators",
+    "author": [
+      {
+        "family": "Yu",
+        "given": "Mengjie"
+      },
+      {
+        "family": "Jang",
+        "given": "Jae K."
+      },
+      {
+        "family": "Okawachi",
+        "given": "Yoshitomo"
+      },
+      {
+        "family": "Griffith",
+        "given": "Austin G."
+      },
+      {
+        "family": "Luke",
+        "given": "Kevin"
+      },
+      {
+        "family": "Miller",
+        "given": "Steven A."
+      },
+      {
+        "family": "Ji",
+        "given": "Xingchen"
+      },
+      {
+        "family": "Lipson",
+        "given": "Michal"
+      },
+      {
+        "family": "Gaeta",
+        "given": "Alexander L."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "container-title": "Nature Communications",
+    "volume": "8",
+    "issue": "1",
+    "page": "14569",
+    "DOI": "10.1038/ncomms14569"
+  }
+]

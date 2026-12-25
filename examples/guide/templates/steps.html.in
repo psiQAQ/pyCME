@@ -1,0 +1,9 @@
+<div class="box">
+<div class="line"><b>同帧读数 · 本地 CPU 复算</b><label>初态种子 <select id="ramp"><option>42</option><option>43</option></select></label><label>纵轴 <select id="step-axis"><option value="energy_pj">腔内能量（pJ）</option><option value="trace">归一化平均强度</option></select></label></div>
+<label for="step-slider">沿轨迹选一帧　<output id="step-frame"></output></label>
+<input id="step-slider" type="range" min="0" max="6" value="2" step="1">
+<svg id="step-plot" viewBox="0 0 680 396" role="img" aria-label="上方是完整的腔内能量或平均强度轨迹，竖直线为所选帧。下方是同一帧的环上强度和模谱"></svg>
+<output id="step-readout" aria-live="polite"></output>
+<p class="figure">拖动滑块或点选下表中的样本，比较下降前后。上图每点相隔 0.25 个归一化慢时间，橙色虚线表示停扫。波形纵轴随帧缩放。模谱相对该帧最强梳齿显示，低于 −60 dB 的部分截去。</p>
+<table><thead><tr><th>样本</th><th>ζ₀</th><th>平均 |ψ|²</th><th>能量 / pJ</th><th>半高峰区</th></tr></thead><tbody id="stairs"></tbody></table>
+<p class="figure">切换种子比较本地两次计算，样本编号从 1 开始。将程序中 PCG64 种子改成 43，点击运行，核对峰数是否相同。</p></div>

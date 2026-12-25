@@ -1,0 +1,5 @@
+<div class="box">
+<div class="line"><b>论文图 1(b) 的柱高估读</b><label>展示 <select id="histMode"><option value="freq">频数</option><option value="cdf">累计比例</option></select></label></div>
+<svg viewBox="0 0 630 220" id="hist" role="img" aria-label="论文峰数分布估读，含零峰"></svg>
+<p class="figure">横轴为峰数。九柱估计合计 1000 次，最常见为 5 峰，单峰约 12 次。图中未明确末柱尾部处理。读数依据为柱高和纵轴刻度，作者逐条数据未取得。</p>
+</div>

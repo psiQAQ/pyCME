@@ -1,0 +1,6 @@
+<div class="box">
+<div class="line"><b>观察带外项折返</b><label>模振幅　<select id="padField"><option value="complex">1，0，i</option><option value="real">1，0，1</option></select></label><label>FFT 长度 M　<select id="padLength"><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option><option value="8">8</option></select></label></div>
+<table><thead><tr><th>目标 μ</th><th>直接求和</th><th>周期卷积</th><th>折回来源</th></tr></thead><tbody id="aliased"></tbody></table>
+<p><output id="padVerdict" aria-live="polite"></output></p>
+<p class="figure">按相差 M 的整数倍合并三次项，展示周期卷积。切换到 M = 4，看哪些边带受到污染。这里特意允许不合法的 M，求解器会拒绝这类输入。</p>
+</div>

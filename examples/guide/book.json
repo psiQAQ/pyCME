@@ -1,0 +1,442 @@
+{
+  "title": "从光学微腔到耗散孤子",
+  "subtitle": "耦合模方程理论与 pyCME 数值实验",
+  "parts": [
+    {
+      "title": "入门与操作",
+      "chapters": [
+        {
+          "id": "model",
+          "label": "1",
+          "file": "chapters/01.md"
+        },
+        {
+          "id": "start",
+          "label": "2",
+          "file": "chapters/02.md"
+        },
+        {
+          "id": "panel",
+          "label": "3",
+          "file": "chapters/03.md"
+        },
+        {
+          "id": "observations",
+          "label": "4",
+          "file": "chapters/04.md"
+        }
+      ]
+    },
+    {
+      "title": "从微腔到场方程",
+      "chapters": [
+        {
+          "id": "cavity",
+          "label": "5",
+          "file": "chapters/05.md"
+        },
+        {
+          "id": "ports",
+          "label": "6",
+          "file": "chapters/06.md"
+        },
+        {
+          "id": "kerr",
+          "label": "7",
+          "file": "chapters/07.md"
+        },
+        {
+          "id": "dispersion",
+          "label": "8",
+          "file": "chapters/08.md"
+        },
+        {
+          "id": "cme",
+          "label": "9",
+          "file": "chapters/09.md"
+        },
+        {
+          "id": "lle",
+          "label": "10",
+          "file": "chapters/10.md"
+        },
+        {
+          "id": "transform",
+          "label": "11",
+          "file": "chapters/11.md"
+        },
+        {
+          "id": "units",
+          "label": "12",
+          "file": "chapters/12.md"
+        }
+      ]
+    },
+    {
+      "title": "非线性动力学与孤子",
+      "chapters": [
+        {
+          "id": "cw",
+          "label": "13",
+          "file": "chapters/13.md"
+        },
+        {
+          "id": "threshold",
+          "label": "14",
+          "file": "chapters/14.md"
+        },
+        {
+          "id": "turing",
+          "label": "15",
+          "file": "chapters/15.md"
+        },
+        {
+          "id": "pulse",
+          "label": "16",
+          "file": "chapters/16.md"
+        },
+        {
+          "id": "stability",
+          "label": "17",
+          "file": "chapters/17.md"
+        },
+        {
+          "id": "multiple",
+          "label": "18",
+          "file": "chapters/18.md"
+        },
+        {
+          "id": "control",
+          "label": "19",
+          "file": "chapters/19.md"
+        },
+        {
+          "id": "states",
+          "label": "20",
+          "file": "chapters/20.md"
+        }
+      ]
+    },
+    {
+      "title": "数值方法",
+      "chapters": [
+        {
+          "id": "fourier",
+          "label": "21",
+          "file": "chapters/21.md"
+        },
+        {
+          "id": "numerics",
+          "label": "22",
+          "file": "chapters/22.md"
+        },
+        {
+          "id": "integration",
+          "label": "23",
+          "file": "chapters/23.md"
+        },
+        {
+          "id": "noise",
+          "label": "24",
+          "file": "chapters/24.md"
+        },
+        {
+          "id": "grid",
+          "label": "25",
+          "file": "chapters/25.md"
+        }
+      ]
+    },
+    {
+      "title": "可信度与可预测性",
+      "chapters": [
+        {
+          "id": "limits",
+          "label": "26",
+          "file": "chapters/26.md"
+        },
+        {
+          "id": "pipeline",
+          "label": "27",
+          "file": "chapters/27.md"
+        },
+        {
+          "id": "sensitivity",
+          "label": "28",
+          "file": "chapters/28.md"
+        },
+        {
+          "id": "goals",
+          "label": "29",
+          "file": "chapters/29.md"
+        },
+        {
+          "id": "disciplines",
+          "label": "30",
+          "file": "chapters/30.md"
+        },
+        {
+          "id": "protocol",
+          "label": "31",
+          "file": "chapters/31.md"
+        },
+        {
+          "id": "evidence",
+          "label": "32",
+          "file": "chapters/32.md"
+        }
+      ]
+    },
+    {
+      "title": "文献复现实验",
+      "chapters": [
+        {
+          "id": "E01",
+          "label": "E01",
+          "file": "chapters/cases/E01.md"
+        },
+        {
+          "id": "E02",
+          "label": "E02",
+          "file": "chapters/cases/E02.md"
+        },
+        {
+          "id": "E03",
+          "label": "E03",
+          "file": "chapters/cases/E03.md"
+        },
+        {
+          "id": "E04",
+          "label": "E04",
+          "file": "chapters/cases/E04.md"
+        },
+        {
+          "id": "E05",
+          "label": "E05",
+          "file": "chapters/cases/E05.md"
+        }
+      ]
+    },
+    {
+      "title": "推导、查表与来源",
+      "chapters": [
+        {
+          "id": "A",
+          "label": "A",
+          "file": "appendices/A.md"
+        },
+        {
+          "id": "B",
+          "label": "B",
+          "file": "appendices/B.md"
+        },
+        {
+          "id": "C",
+          "label": "C",
+          "file": "appendices/C.md"
+        },
+        {
+          "id": "D",
+          "label": "D",
+          "file": "appendices/D.md"
+        },
+        {
+          "id": "E",
+          "label": "E",
+          "file": "appendices/E.md"
+        },
+        {
+          "id": "F",
+          "label": "F",
+          "file": "appendices/F.md"
+        },
+        {
+          "id": "G",
+          "label": "G",
+          "file": "appendices/G.md"
+        },
+        {
+          "id": "H",
+          "label": "H",
+          "file": "appendices/H.md"
+        },
+        {
+          "id": "I",
+          "label": "I",
+          "file": "appendices/I.md"
+        },
+        {
+          "id": "J",
+          "label": "J",
+          "file": "appendices/J.md"
+        }
+      ]
+    }
+  ],
+  "references": [
+    "references/bibliography.json"
+  ],
+  "datasets": [
+    "atlas",
+    "sidebands",
+    "staircase"
+  ],
+  "scripts": [
+    "frequencyCheck",
+    "gridPractice",
+    "gridPreview",
+    "linearResponse",
+    "gpuObservations",
+    "atlas",
+    "experiments",
+    "sidebands",
+    "staircase",
+    "laboratory",
+    "reader"
+  ],
+  "styles": [
+    "book",
+    "experiments",
+    "print"
+  ],
+  "required": [
+    "allChapters",
+    "book",
+    "model",
+    "resetField",
+    "orderOut",
+    "order",
+    "phaseOut",
+    "phase",
+    "synthesis",
+    "fieldReadout",
+    "firstRun",
+    "panel",
+    "units",
+    "resetUnits",
+    "linewidthOut",
+    "linewidth",
+    "detuningOut",
+    "detuning",
+    "pumpOut",
+    "pump",
+    "lifetime",
+    "alphaOut",
+    "dispersionOut",
+    "driveOut",
+    "ringUnits",
+    "drive",
+    "noise",
+    "numerics",
+    "padLength",
+    "aliased",
+    "padVerdict",
+    "damping",
+    "edgeModeOut",
+    "edgeMode",
+    "edgeStep",
+    "modeGain",
+    "modeRatio",
+    "modePhase",
+    "grid",
+    "gridModes",
+    "gridSize",
+    "gridLegs",
+    "gridCost",
+    "hold",
+    "storage",
+    "observations",
+    "shape",
+    "counterPlot",
+    "counterText",
+    "propagation",
+    "E01",
+    "reset",
+    "rval",
+    "rho",
+    "bval",
+    "beta",
+    "chart",
+    "peak",
+    "E02",
+    "ramp",
+    "stairs",
+    "E03",
+    "histMode",
+    "hist",
+    "checkCounts",
+    "resetCounts",
+    "gpuTime",
+    "loadCounts",
+    "countOrigin",
+    "peakCounts",
+    "countReadout",
+    "countComparison",
+    "comparisonMode",
+    "barRows",
+    "countTable",
+    "countRows",
+    "trialsOut",
+    "trials",
+    "upperBound",
+    "peakReadout",
+    "peakPositions",
+    "peakValues",
+    "controlRuns",
+    "E04",
+    "workpoint",
+    "power",
+    "gridStudy",
+    "cutDelta",
+    "cutResults",
+    "sampling",
+    "compareSampling",
+    "paddingStudy",
+    "eightFold",
+    "E05",
+    "quantity",
+    "points",
+    "replay",
+    "evidence",
+    "claim",
+    "decision",
+    "pager",
+    "prev",
+    "next",
+    "frequencyCheck",
+    "gridPractice",
+    "linearResponse",
+    "gpuObservations"
+  ],
+  "captions": {
+    "field": "在同一慢时间合成一圈波形。改动相位，先预测哪些读数会保持不变。",
+    "units": "固定内外损耗比例的标定练习。失谐以冷腔频率减泵频为正方向。",
+    "padding": "两种三模输入的直接求和与周期卷积。每个频槽内的复数按相位相加。",
+    "damping": "E03 的单模线性传播。解析解作为参照，振幅比 1 对应无额外阻尼。",
+    "grid": "每条记录仅计 complex128 模态复场，实际工程还包括元数据和统计量。",
+    "peaks": "沿周期边界识别半高峰区。观察背景抬高与两个峰连通时计数的变化。",
+    "gain": "Godey 等的符号约定。每根柱子表示一个整数模对的场幅增益。",
+    "sidebands": "E01 两个预设的 CPU 复算频谱。初场和停留时间不同。早期只看共同读数时刻。",
+    "atlas": "同一制备态跳至不同工作点的有限时间分类。17 × 17 网格加三列独立补点。种子 42，末帧 2 µs。",
+    "steps": "同一帧读取腔内能量、归一化平均强度和半高峰区数。两组初始相位由不同种子产生。",
+    "histogram": "Jaramillo-Villegas 等图 1(b) 的独立估读。柱高取整误差保留在比较中。",
+    "frequency": "将本地频数与原图估读放在同一坐标下。样本数和观察时刻同时显示。",
+    "positions": "种子 43 的局域脉冲。按周期比较峰位和相邻间隔。",
+    "operating": "从文献坐标反解本项目工程量。显示值有舍入，预设保留完整精度。",
+    "cuts": "按给定制备协议得到的有限时间截线。未定点单列，不跨越空白补画边界。",
+    "scaling": "同一组预制单脉冲的六个工作点，比较图上读数、实算值和解析近似。",
+    "trials": "零次命中仍然允许非零概率。上限使用双侧 95% 精确二项区间。",
+    "evidence": "根据尚缺的证据选择研究结论。修改选项只改变练习。",
+    "ring": "直波导耦合的行波微环与相邻冷腔共振。频率间隔与线宽不按实际比例绘制。",
+    "cwcurve": "固定失谐下的连续波响应。三个交点分别对应三种腔内强度，外支仍需检查边带。",
+    "waveform": "同一复场重建的模谱与角域强度。相位斜坡平移整个波形，功率谱保持不变。",
+    "causal": "从器件和初态到结论。选取任意环节，查看它首先改变什么、如何单独检验。",
+    "balance": "归一化 LLE 的局部贡献。切换各项，比较同一输入场在一个时刻的导数。",
+    "pathmap": "相同的器件可沿不同参数路径到达终点。示意图只画控制量，不标稳定分界。",
+    "soliton": "同一归一化色散下的亮脉冲近似。增大红失谐后，峰值增加而宽度减小。",
+    "scope": "固定参考腔的两个时间尺度。快时间沿一圈展开，慢时间记录连续多圈的包络变化。",
+    "mismatch": "简并四波混频的冷腔失配。正负模相加会消去奇阶项，单个模的频率仍受影响。",
+    "transform": "从两套物理描述到同一包络。下方的双向箭头要求使用相同的模式窗、参考系和物理近似。",
+    "existence": "估计存在范围和验证保持是两种不同的操作。圆点限于给定的初场和观察窗口，空白处没有归类。"
+  }
+}

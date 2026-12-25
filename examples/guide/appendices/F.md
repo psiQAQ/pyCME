@@ -1,0 +1,136 @@
+# 孤子渐近解、泵浦相位、存在范围与标度
+
+[耗散 Kerr 孤子的形成](../chapters/16.md)用无耗散方程求出了脉冲核心。本附录保留背景和驱动，说明补偿损耗的相位条件、频谱归一化、估计存在范围和转换效率的共同来源。采用 $F=\sqrt X>0$、$d_2>0$、$\alpha>0$，各模总线宽及耦合占比相同。
+
+## 小参数从哪里来
+
+引入 $\xi=(\theta-\theta_0)\sqrt{\alpha/d_2}$ 和 $U=\sqrt{2\alpha}\,V$。把稳态 [[eq:sol-lle]] 除以 $i\alpha\sqrt{2\alpha}$ 得
+
+$$
+V_{\xi\xi}-V+2|V|^2V+\frac{i}{\alpha}V
+-\frac{iF}{\sqrt{2}\,\alpha^{3/2}}=0 .
+$$
+
+当 $\alpha\gg1$ 且 $X/\alpha$ 为常数量级时，归一化损耗和驱动同为 $O(\alpha^{-1})$。首阶解 $V=e^{i\phi}\operatorname{sech}\xi$ 有任意常相位。加入驱动后，相位自由度受到约束。另一个近似条件是 $2\pi\sqrt{\alpha/d_2}\gg1$，使中心脉冲与相邻周期副本的重叠很小。若只满足大失谐而脉冲在角坐标上仍很宽，用无穷区间代替环周也会失准。
+
+## 用全局平衡确定相位
+
+取 $b$ 为低强度 CW 精确根，令 $p=U-b$，$p_0=\langle p\rangle$。从总场的稳态平衡减去 $|b|^2=F\operatorname{Re}b$，得到精确关系
+
+<!-- eq:sol-excess -->
+$$
+\langle|p|^2\rangle+2\operatorname{Re}(b^*p_0)
+=F\operatorname{Re}p_0 .
+$$
+
+对孤立脉冲 $p\simeq e^{i\phi}\sqrt{2\alpha}\operatorname{sech}\xi$，利用 $\int_{-\infty}^{\infty}\operatorname{sech}\xi\,d\xi=\pi$ 与 $\int_{-\infty}^{\infty}\operatorname{sech}^2\xi\,d\xi=2$，得到
+
+$$
+p_0\simeq e^{i\phi}\sqrt{d_2/2},\qquad
+\langle|p|^2\rangle\simeq\frac{2}{\pi}\sqrt{d_2\alpha}.
+$$
+
+在上述大失谐标度下 $b=O(\alpha^{-1/2})$，交叉项相对脉冲能量为 $O(\alpha^{-1})$。首阶略去它，得到 [@cav-herr2014] 补充材料式 (11)–(12)、(17) 的相位与上界估计
+
+<!-- eq:sol-phase -->
+$$
+\cos\phi\simeq \frac{\sqrt{8\alpha}}{\pi F},
+\qquad
+\alpha_{\max}\simeq\frac{\pi^2 X}{8}.
+$$
+
+这个推导使用总量平衡，只给出余弦，无法证明任一相位分支的稳定性。用正的 $\arccos$ 构造初场是一种制备选择。接近上界时相位趋近零，小的高阶修正也可能显著改变由反余弦得到的角度。
+
+**检查近似的代价。** 取 $\alpha=X=10,\ d_2=0.02$。由 CW 低根 $\rho_b\simeq0.10102$ 得 $b\simeq0.03195-0.31623i$。首阶相位 $\phi\simeq0.45030$，$p_0\simeq0.09003+0.04352i$。将两者代入 [[eq:sol-excess]]，左侧约 0.26293，右侧约 0.28471。这一约 7.6% 的相对差是把近似脉冲当成精确稳态造成的。即使网格无限细也不会自动消失。先让初场演化，再检查完整方程的残差，才有可能区分近似误差和离散误差。
+
+## 背景折点和存在区间
+
+取固定 $X$，随 $\alpha$ 增大，低背景与中支相遇的折点满足
+
+$$
+X=\rho_-(\alpha)\left[1+(\alpha-\rho_-(\alpha))^2\right],
+\quad
+\rho_-(\alpha)=\frac{2\alpha-\sqrt{\alpha^2-3}}3 .
+$$
+
+这是较小的腔内折点强度，对应固定失谐下较大的输入折点。在 $\alpha\gg1$ 时 $\rho_-\simeq\alpha/3$，故 $X\simeq4\alpha^3/27$，得到 $\alpha_{\uparrow}\simeq3(X/4)^{1/3}$。在考察远离脉冲的低背景并用大失谐孤立亮脉冲近似时，常把
+
+$$
+3(X/4)^{1/3}\ \lesssim\ \alpha\ \lesssim\ \pi^2X/8
+$$
+
+作为搜索起点 [@sol-coen] 图 1 与第 1790–1791 页。左端来自背景的折点，右端来自脉冲的净输入，二者都没有检验局域解的线性稳定性。对于较弱驱动，应先精确求 CW 折点，甚至检查它们是否存在。高阶色散、有限环周和脉冲相互作用也可能使真实边界偏离该区间。
+
+## 脉冲谱和三个不同的相位
+
+为避免接缝处截断脉冲，可把 $p$ 的无限直线表达式每隔 $2\pi$ 周期复制并求和。对该周期和取第 $\mu$ 个 Fourier 系数，各周期积分合并为一个无穷区间积分。利用
+
+$$
+\int_{-\infty}^{\infty}\operatorname{sech}\xi\,e^{-ik\xi}d\xi
+=\pi\operatorname{sech}\left(\frac{\pi k}{2}\right)
+$$
+
+得到
+
+<!-- eq:sol-coeff -->
+$$
+u_\mu\simeq b\,\delta_{\mu,0}+
+e^{i\phi-i\mu\theta_0}\sqrt{\frac{d_2}{2}}\,
+\operatorname{sech}\!\left(\frac{\pi\mu}{2}\sqrt{\frac{d_2}{\alpha}}\right).
+$$
+
+把这一式当成制备初场时，频域截断是对周期和做投影。把它当成物理解时，还包含未计入脉冲形变的误差。[@cav-herr2014] 补充材料式 (20)–(22) 与 [@sol-lucas] 式 (2)–(3) 可用于对照。
+
+从这里可以依次分清三种相位。
+
+1. $\phi$ 是脉冲分量相对于**入射驱动**的相位。若驱动相位从零改为 $\chi$，整个稳态也应乘 $e^{i\chi}$。
+2. 腔内**泵浦梳齿**是 $u_0=b+p_0$。其相对于其他梳齿线性相位外推值的偏离为 $\arg(b+p_0)-\phi$，通常不等于 $\arg b$ 或 $\phi$。上面的算例给出约 $-1.60\,{\rm rad}$，这只是该近似初场的结果。
+3. **直通端泵光**是入射与腔泄漏场的相干和，还要经过端口变换。Wang 等在有下载端的器件上改变泵浦梳齿相位并测量自相关 [@sol-wang] 图 5–6。在其相位约定和具体器件下，推得腔内泵浦梳齿相对梳谱偏移约 $+0.42\,{\rm rad}$。比较不同实验前应核对正频指数、参考端口、复场整体相位和线性相位的去除方式。
+
+## 半高宽与光谱采样
+
+由 [[eq:sol-coeff]] 中的脉冲部分，令 $c=\operatorname{arcosh}\sqrt2$。连续包络的强度半高全宽为
+
+$$
+\Delta\mu_{\rm FWHM}\simeq\frac{4c}{\pi}\sqrt{\frac{\alpha}{d_2}},
+\qquad
+\Delta f_{\rm FWHM}=\frac{D_1}{2\pi}\Delta\mu_{\rm FWHM}.
+$$
+
+与 [[eq:sol-width]] 相乘得 $\Delta f_{\rm FWHM}\Delta\tau_{\rm FWHM}\simeq4c^2/\pi^2\simeq0.31483$。这要求使用普通频率和强度全宽。若改用角频率，乘积还要乘 $2\pi$。若半高只有几个模间隔，须说明是由连续包络拟合、离散邻点插值，还是按某个梳齿作参照。[@sol-gartner] 第 IV 节按首个非泵浦模功率的一半定义离散宽度，适合与连续包络作对照。
+
+## 由非泵浦模光子流计算转换效率
+
+以单总线为例，入射振幅 $s_{\rm in}$ 的模方为光子流。按本书的耦合相位约定，$s_{{\rm out},\mu}=s_{\rm in}\delta_{\mu,0}-\sqrt{\kappa_{\rm ex}}a_\mu$。记 $\eta=\kappa_{\rm ex}/\kappa$，则
+
+<!-- eq:sol-conversion -->
+$$
+\begin{aligned}
+\frac{s_{{\rm out},0}}{s_{\rm in}}&=1-\frac{2\eta u_0}{F},\\
+\eta_{\rm comb}^{(N)}
+&=\frac{\sum_{\mu\ne0}|s_{{\rm out},\mu}|^2}{|s_{\rm in}|^2}
+=\frac{4\eta^2}{X}\left(\langle|U|^2\rangle-|u_0|^2\right).
+\end{aligned}
+$$
+
+上标 $N$ 表示光子流比。精确的输出光功率比须将分子逐模乘 $\hbar\omega_{{\rm out},\mu}$，分母乘 $\hbar\omega_p$。在窄带近似下可用光子流比估计功率比。实际输出频率需有物理依据，尤其不能自动用冷腔本征频率代替。各模外耦合不同的情况下，应保留求和中的 $\kappa_{{\rm ex},\mu}$。[@sol-xue-efficiency] 式 (1) 用除去残余泵的总线输出功率定义转换效率，[@sol-gartner] 式 (8)、(11) 区分了腔内和外部口径。
+
+稳态下利用 [[eq:sol-balance]] 配方，
+
+$$
+\langle|U|^2\rangle-|u_0|^2
+=F\operatorname{Re}u_0-|u_0|^2
+=\frac{X}{4}-|u_0-F/2|^2 .
+$$
+
+因此在本节假设下 $\eta_{\rm comb}^{(N)}\le\eta^2$，取等要求 $u_0=F/2$，物理系统未必能实现。若临界耦合 $\eta=1/2$，上界为 25%。直通泵光消失也不能单独证明发生了转换。临界耦合、有效共振上的单模 CW 就有 $u_0=F$，直通泵光为零，而且全部非泵浦模也为零，输入只补偿内禀损耗。
+
+最后对孤立脉冲代入 [[eq:sol-coeff]]。非泵浦模不含背景，故其总归一化光子数约为 $2\sqrt{d_2\alpha}/\pi-d_2/2$。在 $\alpha=X=10,\ d_2=0.02,\ \eta=1/2$ 时，光子流转换效率约为 2.75%。随脉冲变窄，峰值高并不保证平均提取功率高。较大占空比的暗脉冲梳提供了另一种权衡，见[正常色散与暗脉冲](../chapters/20.md)。
+
+## 自检
+
+1. 用 $\alpha=X=10$ 的近似复场同时计算腔内泵浦梳齿相位与临界耦合时的直通泵浦相位。二者能否互换？
+2. 保持 $X$ 不变，比较 $\alpha$ 与 $4\alpha$ 的脉冲宽度和包络带宽。先检查二者是否都满足 [[eq:sol-phase]]。
+3. 对已经进入周期呼吸的轨迹，把 [[eq:sol-balance]] 在一个完整呼吸周期上积分。说明转换效率中为什么要平均 $|u_0|^2$，而不能将它换成平均复场的模方。
+
+[核对练习与思考题](#answer-E)

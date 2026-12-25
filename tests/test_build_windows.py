@@ -53,7 +53,8 @@ def test_ignored_cache_still_cannot_hide_unreviewed_sources(tmp_path, monkeypatc
 def test_untracked_interpreter_caches_are_not_package_inputs():
     cache = f"?? pycme/__pycache__/desktop.{sys.implementation.cache_tag}.pyc\0".encode()
     check_inputs(cache)
-    for change in (b"M  pycme/desktop.py", b" M examples/guide/index.html",
+    for change in (b"M  pycme/desktop.py", b" M examples/guide/chapters/01.md",
+                   b"M  tools/guide/build.mjs",
                    b"?? pycme/unknown.py", b"?? pycme/__pycache__/other.py",
                    b"?? pycme/injected.pyc", b" M pycme/__pycache__/tracked.pyc"):
         with pytest.raises(SystemExit, match="clean checkout"):
@@ -134,3 +135,48 @@ def test_gpu_windows_match_the_compiled_radix_order():
         assert tuple(radices) == RADICES[n]
     with pytest.raises(ValueError):
         check_windows(text.replace("1029, 288", "1025, 288"))
+
+
+def test_packaging_uses_freshly_generated_guide_and_rejects_stale_copy(tmp_path, monkeypatch):
+    from tools import build_windows
+
+    root = tmp_path / "源码目录"
+    guide = root / "examples/guide/index.html"
+    guide.parent.mkdir(parents=True)
+    guide.write_bytes(b"old")
+    script = root / "tools/guide/build.mjs"
+    script.parent.mkdir(parents=True)
+    # The CPU-only suite needs no Node installation. The real builder is
+    # exercised by the desktop fixtures and the standalone Node tests.
+    popen = build_windows.subprocess.Popen
+
+    def builder(command, **kwargs):
+        assert command[:3] == ["node", script, "--out"]
+        assert kwargs["cwd"] == root
+        return popen([sys.executable, *command[1:]], **kwargs)
+
+    monkeypatch.setattr(build_windows.subprocess, "Popen", builder)
+    script.write_text("raise SystemExit(2)", encoding="utf-8")
+    monkeypatch.setattr(build_windows, "ROOT", root)
+    out = root / "build/cpu"
+    out.mkdir(parents=True)
+    with pytest.raises(SystemExit, match="guide"):
+        build_windows.build_guide(out)
+    assert not (out / "guide/index.html").exists()
+    assert guide.read_bytes() == b"old"
+    script.write_text(
+        "from pathlib import Path\nimport sys\n"
+        "out = Path(sys.argv[2])\nout.parent.mkdir(parents=True)\n"
+        "out.write_bytes(b'recompiled')\n", encoding="utf-8")
+    another = root / "build/gpu"
+    another.mkdir()
+    generated = build_windows.build_guide(another)
+    assert generated.read_bytes() == b"recompiled"
+    internal = another / "dist/pyCME/_internal"
+    delivered = internal / "examples/guide/index.html"
+    delivered.parent.mkdir(parents=True)
+    delivered.write_bytes(guide.read_bytes())
+    with pytest.raises(ValueError, match="guide"):
+        build_windows.verify_guide(internal, generated)
+    delivered.write_bytes(generated.read_bytes())
+    build_windows.verify_guide(internal, generated)

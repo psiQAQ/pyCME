@@ -48,9 +48,10 @@ def test_missing_lesson_stops_the_examples_check(tmp_path, monkeypatch, qt_app):
     assert [p.name for p in output.iterdir()] == ["report.json"]
 
 
-def test_missing_preset_in_both_the_menu_and_catalog_is_detected(tmp_path, monkeypatch, qt_app):
+def test_missing_preset_in_both_the_menu_and_catalog_is_detected(tmp_path, monkeypatch, qt_app, guide_file):
     from pycme.literature import TITLES
 
+    monkeypatch.setattr("pycme.selftest.EXAMPLES", guide_file.parents[1])
     monkeypatch.delitem(TITLES, "E02-ramp-v1")
     monkeypatch.setattr("pycme.selftest._run", lambda *a, **kw: pytest.fail("incomplete catalog"))
     output = tmp_path / "incomplete"
@@ -102,3 +103,19 @@ def test_desktop_self_test_from_unrelated_working_directory(tmp_path):
     assert report["scan_samples"] == 641
     np.testing.assert_array_equal(partial.amplitudes, completed.amplitudes[:len(partial.time)])
     assert (output / "扫频.png").read_bytes().startswith(b"\x89PNG")
+
+
+def test_example_self_test_checks_the_actual_local_guide_link(qt_app, monkeypatch, guide_file):
+    from pycme import desktop
+    from pycme.selftest import _GuideLink
+
+    monkeypatch.setattr(desktop, "EXAMPLES", guide_file.parents[1])
+    window = desktop.Window(guide_file.parents[1] / "seven_modes.json")
+    links = _GuideLink()
+    try:
+        window.load_example("E01-pair-v1")
+        links.check(window.guide_button.click, guide_file, "E01")
+        with pytest.raises(ValueError, match="E02"):
+            links.check(window.guide_button.click, guide_file, "E02")
+    finally:
+        window.close()

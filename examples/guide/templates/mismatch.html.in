@@ -1,0 +1,17 @@
+<div class="box">
+  <div class="line"><b>一对边带怎样偏离等间隔网格</b><button id="pair-reset" type="button">恢复例题</button></div>
+  <div class="stack">
+    <label>模号 m　<output id="pair-m-value"></output>
+      <input id="pair-m" type="range" min="1" max="10" step="1" value="10">
+    </label>
+    <label>D₂ / 2π（MHz）　<output id="pair-2-value"></output>
+      <input id="pair-2" type="range" min="-1.4" max="1.4" step=".001" value=".942">
+    </label>
+    <label>D₃ / 2π（kHz）　<output id="pair-3-value"></output>
+      <input id="pair-3" type="range" min="-18" max="18" step="1" value="-6">
+    </label>
+  </div>
+  <svg id="pair-plot" viewBox="0 0 660 248" role="img" aria-label="各模式相对泵浦模等间隔网格的积分色散。橙色两点为选中的正负模，虚线为它们的平均值。"></svg>
+  <output id="pair-answers" aria-live="polite"></output>
+  <p class="figure">图中已扣除线性频率网格。橙点对应泵浦的两个光子散射到的对称模，虚线是两点的平均值。只移动三阶色散滑块，观察平均值和频率和。这里还没有计入 Kerr 频移与腔损耗。</p>
+</div>

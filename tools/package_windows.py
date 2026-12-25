@@ -15,7 +15,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from build_cuda import IMAGE_NAME
 from build_windows import (INPUTS, ROOT, component_versions, image_record, project_packages,
-                           project_version, verify_sources, verify_target)
+                           project_version, verify_guide, verify_sources, verify_target)
 from windows_notices import QT_BASE, QT_INDEX, TEXTS, license_blocks, qt_sources
 
 
@@ -34,6 +34,7 @@ def verify_build(app):
                    cwd=ROOT, check=True)
     native = json.loads((app / "binaries.json").read_text(encoding="utf-8"))
     internal = app / "_internal"
+    verify_guide(internal, app.parents[1] / "guide" / "index.html")
     image = app.parents[1] / "native" / IMAGE_NAME if gpu else None
     verify_target(internal, image)
     if gpu and info["cuda"] != image_record(image):

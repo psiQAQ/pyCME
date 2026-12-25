@@ -56,11 +56,10 @@ def test_drive_amplitude_and_squared_drive_share_one_value(qt_app):
         e.snapshot()
 
 
-def test_offline_grid_exercise_counts_crossings_and_retained_fields(qt_app):
-    from pathlib import Path
+def test_offline_grid_exercise_counts_crossings_and_retained_fields(qt_app, guide_file):
     from PySide6.QtQml import QJSEngine
 
-    html = Path("examples/guide/index.html").read_text(encoding="utf-8")
+    html = guide_file.read_text(encoding="utf-8")
     script = html.split('<script id="gridPractice">')[1].split('</script>')[0]
     engine = QJSEngine()
     assert not engine.evaluate(script).isError()

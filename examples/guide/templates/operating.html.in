@@ -1,0 +1,4 @@
+<div class="box">
+<div class="line"><b>把图上坐标换成 MHz 和 mW</b><label>代表点 <select id="workpoint"><option value="0">图 2(c)</option><option value="1">图 2(d)</option><option value="2">图 2(e)</option><option value="3">图 2(f)</option></select></label></div>
+<output id="power" aria-live="polite"></output>
+</div>

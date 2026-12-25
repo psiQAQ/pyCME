@@ -2,6 +2,11 @@
 /build/
 /dist/
 
+# Offline textbook preview, atomic builder output and local build dependencies
+/examples/guide/index.html
+/examples/guide/index.html.*.tmp
+/tools/guide/node_modules/
+
 # Python environment and tool caches
 /.venv/
 __pycache__/

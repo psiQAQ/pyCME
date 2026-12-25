@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+  <title>{{title}} · pyCME</title>
+  <style>{{styles}}</style>
+</head>
+<body>
+  <a class="skip" href="#book">跳到正文</a>
+  <header class="mast">
+    <div class="identity"><span class="mark" aria-hidden="true"><svg viewBox="0 0 46 36"><path d="M3 24v-6m5 9V14m5 16V11m5 20V7m5 26V2m5 29V7m5 23V11m5 16V14m5 10v-6" stroke="currentColor" stroke-width="2.4"/></svg></span><b>pyCME</b><span class="series">{{subtitle}}</span></div>
+    <div class="actions"><button id="contents" type="button" aria-controls="catalog" aria-expanded="false">目录与搜索</button><button id="allChapters" type="button" aria-pressed="false" hidden>展开全书</button><button id="printBook" type="button">打印整书</button></div>
+  </header>
+  <div class="progress" aria-hidden="true"><div id="progress-bar"></div></div>
+  <div class="page">
+    <aside id="catalog">
+      <div class="search-area">
+        <label for="search">搜索教材</label>
+        <input id="search" type="search" autocomplete="off" placeholder="章节、公式、术语、作者" aria-controls="results">
+        <div id="search-count" role="status"></div>
+      </div>
+      <div id="results" hidden></div>
+      <nav aria-label="章节">{{nav}}</nav>
+    </aside>
+    <main>
+      <div class="frontispiece"><p>pyCME</p><h1>{{title}}</h1><p>{{subtitle}}</p><div class="print-only">{{toc}}</div></div>
+      <article id="book" tabindex="-1">{{article}}</article>
+      <footer id="pager" class="pager" hidden><a id="prev"></a><a id="next"></a></footer>
+      <footer class="colophon">{{notices}}</footer>
+    </main>
+  </div>
+  <div id="announcement" role="status"></div>
+  {{scripts}}
+</body>
+</html>

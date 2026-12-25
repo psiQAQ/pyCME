@@ -1,0 +1,2 @@
+<div class="box"><label for="trials">假设仍然零次命中，试验次数 n　<span class="reading" id="trialsOut"></span><input aria-label="零次命中时的试验次数" type="range" min="1" max="1000" value="2" id="trials"></label>
+<output id="upperBound" aria-live="polite"></output></div>

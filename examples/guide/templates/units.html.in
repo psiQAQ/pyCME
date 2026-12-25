@@ -1,0 +1,15 @@
+<div class="box">
+<div class="line"><b>换算练习 · E01 等效腔</b><button id="resetUnits" type="button">恢复 E01</button></div>
+<p class="figure">固定 ω₀/2π = 193.5 THz，g₀/2π = 1 Hz，D₂/2π = 4 MHz，κ<sub>ex</sub>/κ = 0.5。三个滑块分别给出加载线宽、冷腔中心减泵频、入射功率。</p>
+<div class="stack">
+<label for="linewidth">κ/2π <span class="reading" id="linewidthOut"></span><input aria-label="加载线宽，MHz" type="range" id="linewidth" min="50" max="400" step="5" value="200"></label>
+<label for="detuning">Δ₀/2π <span class="reading" id="detuningOut"></span><input aria-label="失谐，MHz" type="range" id="detuning" min="-300" max="500" step="5" value="100"></label>
+<label for="pump">P <span class="reading" id="pumpOut"></span><input aria-label="入射功率，mW" type="range" id="pump" min="0" max="50" step="0.000001" value="10.053823"></label>
+</div>
+<div class="readout" aria-live="polite">
+<div><small>场寿命 2/κ</small><output id="lifetime"></output></div>
+<div><small>归一化失谐 α</small><output id="alphaOut"></output></div>
+<div><small>色散 β</small><output id="dispersionOut"></output></div>
+<div><small>驱动强度 F²</small><output id="driveOut"></output></div></div>
+<p>手算初值，α = 2×100/200 = 1，β = −2×4/200 = −0.04，F² ≈ 1.248。把线宽减半，耦合比例保持不变，F² 将变为四倍。思考哪些物理参数也需要调整，才能保持原来的无量纲问题。</p>
+</div>
