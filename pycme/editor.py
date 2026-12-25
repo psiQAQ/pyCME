@@ -8,19 +8,19 @@ from PySide6 import QtWidgets as W
 
 from .project import MAX_JSON_BYTES, Perturbation, Project
 from .solve import DEFAULT_ATOL, DEFAULT_RTOL
-from .units import scalar
+from .units import engineering_input, engineering_text, scalar
 
 
 FIELDS = {
-    "power": "泵浦功率 P   ·   W",
-    "detuning": "失谐 Δ₀   ·   rad/s",
-    "phase": "泵浦相位   ·   rad",
-    "omega0": "中心 ω₀   ·   rad/s",
-    "d1": "自由光谱范围 D₁   ·   rad/s",
-    "d2": "二阶色散 D₂   ·   rad/s",
-    "g0": "Kerr g₀   ·   rad/s/photon",
-    "kappa0": "内损耗 κ₀   ·   s⁻¹",
-    "kappa_ex": "耦合 κₑₓ   ·   s⁻¹",
+    "power": "泵浦功率 P   ·   mW",
+    "detuning": "失谐 Δ₀/2π · MHz",
+    "phase": "泵浦相位    2π ×",
+    "omega0": "中心 ω₀/2π · THz",
+    "d1": "FSR D₁/2π · GHz",
+    "d2": "色散 D₂/2π · MHz",
+    "g0": "g₀/2π · Hz/photon",
+    "kappa0": "内损耗 κ₀/2π · MHz",
+    "kappa_ex": "耦合 κₑₓ/2π · MHz",
 }
 
 
@@ -35,10 +35,10 @@ class Editor(W.QWidget):
         self.reset_button.clicked.connect(lambda: self.load(self.base))
         self.form.addRow(self.reset_button)
         self.scan_label = self.heading("线性扫频与停扫")
-        self.row("end_rad_s", "终点失谐   ·   rad/s")
-        self.row("start_s", "起扫时刻   ·   s")
-        self.row("stop_s", "停扫时刻   ·   s")
-        self.row("finish_s", "结束时刻   ·   s")
+        self.row("end_rad_s", "终点 Δ₁/2π · MHz")
+        self.row("start_s", "起扫时刻 · μs")
+        self.row("stop_s", "停扫时刻 · μs")
+        self.row("finish_s", "结束时刻 · μs")
         self.edits["finish_s"].setToolTip("保持样本数，按总时长等比缩放慢时间轴")
         self.noise_label = self.heading("一次性初始微扰")
         self.row("seed", "PCG64 种子")
@@ -56,7 +56,7 @@ class Editor(W.QWidget):
         self.method = W.QComboBox()
         self.method.addItems(["DOP853", "RK4"])
         self.form.addRow("求解器", self.method)
-        self.row("step", "固定步长   ·   s")
+        self.row("step", "固定步长 · ps")
         self.row("rtol", "相对容差")
         self.row("atol", "绝对容差")
         self.method.currentTextChanged.connect(self.show_controls)
@@ -81,7 +81,14 @@ class Editor(W.QWidget):
         for key in ("step", "rtol", "atol"):
             self.form.setRowVisible(self.edits[key], (key == "step") == (name == "RK4"))
 
+    def display_value(self, key, value):
+        text = "" if value is None else engineering_text(key, value)
+        self.original[key] = (text, value)
+        self.edits[key].setText(text)
+        self.edits[key].setCursorPosition(0)
+
     def load(self, project):
+        self.original = {}
         self.base = project
         self.method.setCurrentText(project.solver["method"])
         self.form.setRowVisible(self.scan_label, project.scan is not None)
@@ -89,12 +96,12 @@ class Editor(W.QWidget):
             self.form.setRowVisible(self.edits[key], project.scan is not None)
             if project.scan is not None:
                 value = project.time_s[-1] if key == "finish_s" else getattr(project.scan, key)
-                self.edits[key].setText(str(value))
+                self.display_value(key, value)
         for item in (self.noise_label, self.seed_button, self.edits["seed"], self.edits["rms"]):
             self.form.setRowVisible(item, project.perturbation is not None)
         if project.perturbation is not None:
             for key in ("seed", "rms"):
-                self.edits[key].setText(str(getattr(project.perturbation, key)))
+                self.display_value(key, getattr(project.perturbation, key))
         for key in FIELDS:
             from_table = project.model.mode_table_csv is not None and key in ("d2", "kappa0", "kappa_ex")
             self.edits[key].setReadOnly(from_table)
@@ -104,18 +111,23 @@ class Editor(W.QWidget):
             value = getattr(project.model, key)
             if isinstance(value, np.ndarray):
                 value = float(value[0]) if np.all(value == value[0]) else value.tolist()
-            self.edits[key].setText(json.dumps(value))
-            self.edits[key].setCursorPosition(0)
+            self.display_value(key, value)
         for key, default in (("step", None), ("rtol", DEFAULT_RTOL), ("atol", DEFAULT_ATOL)):
             value = project.solver.get(key, default)
-            self.edits[key].setText("" if value is None else str(value))
+            self.display_value(key, value)
 
     def value(self, key):
+        text = self.edits[key].text().strip()
+        original, value = self.original[key]
+        if original == text and value is not None:
+            return value
         try:
-            return json.loads(self.edits[key].text())
+            raw = json.loads(text)
         except ValueError as error:
             self.edits[key].setFocus()
             raise ValueError(f"{key} 需要有效数值") from error
+
+        return engineering_input(key, raw)
 
     def snapshot(self):
         data = self.base.to_dict()

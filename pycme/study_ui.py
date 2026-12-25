@@ -22,8 +22,8 @@ from .study import Study, audit, export_chart_data, grid, representatives, revie
 
 STATUS = {"completed": "完成", "failed": "失败", "cancelled": "已取消", "damaged": "损坏",
           "running": "计算中", "interrupted": "中断", "not_run": "未开始"}
-LAYERS = {"半高峰区": "peaks", "峰值 / W": "peak_w", "半高宽 / s": "width_s",
-          "RMS 带宽 / Hz": "bandwidth_hz", "能量 / J": "energy_j",
+LAYERS = {"半高峰区": "peaks", "峰值 / W": "peak_w", "半高宽 / ps": "width_s",
+          "RMS 带宽 / THz": "bandwidth_hz", "能量 / pJ": "energy_j",
           "能量相对波动": "span", "周期分量": "periodicity", "候选状态": "candidate",
           "人工复核": "human"}
 COLORS = ("#a4acb2", "#486a9f", "#288e85", "#c97736", "#aa516b", "#675caa")
@@ -588,6 +588,8 @@ class StudyDialog(W.QDialog):
             if row.delta is None:
                 continue
             value = row.human if key == "human" else getattr(row.diagnosis, key, None)
+            if value is not None and key in ("width_s", "energy_j", "bandwidth_hz"):
+                value *= 1e-12 if key == "bandwidth_hz" else 1e12
             points.append((row, value))
         values = [v for r, v in points if v is not None]
         categories = key in ("candidate", "human")

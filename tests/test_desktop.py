@@ -76,7 +76,7 @@ def test_plots_follow_the_real_worker_and_invalid_input_is_localized(window):
     np.testing.assert_array_equal(y, spectrum(p.model, a).photons)
     x, y = window.pulse_curve.getData()
     tau, field = reconstruct(p.model, a, size=len(x))
-    np.testing.assert_allclose(x, tau, rtol=1e-13)
+    np.testing.assert_allclose(x, tau*1e12, rtol=1e-13)
     np.testing.assert_allclose(y, abs(field)**2, rtol=1e-13)
     window.edits["power"].setText("-1")
     window.run_button.click()
@@ -88,14 +88,14 @@ def test_plots_follow_the_real_worker_and_invalid_input_is_localized(window):
 def test_desktop_exports_use_the_start_snapshot_even_after_further_edits(window, tmp_path):
     from pycme.archive import load_result
 
-    window.edits["detuning"].setText("0.45")
+    window.edits["detuning"].setText(str(.45 / (2*np.pi*1e6)))
     case = tmp_path / "新 项目.json"
     window.save_file(case, "json")
     window.load_project(case)
     window.run_button.click()
     wait_until(lambda: window.status != "running")
     assert window.status == "completed"
-    window.edits["detuning"].setText("0.9")
+    window.edits["detuning"].setText(str(.9 / (2*np.pi*1e6)))
     output = tmp_path / "有 空格.h5"
     window.save_file(output, "h5")
     project, actual = load_result(output)
@@ -202,8 +202,8 @@ def test_selecting_a_sample_updates_energy_fields_and_export(window, tmp_path):
     wait_until(lambda: window.status != "running")
     assert window.status == "completed"
     x, y = window.energy_curve.getData()
-    np.testing.assert_array_equal(x, p.time_s)
-    np.testing.assert_array_equal(y, cavity_energy(m, p.run().amplitudes))
+    np.testing.assert_array_equal(x, p.time_s*1e6)
+    np.testing.assert_array_equal(y, cavity_energy(m, p.run().amplitudes)*1e12)
     window.sample_slider.setValue(1)
     _, photons = window.modes_curve.getData()
     np.testing.assert_allclose(photons, abs(p.run().amplitudes[1])**2)
@@ -214,15 +214,35 @@ def test_selecting_a_sample_updates_energy_fields_and_export(window, tmp_path):
     assert float(row["time_s"]) == .2 and float(row["reference_rad_s"]) == 89
 
 
+def test_engineering_panel_preserves_source_and_converts_edits(window):
+    window.load_project("examples/fixed_power.json")
+    edits = window.edits
+    assert [float(edits[k].text()) for k in
+            ("omega0", "d1", "d2", "g0", "kappa0", "kappa_ex", "detuning", "end_rad_s")] == [
+                193.5, 100, 24, 1, 100, 100, -200, 310]
+    assert float(edits["step"].text()) == pytest.approx(7.9577471546)
+    assert float(edits["power"].text()) == pytest.approx(24.1678558476)
+    assert window.editor.snapshot().to_json() == window.editor.base.to_json()
+    edits["power"].setText("32")
+    edits["phase"].setText("0.25")
+    edits["detuning"].setText("-50")
+    p = window.editor.snapshot()
+    assert p.model.power == .032 and p.model.phase == np.pi/2
+    assert p.model.detuning == pytest.approx(-np.pi*1e8)
+    edits["phase"].setText("1.1")
+    with pytest.raises(ValueError, match="phase"):
+        window.editor.snapshot()
+
+
 def test_scan_editor_updates_and_restores_seed_ramp_and_observation_window(window):
     path = Path("examples/fixed_power.json")
     original = Project.load(path)
     window.load_project(path)
     assert window.editor.snapshot().to_json() == original.to_json()
     window.edits["rms"].setText("0.02")
-    window.edits["end_rad_s"].setText("1e9")
-    window.edits["stop_s"].setText("1.2e-7")
-    window.edits["finish_s"].setText("3e-7")
+    window.edits["end_rad_s"].setText(str(1e9 / (2*np.pi*1e6)))
+    window.edits["stop_s"].setText("0.12")
+    window.edits["finish_s"].setText("0.3")
     changed = window.editor.snapshot()
     np.testing.assert_array_equal(changed.initial, 2*original.initial)
     assert changed.scan.end_rad_s == 1e9 and changed.scan.stop_s == 1.2e-7
@@ -261,7 +281,7 @@ def test_unlabelled_scan_reports_hold_without_assuming_a_literature_source(windo
     assert window.status == "completed"
     assert not window.changed and not window.guide.isVisible()
     window.edits["power"].setText("1e-36")
-    window.edits["end_rad_s"].setText("3")
+    window.edits["end_rad_s"].setText(str(3 / (2*np.pi*1e6)))
     assert "3" in window.hold_text.text()
     hold = window.worker.hold
     assert hold.samples == 3 and hold.count_range == (1,1)
@@ -303,7 +323,7 @@ def test_literature_pair_reports_measured_growth_and_preserves_changed_inputs(wi
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
     assert "实测 0.193985" in window.guide_info.text()
-    window.edits["d2"].setText("10000000")
+    window.edits["d2"].setText(str(1e7 / (2*np.pi*1e6)))
     assert window.pending.isVisible()
     path = tmp_path / "改色散.json"
     window.save_file(path, "json")
@@ -342,7 +362,7 @@ def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, mon
 
     opened = []
     monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
-    window.edits["detuning"].setText("0.45")
+    window.edits["detuning"].setText(str(.45 / (2*np.pi*1e6)))
     project = window.editor.snapshot().to_json()
     menu = window.examples_button.menu()
     action = next(a for a in menu.actions() if "共用基础" in a.text())
@@ -552,7 +572,7 @@ def test_references_keep_the_published_target_separate_from_each_run(window):
     assert "计算后端" in switching["说明"] and "尚未重算" in switching["说明"]
     assert switching["本次输出"] == original["本次输出"]
     window.backend.setCurrentIndex(window.backend.findData("cpu"))
-    window.edits["d2"].setText("10000000")
+    window.edits["d2"].setText(str(1e7 / (2*np.pi*1e6)))
     pending = comparison_fields(window)
     assert "上次运行" in pending["说明"] and "d2" in pending["说明"]
     assert pending["本次输出"] == original["本次输出"]

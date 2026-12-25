@@ -6,6 +6,37 @@ from numbers import Real
 import numpy as np
 
 
+# SI value per editor unit. Decay rates use the full energy linewidth.
+ENGINEERING = {
+    "power": 1e-3, "phase": math.tau,
+    "omega0": math.tau*1e12, "d1": math.tau*1e9, "g0": math.tau,
+    "step": 1e-12, "start_s": 1e-6, "stop_s": 1e-6, "finish_s": 1e-6,
+    **dict.fromkeys(("detuning", "end_rad_s", "d2", "kappa0", "kappa_ex"), math.tau*1e6),
+}
+
+
+def engineering_text(key, value):
+    if key == "seed":
+        return str(value)
+    scaled = np.asarray(value) / ENGINEERING.get(key, 1.)
+    if key == "phase" and not 0 <= scaled <= 1:
+        scaled %= 1
+    if scaled.ndim:
+        return "[" + ", ".join(format(v, ".15g") for v in scaled) + "]"
+    return format(scaled, ".12g")
+
+
+def engineering_input(key, value):
+    if key in ("kappa0", "kappa_ex") and isinstance(value, list):
+        return [scalar(x, key)*ENGINEERING[key] for x in value]
+    if key == "seed":
+        return value
+    value = scalar(value, key)
+    if key == "phase" and not 0 <= value <= 1:
+        raise ValueError("phase 泵浦相位请输入 0 到 1 之间的数")
+    return value * ENGINEERING.get(key, 1.)
+
+
 def numeric_array(value, name):
     """Check for missing data and flags before NumPy can discard or promote them."""
     if np.ma.is_masked(value):

@@ -18,6 +18,12 @@ from .observables import cavity_energy, hold_statistics, pulse_metrics
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
+def width_text(seconds):
+    if 0 < seconds < 1e-12:
+        return f"{seconds*1e15:.5g} fs"
+    return f"{seconds*1e12:.5g} ps"
+
+
 def check_output_path(path):
     if getattr(sys, "frozen", False):
         if Path(path).resolve().is_relative_to(Path(sys.executable).resolve().parent):
@@ -234,16 +240,14 @@ class Window(W.QMainWindow):
                                                 symbolBrush="#10857d", symbolPen="w")
         self.sampling = label("")
         self.pulse_plot = self.chart(right, "快时间波形", "快时间 τ", "包络强度 |A|²", self.sampling)
-        self.pulse_plot.getAxis("bottom").enableAutoSIPrefix(True)
-        self.pulse_plot.setLabel("bottom", "快时间 τ", units="s", color="#395671")
+        self.pulse_plot.setLabel("bottom", "快时间 τ / ps", color="#395671")
         self.pulse_curve = self.pulse_plot.plot(pen=pg.mkPen("#305bb2", width=2),
                                                 fillLevel=0, antialias=True,
                                                 brush=(64, 111, 203, 24))
         self.sample_info = label("")
         self.energy_plot = self.chart(right, "腔内能量", "慢时间 t", "能量", self.sample_info)
-        for axis, text, unit in (("left", "能量", "J"), ("bottom", "慢时间 t", "s")):
-            self.energy_plot.getAxis(axis).enableAutoSIPrefix(True)
-            self.energy_plot.setLabel(axis, text, units=unit, color="#395671")
+        self.energy_plot.setLabel("left", "能量 / pJ", color="#395671")
+        self.energy_plot.setLabel("bottom", "慢时间 t / μs", color="#395671")
         self.energy_curve = self.energy_plot.plot(pen=pg.mkPen("#906229", width=2), antialias=True)
         self.cursor = pg.InfiniteLine(angle=90, pen=pg.mkPen("#233850", width=1.5))
         self.energy_plot.addItem(self.cursor, ignoreBounds=True)
@@ -295,12 +299,12 @@ class Window(W.QMainWindow):
         pulse = pulse_metrics(model, state)
         self.display_mu, self.display_spectrum = model.mu, spec
         self.refresh_spectrum()
-        self.pulse_curve.setData(pulse.time_s, pulse.intensity)
+        self.pulse_curve.setData(pulse.time_s*1e12, pulse.intensity)
         self.pulse_plot.enableAutoRange()
         self.details.setText(f"{model.mu.size} 个模式    ·    总光子数 {spec.photons.sum():.6g}")
-        width = "—" if pulse.fwhm_s is None else pg.siFormat(pulse.fwhm_s, suffix="s")
+        width = "—" if pulse.fwhm_s is None else width_text(pulse.fwhm_s)
         self.sampling.setText(f"半高峰区 {pulse.count}    ·    主峰宽度 {width}    ·    "
-                              f"等效峰值 ≈ {pg.siFormat(pulse.peak_w, suffix='W')}")
+                              f"等效峰值 ≈ {pulse.peak_w:.5g} W")
 
     def refresh_spectrum(self):
         mu = self.display_mu
@@ -328,10 +332,10 @@ class Window(W.QMainWindow):
         self.draw(self.project, result.amplitudes[index], t)
         if self.project.preset == "E02-ramp-v1" and result.status == "completed":
             self.update_guide(self.project, self.changed, result, index)
-        self.cursor.setValue(t)
+        self.cursor.setValue(t*1e6)
         self.sample_info.setText(f"{index+1} / {len(result.time)}    ·    "
-                                 f"t = {pg.siFormat(t, suffix='s', precision=5)}    ·    "
-                                 f"Δ₀ = {self.project.detuning_at(t):.5g} rad/s")
+                                 f"t = {t*1e6:.7g} μs    ·    "
+                                 f"Δ₀/2π = {self.project.detuning_at(t)/(2*np.pi*1e6):.7g} MHz")
 
     def show_status(self, status, message):
         self.status = status
@@ -520,7 +524,7 @@ class Window(W.QMainWindow):
         result = self.result
         try:
             energy = cavity_energy(self.project.model, result.amplitudes)
-            self.energy_curve.setData(result.time, energy)
+            self.energy_curve.setData(result.time*1e6, energy*1e12)
             self.energy_plot.enableAutoRange()
             with Qt.QSignalBlocker(self.sample_slider):
                 self.sample_slider.setRange(0, len(result.time)-1)
@@ -537,11 +541,11 @@ class Window(W.QMainWindow):
             self.update_guide(self.project, self.changed, result)
         hold = self.worker.hold
         if hold is not None:
-            width = "未定义" if hold.width_span_s is None else pg.siFormat(hold.width_span_s, suffix="s")
+            width = "未定义" if hold.width_span_s is None else width_text(hold.width_span_s)
             self.hold_text.setText(
                 f"停扫后 {hold.samples} 点   ·   峰区 {hold.count_range[0]}–{hold.count_range[1]}   ·   "
-                f"峰峰差    能量 {pg.siFormat(hold.energy_span_j, suffix='J')}    "
-                f"等效峰值 {pg.siFormat(hold.peak_span_w, suffix='W')}    半高宽 {width}")
+                f"峰峰差    能量 {hold.energy_span_j*1e12:.4g} pJ    "
+                f"等效峰值 {hold.peak_span_w:.4g} W    半高宽 {width}")
         elif self.worker.error:
             self.hold_text.setText(f"统计失败    {self.worker.error}")
         self.show_status(result.status, f"{text}    ·    {len(result.time)} 个样本    ·    "
