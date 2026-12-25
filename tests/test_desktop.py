@@ -420,7 +420,7 @@ def test_references_keep_the_published_target_separate_from_each_run(window):
         initial = window.editor.snapshot().to_json()
         fields = comparison_fields(window)
         assert preset in fields["标题"] and "尚未计算" in fields["本次输出"]
-        assert fields["文献目标"] and fields["解析预期"] and fields["本地基准"]
+        assert fields["文献目标"] and fields["解析预期"] and "CPU" in fields["本地基准"]
         assert window.editor.snapshot().to_json() == initial
     window.load_example("E05-x10d10-v1")
     point = comparison_fields(window)
@@ -432,6 +432,12 @@ def test_references_keep_the_published_target_separate_from_each_run(window):
     wait_until(lambda: window.status == "completed")
     original = comparison_fields(window)
     assert "实测 0.193985" in original["本次输出"]
+    assert "CPU" in original["本次输出"]
+    window.backend.setCurrentIndex(window.backend.findData("cuda"))
+    switching = comparison_fields(window)
+    assert "计算后端" in switching["说明"] and "尚未重算" in switching["说明"]
+    assert switching["本次输出"] == original["本次输出"]
+    window.backend.setCurrentIndex(window.backend.findData("cpu"))
     window.edits["d2"].setText("10000000")
     pending = comparison_fields(window)
     assert "上次运行" in pending["说明"] and "d2" in pending["说明"]
@@ -459,6 +465,7 @@ def test_references_keep_the_published_target_separate_from_each_run(window):
 
 def test_power_step_comparison_tracks_the_frame_not_the_last_sample(window):
     window.load_example("E02-ramp-v1")
+    assert "CPU" in window.guide_info.text() and "DOP853" in window.guide_info.text()
     window.run_button.click()
     assert window.worker.wait(30000)
     wait_until(lambda: window.status == "completed")

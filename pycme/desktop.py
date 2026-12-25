@@ -389,6 +389,7 @@ class Window(W.QMainWindow):
         preset = self.editor.base.preset
         published, analytic, benchmark = references(preset)
         note = "前三栏对应原始预设。修改条件后需独立核对收敛。"
+        benchmark = "CPU · complex128\n" + benchmark
         if self.status == "failed":
             current = "本次运行失败，暂无可对照的结果。请查看主窗口的错误提示。"
             if self.result is not None and self.pending.isVisible():
@@ -406,6 +407,8 @@ class Window(W.QMainWindow):
                     current = f"第 {index+1} 帧 · 半高峰区 {peaks}\n{current}"
             except (ValueError, ArithmeticError) as error:
                 current = f"读数不适用 · {error}"
+            backend = self.result.runtime["backend"]
+            current = f"{backend.upper()} · {self.result.runtime['dtype']}\n{current}"
             if self.changed:
                 current = "探索 · 已改变 " + "、".join(self.changed) + "\n" + current
             if self.pending.isVisible():
@@ -414,6 +417,8 @@ class Window(W.QMainWindow):
                 except (ValueError, ArithmeticError, RecursionError, OSError):
                     note = "当前输入未通过检查。读数仍对应上次运行。"
                 else:
+                    if self.backend.currentData() != backend:
+                        pending.append("计算后端")
                     if pending:
                         note = "读数对应上次运行。面板已改动 " + "、".join(pending) + "，尚未重算。"
 

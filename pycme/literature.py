@@ -47,7 +47,7 @@ def references(preset):
         return ("Godey 等，式 (32)\n核对连续波两侧弱边带的场幅增长率。",
                 "Γ = −1 + Re √[ρ² − (α−2ρ−βμ²/2)²]\n"
                 f"代入 μ = ±8，Γ = {PAIR_GAIN:.12f}。",
-                "T = 0…4，按合成场幅取对数拟合。\nCPU 斜率 0.193984924524。")
+                "T = 0…4，按合成场幅取对数拟合。\n斜率 0.193984924524。")
     if preset == "E01-noise-v1":
         return ("Godey 等，图 8(d)\n主梳线间距 8 FSR。",
                 "μ² ≈ 2(α−2ρ)/β = 70。比较整数模，±8 模增益最大。末态形态另测。",
@@ -125,7 +125,7 @@ def reading(project, result=None, index=-1):
         target = "图 2 · 目标 13 峰，最强边带 ±13"
     elif preset == "E02-ramp-v1":
         if result is None:
-            return "图 3 蓝线 · 定性对照。运行后拖动时间轴查看台阶。"
+            return "图 3 蓝线 · 预设采用 DOP853，请选 CPU。运行后拖动时间轴查看台阶。"
         return "图 3 定性对照  ·  " + observation(project, result, index)
     elif preset in SCALING:
         width, peak = FIGURE[SCALING[preset]]

@@ -458,7 +458,7 @@ class StudyDialog(W.QDialog):
                     note = "无法原样复算，环境不同 · " + ", ".join(self.worker.changed)
                 gpu = isinstance(self.batch, CudaBatch)
                 width = GROUP_SIZE if gpu else job.workers
-                device = f"CUDA 每组最多 {width} 条" if gpu else f"最多 {width} 进程"
+                device = f"CUDA 每组最多 {width} 条" if gpu else f"CPU 最多 {width} 进程"
                 self.replay_info.setText(
                     f"已载入　{job.tasks} 条，{ceil(job.tasks/width)} 组 · "
                     f"{2*self.batch.radius+1} 模 · {self.batch.step*1e12:g} ps"
@@ -499,6 +499,7 @@ class StudyDialog(W.QDialog):
         self.review_panel.setVisible(report.spatial)
         totals = Counter(row.status for row in report.rows)
         text = "已读 E04　" if report.spatial else "已读 E03　"
+        text += "CUDA　" if isinstance(self.batch, CudaBatch) else "CPU　"
         if self.batch is not None:
             text += "本次会话　"
         text += "　".join(f"{STATUS[key]} {n}" for key, n in totals.items())

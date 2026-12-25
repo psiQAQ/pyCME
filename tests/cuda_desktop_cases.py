@@ -27,6 +27,21 @@ def test_single_and_seed_replay(qt_app, tmp_path):
         w.save_file(tmp_path/"结果.h5", "h5")
         assert load_result(tmp_path/"结果.h5")[1].runtime == w.result.runtime
 
+        w.load_example("E01-pair-v1")
+        w.start()
+        assert w.worker.wait(30000)
+        qt_app.processEvents()
+        assert w.status == "completed"
+        w.backend.setCurrentIndex(w.backend.findData("cpu"))
+        w.compare_button.click()
+        panel = qt_app.activeModalWidget()
+        assert panel and panel.isVisible()
+        layout = panel.layout()
+        assert "计算后端" in layout.itemAtPosition(3, 0).widget().text()
+        value = layout.itemAtPosition(2, 1).widget().layout().itemAt(1).widget().text()
+        assert "CUDA" in value and "实测 0.193985" in value
+        panel.close()
+        w.backend.setCurrentIndex(w.backend.findData("cuda"))
         w.open_study(1)
         dialog = w.study
         assert dialog.backend.currentData() == "cuda"
