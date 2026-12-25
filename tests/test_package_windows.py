@@ -45,6 +45,21 @@ def package(tmp_path, monkeypatch):
     return run
 
 
+def test_unfinished_archive_stays_in_build_until_validated(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "tools"))
+    import package_windows
+
+    monkeypatch.setattr(package_windows, "ROOT", tmp_path)
+    with pytest.raises(OSError, match="interrupted"):
+        with package_windows.staged_zip("pyCME-test.zip") as staged:
+            staged.write_bytes(b"unfinished")
+            assert staged.is_relative_to(tmp_path / "build")
+            assert not list((tmp_path / "dist").iterdir())
+            raise OSError("interrupted")
+    assert not staged.exists()
+    assert not list((tmp_path / "dist").iterdir())
+
+
 def test_packages_land_in_repository_dist_across_build_directories(tmp_path, package):
     package("cpu", b"CPU")
     package("gpu", b"GPU")

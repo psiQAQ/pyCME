@@ -78,12 +78,15 @@ def checksum_line(path):
 @contextmanager
 def staged_zip(filename):
     destination = ROOT / "dist"
+    staging = ROOT / "build"
     destination.mkdir(exist_ok=True)
-    if destination.resolve() != destination or Path(filename).name != filename:
-        raise ValueError("Expected a ZIP in the repository dist directory")
+    staging.mkdir(exist_ok=True)
+    if (destination.resolve() != destination or staging.resolve() != staging
+            or Path(filename).name != filename):
+        raise ValueError("Expected local build and dist directories and a ZIP filename")
     output = destination / filename
     checksum = output.with_suffix(".zip.sha256")
-    with TemporaryDirectory(dir=destination, prefix=".pycme-") as folder:
+    with TemporaryDirectory(dir=staging, prefix="package-") as folder:
         staged = Path(folder) / filename
         yield staged
         with ZipFile(staged) as archive:

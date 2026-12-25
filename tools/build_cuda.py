@@ -30,7 +30,7 @@ def check_windows(source):
         raise ValueError("CUDA window definitions do not agree with the host")
 
 
-def compile_image(directory):
+def compile_image(directory, *, log=None):
     if sys.platform != "win32" or sys.maxsize < 2**32:
         raise SystemExit("The tested toolchain requires Windows x64")
     if "CUDA_PATH" not in os.environ or not shutil.which("cl.exe"):
@@ -50,10 +50,12 @@ def compile_image(directory):
     flags = ["-arch=sm_89", "-O3", "-std=c++17", "--fmad=false", "--use-local-env",
              "--cubin", "-Xptxas=-v"]
     env.update(TEMP=str(directory), TMP=str(directory))
-    with subprocess.Popen([nvcc, *flags, "-o", image, source], env=env, cwd=directory) as child:
+    with subprocess.Popen([nvcc, *flags, "-o", image, source], env=env, cwd=directory,
+                          stdout=log, stderr=log) as child:
         print(f"nvcc PID {child.pid}", flush=True)
         if child.wait() or not image.is_file():
-            raise SystemExit("Could not compile CUDA device image")
+            detail = f", see {log.name}" if log is not None else ""
+            raise SystemExit("Could not compile CUDA device image" + detail)
     print(image)
     return image
 

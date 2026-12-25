@@ -1,6 +1,7 @@
 """Build a Windows x64 CPU or CUDA test directory from the locked project environment."""
 
 import argparse
+from datetime import datetime
 import filecmp
 import hashlib
 import json
@@ -68,11 +69,13 @@ def project_packages():
 def check_inputs(status):
     # Ignore only untracked bytecode for existing modules. The isolated build
     # uses a new cache root, so these files cannot supply the bundled code.
-    caches = {
-        f"?? pycme/__pycache__/{path.stem}.{sys.implementation.cache_tag}.pyc".encode()
-        for path in (ROOT / "pycme").glob("*.py")
-    }
-    if any(row and row not in caches for row in status.split(b"\0")):
+    package = ROOT / "pycme"
+    cache = package / "__pycache__"
+    allowed = {f"{path.stem}.{sys.implementation.cache_tag}.pyc" for path in package.glob("*.py")}
+    caches = {f"?? pycme/__pycache__/{name}".encode() for name in allowed}
+    # Git normally hides this directory. Apply the same allowlist to its actual files.
+    if (any(row and row not in caches for row in status.split(b"\0"))
+            or any(p.name not in allowed or not p.is_file() for p in cache.glob("*"))):
         raise SystemExit("Use a clean checkout for application, dependencies and build recipe")
 
 
@@ -102,7 +105,19 @@ def verify_target(internal, image):
         raise ValueError("Missing or unverified GPU image or CuPy runtime")
 
 
-def build(out, *, gpu=False):
+def create_build_directory(out=None, *, gpu=False):
+    root = ROOT / "build"
+    if out is None:
+        target = "gpu" if gpu else "cpu"
+        out = root / target / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    out = out.resolve()
+    if root.resolve() != root or root not in out.parents:
+        raise ValueError(f"Choose a new build directory inside {root}")
+    out.mkdir(parents=True)
+    return out
+
+
+def build(out=None, *, gpu=False):
     if (sys.platform != "win32" or platform.machine() != "AMD64"
             or sys.version_info[:2] != (3, 12) or sys.maxsize <= 2**32
             or Path(sys.prefix).resolve() != ROOT / ".venv"):
@@ -117,11 +132,13 @@ def build(out, *, gpu=False):
     version = project_version()
     component_versions(gpu)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    out.mkdir()
+    out = create_build_directory(out, gpu=gpu)
+    print(f"Build directory: {out}", flush=True)
     image = None
     if gpu:
         from tools.build_cuda import compile_image
-        image = compile_image(out / "native")
+        with (out / "nvcc.log").open("xb") as log:
+            image = compile_image(out / "native", log=log)
     env = os.environ.copy()
     for name in ("PYTHONHOME", "PYTHONPATH", "CONDA_PREFIX", "VIRTUAL_ENV", "QT_PLUGIN_PATH",
                  "QT_QPA_PLATFORM", "QML2_IMPORT_PATH", "PYINSTALLER_RESET_ENVIRONMENT",
@@ -163,7 +180,8 @@ def build(out, *, gpu=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("out", type=Path, help="New directory for intermediates and dist")
+    parser.add_argument("out", type=Path, nargs="?",
+                        help="New directory inside build/ (default: build/cpu or build/gpu, per run)")
     parser.add_argument("--gpu", action="store_true", help="Include CuPy and compile for sm_89")
     args = parser.parse_args()
-    build(args.out.resolve(), gpu=args.gpu)
+    build(args.out, gpu=args.gpu)

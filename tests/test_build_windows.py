@@ -7,6 +7,49 @@ import pytest
 from tools.build_windows import check_inputs
 
 
+def test_each_build_keeps_its_own_target_directory(tmp_path, monkeypatch):
+    from tools import build_windows
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    monkeypatch.setattr(build_windows, "ROOT", root)
+    monkeypatch.chdir(tmp_path)
+    cpu = build_windows.create_build_directory()
+    assert cpu.parent == root / "build" / "cpu"
+    (cpu / "build.log").write_bytes(b"first")
+    gpu = build_windows.create_build_directory(gpu=True)
+    assert gpu.is_dir() and gpu.parent == root / "build" / "gpu"
+    again = build_windows.create_build_directory()
+    assert again.is_dir() and again.parent == cpu.parent and again != cpu
+    assert (cpu / "build.log").read_bytes() == b"first"
+
+
+def test_custom_build_path_cannot_overwrite_or_leave_build(tmp_path, monkeypatch):
+    from tools import build_windows
+
+    monkeypatch.setattr(build_windows, "ROOT", tmp_path)
+    target = tmp_path / "build" / "cpu" / "trial"
+    assert build_windows.create_build_directory(target) == target
+    with pytest.raises(FileExistsError):
+        build_windows.create_build_directory(target)
+    with pytest.raises(ValueError, match="inside"):
+        build_windows.create_build_directory(tmp_path / "build" / ".." / "dist")
+
+
+def test_ignored_cache_still_cannot_hide_unreviewed_sources(tmp_path, monkeypatch):
+    from tools import build_windows
+
+    monkeypatch.setattr(build_windows, "ROOT", tmp_path)
+    cache = tmp_path / "pycme" / "__pycache__"
+    cache.mkdir(parents=True)
+    (cache.parent / "app.py").touch()
+    (cache / f"app.{sys.implementation.cache_tag}.pyc").touch()
+    check_inputs(b"")
+    (cache / "other.py").touch()
+    with pytest.raises(SystemExit, match="clean checkout"):
+        check_inputs(b"")
+
+
 def test_untracked_interpreter_caches_are_not_package_inputs():
     cache = f"?? pycme/__pycache__/desktop.{sys.implementation.cache_tag}.pyc\0".encode()
     check_inputs(cache)
