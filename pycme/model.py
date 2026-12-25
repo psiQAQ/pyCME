@@ -56,7 +56,7 @@ def mode_numbers(mu):
 
 @dataclass(frozen=True, kw_only=True)
 class Scan:
-    """Linear detuning ramp between two constant holds, with fixed input watts."""
+    """Linear detuning ramp. The model specifies fixed watts or fixed drive."""
 
     start_s: float
     stop_s: float
@@ -84,7 +84,8 @@ class CME:
     omega0, d1, d2 and detuning are angular frequencies in rad/s.
     detuning = omega0 - omega_p. kappa0 and kappa_ex are energy loss
     rates in 1/s, scalar or per mode. g0 is signed in rad/s/photon,
-    power in W and phase in rad, relative to the tracked pump.
+    power in W at the initial detuning and phase in rad, relative to the
+    tracked pump. With fixed_x the photon flux remains constant on a scan.
     """
 
     mu: np.ndarray | None = None
@@ -98,6 +99,7 @@ class CME:
     power: float = 0.0
     phase: float = 0.0
     mode_table_csv: str | None = None
+    fixed_x: bool = False
 
     @classmethod
     def from_csv(cls, path, **parameters):
@@ -105,6 +107,8 @@ class CME:
         return cls(mode_table_csv=Path(path).read_bytes().decode("utf-8"), **parameters)
 
     def __post_init__(self):
+        if type(self.fixed_x) is not bool:
+            raise ValueError("fixed_x must be a boolean")
         if self.mode_table_csv is not None:
             if any(v is not None for v in (self.mu, self.d2, self.kappa0, self.kappa_ex)):
                 raise ValueError("mode_table_csv replaces mu, d2, kappa0 and kappa_ex")
@@ -178,7 +182,10 @@ class CME:
         return omega_p
 
     def incident_at(self, detuning):
-        flux = self.power / (hbar * self.pump_omega(detuning))
+        omega = self.pump_omega(detuning)
+        if self.fixed_x:
+            omega = self.pump_omega()
+        flux = self.power / (hbar * omega)
         return cmath.rect(math.sqrt(flux), self.phase)
 
     @property

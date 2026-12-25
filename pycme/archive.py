@@ -1,4 +1,4 @@
-"""HDF5 format 1 for small CPU and CUDA runs. All fields use physical SI units."""
+"""HDF5 format 1 (SI) and 2 (dimensionless with a lossless internal field)."""
 
 import csv
 from types import MappingProxyType
@@ -7,6 +7,7 @@ import h5py
 import numpy as np
 
 from .fourier import FFT_METHODS, fft_length
+from .normalized import scales
 from .observables import reference_frequencies, spectrum
 from .output import new_file
 from .project import MAX_JSON_BYTES, Project
@@ -15,13 +16,21 @@ from .solve import Trajectory
 
 UNITS = {"mu": "1", "time": "s", "amplitudes": "sqrt(photon)", "initial": "sqrt(photon)",
          "reference_omega": "rad/s", "cold_omega": "rad/s", "project_json": "UTF-8"}
+NORMALIZED_UNITS = {"mu": "1", "time": "T", "amplitudes": "internal_field",
+                    "initial": "internal_field", "alpha": "1", "dint_normalized": "1",
+                    "project_json": "UTF-8"}
 
 
 def _axes(project, times):
+    if not project.physical:
+        rate, _ = scales(project.model)
+        return dict(mu=project.model.mu, initial=project.initial, time=times*rate,
+                    alpha=np.array([project.detuning_at(t)/rate for t in times]),
+                    dint_normalized=project.model.dint/rate)
     detuning = project.model.detuning
     if project.scan is not None:
         detuning = [project.detuning_at(t) for t in times]
-    return dict(mu=project.model.mu, initial=project.initial,
+    return dict(mu=project.model.mu, initial=project.initial, time=times,
                 reference_omega=reference_frequencies(project.model, detuning),
                 cold_omega=project.model.omega)
 
@@ -29,10 +38,17 @@ def _axes(project, times):
 def _metadata(project):
     size = (fft_length(None, 2*project.model.mu.size - 1)
             if project.solver["nonlinear"] in FFT_METHODS and project.model.g0 else 0)
-    return dict(model="single-family-kerr-v1", frame="pump + mu*D1", fft_length=size,
-                fft_norm="backward" if size else "unused",
-                sampling="end at each sample" if project.solver["method"] == "RK4"
-                else "dense output", format_version=1)
+    metadata = dict(model="single-family-kerr-v1", frame="pump + mu*D1", fft_length=size,
+                    fft_norm="backward" if size else "unused",
+                    sampling="end at each sample" if project.solver["method"] == "RK4"
+                    else "dense output", format_version=1)
+    if project.normalized:
+        metadata.update(pump_control="fixed_X")
+    if not project.physical:
+        rate, factor = scales(project.model)
+        metadata.update(format_version=2, representation="dimensionless",
+                        project_scale="internal_only", time_to_T=rate, amplitude_to_u=factor)
+    return metadata
 
 
 def _check_origin(project, result):
@@ -45,18 +61,21 @@ def save_result(path, project, result):
     _check_origin(project, result)
     with new_file(path) as temp:
         with h5py.File(temp, "w") as f:
+            units = UNITS if project.physical else NORMALIZED_UNITS
             f.attrs.update(_metadata(project))
             f.attrs.update(result.runtime)
             f.attrs.update(dict(status=result.status, message=result.message,
                                 samples=len(result.time), steps=result.steps,
-                                min_step_s=result.min_step, max_step_s=result.max_step,
                                 h5py=h5py.__version__))
+            suffix = "_s" if project.physical else "_internal"
+            f.attrs["min_step"+suffix] = result.min_step
+            f.attrs["max_step"+suffix] = result.max_step
             arrays = _axes(project, result.time)
-            arrays.update(time=result.time, amplitudes=result.amplitudes,
+            arrays.update(amplitudes=result.amplitudes,
                           project_json=np.frombuffer(result.project_json.encode(), dtype="u1"))
             for key, data in arrays.items():
                 ds = f.create_dataset(key, data=data, fletcher32=True)
-                ds.attrs["units"] = UNITS[key]
+                ds.attrs["units"] = units[key]
         saved, replay = load_result(temp)
         if (saved.to_dict() != project.to_dict()
                 or not np.array_equal(replay.amplitudes, result.amplitudes)):
@@ -82,11 +101,12 @@ def load_result(path):
     """Read and check state layout, axes and status before exposing the data."""
     with h5py.File(path, "r") as f:
         meta = f.attrs
-        if not isinstance(meta.get("format_version"), np.integer) or meta["format_version"] != 1:
+        if not isinstance(meta.get("format_version"), np.integer) or meta["format_version"] not in (1, 2):
             raise ValueError("unsupported result version")
+        units = UNITS if meta["format_version"] == 1 else NORMALIZED_UNITS
         if meta.get("dtype") != "complex128" or meta.get("backend") not in ("cpu", "cuda"):
             raise ValueError("unsupported dtype or backend")
-        if set(f) != set(UNITS):
+        if set(f) != set(units):
             raise ValueError("missing or unknown result dataset")
         versions = ("pycme", "numpy", "scipy", "python", "device")
         device_fields = ("compute", "cuda_driver", "cuda_runtime", "cupy", "kernel")
@@ -105,7 +125,8 @@ def load_result(path):
         if status == "failed" and not meta["message"]:
             raise ValueError("missing failure message")
         steps = meta.get("steps")
-        low, high = meta.get("min_step_s"), meta.get("max_step_s")
+        suffix = "_s" if meta["format_version"] == 1 else "_internal"
+        low, high = meta.get("min_step"+suffix), meta.get("max_step"+suffix)
         if (not isinstance(steps, np.integer) or steps < 0
                 or not all(isinstance(h, np.floating) and np.isfinite(h) for h in (low, high))
                 or not 0 <= low <= high or (steps and not low)
@@ -113,6 +134,8 @@ def load_result(path):
             raise ValueError("invalid step statistics")
         text = _read(f, "project_json", None, "u1").tobytes().decode()
         project = Project.from_json(text)
+        if not project.normalized and "pump_control" in meta:
+            raise ValueError("pump_control conflicts with the physical project")
         if meta["backend"] == "cuda":
             from .cuda import validate
             validate(project)  # Does not import CuPy or open a device.
@@ -130,12 +153,10 @@ def load_result(path):
             raise ValueError("incomplete time grid")
         if project.solver["method"] == "RK4" and steps < int(n) - 1:
             raise ValueError("too few RK4 steps to reach the stored samples")
-        time = _read(f, "time", (n,), "f8")
-        a = _read(f, "amplitudes", (n, project.model.mu.size), "c16")
-        if not np.array_equal(time, project.time_s[:n]):
-            raise ValueError("inconsistent output time")
+        time = project.time_s[:n]
+        a = _read(f, "amplitudes", (n, project.model.mu.size), "c16", units["amplitudes"])
         for key, axis in _axes(project, time).items():
-            if not np.array_equal(axis, _read(f, key, axis.shape, axis.dtype)):
+            if not np.array_equal(axis, _read(f, key, axis.shape, axis.dtype, units[key])):
                 raise ValueError(f"inconsistent {key}")
         if not np.isfinite(a).all() or not np.array_equal(a[0], project.initial):
             raise ValueError("invalid amplitudes or initial state")
@@ -148,7 +169,9 @@ def export_spectrum(path, project, result, index=-1):
     """Export one actual sample. Phase is undefined for dark modes."""
     _check_origin(project, result)
     state = result.amplitudes[index]
-    spec = spectrum(project.model, state, detuning=project.detuning_at(result.time[index]))
+    model = project.model
+    time = result.time[index]
+    detuning = project.detuning_at(time)
     with new_file(path) as temp:
         with temp.open("w", encoding="utf-8-sig", newline="") as stream:
             writer = csv.writer(stream)
@@ -157,10 +180,23 @@ def export_spectrum(path, project, result, index=-1):
             if result.runtime["backend"] == "cuda":
                 header += ("backend", "device")
                 origin += ("cuda", result.runtime["device"])
+            if not project.physical:
+                rate, factor = scales(model)
+                x = abs(model.drive*factor/rate)**2
+                u = state*factor
+                writer.writerow(("status", "T", "mu", "alpha", "X", "dint_normalized",
+                                 "intensity_u", "phase_rad", "real_u", "imag_u", *header))
+                for i, mu in enumerate(model.mu):
+                    phase = "" if u[i] == 0 else np.angle(u[i])
+                    writer.writerow((result.status, time*rate, mu, detuning/rate, x,
+                                     model.dint[i]/rate, abs(u[i])**2, phase,
+                                     u[i].real, u[i].imag, *origin))
+                return
+            spec = spectrum(model, state, detuning=detuning)
             writer.writerow(("status", "time_s", "mu", "reference_rad_s", "cold_rad_s",
                              "photons", "phase_rad", "real_sqrt_photon", "imag_sqrt_photon", *header))
-            for i, mu in enumerate(project.model.mu):
+            for i, mu in enumerate(model.mu):
                 phase = "" if spec.phase.mask[i] else spec.phase[i]
-                writer.writerow((result.status, result.time[index], mu, spec.reference_omega[i],
+                writer.writerow((result.status, time, mu, spec.reference_omega[i],
                                  spec.cold_omega[i], spec.photons[i], phase,
                                  state[i].real, state[i].imag, *origin))

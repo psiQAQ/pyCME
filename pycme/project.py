@@ -83,11 +83,25 @@ def _check_keys(value, name, required, optional=()):
 class Project:
     """A snapshot of the model, actual initial amplitudes and output grid."""
 
-    def __init__(self, model, initial, time_s, *, scan=None, preset=None, **solver):
+    def __init__(self, model, initial, time_s, *, scan=None, preset=None,
+                 normalized=False, calibrated=False, locks=(), **solver):
         if preset is not None and (not isinstance(preset, str)
                                    or not re.fullmatch(r"E[0-9]{2}-[a-z0-9]{1,24}-v[1-9][0-9]{0,3}", preset)):
             raise ValueError("invalid preset identifier")
         self.preset = preset
+        if type(normalized) is not bool or type(calibrated) is not bool:
+            raise ValueError("normalized and calibrated must be booleans")
+        if (not isinstance(locks, (list, tuple)) or not all(
+                isinstance(key, str) and key for key in locks) or len(set(locks)) != len(locks)):
+            raise ValueError("locks must be a sequence of unique field names")
+        if normalized and (model.kappa[model.pump_index] <= 0 or model.g0 <= 0):
+            raise ValueError("normalization requires positive pump linewidth and g0")
+        self.calibrated = calibrated
+        self.locks = tuple(sorted(locks))
+        if model.fixed_x != normalized:
+            # A mode table supplies these fields itself during construction.
+            clear = dict(mu=None, d2=None, kappa0=None, kappa_ex=None) if model.mode_table_csv else {}
+            model = replace(model, fixed_x=normalized, **clear)
         self.model = model
         self.perturbation = None
         if isinstance(initial, Perturbation):
@@ -104,6 +118,23 @@ class Project:
         if self.scan is None:
             return self.model.detuning
         return self.scan.at(t, self.model.detuning)
+
+    def power_at(self, t):
+        """Input watts at this sample, on the equivalent scale if uncalibrated."""
+        model = self.model
+        if self.normalized and self.scan is not None:
+            return model.power * (model.pump_omega(self.detuning_at(t)) / model.pump_omega())
+        return model.power
+
+    @property
+    def normalized(self):
+        """True for the fixed-X protocol, regardless of display units."""
+        return self.model.fixed_x
+
+    @property
+    def physical(self):
+        """True when the SI scales describe a physical device."""
+        return not self.normalized or self.calibrated
 
     @property
     def cost_notice(self):
@@ -122,6 +153,8 @@ class Project:
     def to_dict(self):
         params = {}
         for field in fields(self.model):
+            if field.name == "fixed_x":
+                continue  # The project protocol is the single source of truth.
             if self.model.mode_table_csv is not None and field.name in ("mu", "d2", "kappa0", "kappa_ex"):
                 continue
             value = getattr(self.model, field.name)
@@ -134,6 +167,9 @@ class Project:
             "time_s": self.time_s.tolist(),
             "solver": dict(self.solver),
         }
+        if self.normalized or self.calibrated or self.locks:
+            data.update(version=2, normalized=self.normalized, calibrated=self.calibrated,
+                        locks=list(self.locks))
         if self.preset is not None:
             data["preset"] = self.preset
         if self.scan is not None:
@@ -157,11 +193,15 @@ class Project:
         if len(text.encode("utf-8")) > MAX_JSON_BYTES:
             raise ValueError("project JSON exceeds 16 MiB")
         data = json.loads(text, object_pairs_hook=_unique_fields)
-        _check_keys(data, "project", ("version", "model_si", "initial", "time_s", "solver"), ("scan", "preset"))
+        if (not isinstance(data, dict) or type(data.get("version")) is not int
+                or data["version"] not in (1, 2)):
+            raise ValueError("unsupported project version")
+        flags = ("normalized", "calibrated", "locks") if data["version"] == 2 else ()
+        _check_keys(data, f"project version {data['version']}",
+                    ("version", "model_si", "initial", "time_s", "solver", *flags),
+                    ("scan", "preset"))
         if "preset" in data and data["preset"] is None:
             raise ValueError("preset cannot be null")
-        if type(data["version"]) is not int or data["version"] != 1:
-            raise ValueError("unsupported project version")
         _check_keys(data["initial"], "initial", ("real", "imag"), ("perturbation",))
         params = data["model_si"]
         table = isinstance(params, dict) and "mode_table_csv" in params
@@ -187,7 +227,8 @@ class Project:
         if "scan" in data:
             _check_keys(data["scan"], "scan", ("start_s", "stop_s", "end_rad_s"))
             scan = Scan(**data["scan"])
-        project = cls(model, state, data["time_s"], scan=scan, preset=data.get("preset"), **data["solver"])
+        project = cls(model, state, data["time_s"], scan=scan, preset=data.get("preset"),
+                      **{key: data[key] for key in flags}, **data["solver"])
         if "perturbation" in data["initial"]:
             noise = data["initial"]["perturbation"]
             _check_keys(noise, "perturbation", [f.name for f in fields(Perturbation)])

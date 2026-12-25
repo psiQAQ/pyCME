@@ -203,7 +203,7 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft", scan=None,
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             initial_norm = norm(a)
             drive = abs(model.drive)
-            if scan is not None:
+            if scan is not None and not model.fixed_x:
                 drive = max(drive, np.sqrt(model.kappa_ex[model.pump_index])
                             * abs(model.incident_at(scan.end_rad_s)))
             closed = not np.any(model.kappa)

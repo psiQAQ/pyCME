@@ -53,7 +53,7 @@ def make_rhs(model, nonlinear, check_stop=None, scan=None):
         else:
             detuning = scan.at(t, model.detuning)
             derivative = (linear - 1j*detuning) * state
-            forcing = coupling * model.incident_at(detuning)
+            forcing = drive if model.fixed_x else coupling * model.incident_at(detuning)
         if model.g0 != 0:
             if nonlinear == "direct":
                 cubic = _direct(modes, state, check_stop)

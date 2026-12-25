@@ -20,10 +20,15 @@ def _scan_points(project, times, columns):
     model, scan = project.model, project.scan
     frac = np.clip((times - scan.start_s)/(scan.stop_s - scan.start_s), 0., 1.)
     delta = (1-frac)*model.detuning + frac*scan.end_rad_s
+    columns[:, 0] = delta
+    if model.fixed_x:
+        drive = model.drive
+        columns[:, 1] = drive.real
+        columns[:, 2] = drive.imag
+        return
     flux = model.power / (hbar*(model.omega0-delta))
     magnitude = np.sqrt(flux)
     coupling = math.sqrt(model.kappa_ex[model.pump_index])
-    columns[:, 0] = delta
     columns[:, 1] = coupling*(magnitude*math.cos(model.phase))
     columns[:, 2] = coupling*(magnitude*math.sin(model.phase))
 

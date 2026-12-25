@@ -245,6 +245,9 @@ def run_batch(folder, projects, *, window_s, keep=(), full=False, workers=1, can
     """Write each original sampling grid once and only thin fields after analysis."""
     folder = Path(folder)
     jobs = tuple(projects)
+    if (any(not p.physical for p in jobs)
+            or (preparation is not None and not preparation[0].physical)):
+        raise ValueError("This SI batch requires physical scales. Use run_grid for uncalibrated projects.")
     plan = Plan(len(jobs), window_s, tuple(sorted(keep)), full, preparation is not None, workers)
     ram, disk = budget(jobs, plan)
     if preparation is not None:

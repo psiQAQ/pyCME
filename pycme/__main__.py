@@ -123,10 +123,18 @@ def main(argv=None):
             print(json.dumps(dict(status=result.status, samples=len(result.time),
                                   message=result.message, runtime=dict(result.runtime))))
             return 0 if result.status == "completed" else 1
-        print(json.dumps(dict(status=result.status, message=result.message,
-                              runtime=dict(result.runtime), mu=project.model.mu.tolist(),
-                              time_s=result.time.tolist(), real=result.amplitudes.real.tolist(),
-                              imag=result.amplitudes.imag.tolist()), allow_nan=False))
+        output = dict(status=result.status, message=result.message,
+                      runtime=dict(result.runtime), mu=project.model.mu.tolist())
+        if project.physical:
+            output.update(time_s=result.time.tolist(), real=result.amplitudes.real.tolist(),
+                          imag=result.amplitudes.imag.tolist())
+        else:
+            from .normalized import scales
+
+            rate, factor = scales(project.model)
+            u = result.amplitudes*factor
+            output.update(T=(result.time*rate).tolist(), real_u=u.real.tolist(), imag_u=u.imag.tolist())
+        print(json.dumps(output, allow_nan=False))
         return 0 if result.status == "completed" else 1
     except (OSError, ValueError, ArithmeticError, RuntimeError, MemoryError) as error:
         print(f"pycme: error: {error}", file=sys.stderr)

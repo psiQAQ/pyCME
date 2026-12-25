@@ -117,7 +117,7 @@ def _validate_group(projects):
                 or not np.array_equal(q.time_s, p.time_s)):
             raise ValueError("CUDA batch requires one common window and integration schedule")
         if p.scan and any(getattr(q.model, k) != getattr(p.model, k)
-                          for k in ("detuning", "power", "omega0", "phase")):
+                          for k in ("detuning", "power", "omega0", "phase", "fixed_x")):
             raise ValueError("CUDA scan requires matching pump parameters")
         if p.scan and q.model.kappa_ex[q.model.pump_index] != p.model.kappa_ex[p.model.pump_index]:
             raise ValueError("CUDA scan requires the same pump coupling")
@@ -136,7 +136,7 @@ class _Output:
         self.initial = norm(project.initial)
         self.closed = not np.any(model.kappa)
         self.forcing = abs(model.drive)
-        if project.scan:
+        if project.scan and not model.fixed_x:
             limit = np.sqrt(model.kappa_ex[model.pump_index])*abs(model.incident_at(project.scan.end_rad_s))
             self.forcing = max(self.forcing, limit)
 
