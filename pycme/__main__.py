@@ -1,4 +1,4 @@
-"""Local project validation and CPU simulation."""
+"""Local project validation and explicit CPU or CUDA simulation."""
 
 import argparse
 import importlib.util
@@ -7,23 +7,26 @@ from pathlib import Path
 import sys
 
 from .project import Project
-from .version import runtime_info
+from . import run_project
 
 
 def replay_batch(args):
-    from .replay import SeedBatch, environment
-    from .study import export
+    from .replay import environment
+    from .cuda_replay import CudaBatch, GROUP_SIZE, cuda_environment, export_tasks, open_seed_batch
 
-    batch = SeedBatch.open(args.folder)
+    batch = open_seed_batch(args.folder)
+    gpu = isinstance(batch, CudaBatch)
     study = batch.study
     info = dict(tasks=study.tasks, study="E04" if study.targets else "E03",
                 modes=2*batch.radius+1, step_s=batch.step, workers=study.workers,
-                differences=batch.differences())
+                differences=batch.differences(), backend="cuda" if gpu else "cpu")
+    if gpu:
+        info["group_size"] = GROUP_SIZE
     if not args.all and args.task is None:
         if args.csv:
             raise ValueError("use --task or --all to compute results for --csv")
         if info["differences"]:
-            current = environment()
+            current = cuda_environment() if gpu else environment()
             info["current_values"] = {key: current[key] for key in info["differences"]}
         print(json.dumps(dict(info, status="inputs_only", seed=study.seed)))
         return 0
@@ -35,7 +38,7 @@ def replay_batch(args):
     batch.run(index)
     report = batch.report()
     if args.csv:
-        export(args.csv, report)
+        export_tasks(args.csv, report, batch)
     info["completed"] = sum(r.status == "completed" for r in report.rows)
     info["failed"] = [r.index+1 for r in report.rows if r.status == "failed"]
     info["status"] = batch.last_status
@@ -70,7 +73,9 @@ def main(argv=None):
     gui.add_argument("project", nargs="?")
     sub.add_parser("validate", help="check a project without integrating").add_argument("project")
     run = sub.add_parser("run", help="solve and emit JSON or save HDF5")
+    sub.add_parser("cuda-info", help="probe the optional CUDA component and device")
     run.add_argument("project")
+    run.add_argument("--backend", choices=("cpu", "cuda"), default="cpu")
     run.add_argument("--output", type=Path, help="new HDF5 file")
     run.add_argument("--csv", type=Path, help="new final spectrum CSV")
     replay = sub.add_parser("replay", help="inspect or recompute a seed-only E03/E04 batch")
@@ -81,6 +86,10 @@ def main(argv=None):
     replay.add_argument("--csv", type=Path, help="explicitly save a new table of task results")
     args = parser.parse_args(argv)
     try:
+        if args.action == "cuda-info":
+            from . import cuda
+            print(json.dumps(cuda.info()))
+            return 0
         if args.action == "replay":
             return replay_batch(args)
         if args.action == "gui":
@@ -103,7 +112,7 @@ def main(argv=None):
                 raise ValueError(f"choose a new file in an existing folder: {path}")
         if not destinations and project.model.mu.size * project.time_s.size > 100000:
             raise ValueError("use --output for more than 100000 complex amplitudes")
-        result = project.run()
+        result = run_project(project, backend=args.backend)
         if destinations:
             from .archive import export_spectrum, save_result
 
@@ -112,14 +121,14 @@ def main(argv=None):
             if args.csv:
                 export_spectrum(args.csv, project, result)
             print(json.dumps(dict(status=result.status, samples=len(result.time),
-                                  message=result.message)))
+                                  message=result.message, runtime=dict(result.runtime))))
             return 0 if result.status == "completed" else 1
         print(json.dumps(dict(status=result.status, message=result.message,
-                              runtime=runtime_info(result), mu=project.model.mu.tolist(),
+                              runtime=dict(result.runtime), mu=project.model.mu.tolist(),
                               time_s=result.time.tolist(), real=result.amplitudes.real.tolist(),
                               imag=result.amplitudes.imag.tolist()), allow_nan=False))
         return 0 if result.status == "completed" else 1
-    except (OSError, ValueError, ArithmeticError, RecursionError) as error:
+    except (OSError, ValueError, ArithmeticError, RuntimeError, MemoryError) as error:
         print(f"pycme: error: {error}", file=sys.stderr)
         return 2
 

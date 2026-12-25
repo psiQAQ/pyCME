@@ -1,4 +1,4 @@
-"""HDF5 format 1 for small CPU runs. All fields use physical SI units."""
+"""HDF5 format 1 for small CPU and CUDA runs. All fields use physical SI units."""
 
 import csv
 from types import MappingProxyType
@@ -84,11 +84,16 @@ def load_result(path):
         meta = f.attrs
         if not isinstance(meta.get("format_version"), np.integer) or meta["format_version"] != 1:
             raise ValueError("unsupported result version")
-        if meta.get("dtype") != "complex128" or meta.get("backend") != "cpu":
+        if meta.get("dtype") != "complex128" or meta.get("backend") not in ("cpu", "cuda"):
             raise ValueError("unsupported dtype or backend")
         if set(f) != set(UNITS):
             raise ValueError("missing or unknown result dataset")
         versions = ("pycme", "numpy", "scipy", "python", "device")
+        device_fields = ("compute", "cuda_driver", "cuda_runtime", "cupy", "kernel")
+        if meta["backend"] == "cuda":
+            versions += device_fields
+        elif any(key in meta for key in device_fields):
+            raise ValueError("CUDA provenance conflicts with CPU backend")
         for key in (*versions, "h5py"):
             if not isinstance(meta.get(key), str) or not meta[key]:
                 raise ValueError(f"invalid runtime field: {key}")
@@ -108,6 +113,13 @@ def load_result(path):
             raise ValueError("invalid step statistics")
         text = _read(f, "project_json", None, "u1").tobytes().decode()
         project = Project.from_json(text)
+        if meta["backend"] == "cuda":
+            from .cuda import validate
+            validate(project)  # Does not import CuPy or open a device.
+            if (meta["compute"] != "sm_89" or not meta["cuda_driver"].isdigit()
+                    or not meta["cuda_runtime"].isdigit() or len(meta["kernel"]) != 64
+                    or not set(meta["kernel"]) <= set("0123456789abcdef")):
+                raise ValueError("Invalid CUDA runtime metadata")
         for key, expected in _metadata(project).items():
             if meta.get(key) != expected:
                 raise ValueError(f"invalid metadata: {key}")
@@ -142,6 +154,9 @@ def export_spectrum(path, project, result, index=-1):
             writer = csv.writer(stream)
             header = ("preset",) if project.preset else ()
             origin = (project.preset,) if project.preset else ()
+            if result.runtime["backend"] == "cuda":
+                header += ("backend", "device")
+                origin += ("cuda", result.runtime["device"])
             writer.writerow(("status", "time_s", "mu", "reference_rad_s", "cold_rad_s",
                              "photons", "phase_rad", "real_sqrt_photon", "imag_sqrt_photon", *header))
             for i, mu in enumerate(project.model.mu):

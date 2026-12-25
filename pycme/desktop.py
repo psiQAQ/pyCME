@@ -1,4 +1,4 @@
-"""A local Qt client for a single CPU simulation."""
+"""A local Qt client for a single CPU or CUDA simulation."""
 
 from pathlib import Path
 import sys
@@ -8,7 +8,7 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 import pyqtgraph as pg
 
-from . import Project, spectrum
+from . import Project, run_project, spectrum
 from .archive import export_spectrum, save_result
 from .editor import Editor
 from .literature import TITLES, example, observation, reading, references
@@ -86,7 +86,23 @@ def button(text, action):
     return item
 
 
+def backend_selector():
+    picker = W.QComboBox()
+    picker.setAccessibleName("计算后端")
+    picker.addItem("CPU", "cpu")
+    frozen = getattr(sys, "frozen", False)
+    if not frozen or (EXAMPLES.parent/"pycme_sm89.cubin").is_file():
+        picker.addItem("GPU · CUDA", "cuda")
+        picker.setToolTip("双精度 RK4，支持居中模式窗和 FFT。DOP853 与直接求和请选择 CPU。")
+        if frozen:
+            picker.setCurrentIndex(1)
+    else:
+        picker.hide()
+    return picker
+
+
 class Worker(Qt.QThread):
+    backend = "cpu"
     progress = Qt.Signal(int, int)
 
     def run(self):
@@ -103,7 +119,8 @@ class Worker(Qt.QThread):
                 self.progress.emit(done, total)
 
         try:
-            self.result = self.project.run(cancelled=self.isInterruptionRequested, progress=report)
+            self.result = run_project(self.project, backend=self.backend,
+                                      cancelled=self.isInterruptionRequested, progress=report)
             if self.result.status == "completed" and self.project.scan is not None:
                 self.hold = hold_statistics(self.project, self.result,
                                             cancelled=self.isInterruptionRequested)
@@ -196,6 +213,9 @@ class Window(W.QMainWindow):
         self.run_button.setObjectName("primary")
         actions = W.QHBoxLayout()
         self.cancel_button = button("取消", self.stop)
+        self.backend = backend_selector()
+        self.backend.currentIndexChanged.connect(self.backend_changed)
+        actions.addWidget(self.backend)
         actions.addWidget(self.run_button, 1)
         actions.addWidget(self.cancel_button)
         left.addLayout(actions)
@@ -325,10 +345,17 @@ class Window(W.QMainWindow):
         self.cancel_button.setEnabled(busy)
         self.restore_button.setEnabled(not busy)
         self.compare_button.setEnabled(not busy)
-        for item in (self.run_button, self.examples_button, self.open_button, self.save_button, self.editor):
+        for item in (self.backend, self.run_button, self.examples_button, self.open_button,
+                     self.save_button, self.editor):
             item.setEnabled(not busy)
         for item in (self.h5_button, self.csv_button):
             item.setEnabled(not busy and self.result is not None)
+
+    def backend_changed(self):
+        if self.result is not None:
+            self.mark_edited()
+        else:
+            self.show_status("ready", f"下次运行使用 {self.backend.currentText()} · complex128")
 
     def load_project(self, path):
         self.display_project(Project.load(path), path)
@@ -446,10 +473,11 @@ class Window(W.QMainWindow):
             Path(path).name, Qt.Qt.TextElideMode.ElideMiddle, 245))
         self.filename.setToolTip(str(path))
         self.show_status("ready", f"显示初始复场    ·    {project.time_s.size} 个采样点    ·    "
-                         f"CPU / {project.solver['nonlinear']} / complex128    {project.cost_notice}")
+                         f"{self.backend.currentText()} / {project.solver['nonlinear']} / complex128    {project.cost_notice}")
 
     def start(self):
         try:
+            self.worker.backend = self.backend.currentData()
             self.worker.project = self.editor.snapshot()
             self.changed = changed_conditions(self.worker.project, self.editor.base)
             self.update_guide(self.worker.project, self.changed)
@@ -459,7 +487,7 @@ class Window(W.QMainWindow):
         self.result = None
         self.pending.hide()
         self.hold_text.clear()
-        self.show_status("running", "正在计算…   " + self.worker.project.cost_notice)
+        self.show_status("running", f"正在计算…   {self.backend.currentText()}   {self.worker.project.cost_notice}")
         self.worker.start()
 
     def stop(self):
@@ -470,7 +498,7 @@ class Window(W.QMainWindow):
     @Qt.Slot(int, int)
     def progress(self, done, total):
         if self.cancel_button.isEnabled():
-            self.message.setText(f"正在计算    ·    已采样 {done} / {total}")
+            self.message.setText(f"正在计算    ·    {self.backend.currentText()}    ·    已采样 {done} / {total}")
 
     def finish(self):
         self.worker.wait()
@@ -512,7 +540,8 @@ class Window(W.QMainWindow):
         elif self.worker.error:
             self.hold_text.setText(f"统计失败    {self.worker.error}")
         self.show_status(result.status, f"{text}    ·    {len(result.time)} 个样本    ·    "
-                         f"{result.steps} 步    ·    CPU / complex128    {result.message}")
+                         f"{result.steps} 步    ·    {result.runtime['backend'].upper()} / complex128    "
+                         f"{result.runtime['device']}    {result.message}")
 
     def open_dialog(self):
         path, _ = W.QFileDialog.getOpenFileName(self, "打开项目", "", "JSON (*.json)")

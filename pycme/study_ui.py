@@ -10,13 +10,14 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtWidgets as W
 import pyqtgraph as pg
 
-from .desktop import button, check_output_path, label
+from .cuda_replay import CudaBatch, GROUP_SIZE, export_tasks, open_seed_batch
+from .desktop import backend_selector, button, check_output_path, label
 from .ensemble import read_record
 from .observables import pulse_metrics
 from .output import new_file
 from .replay import SeedBatch
 from .research import FIGURE_COUNTS, LABELS
-from .study import Study, audit, export, export_chart_data, grid, representatives, review, summarize
+from .study import Study, audit, export_chart_data, grid, representatives, review, summarize
 
 
 STATUS = {"completed": "完成", "failed": "失败", "cancelled": "已取消", "damaged": "损坏",
@@ -29,6 +30,7 @@ COLORS = ("#a4acb2", "#486a9f", "#288e85", "#c97736", "#aa516b", "#675caa")
 
 
 class StudyWorker(Qt.QThread):
+    backend = 'cpu'
     update = Qt.Signal(str)
 
     def run(self):
@@ -38,7 +40,9 @@ class StudyWorker(Qt.QThread):
         self.changed = []
         last = -1.
         job = self.batch.study if self.batch is not None else self.job
-        groups = ceil(job.tasks/job.workers) if job else 0
+        gpu = isinstance(self.batch, CudaBatch) if self.batch is not None else self.backend == "cuda"
+        width = GROUP_SIZE if gpu else (job.workers if job else 1)
+        groups = ceil(job.tasks/width) if job else 0
         started = end_estimate = previous_group = None
         successful = True
 
@@ -47,15 +51,15 @@ class StudyWorker(Qt.QThread):
             successful = successful and status == "completed"
             if not successful:
                 end_estimate = None
-            elif self.task is None and started is not None and (i+1) % job.workers == 0:
+            elif self.task is None and started is not None and (i+1) % width == 0:
                 # Solvers return the entire group together. Exclude the shared preparation.
-                done = (i+1) // job.workers
+                done = (i+1) // width
                 end_estimate = started + (time.monotonic()-started)*groups/done
 
         def progress(i, n, total):
             nonlocal last, started, previous_group
             now = time.monotonic()
-            group = i // job.workers + 1
+            group = i // width + 1
             if previous_group == group and now-last <= .15:
                 return
             previous_group, last = group, now
@@ -67,6 +71,8 @@ class StudyWorker(Qt.QThread):
                 if started is None:
                     started = now
                 stage = f"第 {group}/{groups} 组 · 编号 {i+1}"
+                if gpu:
+                    stage = f"CUDA · {stage}–{min(i+width, job.tasks)}"
             message = f"{stage} · {n}/{total} 帧"
             if end_estimate is not None and not self.isInterruptionRequested():
                 minutes = ceil((end_estimate-now)/60)
@@ -77,13 +83,16 @@ class StudyWorker(Qt.QThread):
         try:
             options = dict(cancelled=self.isInterruptionRequested, progress=progress, completed=completed)
             if self.job and self.seed_only:
-                self.batch = SeedBatch.create(self.path, self.job)
+                batch_type = CudaBatch if gpu else SeedBatch
+                self.batch = batch_type.create(self.path, self.job)
             if self.batch is not None:
                 self.batch.run(self.task, **options)
             elif self.job:
+                if gpu:
+                    raise ValueError("CUDA 批次仅支持种子与环境清单")
                 self.job.run(self.path, **options)
             elif (self.path/"seeds.json").is_file():
-                self.batch = SeedBatch.open(self.path)
+                self.batch = open_seed_batch(self.path)
             self.stopped = self.isInterruptionRequested()
             if self.batch is not None:
                 self.changed = self.batch.differences()
@@ -97,7 +106,10 @@ class StudyWorker(Qt.QThread):
         except Exception as error:
             self.error = str(error) or type(error).__name__
             if self.batch is not None:
-                self.changed = self.batch.differences()
+                try:
+                    self.changed = self.batch.differences()
+                except (RuntimeError, OSError, ValueError, MemoryError):
+                    self.changed = ["运行环境不可用"]
                 self.report = self.batch.report(recommend=self.suggest)
 
 
@@ -187,6 +199,10 @@ class StudyDialog(W.QDialog):
         self.copy_counts.setVisible(False)
         self.export_button.setMenu(menu)
         self.export_button.setEnabled(False)
+        self.backend = backend_selector()
+        if hasattr(parent, "backend"):
+            self.backend.setCurrentIndex(parent.backend.currentIndex())
+        actions.addWidget(self.backend)
         self.workers = W.QComboBox()
         self.workers.addItems(["1", "2", "4"])
         self.workers.setToolTip("同时运行的独立轨迹上限。新进程启动需要时间和内存。")
@@ -286,6 +302,7 @@ class StudyDialog(W.QDialog):
         self.keep.textChanged.connect(self.preview)
         self.storage.currentIndexChanged.connect(self.preview)
         self.workers.currentIndexChanged.connect(self.preview)
+        self.backend.currentIndexChanged.connect(self.preview)
         self.suggest.toggled.connect(self.refresh_suggestions)
         self.table.currentCellChanged.connect(self.select_row)
         self.slider.valueChanged.connect(self.show_frame)
@@ -304,7 +321,7 @@ class StudyDialog(W.QDialog):
         keep = () if self.storage.currentIndex() != 1 else tuple(
             int(v)-1 for v in self.keep.text().replace("，", ",").split(",") if v.strip())
         options = dict(seed=self.seed.value(), full=self.storage.currentIndex() == 2, keep=keep,
-                       workers=int(self.workers.currentText()))
+                       workers=1 if self.backend.currentData() == "cuda" else int(self.workers.currentText()))
         if self.mode.currentIndex() == 2:
             return representatives(**options)
         if self.mode.currentIndex() == 3:
@@ -314,6 +331,12 @@ class StudyDialog(W.QDialog):
     def preview(self):
         if self.worker.isRunning():
             return
+        gpu = self.backend.currentData() == "cuda"
+        self.workers.setEnabled(not gpu)
+        self.storage.setEnabled(not gpu)
+        if gpu:
+            self.storage.setCurrentIndex(0)
+            self.workers.setCurrentIndex(0)
         self.count.setEnabled(self.mode.currentIndex() < 2)
         layered = self.storage.currentIndex() == 1
         self.keep.setEnabled(layered)
@@ -329,7 +352,9 @@ class StudyDialog(W.QDialog):
             else:
                 self.count.setMaximum(1000)
             seed_only = self.storage.currentIndex() == 0
-            ram, disk = SeedBatch.estimate(job) if seed_only else job.estimate()
+            width = GROUP_SIZE if gpu else job.workers
+            batch_type = CudaBatch if gpu else SeedBatch
+            ram, disk = batch_type.estimate(job) if seed_only else job.estimate()
             if ram > 1024**3:
                 raise ValueError("批次超过 1 GiB 估算上限，请减少进程数或拆分网格")
             retained = job.retained
@@ -345,8 +370,10 @@ class StudyDialog(W.QDialog):
                 storage = f"磁盘预算 {disk/2**20:.1f} MiB  ·  全存编号 {names}"
                 if not job.full:
                     notes += " 其余保留末段复场、全程能量和峰数。"
+            if gpu:
+                notes += f" CUDA 每组最多 {width} 条，仅支持种子记录。"
             self.estimate.setText(
-                f"新建预览　{job.tasks} 条，{ceil(job.tasks/job.workers)} 组  ·  "
+                f"新建预览　{job.tasks} 条，{ceil(job.tasks/width)} 组  ·  "
                 f"513 模，RK4 2.5 ps  ·  内存估算 {ram/2**20:.0f} MiB"
                 f"  ·  {storage}\n{notes} 步长敏感，科研结论待验证。")
             self.run_button.setEnabled(True)
@@ -394,7 +421,7 @@ class StudyDialog(W.QDialog):
                 self.display(self.table.currentRow())
 
     def busy(self, active):
-        for item in (self.mode, self.axes, self.seed, self.count, self.keep, self.storage, self.workers,
+        for item in (self.mode, self.axes, self.seed, self.count, self.keep, self.storage, self.workers, self.backend,
                      self.open_button, self.run_button, self.suggest, self.review_panel,
                      self.table, self.replay_bar, self.layer):
             item.setEnabled(not active)
@@ -405,6 +432,7 @@ class StudyDialog(W.QDialog):
             self.preview()
 
     def launch(self, folder, job, *, batch=None, task=None):
+        self.worker.backend = self.backend.currentData()
         self.worker.path, self.worker.job = folder, job
         self.worker.batch, self.worker.task = batch, task
         self.worker.seed_only = self.storage.currentIndex() == 0
@@ -428,10 +456,13 @@ class StudyDialog(W.QDialog):
                 note = "仅缓存最近 4 条，关闭或切换前可导出统计。"
                 if self.worker.changed:
                     note = "无法原样复算，环境不同 · " + ", ".join(self.worker.changed)
+                gpu = isinstance(self.batch, CudaBatch)
+                width = GROUP_SIZE if gpu else job.workers
+                device = f"CUDA 每组最多 {width} 条" if gpu else f"最多 {width} 进程"
                 self.replay_info.setText(
-                    f"已载入　{job.tasks} 条，{ceil(job.tasks/job.workers)} 组 · "
+                    f"已载入　{job.tasks} 条，{ceil(job.tasks/width)} 组 · "
                     f"{2*self.batch.radius+1} 模 · {self.batch.step*1e12:g} ps"
-                    f" · 最多 {job.workers} 进程　{note}")
+                    f" · {device}　{note}")
             self.show_status(("已取消 · " if self.worker.stopped else "显示 · ") + str(self.path))
             self.display(self.worker.task)
         elif self.worker.stopped:
@@ -670,7 +701,7 @@ class StudyDialog(W.QDialog):
             self.table.item(index, self.table.columnCount()-1).setText(value)
             self.redraw()
             self.show_status(f"已追加人工复核 · 编号 {index+1}，{value}")
-        except (OSError, ValueError, KeyError) as error:
+        except (OSError, ValueError, KeyError, RuntimeError, MemoryError) as error:
             self.show_status(str(error))
 
     def export_csv(self):
@@ -678,7 +709,7 @@ class StudyDialog(W.QDialog):
         if path:
             try:
                 check_output_path(path)
-                export(path, self.report)
+                export_tasks(path, self.report, self.batch)
                 self.show_status(f"已导出 · {path}")
             except (OSError, ValueError) as error:
                 self.show_status(str(error))

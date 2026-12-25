@@ -9,8 +9,9 @@ from .solve import _segments
 
 
 # Radix order must match the DIF transform compiled into cme.cu.
-RADICES = {7: (2, 7), 33: (2, 3, 11), 81: (2, 3, 3, 3, 3),
-           97: (2, 2, 7, 7), 257: (3, 5, 5, 7), 513: (3, 7, 7, 7),
+RADICES = {7: (2, 7), 33: (2, 3, 11), 65: (2, 2, 3, 11), 81: (2, 3, 3, 3, 3),
+           97: (2, 2, 7, 7), 129: (2, 2, 2, 3, 11), 193: (5, 7, 11),
+           257: (3, 5, 5, 7), 513: (3, 7, 7, 7), 769: (2, 2, 5, 7, 11),
            1025: (2, 3, 7, 7, 7)}
 MAX_SCHEDULE = 256 * 2**20
 
@@ -27,13 +28,12 @@ def _scan_points(project, times, columns):
     columns[:, 2] = coupling*(magnitude*math.sin(model.phase))
 
 
-def schedule(p):
-    """Mirror the CPU interval remainders and scan corners, including sub-ulp tails."""
-    step = p.solver["step"]
-    width = 11 if p.scan else 2
+def schedule_layout(times, scan, step):
+    """Preflight exact step-table shape before allocating or writing a run manifest."""
+    width = 11 if scan else 2
     intervals = []
     total = 0
-    for grid in _segments(p.time_s, p.scan):
+    for grid in _segments(times, scan):
         for start, stop in zip(grid[:-1], grid[1:]):
             duration = stop - start
             rounding = 2*math.ulp(max(abs(start), abs(stop)))/step
@@ -42,7 +42,19 @@ def schedule(p):
             if total*width*8 > MAX_SCHEDULE:
                 raise MemoryError("CUDA step schedule exceeds 256 MiB. Use a shorter interval.")
             intervals.append((start, stop, count))
-    rows = np.zeros((total, width), np.float64)
+    return intervals, (total, width)
+
+
+def schedule(p, *, initial_only=False):
+    """Mirror the CPU interval remainders and scan corners, including sub-ulp tails."""
+    if initial_only:
+        rows = np.zeros((1, 11 if p.scan else 2))
+        if p.scan:
+            _scan_points(p, p.time_s[:1], rows[:, 2:5])
+        return rows
+    step = p.solver["step"]
+    intervals, shape = schedule_layout(p.time_s, p.scan, step)
+    rows = np.zeros(shape, np.float64)
     rows[:, 0] = step
     cursor, frame = 0, 1
     for start, stop, count in intervals:

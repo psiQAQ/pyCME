@@ -6,3 +6,12 @@ from .model import CME, Scan
 from .observables import spectrum, through_port
 from .project import Perturbation, Project
 from .solve import Trajectory, solve
+
+def run_project(project, *, backend="cpu", cancelled=None, progress=None):
+    """Execute the specified method without implicit device or precision fallback."""
+    if backend == "cpu":
+        return project.run(cancelled=cancelled, progress=progress)
+    if backend == "cuda":
+        from . import cuda
+        return cuda.run(project, cancelled=cancelled, progress=progress)
+    raise ValueError(f"Unknown backend: {backend!r}")

@@ -42,3 +42,11 @@ def test_preflight_bounds_schedule_before_allocation():
     assert standard.shape == (800002, 11)
     assert 0 < standard[:, 0].min() < 1e-21
     assert standard[-1, 1] == 800
+
+def test_mode_window_convergence_series():
+    from pycme.cuda_plan import RADICES
+    from scipy.fft import next_fast_len
+    import math
+
+    for n in (65, 97, 129, 193, 257, 513, 769):
+        assert math.prod(RADICES[n]) == next_fast_len(2*n-1)

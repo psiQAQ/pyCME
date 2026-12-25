@@ -16,6 +16,7 @@ from .archive import load_result
 from .desktop import EXAMPLES, Window, check_output_path
 from .literature import TITLES
 from .replay import SeedBatch
+from .cuda_replay import CudaBatch, GROUP_SIZE
 from .solve import solve
 from .study import Study, grid, representatives
 
@@ -44,6 +45,8 @@ def _exercise(window, app, folder, report):
     window.save_file(folder / "光谱 快照.csv", "csv")
     p, saved = load_result(seven_path)
     reference = solve(p.model, p.initial, p.time_s, nonlinear="direct", rtol=1e-12, atol=1e-13)
+    if saved.runtime["backend"] != window.backend.currentData():
+        raise ValueError("The selected solver and archived backend differ")
     if (saved.status != "completed" or reference.status != "completed"
             or saved.amplitudes.shape != (81, 7) or not np.array_equal(saved.time, reference.time)):
         raise ValueError("Seven-mode output did not complete on the expected grid")
@@ -70,7 +73,8 @@ def _exercise(window, app, folder, report):
     partial_path = folder / "扫频 中止.h5"
     window.save_file(partial_path, "h5")
     scan, partial = load_result(partial_path)
-    if (partial.status != "cancelled" or not 1 < len(partial.time) < len(scan.time_s)
+    if (partial.runtime != saved.runtime or partial.status != "cancelled"
+            or not 1 < len(partial.time) < len(scan.time_s)
             or not np.array_equal(partial.amplitudes, window.result.amplitudes)):
         raise ValueError("Invalid cancelled trajectory")
     report["cancelled_samples"] = len(partial.time)
@@ -79,7 +83,8 @@ def _exercise(window, app, folder, report):
     completed_path = folder / "扫频 完整.h5"
     window.save_file(completed_path, "h5")
     _, completed = load_result(completed_path)
-    if (completed.status != "completed" or completed.amplitudes.shape != (641, 97)
+    if (completed.runtime != saved.runtime or completed.status != "completed"
+            or completed.amplitudes.shape != (641, 97)
             or window.worker.hold is None or not np.isfinite(completed.amplitudes).all()
             or not np.array_equal(completed.amplitudes[:len(partial.time)], partial.amplitudes)):
         raise ValueError("Full scan did not reproduce the cancelled prefix or hold analysis")
@@ -121,15 +126,18 @@ def _check_preview(dialog, spatial):
         raise ValueError("Teaching menu opened the wrong study")
     dialog.mode.setCurrentIndex(mode+1)
     plan = grid(0., 6.21, 3, 0., 10.5, 3) if spatial else Study(seed=10000, count=1000)
-    ram, disk = SeedBatch.estimate(plan)
+    gpu = dialog.backend.currentData() == "cuda"
+    ram, disk = (CudaBatch if gpu else SeedBatch).estimate(plan)
+    groups = (plan.tasks+GROUP_SIZE-1)//GROUP_SIZE if gpu else plan.tasks
     preview = dialog.estimate.text()
-    expected = (f"{plan.tasks} 条，{plan.tasks} 组", f"{ram/2**20:.0f} MiB", f"{disk/1024:.1f} KiB")
+    expected = (f"{plan.tasks} 条，{groups} 组", f"{ram/2**20:.0f} MiB", f"{disk/1024:.1f} KiB")
     if (dialog.settings() != plan or not dialog.run_button.isEnabled()
             or not all(item in preview for item in expected)):
         raise ValueError("Wrong study preview or budget")
     dialog.mode.setCurrentIndex(mode)
-    dialog.workers.setCurrentText(str(default.tasks))
-    if (dialog.settings().tasks != default.tasks or dialog.settings().workers != default.tasks
+    workers = 1 if gpu else default.tasks
+    dialog.workers.setCurrentText(str(workers))
+    if (dialog.settings().tasks != default.tasks or dialog.settings().workers != workers
             or dialog.settings().seed != 42):
         raise ValueError("Teaching batch size or seed mismatch")
     return default.tasks
@@ -139,6 +147,7 @@ def _check_batch(dialog, app, path, report, *, ramp=None, preparation=None):
     case = path.name
     spatial = case == "E04"
     count = _check_preview(dialog, spatial)
+    gpu = dialog.backend.currentData() == "cuda"
     dialog.start(path)
     if not spatial:
         connection = dialog.worker.update.connect(
@@ -151,7 +160,8 @@ def _check_batch(dialog, app, path, report, *, ramp=None, preparation=None):
         dialog.replay_all.click()
     children = _wait_for_study(dialog, app)
     if (dialog.batch.last_status != "completed" or len(dialog.report.rows) != count
-            or len(children) != count or dialog.table.rowCount() != count):
+            or isinstance(dialog.batch, CudaBatch) != gpu
+            or len(children) != (0 if gpu else count) or dialog.table.rowCount() != count):
         raise ValueError(f"Incomplete {case} process batch")
     frames = 721 if spatial else 801
     for i, row in enumerate(dialog.report.rows):
@@ -170,7 +180,8 @@ def _check_batch(dialog, app, path, report, *, ramp=None, preparation=None):
                 or dialog.batch.record(0).project.to_json() != ramp.to_json()):
             raise ValueError("Incorrect E03 denominator or ramp")
         expected_replay_fields = dialog.record.fields.copy()
-    report[case] = dict(tasks=count, samples=frames, processes=children)
+    report[case] = dict(tasks=count, samples=frames, processes=children,
+                        backend=dialog.backend.currentData())
     dialog.reopen(path)
     _wait_for_study(dialog, app)
     if (dialog.worker.changed or dialog.batch.last_status != "inputs_only" or dialog.record
@@ -208,7 +219,11 @@ def _exercise_examples(window, app, folder, report):
     if missing := required.difference(TITLES):
         raise ValueError(f"Missing presets: {sorted(missing)}")
     report["presets"] = {}
+    chosen = window.backend.currentData()
     for name, title in TITLES.items():
+        # E02 uses the adaptive CPU-only reference. Exercise this choice explicitly.
+        backend = "cpu" if name == "E02-ramp-v1" else chosen
+        window.backend.setCurrentIndex(window.backend.findData(backend))
         actions[title].trigger()
         app.processEvents()
         project = window.editor.snapshot()
@@ -223,9 +238,12 @@ def _exercise_examples(window, app, folder, report):
         if (window.changed or not np.array_equal(result.time, project.time_s)
                 or not np.isfinite(result.amplitudes).all()):
             raise ValueError(f"Incomplete preset {name}")
-        report["presets"][name] = dict(samples=len(result.time), steps=result.steps)
+        if result.runtime["backend"] != backend:
+            raise ValueError(f"Wrong backend for {name}")
+        report["presets"][name] = dict(samples=len(result.time), steps=result.steps, backend=backend)
         if name == "E04-prep-v1":
             preparation = result.amplitudes[-1].copy()
+    window.backend.setCurrentIndex(window.backend.findData(chosen))
     actions["E03   多种子统计…"].trigger()
     app.processEvents()
     _check_batch(window.study, app, folder / "E03", report, ramp=ramp)
