@@ -1,6 +1,7 @@
 """Exercise the independent scan window through Qt and real projects."""
 
 import os
+import sys
 
 import numpy as np
 import pytest
@@ -30,6 +31,19 @@ def choose(box, value):
     index = box.findData(value)
     assert index >= 0
     box.setCurrentIndex(index)
+
+
+def test_cpu_package_shows_its_only_backend_in_the_grid_form(qt_app, monkeypatch):
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    window = GridDialog(Project.load("examples/seven_modes.json"))
+    try:
+        window.show()
+        qt_app.processEvents()
+        assert window.backend.isVisible()
+        assert window.backend.currentText() == "CPU"
+        assert not window.backend.isEnabled()
+    finally:
+        window.close()
 
 
 def test_scan_controls_use_the_current_project_and_only_offer_applicable_settings(dialog):

@@ -224,6 +224,9 @@ class GridDialog(W.QDialog):
         self.batch = count(64, 128)
         self.storage = picker(STORAGE)
         self.compute.addRow("计算后端", self.backend)
+        if self.backend.count() == 1:
+            self.backend.setEnabled(False)
+            self.backend.setVisible(True)
         self.compute.addRow("CPU 并行数", self.workers)
         self.compute.addRow("GPU 组宽", self.batch)
         self.compute.addRow("保存内容", self.storage)
