@@ -1,5 +1,53 @@
 # 创建模式表项目并复查扫描
 
+## 两种输入与同一个求解器
+
+“新建”可以选择实际器件或独立归一化工程，设置物理模式数及线性扫频或固定工作点。前者扫频保持入射功率 P，后者保持 X = |F|²。泵频随失谐变化时，保持 X 所需的功率也随泵频变化。给归一化工程填写参考尺度后仍保持 X。
+
+| 面板 | 输入方式 |
+|---|---|
+| 中心频率、FSR、二阶色散 | 依次用 THz、GHz、MHz，均已除以 2π |
+| 单光子频移、内损耗、外耦合 | g₀/2π 用 Hz/photon，κ₀/2π 和 κₑₓ/2π 用 MHz |
+| 泵浦功率、失谐和相位 | mW、MHz、整周比例。0.25 对应 π/2，红失谐为正 |
+| 慢时间与 RK4 步长 | μs 和 ps。相应的无量纲时间为 T = κt/2 |
+| 归一化输入 | α = 2Δ₀/κ，d₂ = D₂/κ，X = 8g₀κₑₓP/(κ³ℏωₚ)，κ 取泵浦模总线宽 |
+
+“双列联动”的“实”和“归”分别表示修改器件后保持哪一侧的值。若在固定功率预设中锁定归一化起始失谐，再将内损耗从 100 改成 300 MHz，α 保持 −2，起始失谐变成 −400 MHz。改动锁定设置仅影响后续编辑。双列、单列和光谱坐标切换均不重新积分。
+
+对于没有标定的模型，计算内部的尺度只用来复用同一个 CME 积分器。用下面的例子重建无量纲时间和模态复场。请在包含 pyCME 的环境运行。
+
+```python
+from pathlib import Path
+from pycme.normalized import normalized_project, scales
+from pycme.grid import GridSpec, run_grid, save_grid, load_grid, hold_points
+
+p = normalized_project(modes=97, stop=.05, finish=.1, samples=21)
+rate, factor = scales(p.model)
+r = p.run()
+T, u = r.time * rate, r.amplitudes * factor
+
+spec = GridSpec((-2, 0, 2), (2, 3), duration_s=.1/rate, samples=21,
+                units="normalized", mode="scan")
+scan = run_grid(p, spec)
+path = Path("six-points.h5")
+save_grid(path, scan)
+loaded = load_grid(path)
+held = hold_points(loaded, [0, 3], duration_s=.05/rate, samples=11)
+print(len(loaded.points), len(held.points), held.status)
+```
+
+首次运行应打印 `6 2 completed`。再次保存前请更换路径。这个短例只验证数据流，11 个停扫样本不足以分类。扫描时间在 Python 接口中以求解器内部秒表示，无量纲时间需除以 rate。桌面直接使用 T。
+
+## 通用二维扫描
+
+1. 在主窗口选择器件并编辑参数，点击“二维扫描”。窗口持有打开时的工程快照。若主面板已修改，先保存扫描结果，再关闭并重新打开扫描窗口。
+2. 为两轴设置范围和点数。独立起算每点使用相同初态，共用制备态先演化一次再分支。连续扫频的时长按每行每程填写，点间继承按单点填写。后两种可选择正向、反向或往返，各行互不继承。
+3. 核对步长、采样、尾窗和预算。CPU 可按独立任务启用多进程，GPU 在兼容的工作点间合批。连续扫频固定项目的泵浦协议，另一套坐标由各点实际参数换算。折返点可在两个方向分别查看。
+4. 在连续扫频图层单击或拖框，可用“全选”覆盖两个方向。“停扫续算”从每个选中的实际复场单独开始。原图与停扫结果分开保存。选择能量、峰区数、谱宽或波动等图层，并分别记录候选与人工意见。动态样本不能直接用于判断稳定性。
+5. 在扫描窗口保存及重开网格 HDF5 文件。默认保留每点复场和统计，轻量模式重开后需复算才能恢复点场，完整模式保留请求的采样轨迹。主窗口打开单次工程 JSON 或单次轨迹 HDF5。E03、E04 的文献批次仍走单独的种子清单流程。
+
+普通工程兼容版本 1。需要保存锁定侧或归一化工程时，JSON 版本 2 记录 `locks`、`normalized` 和 `calibrated`。未标定的单次 HDF5 版本 2 将时间记录为 T，内部双精度复场乘根属性 `amplitude_to_u` 得到 u。CSV 和命令行使用无量纲输出。标定后的 HDF5 使用 SI 数组，固定驱动协议记为 `fixed_X`。
+
 ## 从实测色散和损耗开始
 
 把模式编号、积分色散和两种能量损耗率写入 UTF-8 CSV。下面用五个合成模式说明列的顺序和单位。将内容保存为 `modes.csv`。

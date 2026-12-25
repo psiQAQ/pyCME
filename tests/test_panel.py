@@ -56,6 +56,21 @@ def test_drive_amplitude_and_squared_drive_share_one_value(qt_app):
         e.snapshot()
 
 
+def test_offline_grid_exercise_counts_crossings_and_retained_fields(qt_app):
+    from pathlib import Path
+    from PySide6.QtQml import QJSEngine
+
+    html = Path("examples/guide/index.html").read_text(encoding="utf-8")
+    script = html.split('<script id="gridPractice">')[1].split('</script>')[0]
+    engine = QJSEngine()
+    assert not engine.evaluate(script).isError()
+    exercise = engine.globalObject().property("gridPractice")
+    assert exercise.call([513, 17, 17, 1]).toVariant() == {
+        "points": 289, "sweeps": 17, "bytes": 2372112}
+    assert exercise.call([97, 5, 3, 2]).toVariant() == {
+        "points": 30, "sweeps": 6, "bytes": 46560}
+
+
 def test_switching_axes_uses_the_completed_run_without_editing_or_solving(qt_app):
     from pycme.desktop import Window
     from PySide6 import QtTest
@@ -113,6 +128,10 @@ def test_dimensionless_project_hides_internal_units_and_keeps_x_after_calibratio
         assert not e.edits["omega0"].isVisible() and not e.edits["power"].isVisible()
         assert "MHz" not in e.summary.text() and "光子" not in w.details.text()
         assert e.normal["power"].isVisible()
+        e.normal["step"].setText("1")
+        w.run_button.click()
+        assert w.status == "failed" and "归一化步长" in w.message.text()
+        e.normal["step"].setText(".005")
         e.normal["power"].setText("4.5")
         e.normal["stop_s"].setText("0.03")
         e.normal["finish_s"].setText("0.05")

@@ -100,9 +100,15 @@ input[type=range]{width:100%}output,.reading{font-weight:bold;color:var(--teal)}
 <nav aria-label="章节">
 <b>共用基础</b>
 <a href="#model">从谐振模到 CME</a>
+<a href="#panel">工程参数与锁定</a>
 <a href="#units">归一化与 LLE</a>
+<a href="#drive">固定功率与固定 X</a>
+<a href="#noise">初态与微扰</a>
 <a href="#numerics">FFT 与时间积分</a>
+<a href="#grid">二维扫描与路径</a>
+<a href="#hold">停扫验证与判读</a>
 <a href="#observations">读谱、读峰与误差</a>
+<a href="#storage">计算与存档</a>
 <b>文献案例</b>
 <a href="#E01">E01　边带起振</a>
 <a href="#E02">E02　功率台阶</a>
@@ -160,6 +166,16 @@ da<sub>μ</sub>/dt = −[κ<sub>μ</sub>/2 + i(Δ₀ + D<sub>int</sub>(μ))] a<s
 <a href="#E05"><b>E05</b>　单脉冲宽度如何随失谐变化？</a>
 </div>
 </section>
+<section id="panel">
+<h2><small>共用基础　/　工程参数</small>按实验记录填写参数</h2>
+<p>选“示例 → 固定功率扫频”。中心频率输入 193.5 THz，FSR 输入 100 GHz，D₂/2π 输入 24 MHz，g₀/2π 输入 1 Hz/photon。面板已将角频率除以 2π。失谐为冷腔中心减泵频，红失谐为正。相位左侧已有 2π ×，输入 0.25 即 π/2。</p>
+<p>泵浦模的内损耗和外耦合各为 100 MHz，加载线宽 κ/2π 为 200 MHz，场衰减率为 κ/2。慢时间用 μs，RK4 步长和快时间用 ps。点“运行仿真”，第 241 帧是停扫点，约为 0.095493 μs。若只读数，请保留预设原值。界面显示的小数省略了部分精度。</p>
+<h3>让一个参数在器件变化时保持不变</h3>
+<ol><li>在“双列联动”视图把起始失谐一行的“实”点成“归”。保留功率的“实”。</li>
+<li>把内损耗从 100 改成 300 MHz。加载线宽变为 400 MHz，α 保持 −2，起始失谐由 −200 变为 −400 MHz，入射功率保持约 24.167856 mW。</li>
+<li>按“恢复载入的参数与初态”。在归一化列的下拉框切换 X 和 |F|，两者满足 X = |F|²。编辑其中一个会换算另一个。仅改变显示单位不会重算。</li></ol>
+<p>锁定决定修改器件后保留哪一侧。外耦合为零时不能由驱动反求功率。加载线宽为零或 g₀ 不为正时，依赖该尺度的量不可用。逐模数据表是参数来源，编辑器不会覆盖表中的损耗和积分色散。</p>
+</section>
 <section id="units">
 <h2><small>共用基础　/　归一化</small>怎样把实验参数代入论文的 LLE？</h2>
 <p>同一只腔可以用秒、瓦和弧度每秒描述，也可以用衰减时间与非线性频移作为尺度。先固定一组约定，再把各篇论文的符号映射过来。以下推导限于各模加载线宽相同、κ &gt; 0、g₀ &gt; 0 的情形。</p>
@@ -190,11 +206,11 @@ F² = 8g₀κ<sub>ex,0</sub>P / (κ³ℏω<sub>p</sub>)</div>
 </div>
 <h3>先看符号，再看数值</h3>
 <table><thead><tr><th>同一物理量</th><th>程序或面板</th><th>案例中的写法</th></tr></thead><tbody>
-<tr><td>泵浦失谐</td><td>Δ₀，rad/s</td><td>E01 的 α，E02 的 ζ₀，E03–E05 的 Δ 均指 2Δ₀/κ</td></tr>
-<tr><td>色散</td><td>D₂，rad/s</td><td>E01 的 β = −2D₂/κ，E05 的 d₂ = D₂/κ。反常色散时 D₂ &gt; 0</td></tr>
-<tr><td>泵浦</td><td>P，W</td><td>归一化方程右端是振幅 F，E04 和 E05 的 X 为 F²。E01 的 ρ 是腔内连续波强度</td></tr>
-<tr><td>慢时间</td><td>t，s</td><td>T = κt/2。E02 的 ΔT = 0.25 是输出间隔</td></tr>
-<tr><td>快时间</td><td>θ/D₁，s</td><td>E05 用无量纲 τ = θ/√d₂。两者描述同一圈</td></tr>
+<tr><td>泵浦失谐</td><td>面板 Δ₀/2π，MHz</td><td>E01 的 α，E02 的 ζ₀，E03–E05 的 Δ 均指 2Δ₀/κ</td></tr>
+<tr><td>色散</td><td>面板 D₂/2π，MHz</td><td>E01 的 β = −2D₂/κ，E05 的 d₂ = D₂/κ。反常色散时 D₂ &gt; 0</td></tr>
+<tr><td>泵浦</td><td>P，mW</td><td>归一化方程右端是振幅 F，E04 和 E05 的 X 为 F²。E01 的 ρ 是腔内连续波强度</td></tr>
+<tr><td>慢时间</td><td>t，μs</td><td>T = κt/2。E02 的 ΔT = 0.25 是输出间隔</td></tr>
+<tr><td>快时间</td><td>θ/D₁，ps</td><td>E05 用无量纲 τ = θ/√d₂。两者描述同一圈</td></tr>
 </tbody></table>
 <h3 id="ringUnits">E03 与 E04 共用的行波腔参数</h3>
 <p><a href="https://engineering.purdue.edu/~fsoptics/articles/Deterministic_single_soliton-Jaramillo.pdf#page=3">Jaramillo-Villegas 等，式 (1)–(3) 与第 2 节</a>采用每圈损耗和传播常数。为避免重名，将原文半损耗记作 ℓ = 0.00161，功率耦合系数记作 Θ = 0.00064。L = 2π × 100 µm，tᵣ = 1/(226 GHz)，γ = 1.09 W⁻¹m⁻¹，β₂ = −4.7 × 10⁻²⁶ s²/m。</p>
@@ -205,6 +221,20 @@ g₀ = γLℏω₀/tᵣ² ≈ 4.48312 rad/s/光子</div>
 <p>采用原文取整的加载 Q = 1.67 × 10⁶ 估算 ω₀ = Qκ。令 C = γLΘ/ℓ³ ≈ 105.02887465 W⁻¹，按照原文参考能量得到 |S|² = CP。pyCME 用泵频换算入射光子流，所以要乘 ω₀/ω<sub>p</sub>。由 ω<sub>p</sub> = ω₀ − Δκ/2 得</p>
 <div class="eq">F² = CP / [1 − Δ/(2Q)]</div>
 <p><a href="#E03">E03</a> 固定瓦数正向换算。<a href="#E04">E04</a> 指定目标 F² 反解瓦数。这里 β₂ 是有量纲的群速度色散，和 E01 的 β 含义不同。</p>
+</section>
+<section id="drive">
+<h2><small>共用基础　/　泵浦</small>扫频时固定了哪个量？</h2>
+<div class="eq">X = 8g₀κₑₓP / (κ³ℏωₚ)　　ωₚ = ω₀ − Δ₀</div>
+<p>在“新建”选择实际器件时，线性扫频保持 P 不变。固定功率示例取 24.16785585 mW，Δ₀/2π 从 −200 到 +310 MHz。因为单个泵浦光子的能量随频率而变，X 从约 2.9999969 变到 3.0000048。在零失谐处 X = 3。</p>
+<p>选择“独立归一化”，设 97 模、X = 3、α 从 −2 到 3.1、d₂ = 0.12、步长 h = 0.005，T 从 0 扫到 60，保持到 160。积分过程中每个阶段都使用同一驱动振幅。补上器件尺度后，所需入射功率随 ωₚ 成比例变化。切换双列显示或锁定某一列不会更换扫频协议。</p>
+<p>在未标定的工程中，横轴 θ 遍历一圈，纵轴为 |u(θ)|²。点击“填写器件参考尺度”，依次输入 193.5、100、1、100、100。保留归一化初态和驱动，为新工程建立真实时间与功率刻度。若需要固定瓦数，请新建实际器件工程。</p>
+</section>
+<section id="noise">
+<h2><small>共用基础　/　初态</small>比较不同种子时保留什么？</h2>
+<p>固定功率示例用 PCG64 生成复高斯初场，在 μ = −32…32 上施加一次振幅 RMS 为 0.01 √光子的微扰。此处 κ/2π = 200 MHz，g₀/2π = 1 Hz/photon，所以归一化 RMS 为 10⁻⁶。初始微扰只在起点生成。</p>
+<ol><li>分两次选用种子 42 和 64，保持模式、步长、输出网格和后端相同。分别保存结果。</li>
+<li>在同一慢时间对照峰区数、能量、脉宽和频谱。峰位漂移会显著改变复场距离。单帧峰区数一致也不能保证整段轨迹一致。</li>
+<li>研究形成概率时预先固定种子集合和观察时刻，记录未完成轨迹。参照 <a href="#E03">E03 统计练习</a>，用分布和样本量描述结论。</li></ol>
 </section>
 <section id="numerics">
 <h2><small>共用基础　/　数值计算</small>增加模式、补零或减小步长，各自解决什么？</h2>
@@ -249,6 +279,41 @@ g₀ = γLℏω₀/tᵣ² ≈ 4.48312 rad/s/光子</div>
 <p>固定步长 RK4 会缩短各采样区间的末步，命中输出时刻和扫频节点。更改输出网格也可能改变演化。DOP853 依据相对和绝对容差选步，在段内插值得到输出。比较两者时要固定初始复场、物理时长和判读窗口。</p>
 <p>想单独研究采样密度，先求一条密集输出的轨迹，再每隔几帧取一个样本。在此基础上，另用较疏的输出网格重新积分，检查每个共同采样时刻的差值。后一次比较也包含积分步序的影响。参见 <a href="#sampling">E04 的两组对照</a>。</p>
 <p class="note">先查短时间的算子与积分，再查长时间观测量。遇到不稳定提示，优先减小步长并复核单位。改变色散或删去高阶模式会改变研究问题。</p>
+</section>
+<section id="grid">
+<h2><small>共用基础　/　二维扫描</small>同一坐标为什么有不同结果？</h2>
+<p>打开“固定功率扫频”，点主窗口的“二维扫描”。通用扫描读取此时的参数快照。要比较文献图中的原始制备协议，请另选“示例 → E04 工作区间与复核”。</p>
+<table><thead><tr><th>演化路径</th><th>到达各点的方式</th><th>比较对象</th></tr></thead><tbody>
+<tr><td>独立起算</td><td>每点从同一指定复场开始</td><td>相同初态下各工作点的响应</td></tr>
+<tr><td>共用制备态</td><td>先在项目起始参数下演化一次，再分别跳到目标点</td><td>同一制备态可进入哪些状态</td></tr>
+<tr><td>连续扫频</td><td>每行连续改变失谐，经过网格点时取样</td><td>扫速与动态响应</td></tr>
+<tr><td>点间继承</td><td>在各点停留，把末场传到同一行下一点</td><td>停留时间与迟滞</td></tr>
+</tbody></table>
+<p>正反两程保留各自的状态，转向处的坐标可以重合。每一行从原初态开始。连续扫频固定器件工程的 P 或归一化工程的 X。换坐标时按该点的泵频转换，因此另一套坐标中的点未必严格等距。</p>
+<div class="box">
+<h3>估算连续扫频的工作量</h3>
+<div class="stack">
+<label>模式数<select id="gridModes"><option>97</option><option>257</option><option selected>513</option></select></label>
+<label>每轴点数<select id="gridSize"><option>5</option><option>9</option><option selected>17</option><option>33</option><option>51</option></select></label>
+<label>方向<select id="gridLegs"><option value="1">正向</option><option value="2">往返</option></select></label>
+</div>
+<output id="gridCost" aria-live="polite"></output>
+<p>每点保留 N 个 complex128 复数，每个占 16 字节。估算不含元数据、统计量及另存的停扫分支。若逐点独立起算，任务数等于网格点数。</p>
+</div>
+</section>
+<section id="hold">
+<h2><small>共用基础　/　停扫验证</small>扫过一个点后，脉冲还能维持吗？</h2>
+<ol><li>新建独立归一化工程，取 97 模。打开“二维扫描”，选“连续扫频”，α 从 −2 到 3.1 取 5 点，X 从 2.4 到 3.6 取 3 点。设每行每程 T = 0.1，采样 21 点，h = 0.005。点“运行扫描”。这个短程例子只演示操作。</li>
+<li>应得到 15 个动态工作点。选择半高峰区图层，单击、拖框或点“全选”。设置停扫时长 T = 0.05、采样 11 点，点击“停扫续算”。各分支从选中点实际保存的复场出发，固定该点的驱动和失谐。</li>
+<li>在原扫描与停扫结果之间切换。观察工作点、光谱与波形。11 帧不足以作自动判读，应看到未定。要研究长期状态，请延长保持段并让尾窗至少有 100 个等间隔样本。增加输出点可能改变 RK4 子步序列，先确定采样，再比较步长和模式窗。</li>
+<li>检查尾窗相对波动、周期性和边带分布，记录人工复核。候选规则来自 <a href="#E04">E04</a> 的探索性分析，在新器件上仍需独立核验。正反扫各看一遍，避免把路径依赖误读为唯一稳定解。</li></ol>
+<p>分别选择原扫描和停扫结果，点击“保存结果”写入两个新文件。以后在二维扫描窗口使用“打开结果”，从原扫描再次选择其他工作点。</p>
+</section>
+<section id="storage">
+<h2><small>共用基础　/　计算与存档</small>先选计算路径，再估算资源</h2>
+<p>CPU 支持直接求和、FFT 和自适应 DOP853。GPU 使用双精度 RK4 和受支持的居中模式窗。先在同一小网格测量总耗时。独立工作点可以成批提交；连续扫频的行内样本有先后依赖，不同功率行在当前 GPU 路径分别调度。未测过的配置不承诺加速。</p>
+<p>通用扫描默认保存每点的复场与统计量，适合以后直接停扫。轻量模式保留输入、运行记录与统计，重开后需显式复算才能恢复点场。完整模式还保留请求的演化采样。注意核对工作内存、显存和输出预算，超限时减小网格或分批计算。</p>
+<p>单次工程用“另存项目”保存输入，用“导出 HDF5”保存轨迹。无标定的工程只报告无量纲结果。E03、E04 文献批次仍默认保存<a href="#replay">种子与环境</a>，请按用途选择入口。</p>
 </section>
 <section id="observations">
 <h2><small>共用基础　/　观测量</small>一张图能回答哪些问题？</h2>
@@ -311,7 +376,7 @@ g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</su
 <ol>
 <li>打开“示例 → E01 小信号增益”。取相应的连续波与增长本征向量，正边带归一化振幅 10⁻⁶，对应 0.01 √光子。运行后，用 T=0…4 的 ±8 模合成场幅对数斜率与 Γ 对照。</li>
 <li>选择“E01 小噪声起振”，运行至 T=100。改用 dB 纵轴，拖动慢时间滑块查看 ±8 和谐波。Kerr 运算分离泵浦模，减小强背景对弱边带的舍入误差。</li>
-<li>在小噪声预设把 D₂ 从约 25132741.23 改为 50265482.46 rad/s，先在上图把 β 调到 −0.08，预测最大增益在 ±6。点击“运行仿真”再查看末态。该预设的每模归一化 RMS 10⁻⁶ 对应面板 0.01 √光子。</li>
+<li>在小噪声预设把 D₂/2π 从 4 改为 8 MHz，先在上图把 β 调到 −0.08，预测最大增益在 ±6。点击“运行仿真”再查看末态。该预设的每模归一化 RMS 10⁻⁶ 对应面板 0.01 √光子。</li>
 <li>用“另存项目”保存输入 JSON，用“导出 HDF5”保存上次运行的复场，“导出频谱”保存选中帧。打开 JSON 核对 E01-noise-v1 和已改字段，再点“恢复文献预设”。导出的原始结果保留。</li>
 </ol>
 <table><thead><tr><th>检查项</th><th>参考</th><th>本地 CPU 复算</th></tr></thead><tbody>
@@ -340,7 +405,7 @@ g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</su
 <p>展开 |ψ|² 得 Σ<sub>j,k</sub>u<sub>j</sub>u<sub>k</sub>*e<sup>i(j−k)θ</sup>。一圈积分后只剩 j=k，每项贡献 |u<sub>j</sub>|²。若局域脉冲相距足够远、彼此形状相近，可以把平均强度近似拆成背景和若干份超出背景的面积。</p>
 <div class="eq">⟨|ψ|²⟩ ≈ I<sub>bg</sub> + K/(2π) ∫<sub>单个脉冲区</sub> (|ψ|²−I<sub>bg</sub>) dθ</div>
 <p>在这个近似下，少一个脉冲通常减少一份面积。但背景、宽度和峰值也随失谐变，台阶有斜率，实际计数还需回到快时间波形。</p>
-<p>腔内能量图逐模加权 ℏω<sub>μ</sub>，单位 J。对照原图时，区分腔内能量、归一化平均强度与直通端功率。泵浦取 100 mW、193 THz，临界耦合，Q=2×10⁸，所以 κ/2π=965 kHz。取 n₀=1.37、n₂=0.9×10⁻²⁰ m²/W、有效模体积 5.6×10⁻¹³ m³，用 ℏω₀²cn₂/(n₀²V) 得 g₀≈3.981×10⁻⁴ rad/s/光子。</p>
+<p>腔内能量图逐模加权 ℏω<sub>μ</sub>，面板以 pJ 显示。对照原图时，区分腔内能量、归一化平均强度与直通端功率。泵浦取 100 mW、193 THz，临界耦合，Q=2×10⁸，所以 κ/2π=965 kHz。取 n₀=1.37、n₂=0.9×10⁻²⁰ m²/W、有效模体积 5.6×10⁻¹³ m³，用 ℏω₀²cn₂/(n₀²V) 得 g₀≈3.981×10⁻⁴ rad/s/光子。</p>
 <div class="box">
 <div class="line"><b>同帧读数 · 本地 CPU 复算</b><label>初态种子 <select id="ramp"><option>42</option><option>43</option></select></label></div>
 <table><thead><tr><th>样本</th><th>ζ₀</th><th>平均 |ψ|²</th><th>半高峰区</th></tr></thead><tbody id="stairs"></tbody></table>
@@ -370,8 +435,8 @@ g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</su
 <div class="eq">a<sub>μ</sub>(0) = σ (x+iy)/√2　　σ = 10⁻⁹ √[tᵣ/(ℏω₀)] ≈ 5.876 × 10⁻⁶ √光子</div>
 <p>σ 是复振幅 RMS，每个实分量的标准差为 σ/√2。PCG64 从 μ = −256 至 256 成对抽样，含泵浦模，只在 t = 0 加一次。该生成器、513 模窗口、FFT 长度 1029、分离泵浦的 RK4 和 2.5 ps 步长为本地设置。原文使用分步傅里叶法，未提供同一批初始复场。</p>
 <h3>做两个各改一项输入的实验</h3>
-<ol><li>在“示例”打开 E03 单条。记录种子 42、终点失谐 4519141200 rad/s。前 1 µs 固定零失谐，随后 0.3 µs 线性扫描，最后保持 0.7 µs。在 2 µs 计数是本地假设。每 2.5 ns 输出，合计 801 帧。沿同一时间轴对照停扫和末帧。</li>
-<li>保持初态，把终点改为 4366320000 rad/s，即 Δ = 12。比较峰数时说明扫速也变了。这对应图 1(a) 的问题。恢复预设，再改 PCG64 种子，保留终点，对照图 1(b)。</li>
+<ol><li>在“示例”打开 E03 单条。记录种子 42、终点失谐约 719.24366051 MHz。前 1 µs 固定零失谐，随后 0.3 µs 线性扫描，最后保持 0.7 µs。在 2 µs 计数是本地假设。每 2.5 ns 输出，合计 801 帧。沿同一时间轴对照停扫和末帧。</li>
+<li>保持初态，把终点改为 694.921411121 MHz，即 Δ = 12。比较峰数时说明扫速也变了。这对应图 1(a) 的问题。恢复预设，再改 PCG64 种子，保留终点，对照图 1(b)。</li>
 <li>在“示例”选 E03 多种子统计。快速教学默认从 42 起跑两条，可改为从 43 起跑两条。检查预算，输入一个新目录名。CPU 单条可能需要数分钟。切换“频率”和“累计比例”，点选一行，拖动右侧滑块复查当前轨迹。</li>
 <li>科研规模默认 10000 至 10999，和教学试算分开。先预览时间与空间成本。完成或取消后在当前会话核对各项状态和有效分母，按需导出。默认清单重开后需重算。不要把重复种子或不同协议混成一组独立样本。</li></ol>
 <details><summary>第一项练习的 CPU 参考读数，种子 42</summary>
@@ -874,6 +939,26 @@ function comparisonRows(data, cumulative) {
   return chart;
 }
 </script>
+<script id="gridPractice">
+function gridPractice(modes, columns, rows, legs) {
+  const sweeps = rows * legs;
+  const points = columns * sweeps;
+  return {points, sweeps, bytes: 16 * modes * points};
+}
+</script>
+<script>
+(function () {
+  const menus = ["gridModes","gridSize","gridLegs"].map(id => document.getElementById(id));
+  function preview() {
+    const [modes, size, legs] = menus.map(item => Number(item.value));
+    const cost = gridPractice(modes, size, size, legs);
+    document.getElementById("gridCost").textContent =
+      cost.sweeps + " 程扫频，" + cost.points + " 个工作点，点场占 " + (cost.bytes/1048576).toFixed(2) + " MiB";
+  }
+  menus.forEach(item => item.addEventListener("change", preview));
+  preview();
+}());
+</script>
 <script id="linearResponse">
 function modeResponse(mu, level) {
   const steps = 1000 * 2**level;
@@ -1151,7 +1236,7 @@ function drawHistogram() {
 function convertPoint() {
   const [d,x] = [[0,6.3],[3.9,10.5],[4.8,10.5],[4.8,6.3]][Number(byId("workpoint").value || 0)];
   const watts = x*(1-d/3340000)/105.02887465;
-  byId("power").textContent = "Δ = "+d+"，X = "+x+"　Δ₀ = "+Math.round(d*363860000)+" rad/s　P = "+(watts*1000).toFixed(6)+" mW";
+  byId("power").textContent = "Δ = "+d+"，X = "+x+"　Δ₀/2π = "+(d*363.86/(2*Math.PI)).toFixed(5)+" MHz　P = "+(watts*1000).toFixed(6)+" mW";
 }
 byId("histMode").onchange = drawHistogram;
 byId("workpoint").onchange = convertPoint;
