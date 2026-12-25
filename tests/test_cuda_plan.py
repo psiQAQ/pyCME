@@ -1,0 +1,44 @@
+"""Validate CUDA launch inputs against the CPU integrator without a device."""
+
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+from pycme import Project, Scan
+from pycme.cuda_plan import schedule
+from pycme.jaramillo import fixed_power
+from pycme.solve import _rk4, _segments
+
+
+def test_every_stage_and_remainder_matches_the_scalar_protocol():
+    base = fixed_power()
+    model = replace(base.model, detuning=-1e8, phase=.73)
+    scan = Scan(start_s=2.01e-10, stop_s=4.382e-10, end_rad_s=9e8)
+    p = Project(model, base.initial, np.linspace(0, 6e-10, 9), scan=scan, **base.solver)
+    rows = schedule(p)
+    expected, accepted, samples = [], [], []
+    def capture(t, state):
+        d = p.detuning_at(t)
+        drive = np.sqrt(model.kappa_ex[model.pump_index])*model.incident_at(d)
+        expected.append([d, drive.real, drive.imag])
+        return np.zeros_like(state)
+    for grid in _segments(p.time_s, p.scan):
+        for stop, _ in zip(grid[1:], _rk4(capture, p.initial, grid, p.solver["step"], accepted.append),
+                           strict=True):
+            if stop in p.time_s:
+                samples.append(len(accepted))
+    np.testing.assert_array_equal(rows[:, 0], accepted)
+    np.testing.assert_array_equal(rows[:, 2:], np.array(expected).reshape(-1, 4, 3)[:, [0, 1, 3]].reshape(-1, 9))
+    np.testing.assert_array_equal(np.flatnonzero(rows[:, 1])+1, samples)
+    np.testing.assert_array_equal(rows[rows[:, 1] > 0, 1], np.arange(1, len(p.time_s)))
+
+
+def test_preflight_bounds_schedule_before_allocation():
+    p = fixed_power(step=1e-14)
+    with pytest.raises(MemoryError, match="schedule"):
+        schedule(p)
+    standard = schedule(fixed_power())
+    assert standard.shape == (800002, 11)
+    assert 0 < standard[:, 0].min() < 1e-21
+    assert standard[-1, 1] == 800

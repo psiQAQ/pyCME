@@ -1,0 +1,88 @@
+"""Host-side CUDA kernel parameters. All coordinates and timesteps are SI."""
+
+import math
+
+import numpy as np
+from scipy.constants import hbar
+
+from .solve import _segments
+
+
+# Radix order must match the DIF transform compiled into cme.cu.
+RADICES = {7: (2, 7), 33: (2, 3, 11), 81: (2, 3, 3, 3, 3),
+           97: (2, 2, 7, 7), 257: (3, 5, 5, 7), 513: (3, 7, 7, 7),
+           1025: (2, 3, 7, 7, 7)}
+MAX_SCHEDULE = 256 * 2**20
+
+
+def _scan_points(project, times, columns):
+    model, scan = project.model, project.scan
+    frac = np.clip((times - scan.start_s)/(scan.stop_s - scan.start_s), 0., 1.)
+    delta = (1-frac)*model.detuning + frac*scan.end_rad_s
+    flux = model.power / (hbar*(model.omega0-delta))
+    magnitude = np.sqrt(flux)
+    coupling = math.sqrt(model.kappa_ex[model.pump_index])
+    columns[:, 0] = delta
+    columns[:, 1] = coupling*(magnitude*math.cos(model.phase))
+    columns[:, 2] = coupling*(magnitude*math.sin(model.phase))
+
+
+def schedule(p):
+    """Mirror the CPU interval remainders and scan corners, including sub-ulp tails."""
+    step = p.solver["step"]
+    width = 11 if p.scan else 2
+    intervals = []
+    total = 0
+    for grid in _segments(p.time_s, p.scan):
+        for start, stop in zip(grid[:-1], grid[1:]):
+            duration = stop - start
+            rounding = 2*math.ulp(max(abs(start), abs(stop)))/step
+            count = max(1, math.ceil(duration/step - min(rounding, 1e-10)))
+            total += count
+            if total*width*8 > MAX_SCHEDULE:
+                raise MemoryError("CUDA step schedule exceeds 256 MiB. Use a shorter interval.")
+            intervals.append((start, stop, count))
+    rows = np.zeros((total, width), np.float64)
+    rows[:, 0] = step
+    cursor, frame = 0, 1
+    for start, stop, count in intervals:
+        block = rows[cursor:cursor+count]
+        block[-1, 0] = (stop-start) - (count-1)*step
+        if stop == p.time_s[frame]:
+            block[-1, 1] = frame
+            frame += 1
+        if p.scan:
+            t = start + np.arange(count)*step
+            for pos, times in zip((2, 5, 8), (t, t+block[:, 0]/2, t+block[:, 0])):
+                _scan_points(p, times, block[:, pos:pos+3])
+        cursor += count
+    if frame != len(p.time_s) or np.any(rows[:, 0] <= 0) or not np.isfinite(rows).all():
+        raise ValueError("Invalid CUDA integration schedule")
+    return rows
+
+
+def inputs_for_device(projects, m, schedule):
+    first = projects[0]
+    models = [p.model for p in projects]
+    state = np.array([p.initial for p in projects], np.complex128)
+    if first.scan:
+        linear = [-q.kappa/2-1j*q.dint for q in models]
+    else:
+        linear = [q.linear for q in models]
+    linear = np.array(linear, np.complex128)
+    if state.shape != (len(projects), first.model.mu.size) or state.shape != linear.shape:
+        raise ValueError("Invalid CUDA input array shape")
+    drive = np.array([q.drive for q in models], np.complex128)
+    g0 = np.array([q.g0 for q in models], np.float64)
+    roots = np.exp((2j*np.pi/m)*np.arange(m))
+    return state, linear, drive, g0, roots, schedule
+
+
+def field_order(radices):
+    # Invert the mixed-radix digit reversal for a standalone field diagnostic.
+    index = np.arange(math.prod(radices))
+    position = np.zeros_like(index)
+    for radix in radices:
+        position = position*radix + index % radix
+        index //= radix
+    return position
