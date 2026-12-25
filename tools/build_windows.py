@@ -1,6 +1,8 @@
-"""Build a Windows x64 CPU test directory from the locked project environment."""
+"""Build a Windows x64 CPU or CUDA test directory from the locked project environment."""
 
 import argparse
+import filecmp
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,7 +14,50 @@ from importlib import metadata
 
 ROOT = Path(__file__).resolve().parents[1]
 INPUTS = ["pycme", "pycme_app.py", "examples", "pyproject.toml", "uv.lock", "LICENSE",
-          "docs", "tools/build_windows.py", "tools/pyCME.spec"]
+          "docs", "native", "tools/build_cuda.py", "tools/build_windows.py", "tools/pyCME.spec",
+          "tools/package_windows.py", "tools/windows_notices.py", "tools/windows-readme.txt",
+          "tools/windows-gpu.txt", "tools/windows-notice.txt"]
+
+
+COMPONENTS = {
+    "numpy": "2.5.5", "scipy": "1.18.1", "h5py": "3.16.0", "pyqtgraph": "0.14.0",
+    "PySide6-Essentials": "6.12.1", "shiboken6": "6.12.1", "colorama": "0.4.6",
+    "pyinstaller": "6.22.3", "pyinstaller-hooks-contrib": "2026.11",
+}
+GPU_COMPONENTS = {
+    "cupy-cuda12x": "14.3.0", "cuda-bindings": "12.9.11", "cuda-pathfinder": "1.10.2",
+    "cuda-core": "1.3.1", "nvmath-python": "1.1.0",
+}
+
+
+def verify_sources():
+    check_inputs(subprocess.check_output(
+        ["git", "status", "--porcelain", "-z", "-uall", "--", *INPUTS], cwd=ROOT))
+
+
+def project_version():
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from pycme.version import __version__
+
+    with (ROOT / "pyproject.toml").open("rb") as stream:
+        version = tomllib.load(stream)["project"]["version"]
+    if version != __version__:
+        raise ValueError("Application and project versions differ")
+    return version
+
+
+def component_versions(gpu):
+    components = {**COMPONENTS, **GPU_COMPONENTS} if gpu else COMPONENTS
+    if (platform.python_version() != "3.12.13"
+            or any(metadata.version(name) != version for name, version in components.items())):
+        raise ValueError("Review runtime versions and notices before packaging")
+    return components
+
+
+def image_record(image):
+    return dict(compute="sm_89", toolkit="12.3",
+                kernel=hashlib.sha256(image.read_bytes()).hexdigest())
 
 
 def project_packages():
@@ -31,28 +76,69 @@ def check_inputs(status):
         raise SystemExit("Use a clean checkout for application, dependencies and build recipe")
 
 
-def build(out):
+def verify_target(internal, image):
+    # Check the collected runtime, independently of what was in the build venv.
+    nvidia = ("nvcuda", "cudart", "cufft", "cublas", "nvrtc", "nvjitlink", "curand", "cusolver",
+              "cusparse", "cutensor", "cupti", "nvml", "nvfatbin", "nvjpeg", "npp", "nvvm")
+    for dll in internal.rglob("*.dll"):
+        if dll.name.lower().startswith(nvidia):
+            raise ValueError(f"Unexpected NVIDIA driver or Toolkit DLL: {dll.name}")
+    images = list(internal.rglob("*.cubin"))
+    if image is None:
+        gpu_packages = ("cupy", "cupy_backends", "cupyx", "cuda", "nvmath",
+                        "cupy_cuda12x.libs", "cuda_bindings.libs", "cuda_core.libs", "nvidia")
+        if images or any((internal / name).exists() for name in gpu_packages):
+            raise ValueError("GPU files in CPU package")
+        return
+    required = {"cupy/_core/core", "cupy/cuda/device", "cupy/cuda/function", "cupy/cuda/stream",
+                "cupy/cuda/memory", "cupy_backends/cuda/api/runtime", "cupy_backends/cuda/api/driver",
+                "cuda/bindings/cydriver", "cuda/bindings/cyruntime"}
+    extensions = {p.relative_to(internal).as_posix().split(".")[0] for p in internal.rglob("*.pyd")}
+    wheel_dirs = ("cupy_cuda12x.libs", "cuda_bindings.libs")
+    if (images != [internal / image.name] or not filecmp.cmp(images[0], image, shallow=False)
+            or not (internal / "cupy/_core/_header_cache_keys.json").is_file()
+            or not required.issubset(extensions)
+            or not all(any((internal / d).glob("msvcp140-*.dll")) for d in wheel_dirs)):
+        raise ValueError("Missing or unverified GPU image or CuPy runtime")
+
+
+def build(out, *, gpu=False):
     if (sys.platform != "win32" or platform.machine() != "AMD64"
             or sys.version_info[:2] != (3, 12) or sys.maxsize <= 2**32
             or Path(sys.prefix).resolve() != ROOT / ".venv"):
         raise SystemExit("Use 64-bit Python 3.12 from the Windows project .venv")
-    subprocess.run(["uv", "sync", "--locked", "--offline", "--check", "--extra", "gui",
-                    "--group", "build"], check=True, cwd=ROOT,
+    command = ["uv", "sync", "--locked", "--offline", "--check", "--extra", "gui", "--group", "build"]
+    packages = project_packages()
+    if gpu or "cupy-cuda12x" in packages:
+        command.extend(["--extra", "gpu"])
+    subprocess.run(command, check=True, cwd=ROOT,
                    env={**os.environ, "UV_PROJECT_ENVIRONMENT": sys.prefix})
-    check_inputs(subprocess.check_output(
-        ["git", "status", "--porcelain", "-z", "-uall", "--", *INPUTS], cwd=ROOT))
+    verify_sources()
+    version = project_version()
+    component_versions(gpu)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     out.mkdir()
+    image = None
+    if gpu:
+        from tools.build_cuda import compile_image
+        image = compile_image(out / "native")
     env = os.environ.copy()
     for name in ("PYTHONHOME", "PYTHONPATH", "CONDA_PREFIX", "VIRTUAL_ENV", "QT_PLUGIN_PATH",
-                 "QT_QPA_PLATFORM", "QML2_IMPORT_PATH", "PYINSTALLER_RESET_ENVIRONMENT"):
+                 "QT_QPA_PLATFORM", "QML2_IMPORT_PATH", "PYINSTALLER_RESET_ENVIRONMENT",
+                 "PYCME_CUDA_IMAGE", "PYCME_BUILD_CUDA", "CUDA_HOME", "CUPY_CUDA_LIB_PATH", "NVCC"):
         env.pop(name, None)
+    for name in list(env):
+        if name.startswith("CUDA_PATH"):
+            del env[name]
+    if image is not None:
+        env["PYCME_BUILD_CUDA"] = str(image)
     system = Path(os.environ["SystemRoot"])
     python = Path(sys.base_prefix)
     env["PATH"] = os.pathsep.join(map(str, [ROOT / ".venv" / "Scripts", python / "DLLs",
                                             python, system / "System32", system]))
     (out / "tmp").mkdir()
     env.update(TEMP=str(out / "tmp"), TMP=str(out / "tmp"),
+               CUDA_CACHE_PATH=str(out / "tmp"), CUPY_CACHE_DIR=str(out / "tmp"),
                PYINSTALLER_CONFIG_DIR=str(out / "cache"), PYTHONDONTWRITEBYTECODE="1")
     env["PYTHONPYCACHEPREFIX"] = str(out / "bytecode")
     command = [sys.executable, "-I", "-B", "-X", "pycache_prefix=" + env["PYTHONPYCACHEPREFIX"],
@@ -64,11 +150,12 @@ def build(out):
             if child.wait():
                 raise SystemExit("PyInstaller failed, see build.log")
     app = out / "dist" / "pyCME"
-    with (ROOT / "pyproject.toml").open("rb") as stream:
-        version = tomllib.load(stream)["project"]["version"]
+    verify_target(app / "_internal", image)
     info = dict(version=version, application_revision=revision, python=platform.python_version(),
-                os=platform.platform(), architecture="Windows x64 CPU", format="onedir",
-                environment=project_packages())
+                os=platform.platform(), architecture="Windows x64 CUDA" if gpu else "Windows x64 CPU",
+                format="onedir", environment=packages)
+    if image is not None:
+        info["cuda"] = image_record(image)
     (app / "BUILD.json").write_text(json.dumps(info, indent=2, sort_keys=True) + "\n",
                                     encoding="utf-8")
     print(app)
@@ -77,4 +164,6 @@ def build(out):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path, help="New directory for intermediates and dist")
-    build(parser.parse_args().out.resolve())
+    parser.add_argument("--gpu", action="store_true", help="Include CuPy and compile for sm_89")
+    args = parser.parse_args()
+    build(args.out.resolve(), gpu=args.gpu)

@@ -36,7 +36,10 @@ def compile_image(directory):
     if "CUDA_PATH" not in os.environ or not shutil.which("cl.exe"):
         raise SystemExit("Select CUDA_PATH and an x64 Visual Studio developer shell")
     nvcc = Path(os.environ["CUDA_PATH"])/"bin"/"nvcc.exe"
-    release = subprocess.check_output([nvcc, "--version"], text=True)
+    env = os.environ.copy()
+    for name in ("NVCC_PREPEND_FLAGS", "NVCC_APPEND_FLAGS"):
+        env.pop(name, None)
+    release = subprocess.check_output([nvcc, "--version"], text=True, env=env)
     if "release 12.3," not in release:
         raise SystemExit("Select the verified CUDA 12.3 toolkit")
     source = ROOT/"native"/"cme.cu"
@@ -46,7 +49,7 @@ def compile_image(directory):
     image = directory/IMAGE_NAME
     flags = ["-arch=sm_89", "-O3", "-std=c++17", "--fmad=false", "--use-local-env",
              "--cubin", "-Xptxas=-v"]
-    env = dict(os.environ, TEMP=str(directory), TMP=str(directory))
+    env.update(TEMP=str(directory), TMP=str(directory))
     with subprocess.Popen([nvcc, *flags, "-o", image, source], env=env, cwd=directory) as child:
         print(f"nvcc PID {child.pid}", flush=True)
         if child.wait() or not image.is_file():

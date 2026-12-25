@@ -16,6 +16,63 @@ def test_untracked_interpreter_caches_are_not_package_inputs():
         with pytest.raises(SystemExit, match="clean checkout"):
             check_inputs(cache + change + b"\0")
 
+
+def test_cpu_and_cuda_builds_reject_crossed_or_unverified_components(tmp_path):
+    from tools.build_windows import verify_target
+
+    image = tmp_path / "pycme_sm89.cubin"
+    image.write_bytes(b"test image")
+    internal = tmp_path / "_internal"
+    internal.mkdir()
+    verify_target(internal, None)
+    with pytest.raises(ValueError, match="GPU"):
+        verify_target(internal, image)
+    packaged = internal / image.name
+    packaged.write_bytes(image.read_bytes())
+    with pytest.raises(ValueError, match="CPU"):
+        verify_target(internal, None)
+    with pytest.raises(ValueError, match="GPU"):
+        verify_target(internal, image)
+    for name in ("cupy/_core/core", "cupy_backends/cuda/api/runtime", "cuda/bindings/cydriver"):
+        extension = (internal / name).with_suffix(".pyd")
+        extension.parent.mkdir(parents=True)
+        extension.touch()
+    with pytest.raises(ValueError, match="GPU"):
+        verify_target(internal, image)
+    (internal / "cupy/cuda").mkdir()
+    for module in ("function", "stream", "memory", "device"):
+        (internal / "cupy/cuda" / f"{module}.pyd").touch()
+    (internal / "cupy_backends/cuda/api/driver.pyd").touch()
+    (internal / "cuda/bindings/cyruntime.pyd").touch()
+    for directory in ("cupy_cuda12x.libs", "cuda_bindings.libs"):
+        (internal / directory).mkdir()
+        (internal / directory / "msvcp140-test.dll").touch()
+    with pytest.raises(ValueError, match="GPU"):
+        verify_target(internal, image)
+    (internal / "cupy/_core/_header_cache_keys.json").write_text("{}", encoding="utf-8")
+    verify_target(internal, image)
+    packaged.write_bytes(b"other file")
+    with pytest.raises(ValueError, match="GPU"):
+        verify_target(internal, image)
+    packaged.unlink()
+    with pytest.raises(ValueError, match="CPU"):
+        verify_target(internal, None)
+    packaged.write_bytes(image.read_bytes())
+    for name in ("nvcuda.dll", "cudart64_12.dll", "nvrtc64_120_0.dll", "curand64_10.dll"):
+        driver = internal / name
+        driver.touch()
+        with pytest.raises(ValueError, match="NVIDIA"):
+            verify_target(internal, image)
+        driver.unlink()
+
+
+def test_build_version_matches_the_application():
+    from tools.build_windows import project_version
+    from pycme.version import __version__
+
+    assert project_version() == __version__
+
+
 def test_gpu_windows_match_the_compiled_radix_order():
     from pathlib import Path
     import math

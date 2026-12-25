@@ -11,27 +11,31 @@ import subprocess
 import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from build_windows import INPUTS, ROOT, project_packages
+from build_cuda import IMAGE_NAME
+from build_windows import (INPUTS, ROOT, component_versions, image_record, project_packages,
+                           project_version, verify_sources, verify_target)
 from windows_notices import QT_BASE, QT_INDEX, TEXTS, license_blocks, qt_sources
-
-COMPONENTS = {
-    "numpy": "2.5.5", "scipy": "1.18.1", "h5py": "3.16.0", "pyqtgraph": "0.14.0",
-    "PySide6-Essentials": "6.12.1", "shiboken6": "6.12.1", "colorama": "0.4.6",
-    "pyinstaller": "6.22.3", "pyinstaller-hooks-contrib": "2026.11",
-}
 
 
 def verify_build(app):
     info = json.loads((app / "BUILD.json").read_text(encoding="utf-8"))
-    if (info["python"] != platform.python_version() or info["python"] != "3.12.13"
-            or info["environment"] != project_packages()
-            or any(metadata.version(name) != version for name, version in COMPONENTS.items())):
+    gpu = info["architecture"] == "Windows x64 CUDA"
+    if (not gpu and info["architecture"] != "Windows x64 CPU") or gpu != ("cuda" in info):
+        raise ValueError("Inconsistent package target")
+    verify_sources()
+    components = component_versions(gpu)
+    if (info["python"] != platform.python_version() or info["version"] != project_version()
+            or info["environment"] != project_packages()):
         raise ValueError("Build environment changed. Review notices and rebuild.")
     revision = info["application_revision"]
     subprocess.run(["git", "diff", "--exit-code", "--quiet", revision, "--", *INPUTS],
                    cwd=ROOT, check=True)
     native = json.loads((app / "binaries.json").read_text(encoding="utf-8"))
     internal = app / "_internal"
+    image = app.parents[1] / "native" / IMAGE_NAME if gpu else None
+    verify_target(internal, image)
+    if gpu and info["cuda"] != image_record(image):
+        raise ValueError("GPU image differs from the recorded build")
     found = {str(p.relative_to(internal)) for p in internal.rglob("*")
              if p.suffix.lower() in {".dll", ".pyd", ".exe"}}
     if not found or found != set(native):
@@ -42,12 +46,12 @@ def verify_build(app):
         if (not source.is_relative_to(bases[label])
                 or not filecmp.cmp(source, internal / name, shallow=False)):
             raise ValueError(f"Unverified binary: {name}")
-    return info
+    return info, components
 
 
-def license_files(texts):
+def license_files(texts, components):
     files = {"Python/LICENSE.txt": Path(sys.base_prefix) / "LICENSE.txt"}
-    for name in COMPONENTS:
+    for name in components:
         dist = metadata.distribution(name)
         for item in dist.files:
             if (".." not in item.parts and not item.is_absolute()
@@ -65,29 +69,46 @@ def license_files(texts):
 
 def package(build, texts):
     app = build / "dist" / "pyCME"
-    info = verify_build(app)
+    info, components = verify_build(app)
+    target = "gpu" if "cuda" in info else "cpu"
     entries = {p.relative_to(app).as_posix(): p for p in app.rglob("*") if p.is_file()}
     if set(p.parts[0] for p in map(Path, entries)) != {
             "BUILD.json", "binaries.json", "_internal", "pyCME.exe"}:
         raise ValueError("Unexpected application layout")
     entries["LICENSE"] = ROOT / "LICENSE"
     entries["使用说明.txt"] = ROOT / "tools/windows-readme.txt"
-    for name, source in license_files(texts).items():
+    for name, source in license_files(texts, components).items():
         entries[f"licenses/{name}"] = source
     notice = (ROOT / "tools/windows-notice.txt").read_text(encoding="utf-8")
-    notice += "\n\n" + "\n".join(f"{k} {v}" for k, v in COMPONENTS.items()) + "\n"
+    if target == "gpu":
+        notice = notice.replace("Windows x64 CPU", "Windows x64 CUDA")
+        notice += (
+            "\nCuPy and CUDA Python\n"
+            "See the licenses in licenses/cupy-cuda12x, cuda-bindings and cuda-pathfinder.\n"
+            "The optional build environment also includes cuda-core and nvmath-python.\n"
+            "Their notices are included for reference. This application uses its own\n"
+            "precompiled sm_89 kernel. It does not ship the driver or the CUDA Toolkit.\n"
+            "The CUDA terms and the wheel runtime notices require separate review\n"
+            "before any distribution. https://docs.nvidia.com/cuda/archive/12.3.0/eula/\n"
+        )
+        brief = (ROOT / "tools/windows-gpu.txt").read_text(encoding="utf-8")
+        common = entries.pop("使用说明.txt").read_text(encoding="utf-8").split("\n", 1)[1]
+        readme = brief.rstrip() + "\n" + common
+    notice += "\n\n" + "\n".join(f"{k} {v}" for k, v in components.items()) + "\n"
     qt = qt_sources(texts)
     sources = {**TEXTS, QT_INDEX: QT_BASE + QT_INDEX, **qt}
     notices = "\n\n".join(url + "\n\n" + license_blocks(texts, name)
                             for name, url in qt.items())
     mesa = license_blocks(texts, "Mesa-11.2.2.html")
-    output = build.parent / f"pyCME-{info['version']}-windows-x64-cpu.zip"
+    output = build.parent / f"pyCME-{info['version']}-windows-x64-{target}.zip"
     checksum = output.with_suffix(".zip.sha256")
     if checksum.exists():
         raise FileExistsError(checksum)
     with ZipFile(output, "x", compression=ZIP_DEFLATED) as archive:
         for name, source in sorted(entries.items()):
             archive.write(source, "pyCME/" + name)
+        if target == "gpu":
+            archive.writestr("pyCME/使用说明.txt", readme.encode("utf-8"))
         archive.writestr("pyCME/NOTICE.txt", notice.encode("utf-8"))
         archive.writestr("pyCME/licenses/Qt-6.12.1-notices.txt", notices + "\n")
         archive.writestr("pyCME/licenses/Mesa-11.2.2.txt", mesa + "\n")
