@@ -31,12 +31,18 @@ def timing(operation, batch):
                 range_ms=[min(repeats), max(repeats)], batch=batch)
 
 
-def run(n):
+def synthetic(n):
     mu = np.arange(n) - n//2
     sparse = {-2: .02j, 0: .1, 1: .013 - .007j}
     state = np.array([sparse.get(int(k), 0j) for k in mu], np.complex128)
     model = CME(mu=mu, omega0=1e6, d1=10, kappa0=.2, kappa_ex=.2, g0=.8, detuning=.6)
     grid = np.linspace(0, 1, 33)
+    return model, state, grid, sparse
+
+
+def run(n):
+    model, state, grid, sparse = synthetic(n)
+    mu = model.mu
 
     def trajectory():
         return solve(model, state, grid, method="RK4", step=1/32)
