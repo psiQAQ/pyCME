@@ -1,20 +1,21 @@
 # pyCME
 
-pyCME 在本机求解单模式族、单泵浦的 Kerr 耦合模方程。Python、命令行和桌面应用共用 CPU 双精度求解器。默认使用去混叠 FFT，也可以用直接求和核对小系统。
+pyCME 在本机求解单模式族、单泵浦的 Kerr 耦合模方程。Python、命令行和桌面应用都能运行 CPU 双精度参考求解器。默认使用去混叠 FFT，小系统还可以用直接求和核对。可选的 Windows GPU 后端使用 NumPy、CuPy 和自定义 CUDA 核，适合把相同步序的多条轨迹放在一起计算。
 
 - [固定功率扫频](docs/fixed-power.md)从一次性微弱初场出发，查看停扫后的脉冲形状和能量变化。
 - [五组文献示例与离线教程](examples/guide/index.html)涵盖边带增益、功率台阶、峰数统计、工作区间与单脉冲标度。请在本地浏览器打开 HTML，或在源码桌面端从“示例”进入。
 - [模型与单位](docs/theory.md)说明光子数、归一化、去混叠、快慢时间和直通端的定义。
 - [模式表与扫描项目](docs/projects.md)说明如何导入自己的数据和复查结果。
-- [Windows 便携测试版](docs/windows.md)说明怎样校验本地 ZIP、离线运行和复核导出结果。
+- [Windows 便携测试版](docs/windows.md)说明如何选择 CPU 或 GPU 包、校验 ZIP、离线运行和复核导出结果。
+- [GPU 计算](docs/cuda.md)给出可用算法、硬件条件、源码构建、批量复算和误差检查。
 - [版本记录](CHANGELOG.md)列出已验证的构建、文件摘要以及科研记录中应注明的参数。
 
 ## 从源码运行
 
-在仓库根目录准备 Python 3.12 和 uv。以下命令适用于 PowerShell，依赖按 `uv.lock` 安装。桌面用户可直接执行下一节的安装命令。
+在仓库根目录准备 Python 3.12 和 uv。以下命令适用于 PowerShell，依赖按 `uv.lock` 安装。桌面用户可直接执行下一节的安装命令。`--inexact` 会保留当前项目环境中已安装的其他可选组。需要 GPU 时，请按 [GPU 计算](docs/cuda.md#从源码运行)同时准备 `gui` 和 `gpu` 两组。
 
 ```powershell
-uv sync --locked --python 3.12
+uv sync --locked --inexact --python 3.12
 uv run --no-sync python -m pycme validate examples/seven_modes.json
 uv run --no-sync python -m pycme run examples/seven_modes.json --output run.h5 --csv spectrum.csv
 ```
@@ -24,7 +25,7 @@ uv run --no-sync python -m pycme run examples/seven_modes.json --output run.h5 -
 ## 桌面应用
 
 ```powershell
-uv sync --locked --python 3.12 --extra gui
+uv sync --locked --inexact --python 3.12 --extra gui
 uv run --no-sync python -m pycme gui
 ```
 
@@ -40,12 +41,12 @@ uv run --no-sync python -m pycme gui
 
 **新批次默认仅保存种子与环境。** 新目录里的 `seeds.json` 同时记录重建初态与演化所需的参数和计算协议。统计结果和最近四条完整轨迹留在内存中。关闭或切换批次前，请按需导出统计。重开目录只读输入，选“复算选中”或“整批复算”才开始计算。环境不一致时会列出差异。详见[复算步骤和适用条件](docs/projects.md#用一份种子清单复算-e03-和-e04)。
 
-| 另选的保存方式 | 关闭后可直接查看的内容 |
+| CPU 可选的保存方式 | 关闭后可直接查看的内容 |
 |---|---|
 | 分层保存 | 所有任务的时间、能量、峰数及末段复场。E03 第一条、E04 代表点及指定编号另存全程复场 |
 | 全部完整 | 所有任务实际计算到的每帧复场和观测量 |
 
-这两种方式请保留包含 `batch.json` 的整个目录，旧批次也能重开。桌面批次默认用一个 CPU 进程，可选 2 或 4 个进程。每组并发数不超过进程数。建议先跑一组估计成本。运行多组时，首组完成后按本次实测更新剩余时间估计。估算内存超过 1 GiB 或可用空间不足会拒绝启动。
+这两种方式请保留包含 `batch.json` 的整个目录，旧批次也能重开。CPU 批次默认用一个进程，可选 2 或 4 个进程。GPU 批次只用一个主机进程，每组最多同时计算 64 条，仅保存种子和环境。建议先跑一组估计成本。运行多组时，首组完成后按本次实测更新剩余时间估计。估算内存超过 1 GiB 或可用空间不足会拒绝启动。
 
 ## 用 Python 复核
 
@@ -67,10 +68,14 @@ print(saved.amplitudes.shape)  # (81, 7)
 
 `solver.method` 可取自适应 `DOP853` 或定步长 `RK4`。前者使用 `rtol` 和 `atol`，后者使用秒为单位的 `step`，在采样区间末端缩短最后一步。`solver.nonlinear` 默认使用 `fft`。观察强泵浦下的微弱边带时，可选[分离泵浦模的 `fft-split`](docs/theory.md)。小系统可用 `direct` 直接求和核对。如遇 RK4 线性失稳提示，请减小步长。科研计算还需分别减小步长或收紧容差、扩大物理模式窗，检查所关心的观测量是否收敛。
 
-当前项目按小结果内存预算运行。JSON 最多 16 MiB，最多 32768 个模式和 262144 个采样点，估算内存上限 256 MiB，超过任一限制会拒绝启动。未启用热效应或 CUDA。
+当前项目按小结果内存预算运行。JSON 最多 16 MiB，最多 32768 个模式和 262144 个采样点，估算内存上限 256 MiB，超过任一限制会拒绝启动。本模型没有热效应。
+
+## 使用 GPU
+
+在 Windows x64 的 GPU 测试包中，初始选择为“GPU · CUDA”。源码版默认 CPU。GPU 支持 `complex128`、居中模式窗和采用 `fft` 或 `fft-split` 的 RK4。E02 使用 DOP853，请手动切换到 CPU。GPU 不可用时会报告原因。换后端会改变浮点运算顺序，同种子的长时轨迹可能出现不同峰数。跨后端比较请另建批次，保留各自的清单。
 
 ## 验证范围
 
 已在 Windows 11 x64 的源码环境中运行 CPU 和 Qt 桌面测试。可在上述项目环境内运行 `uv run --no-sync python -m pytest -q -W error`。桌面测试需要 `gui` 依赖。
 
-此前的 Windows x64 CPU 便携测试版已在未安装 Python 和 CUDA 的 Windows 11 专业版 25H2 虚拟机中完成离线解压、启动、计算、取消、导出和退出验证。移除程序目录后，项目及结果仍可保留。该记录仅适用于此前的测试包，不覆盖新加入的文献示例。当前测试包未签名，尚未正式发布。其他操作系统和 GPU 尚未验证。
+此前的 Windows x64 CPU 便携测试版已在未安装 Python 和 CUDA 的 Windows 11 专业版 25H2 虚拟机中完成离线解压、启动、计算、取消、导出和退出验证。移除程序目录后，项目及结果仍可保留。该记录仅适用于此前的测试包，不覆盖新加入的文献示例。当前测试包未签名，尚未正式发布。GPU 源码路径已在 Windows 11 和 RTX 4070 Ti SUPER 上验证。其他设备、计算能力和操作系统尚未验收。

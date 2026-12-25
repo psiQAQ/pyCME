@@ -397,6 +397,120 @@ def test_guide_uses_the_same_distribution_as_the_desktop(qt_app):
         assert read.call([invalid]).isNull()
 
 
+def test_guide_rk4_damping_matches_complex_propagation(qt_app):
+    from PySide6.QtQml import QJSEngine
+    from pycme.jaramillo import D2, KAPPA
+
+    guide = Path("examples/guide/index.html").read_text(encoding="utf-8")
+    script = guide.split('<script id="linearResponse">')[1].split('</script>')[0]
+    engine = QJSEngine()
+    loaded = engine.evaluate(script)
+    assert not loaded.isError(), loaded.toString()
+    response = engine.globalObject().property("modeResponse")
+    for level in range(7):
+        steps = 1000*2**level
+        for mu in (0, 13, 200, 256):
+            z = (-KAPPA/2 - .5j*D2*mu**2)*2.5e-9/steps
+            factor = 1 + z + z**2/2 + z**3/6 + z**4/24
+            exact_ratio = factor**steps/np.exp(z*steps)
+            result = response.call([mu, level]).toVariant()
+            assert result["steps"] == steps
+            assert result["gain"] == pytest.approx(abs(factor), abs=1e-14)
+            assert result["ratio"] == pytest.approx(abs(exact_ratio), abs=2e-11)
+            angle = steps*(np.angle(factor) - z.imag)
+            assert result["phase"] == pytest.approx(angle, abs=2e-11)
+
+
+def test_guide_preserves_gpu_time_slices_and_unknown_grid_points(qt_app):
+    import json
+    import re
+    from itertools import zip_longest
+
+    from PySide6.QtQml import QJSEngine
+    from pycme.research import distribution
+
+    guide = Path("examples/guide/index.html").read_text(encoding="utf-8")
+    engine = QJSEngine()
+
+    def evaluate(script):
+        result = engine.evaluate(script)
+        assert not result.isError(), result.toString()
+        return result.toVariant()
+
+    def options(name):
+        menu = guide.split(f'<select id="{name}">')[1].split('</select>')[0]
+        return re.findall(r'<option value="([^"]+)">([^<]+)</option>', menu)
+
+    # Supply the minimal DOM used by the actual event handlers, with the HTML defaults.
+    initial = re.search(r'<input id="peakCounts"[^>]+value="([^"]+)"', guide)[1]
+    fields = {key: {} for key in re.findall(r'\bid="([^"]+)"', guide)}
+    fields["peakCounts"] = dict(value=initial, defaultValue=initial)
+    fields["cutDelta"] = dict(value=options("cutDelta")[0][0])
+    evaluate("var controls = " + json.dumps(fields) + """
+        controls.peakCounts.setAttribute = function(k,v) {this[k] = v}
+        var document = {getElementById: id => controls[id]}
+    """)
+    for name in ("frequencyCheck", "gpuObservations"):
+        script = guide.split(f'<script id="{name}">')[1].split('</script>')[0]
+        evaluate(script)
+
+    menu = options("gpuTime")
+    assert [label.split()[0] for value, label in menu] == ["2.00", "1.825", "1.65", "1.475", "1.30"]
+    final = [0, 11, 34, 139, 231, 300, 202, 71, 12]
+    for (value, label), changed in zip(menu, [0, 25, 56, 122, 208], strict=True):
+        evaluate(f'controls.gpuTime.value = "{value}"; controls.loadCounts.onclick()')
+        origin, raw, readout = evaluate(
+            "[controls.countOrigin.textContent, controls.peakCounts.value, controls.countReadout.textContent]")
+        counts = json.loads(raw)
+        assert "GPU" in origin and label.split()[0]+" µs" in origin
+        assert sum(counts) == 1000
+        # One changed seed can remove and add at most one count.
+        movement = sum(abs(a-b) for a, b in zip_longest(counts, final, fillvalue=0))
+        assert movement <= 2*changed
+        if changed:
+            assert f"有 {changed} 条计数不同" in origin
+        else:
+            assert counts == final and "末态主对照" in origin
+        observed = distribution(np.repeat(np.arange(len(counts)), counts))
+        assert f"D = {observed.distance:.5f}" in readout
+    assert counts[9] == 1
+    evaluate("controls.peakCounts.value='[]'; controls.peakCounts.oninput()")
+    assert evaluate("controls.countTable.hidden") and "手动" in evaluate("controls.countOrigin.textContent")
+    evaluate("controls.resetCounts.onclick()")
+    assert "CPU" in evaluate("controls.countOrigin.textContent")
+    assert evaluate("controls.peakCounts.value") == initial and not evaluate("controls.countTable.hidden")
+
+    # Each unknown interval belongs to a specific transition on a specific cut.
+    cases = {
+        0: ("SMI→UMI", "没有观察到", ""),
+        2.5: ("SMI→UMI", "中间 4 个未定点", "gap"),
+        3.9: ("SCS→UCS", "中间 1 个未定点", "gap"),
+        4.8: ("SCS→UCS", "区间分离", "local"),
+    }
+    cuts = options("cutDelta")
+    assert [float(label) for _, label in cuts] == list(cases)
+    total = 0
+    for value, label in cuts:
+        evaluate(f'controls.cutDelta.value = "{value}"; controls.cutDelta.onchange()')
+        rows = evaluate("controls.cutResults.innerHTML").split('<div class="cut">')[1:]
+        total += len(rows)
+        name, text, style = cases[float(label)]
+        item, = [row for row in rows if f"<b>{name}</b>" in row]
+        assert text in item
+        if style:
+            assert f'class="{style}"' in item
+        for row in rows:
+            match = re.search(r"GPU 取样\s*([\d.]+)–([\d.]+)", row)
+            if match:
+                low, high = map(float, match.groups())
+                missing = re.search(r"中间 (\d+) 个未定点", row)
+                intervals = 1 + (int(missing[1]) if missing else 0)
+                assert 0 < low < high <= 10.5 and high-low == intervals*10.5/16
+            else:
+                assert row == item and not style
+    assert total == 10
+
+
 def comparison_fields(window):
     window.compare_button.click()
     panel = QtWidgets.QApplication.activeModalWidget()

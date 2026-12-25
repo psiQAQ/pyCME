@@ -47,6 +47,56 @@ def test_direct_sum_fourier_and_trajectory(method):
                                 rtol=1e-12, atol=1e-13).run()):
         assert np.max(np.linalg.norm(result.amplitudes-ref.amplitudes, axis=1)) <= 1e-8
 
+
+def check_literature_trajectory(project, actual):
+    reference = project.run()
+    assert actual.status == reference.status == "completed"
+    assert actual.runtime["backend"] == "cuda"
+    assert actual.amplitudes.dtype == np.complex128
+    assert actual.steps == reference.steps
+    np.testing.assert_array_equal(actual.time, reference.time)
+    np.testing.assert_array_equal(actual.amplitudes[0], reference.amplitudes[0])
+    difference = np.linalg.norm(actual.amplitudes - reference.amplitudes, axis=1)
+    largest = np.max(difference / np.linalg.norm(reference.amplitudes, axis=1))
+    print(project.preset, actual.steps, "max relative L2", largest)
+    assert largest <= 1e-6
+    return reference
+
+
+def test_cuda_sideband_gain_and_growth_from_noise():
+    from pycme.instability import dominant_pairs, first_sidebands, pair_slope
+    from pycme.literature import PAIR_GAIN, example
+
+    pair = example("E01-pair-v1")
+    growth = cuda.run(pair)
+    check_literature_trajectory(pair, growth)
+    slope = pair_slope(pair, growth, 8)
+    print("Measured and predicted growth", slope, PAIR_GAIN)
+    assert abs(slope - PAIR_GAIN) <= 1e-6
+
+    noise = example("E01-noise-v1")
+    comb = cuda.run(noise)
+    check_literature_trajectory(noise, comb)
+    assert first_sidebands(noise, comb) == (51., (-8, 8))
+    assert dominant_pairs(noise.model, comb.amplitudes[-1]) == (8, 16, 24)
+
+
+def test_cuda_scaling_sweep_preserves_stationary_single_pulses():
+    from pycme.literature import SCALING, example
+    from pycme.scaling import FIGURE, stationary_shape
+
+    projects = [example(name) for name in SCALING]
+    results = cuda.run_group(projects)
+    for project, actual in zip(projects, results, strict=True):
+        reference = check_literature_trajectory(project, actual)
+        _, measured = stationary_shape(project, actual)
+        _, baseline = stationary_shape(project, reference)
+        target = FIGURE[SCALING[project.preset]]
+        print("Scaled width and peak", *measured, "max CPU delta", max(abs(measured - baseline)))
+        np.testing.assert_allclose(measured, baseline, rtol=0, atol=.0005)
+        np.testing.assert_allclose(measured, target, rtol=0, atol=.02)
+
+
 @pytest.mark.parametrize("n", list(cuda.RADICES))
 def test_centered_windows(n):
     from pycme.fourier import kerr_fft

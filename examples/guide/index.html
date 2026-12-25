@@ -69,6 +69,14 @@ input[type=range]{width:100%}output,.reading{font-weight:bold;color:var(--teal)}
 #countComparison span{display:block;height:6px;background:var(--teal)}
 #countComparison span+span{margin-top:3px;background:var(--orange)}
 #countComparison td:nth-child(2){background:linear-gradient(to right,transparent 49.8%,#e7e9eb 50%,transparent 50.2%)}
+.cut{padding:12px 0;border-top:1px solid var(--line);break-inside:avoid}
+.cut p{margin:4px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.cut .scale{display:flex;justify-content:space-between;font:12px/1.6 Consolas;color:#496374}
+.cut .track{position:relative;height:12px;margin:5px 0;background:#edf2f4;border-inline:1px solid #aac0c6}
+.track span,.track i{position:absolute;top:0;height:100%;background:var(--teal);print-color-adjust:exact}
+.track i{width:2px;background:var(--ink)}
+.track .local{background:var(--orange)}
+.track .gap{background:repeating-linear-gradient(115deg,var(--orange) 0 4px,#f7e5d1 4px 7px)}
 #countTable{overflow:auto;max-height:28em;margin-top:10px}
 #countTable thead{position:sticky;top:0;background:#fff}
 #countRows .maximum{background:#dfefea}
@@ -227,6 +235,17 @@ g₀ = γLℏω₀/tᵣ² ≈ 4.48312 rad/s/光子</div>
 <p>手算 da/dT = −a，从 1 推进 0.1 后得到 0.9048375，解析值 exp(−0.1) ≈ 0.90483742。对一般线性模式，令 z = h[−κ<sub>μ</sub>/2 − i(Δ₀+D<sub>int</sub>)]，一步会把该模式乘以下面的多项式。</p>
 <div class="eq">R₄(z) = 1+z+z²/2+z³/6+z⁴/24</div>
 <p>忽略衰减、令 z = iy，展开可得 |R₄(iy)|² = 1 + y⁶(y²−8)/576。于是 |y| &gt; √8 时纯相位旋转会被错误放大。二阶色散随 μ² 增长，扩窗后尤其要检查最外侧模式。程序检查实际线性系数和扫描分段端点。通过这一步仍可能积累相位误差，也不保证非线性稳定。</p>
+<div class="box" id="damping">
+<h3>算得稳定，为什么边带仍然会偏小？</h3>
+<p>借用 E03 开头的失谐和二阶色散，单独检查一个没有外力和非线性项的模式。这里 κ = 7.2772 × 10⁸ s⁻¹，D₂ ≈ 1.345745 × 10⁷ rad/s。令 z = (−κ/2 − iD₂μ²/2)h，n = 2.5 ns / h。解析场乘以 exp(nz)，RK4 则乘以 R₄(z)ⁿ。</p>
+<div class="stack">
+<label for="edgeMode">模式 |μ| <span class="reading" id="edgeModeOut"></span><input id="edgeMode" type="range" min="0" max="256" value="256" step="1"></label>
+<label>步长 h（ps） <select id="edgeStep"><option value="0">2.5</option><option value="1">1.25</option><option value="2">0.625</option><option value="3">0.3125</option><option value="4">0.15625</option><option value="5">0.078125</option><option value="6">0.0390625</option></select></label>
+</div>
+<p class="readout"><output id="modeGain"></output><output id="modeRatio"></output><output id="modePhase"></output></p>
+<p class="figure">振幅比 = |R₄(z)|ⁿ / exp(n Re z)。1 表示衰减量正确。累计相位差 = n [arg R₄(z) − Im z]，不折回到一圈内。极小的差值也含双精度舍入。</p>
+<p>先选 256 模、2.5 ps。单步因子模小于 1，1000 步后振幅却只剩解析值的约 2.35 × 10⁻⁵。把步长减半两次，观察比值怎样接近 1。再把模号降到 13，比较同一步长的相位误差。此处只检查线性项，见 <a href="#E03">E03 的短时非线性对照</a>。</p>
+</div>
 <p>固定步长 RK4 会缩短各采样区间的末步，命中输出时刻和扫频节点。更改输出网格也可能改变演化。DOP853 依据相对和绝对容差选步，在段内插值得到输出。比较两者时要固定初始复场、物理时长和判读窗口。</p>
 <p>想单独研究采样密度，先求一条密集输出的轨迹，再每隔几帧取一个样本。在此基础上，另用较疏的输出网格重新积分，检查每个共同采样时刻的差值。后一次比较也包含积分步序的影响。参见 <a href="#sampling">E04 的两组对照</a>。</p>
 <p class="note">先查短时间的算子与积分，再查长时间观测量。遇到不稳定提示，优先减小步长并复核单位。改变色散或删去高阶模式会改变研究问题。</p>
@@ -300,6 +319,7 @@ g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</su
 <tr><td>首次达到 |u| ≥ 0.001</td><td>本地诊断，间隔 0.5</td><td>T=51，μ=±8</td></tr>
 <tr><td>主梳间距</td><td>图 8(d)，8 FSR</td><td>双侧最强三线在 8、16、24</td></tr></tbody></table>
 <p>图 8 未指定全部噪声样本。这里采用 PCG64 种子 42，在 μ=−32…32 施加每模复振幅 RMS 10⁻⁶ 的圆对称复高斯噪声。97 模、M=196、RK4 步长 ΔT=0.01。步长减半，全程最大复场相对差 5.96×10⁻¹⁰。扩至 193 模并减半步长，公共模最大相对差 3.89×10⁻⁷。主梳间距均为 8 FSR。</p>
+<p>在 RTX 4070 Ti SUPER 上使用 CuPy 14.3.0，以两个原始预设分别对照同一步长的 CPU 结果。对称边带和小噪声的逐帧复场相对 L₂ 差均小于 6×10⁻¹⁶。GPU 拟合的场幅增长率与解析值相差约 4.4×10⁻¹²，小噪声样本仍在 T = 51 首先观测到 ±8 模越过阈值。</p>
 <p class="note">这里验证了线性增益和该样本的主梳间距。图灵卷态的八个周期不能当作八个孤子。换用噪声样本后先增长的模和末态主梳可能改变。</p>
 <details><summary>核对改色散后的探索结果</summary>
 <p>保持 ρ = 1.2，取 β ≈ −0.08。令 B = 0，连续最优模号从 √70 变为 √35 ≈ 5.92。代回整数模公式，μ = 6 时 B ≈ 0.04，Γ ≈ 0.19933。</p>
@@ -310,6 +330,7 @@ g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</su
 </section>
 <section id="E02">
 <h2><small>E02　/　HERR · 图 3(a–c)</small>功率台阶对应什么变化？</h2>
+<p class="note">运行这个预设前，请把“计算后端”选为 CPU。E02 使用 101 模和自适应 DOP853。更换计算方法或窗口时要单独核对功率台阶。</p>
 <h3>背景与目标</h3>
 <p>沿着失谐向红侧扫描，泵浦背景和局域脉冲都可能改变腔内平均功率。<a href="https://arxiv.org/pdf/1211.0733">Herr 等图 3(a–c)</a>的蓝线给出一次正向计算。这里要把一段台阶的功率下降和一圈内的波形变化对应起来。仅凭下降幅度无法唯一反推出脉冲数。</p>
 <div class="route"><b>用到的基础</b><a href="#model">积分色散与扫频</a><a href="#units">ζ₀ 与慢时间</a><a href="#observations">腔内功率和直通端</a></div>
@@ -321,7 +342,7 @@ g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</su
 <p>在这个近似下，少一个脉冲通常减少一份面积。但背景、宽度和峰值也随失谐变，台阶有斜率，实际计数还需回到快时间波形。</p>
 <p>腔内能量图逐模加权 ℏω<sub>μ</sub>，单位 J。对照原图时，区分腔内能量、归一化平均强度与直通端功率。泵浦取 100 mW、193 THz，临界耦合，Q=2×10⁸，所以 κ/2π=965 kHz。取 n₀=1.37、n₂=0.9×10⁻²⁰ m²/W、有效模体积 5.6×10⁻¹³ m³，用 ℏω₀²cn₂/(n₀²V) 得 g₀≈3.981×10⁻⁴ rad/s/光子。</p>
 <div class="box">
-<div class="line"><b>同帧读数 · 本地复算</b><label>初态种子 <select id="ramp"><option>42</option><option>43</option></select></label></div>
+<div class="line"><b>同帧读数 · 本地 CPU 复算</b><label>初态种子 <select id="ramp"><option>42</option><option>43</option></select></label></div>
 <table><thead><tr><th>样本</th><th>ζ₀</th><th>平均 |ψ|²</th><th>半高峰区</th></tr></thead><tbody id="stairs"></tbody></table>
 <p class="figure">切换种子比较本地两次计算，样本编号从 1 开始。将程序中 PCG64 种子改成 43，点击运行，核对峰数是否相同。</p></div>
 <h3>沿慢时间核对一次下降</h3>
@@ -339,7 +360,7 @@ g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</su
 <h3>背景与目标</h3>
 <p>一次扫频只给出一次演化。若实验关心的是“按同一条路径扫频，最后得到一个峰区的机会有多大”，就要区分扫描路径的变化与初始微扰的变化。<a href="https://engineering.purdue.edu/~fsoptics/articles/Deterministic_single_soliton-Jaramillo.pdf#page=4">原文图 1(a)</a>固定初态、改变终点。图 1(b) 固定终点 Δ = 12.42、改变噪声，累计 1000 次。这里把两个问题分开复算。</p>
 <div class="route"><b>用到的基础</b><a href="#ringUnits">器件参数与换算</a><a href="#observations">半高计数</a><a href="#replay">种子清单</a></div>
-<p class="note">教学样本已试算。科研规模预设提供 1000 条输入，尚未完成正式统计复现。当前步长对逐条长轨迹敏感，结果只作探索。</p>
+<p class="note">CuPy 已完成 1000 条，末态单峰 11 条，和论文估读的累计比例最大差 D = 0.047。逐条长时收敛未通过，分布仅作描述，统计复现证据不足。</p>
 <h3>固定瓦数下的驱动与初始噪声</h3>
 <p>取半损耗 ℓ = 0.00161、加载 Q = 1.67 × 10⁶、往返时间 tᵣ = 1/(226 GHz)，由共用换算得 κ = 7.2772 × 10⁸ s⁻¹。按原文固定入射功率 P = 0.18 W，C ≈ 105.02887465 W⁻¹。</p>
 <div class="eq">Δ₀(t) = κΔ(t)/2　　F²(t) = CP / [1−Δ(t)/(2Q)]<br>
@@ -353,12 +374,12 @@ g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</su
 <li>保持初态，把终点改为 4366320000 rad/s，即 Δ = 12。比较峰数时说明扫速也变了。这对应图 1(a) 的问题。恢复预设，再改 PCG64 种子，保留终点，对照图 1(b)。</li>
 <li>在“示例”选 E03 多种子统计。快速教学默认从 42 起跑两条，可改为从 43 起跑两条。检查预算，输入一个新目录名。CPU 单条可能需要数分钟。切换“频率”和“累计比例”，点选一行，拖动右侧滑块复查当前轨迹。</li>
 <li>科研规模默认 10000 至 10999，和教学试算分开。先预览时间与空间成本。完成或取消后在当前会话核对各项状态和有效分母，按需导出。默认清单重开后需重算。不要把重复种子或不同协议混成一组独立样本。</li></ol>
-<details><summary>第一项练习的参考读数，种子 42</summary>
+<details><summary>第一项练习的 CPU 参考读数，种子 42</summary>
 <p>两条轨迹的初态、时间网格和起扫前至 1 µs 的 401 帧逐项相同。扫频时间均为 0.3 µs，归一化终点从 12.42 改为 12 时，Δ 对物理时间的斜率也从 41.4 µs⁻¹ 变为 40 µs⁻¹。这个练习同时改变了终点和扫速。</p>
 <table><thead><tr><th>终点 Δ</th><th>1.30 µs 停扫</th><th>1.475 µs</th><th>2.00 µs</th><th>末态能量</th></tr></thead>
 <tbody><tr><td>12.42</td><td>7 个峰区</td><td>5</td><td>5</td><td>16.9582 pJ</td></tr>
 <tr><td>12</td><td>6 个峰区</td><td>4</td><td>4</td><td>13.6820 pJ</td></tr></tbody></table>
-<p>这两条是本地教学样本。停扫时的计数都比末态多两个。将同一帧的重建网格从 4104 点加密到 16384、32768 点，表中各项峰区数不变。一次轨迹的末态计数不构成成功率。</p></details>
+<p>这两条是 CPU 教学样本。停扫时的计数都比末态多两个。将同一帧的重建网格从 4104 点加密到 16384、32768 点，表中各项峰区数不变。一次轨迹的末态计数不构成成功率。</p></details>
 <h3>从一次计数推到一组概率</h3>
 <div class="box">
 <div class="line"><b>论文图 1(b) 的柱高估读</b><label>展示 <select id="histMode"><option value="freq">频数</option><option value="cdf">累计比例</option></select></label></div>
@@ -366,10 +387,17 @@ g<sub>测</sub> = slope<sub>T</sub>{ ln √(|u<sub>+μ</sub>|²+|u<sub>−μ</su
 <p class="figure">横轴为峰数。九柱估计合计 1000 次，最常见为 5 峰，单峰约 12 次。图中未明确末柱尾部处理。读数依据为柱高和纵轴刻度，作者逐条数据未取得。</p>
 </div>
 <p>本地判据为一圈内严格超过全局峰值一半的连通区，边界相接，不扣背景。统计包括 0 峰和所有大于 8 的实测值。n 为完成且可计数的独立任务数。累计比例 F(k) = Σ<sub>j≤k</sub> n<sub>j</sub>/n，D = max |F(k) − F<sub>图</sub>(k)|。程序同时显示单峰比例的双侧 95% 精确二项区间，区间只反映独立重复抽样的不确定性。未完成批次可能有选择偏差。</p>
-<p>本地 43 和 44 号分别得到 5 与 6 个峰区。两条里单峰为零，区间仍达 0 至 84.2%。两条不足以排除原图约 1.2% 的单峰比例。峰区计数可复查，孤子稳定性还需结合保持时间、能量与形态。</p>
+<p>本地 CPU 的 43 和 44 号分别得到 5 与 6 个峰区。两条里单峰为零，区间仍达 0 至 84.2%。两条不足以排除原图约 1.2% 的单峰比例。峰区计数可复查，孤子稳定性还需结合保持时间、能量与形态。</p>
+<h3>1000 次计算能支持什么结论？</h3>
+<p>在 RTX 4070 Ti SUPER 上用 CuPy 14.3.0 和双精度设备内核运行 10000 至 10999 号种子。每条 800002 步，801 帧，1000 条全部完成。2 µs 时最常见的是 5 个峰区，其中 4 至 6 个峰区共 733 条。单峰 11 条，占 1.1%，95% 精确二项区间为 0.550% 至 1.960%。这只描述当前初态生成规则下的抽样波动。</p>
+<p>停扫时有 208 条的计数不同于末态。最后 350 ns 内仍有 56 条改变过计数，包括末态单峰中的 2 条。只改变末帧读数方法，把角网格加密到 16384 或 32768 点，或把阈值分别设为全局峰值的 45%、55%，各次计数均未改变。这里的单峰比例不能直接当作稳定单孤子的产生概率。</p>
 <div class="box" id="checkCounts">
-<div class="line"><b>用自己的频数复核分布</b><button id="resetCounts">恢复教学频数</button></div>
-<p>桌面端选“导出 → 复制峰区频数”，或从命令行复制 <code>peak_counts</code> 数组，粘贴到下方。默认是 42 和 43 号，两条都在 5 峰一档。若想改成 43 和 44 号，把第六项改为 1，第七项也改为 1。</p>
+<div class="line"><b>用自己的频数复核分布</b><button id="resetCounts">恢复 CPU 教学</button></div>
+<p>桌面端选“导出 → 复制峰区频数”，或从命令行复制 <code>peak_counts</code> 数组，粘贴到下方。默认是本地 CPU 的 42 和 43 号，两条都在 5 峰一档。若改用 CPU 的 43 和 44 号，把第六项改为 1，第七项也改为 1。</p>
+<p>同样的 42 和 43 号，本机 GPU 快速教学得到 1 和 3 个峰区。试填 <code>[0, 1, 0, 1]</code>，单峰比例变为 50%，95% 区间却横跨 1.26% 至 98.74%。此处只省略末尾的零。两条轨迹无法推断哪个后端的分布更接近原文。</p>
+<div class="line"><label>GPU 计数时刻 <select id="gpuTime"><option value="2.00">2.00 µs · 末态</option><option value="1.825">1.825 µs</option><option value="1.65">1.65 µs</option><option value="1.475">1.475 µs</option><option value="1.30">1.30 µs · 停扫</option></select></label><button id="loadCounts">载入 1000 条频数</button></div>
+<p class="figure">载入会替换当前数组。这五组来自同一批轨迹，不能合计为 5000 次。只有 2.00 µs 是本地预定的主对照时刻。试切换到停扫时刻，观察高峰数端怎样变化。</p>
+<p><output id="countOrigin" aria-live="polite">本地 CPU 教学 · 种子 42、43，2.00 µs</output></p>
 <label for="peakCounts">频数数组，依次填写 0 峰、1 峰、2 峰……的样本数</label>
 <input id="peakCounts" type="text" autocomplete="off" spellcheck="false" value="[0, 0, 0, 0, 0, 2, 0, 0, 0]">
 <output id="countReadout" for="peakCounts" aria-live="polite"></output>
@@ -402,7 +430,7 @@ max(0, D − R) ≤ 总体最大差 ≤ min(1, D + R)</div>
 <p>取 n = m = 1000，两组各约 0.04681，再加 0.009，R ≈ 0.10262。这个条件性的 95% 区间描述抽样与读图的分辨能力，不包含数值离散误差。原文没有给出具有物理意义的容许偏差，不能根据看到的 D 再决定通过线。</p>
 </details>
 <h3>数值检查未通过时，先看哪一项变了？</h3>
-<p>每行固定同一组初始复振幅，均在 2 µs 计数。先对比前两列结果，只把步长减半。再对比后两列，保持 1.25 ps，模式窗从 μ = ±256 扩到 ±384，新增模式初值为零。三条预试轨迹均对步长敏感。这些样本没有计入正式统计。</p>
+<p>下表使用 CPU。每行固定同一组初始复振幅，在 2 µs 计数。先对比前两列结果，只把步长减半。再对比后两列，保持 1.25 ps，模式窗从 μ = ±256 扩到 ±384，新增模式初值为零。三条预试轨迹均对步长敏感。这些样本没有计入正式统计。</p>
 <table>
 <thead><tr><th>种子</th><th>513 模<br>2.5 ps</th><th>513 模<br>1.25 ps</th><th>769 模<br>1.25 ps</th></tr></thead>
 <tbody><tr><td>42</td><td>5</td><td>6</td><td>6</td></tr>
@@ -431,8 +459,52 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
     peaks = (y &gt; y.max()/2) &amp; (y &gt; np.roll(y, 1)) &amp; (y &gt; np.roll(y, -1))
     print(pulse.count, np.round(pulse.time_s[peaks]*1e15, 2))</code></pre></details>
 <details><summary>短时间复场差很小，为什么还要检查边带？</summary>
-<p>种子 42 的最初 2.5 ns 对照 DOP853，2.5 ps 的全场相对差约 1.36 × 10⁻⁹，去泵后约 0.323，主要来自高阶模式。将步长降至 0.0390625 ps 后去泵差约 1.05 × 10⁻⁷。这只核对短时段，不能推出长时统计已收敛，也不能据此断定高阶模式导致了末态分叉。</p></details>
-<details><summary>64 组配对中，为什么逐条变化很大，分布却可以相近？</summary>
+<p>用 CPU 计算种子 42 的最初 2.5 ns，对照 DOP853，2.5 ps 的全场相对差约 1.36 × 10⁻⁹，去泵后约 0.323，主要来自高阶模式。将步长降至 0.0390625 ps 后去泵差约 1.05 × 10⁻⁷。这只核对短时段，不能推出长时统计已收敛，也不能据此断定高阶模式导致了末态分叉。</p>
+<p>再看 GPU。对 20000 至 20063 号的前 2.5 ns，把 2.5 ps 减到 1.25 ps，以原步长数值为分母，分别计算下列模段的相对差。只看全场时，强泵浦会掩盖弱边带的变化。最外侧的场本来就很弱，且粗步长会额外压低它，所以用它作分母时相对差可以超过 1。</p>
+<table><thead><tr><th>GPU 模段</th><th>相对差中位数</th><th>超过 10⁻⁶</th></tr></thead>
+<tbody><tr><td>全场</td><td>1.33 × 10⁻⁹</td><td>0/64</td></tr>
+<tr><td>去掉泵浦</td><td>0.332</td><td>64/64</td></tr>
+<tr><td>12 ≤ |μ| ≤ 20</td><td>1.96 × 10⁻¹¹</td><td>0/64</td></tr>
+<tr><td>200 ≤ |μ| ≤ 256</td><td>3.88</td><td>64/64</td></tr></tbody></table>
+<p>取 42、20000 号作检查。上述两个步长分别在 CPU 和 GPU 上执行，四个模段的跨后端差都不超过 3.51 × 10⁻¹⁵。再对照 CPU 上的 DOP853（相对容差 10⁻¹³，绝对容差 10⁻¹⁸，最大步长 0.25 ps）。GPU 步长从 2.5 ps 连续减半六次，去泵差分别从 0.323、0.373 降至 1.05 × 10⁻⁷、1.13 × 10⁻⁷，最后两档近似按四阶下降。两个后端接近，仍要检查是否共同受步长限制。可在<a href="#damping">单模练习</a>中单独观察数值衰减。</p></details>
+<details><summary>同一块 GPU 上，调换顺序和改动初场的结果有何不同？</summary>
+<p>固定为上面的 513 模、M = 1029、2.5 ps 和 2 µs 协议，使用同一块 RTX 4070 Ti SUPER 和同一双精度核。在一批中放入 42、43、44 号，倒序放入完全相同的三份输入，再放入三份只改变初值的输入。每条 801 帧。倒序副本与相应原轨迹逐元素全等。</p>
+<p>改初值时，把每个非零实部和虚部移向正无穷方向的下一个可表示数，零分量不动。每帧都以原始 GPU 复场作分母，不平移或调相。表中“首次”是每 2.5 ns 采样一次，首次看到相对差超过 10⁻⁶ 的时刻。最后两列给出 2 µs 的峰区数。“原场”表示没有额外改变初场末位。</p>
+<table><thead><tr><th>种子</th><th>初场<br>相对差</th><th>首次<br>ns</th><th>1 µs<br>相对差</th><th>CPU<br>原场</th><th>GPU<br>原场 → 微扰</th></tr></thead>
+<tbody><tr><td>42</td><td>1.617 × 10⁻¹⁶</td><td>325</td><td>1.066</td><td>5</td><td>1 → 6</td></tr>
+<tr><td>43</td><td>1.678 × 10⁻¹⁶</td><td>297.5</td><td>0.863</td><td>5</td><td>3 → 6</td></tr>
+<tr><td>44</td><td>1.590 × 10⁻¹⁶</td><td>300</td><td>1.002</td><td>6</td><td>7 → 5</td></tr></tbody></table>
+<p>三条轨迹都在开始扫频前就出现明显分离。即使固定算法和设备，仅靠初态末位的差异也足以改变末态。这项实验没有确定跨后端的第一处舍入差在哪里，也不能排除时间步长和窗口的影响。要检查实现，先做直接求和和短时参考。要研究出现概率，再独立检查分布对数值参数的敏感程度。</p>
+<details><summary>从源码复算这三条轨迹和六条对照</summary>
+<p>在仓库根目录按 <code>docs/cuda.md</code> 配好 GPU 源码环境，先核对 <code>python -m pycme cuda-info</code>。下面的代码把原输入、倒序副本和扰动输入合成一批。运行需数分钟，只在内存中比较。输出依次为种子、初场相对差、首次越线时刻（ns）、1 µs 相对差和两次 GPU 计算的末态峰区数。<code>None</code> 表示在这段时间中没有观察到越线。CPU 原输入的对照见上表。</p>
+<pre><code id="controlRuns">import numpy as np
+from pycme import Project, cuda
+from pycme.jaramillo import fixed_power
+from pycme.observables import pulse_metrics
+
+original = [fixed_power(seed) for seed in (42, 43, 44)]
+perturbed = []
+for p in original:
+    field = p.initial.copy()
+    for part in (field.real, field.imag):
+        np.nextafter(part, np.inf, out=part, where=part != 0)
+    perturbed.append(Project(p.model, field, p.time_s, scan=p.scan, **p.solver))
+
+runs = cuda.run_group(original + original[::-1] + perturbed)
+for i, p in enumerate(original):
+    base, repeat, trial = runs[i], runs[5-i], runs[6+i]
+    for r in (base, repeat, trial):
+        assert r.status == "completed" and r.steps == 800002
+        np.testing.assert_array_equal(r.time, p.time_s)
+    a, b = base.amplitudes, trial.amplitudes
+    np.testing.assert_array_equal(a, repeat.amplitudes)
+    error = np.linalg.norm(b-a, axis=1) / np.linalg.norm(a, axis=1)
+    above = np.flatnonzero(error &gt; 1e-6)
+    first_ns = base.time[above[0]]*1e9 if above.size else None
+    peaks = [pulse_metrics(p.model, state[-1]).count for state in (a, b)]
+    print(p.perturbation.seed, error[0], first_ns, error[400], peaks)</code></pre></details>
+</details>
+<details><summary>CPU 的 64 组配对中，为什么逐条变化很大，分布却可以相近？</summary>
 <p>另取 PCG64 种子 20000 至 20063，每个种子按上表三列各跑一次。记为 A、B、C。先核对 513 个公共模式的初态和 801 个输出时刻逐项相同，再比较 2 µs 的计数与复场。A、B 都用 1029 点 FFT，C 用 1540 点 FFT。B 到 C 同时改变模式窗和 FFT 长度，无法单独解释为截断误差。</p>
 <table><thead><tr><th>配对操作</th><th>峰区数相同</th><th>累计最大差 D</th><th>末态复场相对差中位数</th><th>末态光子谱相对差中位数</th></tr></thead>
 <tbody><tr><td>A → B 步长减半</td><td>12/64</td><td>0.09375</td><td>1.353</td><td>0.872</td></tr>
@@ -440,6 +512,14 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
 <p>以 A → B 为例，原来不超过 3 个峰区的有 15 条，减半步长后只剩 9 条。逐条看，14 条从 ≤3 变到 &gt;3，另有 8 条反向变化。两侧计数抵消后，累计差为 (14 − 8)/64 = 0.09375，恰好是各个分界中最大的一个。D 反映分布差，无法告诉我们哪些种子的计数变了。</p>
 <p>复场和逐模光子谱按前一组的公共模二范数归一化，不对齐。128 对轨迹的全程最大复场差都超过 1，逐条收敛检查未通过。这批样本不能证明分布已经收敛。</p>
 <p>末帧前 350 ns 共 141 帧，A、B、C 各有 4、6、10 条改变过峰区数。从末场继续保持到 2.2 µs 再计数，各有 1、1、3 条与 2 µs 不同。相反，取 1.30、1.475、1.65、1.825、2.00、2.20 µs 六个时刻，三组的默认重建网格和 16384、32768 点的计数全部一致。复算时请先对齐计数时刻。</p></details>
+<details><summary>切到 GPU，重复相同的 64 组配对</summary>
+<p>沿用 20000 至 20063 号输入。A 为 513 模、M = 1029、2.5 ps，B 只把步长减到 1.25 ps，C 再扩为 769 模、M = 1540。C 的新增模式从零开始。在同一块 GPU 上每组 64 条合批，分别运行至 2 µs。三组都用相同的 801 个输出时刻。表中 D 比较相邻配置的末态峰区数分布。首次越线按公共 513 模的复场相对差首次超过 10⁻⁶ 的输出时刻统计。</p>
+<table><thead><tr><th>GPU 配对</th><th>峰区数<br>相同</th><th>累计差 D</th><th>首次越线<br>中位 ns</th><th>末态复场<br>相对差中位</th></tr></thead>
+<tbody><tr><td>A → B</td><td>14/64</td><td>0.140625</td><td>182.50</td><td>1.387</td></tr>
+<tr><td>B → C</td><td>14/64</td><td>0.0625</td><td>203.75</td><td>1.364</td></tr></tbody></table>
+<p>128 对轨迹的全程复场都越线，只看非泵浦模也一样。最后 350 ns 内，A、B、C 各有 4 条改变过峰数。延长到 2.2 µs 再读数，分别有 3、2、2 条与 2 µs 不同。在 1.30、1.475、1.65、1.825、2.00、2.20 µs 把角域网格加密至 16384 和 32768 点，计数都没有变化。加密读图网格不能修正时间积分误差。</p>
+<p>相同配置下，用 CPU 和 GPU 两份末态频数逐档相减，取绝对值后求和再除以 2，得到必须改变峰数的最少条数。A、B、C 分别至少有 9、7、9 条不同。只有频数时不能把这个下界当成实际逐条差异。三组在 2 µs 都没有单峰。仅就一组的 0/64 而言，95% 精确二项区间上限仍约为 5.60%，不能据此排除约 1% 的现象。这组检查与上面的 1000 条使用不同种子，不能合并计算单峰率。</p>
+</details>
 </section>
 <section id="E04">
 <h2><small>E04　/　JARAMILLO-VILLEGAS · 图 2</small>同一制备态可以到达哪些状态？</h2>
@@ -449,12 +529,12 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
 <h3>制备阶段为什么关注 13 模？</h3>
 <p>选择 E04 跳变前的制备态，在 Δ = 0、F² = 6.3 保持 200 ns。先把归一化方程的空间导数和时间导数设为零，得到 (1−iρ)ψ₀ = √6.3，对两边取模方，解 ρ(1+ρ²) = 6.3 得 ρ ≈ 1.66706。将非线性项保留到扰动的一阶，耦合镜像模的特征值给出</p>
 <div class="eq">Γ<sub>μ</sub> = −1 + Re √{ρ² − [−2ρ + (D₂/κ)μ²]²}</div>
-<p>D₂/κ ≈ 0.018493，μ = 13、14 的场幅增长率约为 0.654、0.642。两者很接近，所以要回看实际计算。种子 42 的末段实测为 13 峰、最强边带 ±13。间隔 13 × 226 GHz = 2.938 THz，对应 tᵣ/13 ≈ 340 fs。要查看矩阵中的共轭项，可展开<a href="#E01">边带增益推导</a>。</p>
+<p>D₂/κ ≈ 0.018493，μ = 13、14 的场幅增长率约为 0.654、0.642。两者很接近，所以要回看实际计算。种子 42 在 CPU 上的末段实测为 13 峰、最强边带 ±13。间隔 13 × 226 GHz = 2.938 THz，对应 tᵣ/13 ≈ 340 fs。要查看矩阵中的共轭项，可展开<a href="#E01">边带增益推导</a>。</p>
 <details><summary>连续波会失稳，能不能据此画出工作区间？</summary>
 <p>先在 Δ = 0 考虑很弱的扰动，逐渐调高 X。记 s = (D₂/κ)μ²，令上式 Γ<sub>μ</sub> &gt; 0，移项平方可得 3ρ² − 4sρ + s² + 1 &lt; 0。只有 s &gt; √3 时才有一段增长区。解出进入这段区间的较小根，再按正整数模号取最小值。</p>
 <div class="eq">ρ<sub>μ,起</sub> = (2s − √(s²−3)) / 3　　X<sub>起</sub> = ρ<sub>起</sub>(1 + ρ<sub>起</sub>²)</div>
 <p>在 513 模窗口，最先变得不稳定的是 ±10 模，ρ<sub>起</sub> ≈ 1.016876，X<sub>起</sub> ≈ 2.068362。继续加大驱动，增长最快的模号也会变。下表用每个坐标的连续波和一对沿实部较大特征值对应方向的弱边带作初态，正边带归一化振幅 10⁻⁶，负边带由<a href="#E01">镜像模矩阵</a>的第一行确定。每 2.5 ns 采样一次，在最初 25 ns 用 ln √(|a<sub>μ</sub>|² + |a<sub>−μ</sub>|²) 对 κt/2 拟合斜率。采用 513 模、RK4 步长 2.5 ps、双精度。</p>
-<table><thead><tr><th>Δ</th><th>X</th><th>扰动模号</th><th>解析 Γ</th><th>实测斜率</th><th>绝对差<br>× 10⁻¹²</th></tr></thead><tbody>
+<table><thead><tr><th>Δ</th><th>X</th><th>扰动模号</th><th>解析 Γ</th><th>CPU 实测斜率</th><th>绝对差<br>× 10⁻¹²</th></tr></thead><tbody>
 <tr><td>0</td><td>1.96875</td><td>±10</td><td>−0.01708911</td><td>−0.01708911</td><td>1.72</td></tr>
 <tr><td>0</td><td>临界值</td><td>±10</td><td>0.00000000</td><td>−1.91 × 10⁻¹²</td><td>1.91</td></tr>
 <tr><td>0</td><td>2.21</td><td>±11</td><td>0.04164491</td><td>0.04164491</td><td>3.92</td></tr>
@@ -462,7 +542,7 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
 <tr><td>2.5</td><td>3.16</td><td>±1</td><td>−0.82561323</td><td>−0.82561323</td><td>24.87</td></tr>
 </tbody></table>
 <p>表中临界行用未舍入的 X<sub>起</sub> 计算。最后一行与前四行的失谐不同。Δ ≠ 0 时，均匀解满足 X = ρ[1 + (Δ−ρ)²]，根式中的失配项改为 Δ + s − 2ρ。取 Δ = 2.5、X = 3.16，能解出 ρ ≈ 0.84556、1.31718、2.83727。表里用最小的根。设 B = Δ + s − 2ρ，ψ₀ = √X/[1+i(Δ−ρ)]，取 a<sub>−μ</sub>* / a<sub>μ</sub> = (1 + Γ<sub>μ</sub> + iB) / (iψ₀²)，这五行对应的较大特征值均为实数。它的泵浦方向和所有镜像边带方向都线性衰减。另两个根至少有一个增长方向。</p>
-<p>从低支附近出发，2 µs 末态相对该连续波的复场差为 1.13 × 10⁻¹³，没有半高峰区，能量为 8.795 pJ。保持同一个目标、同一积分设置，从种子 42 的制备态跳过去，2 µs 时有 8 个峰区、14.093 pJ。这就解释了为什么给出 Δ 和 X 还不够。线性增益检查均匀背景附近的响应。图 2 所用的初态已经有调制图样，跳变后可能走向不同的状态。参见本章末尾的八峰对照。</p>
+<p>用 CPU 从低支附近出发，2 µs 末态相对该连续波的复场差为 1.13 × 10⁻¹³，没有半高峰区，能量为 8.795 pJ。保持同一个目标、同一积分设置，从种子 42 的制备态跳过去，2 µs 时有 8 个峰区、14.093 pJ。这就解释了为什么给出 Δ 和 X 还不够。线性增益检查均匀背景附近的响应。图 2 所用的初态已经有调制图样，跳变后可能走向不同的状态。参见本章末尾的八峰对照。</p>
 </details>
 <h3>跳变瞬间，哪些量连续？</h3>
 <p>记切换时刻为 tₛ，两个恒参方程的右端为 R₋ 和 R₊。对切换点附近的微分方程积分。有限幅度的阶跃没有冲激项，积分在区间缩小时趋于零。</p>
@@ -483,27 +563,62 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
 <p>令 n<sub>μ</sub> 为末帧光子数，w<sub>μ</sub> = n<sub>μ</sub>/Σn<sub>μ</sub>。以泵浦参考梳格计算均方根频宽，先求加权中心 μ̄ = Σμw<sub>μ</sub>，再将模号标准差乘以 FSR。</p>
 <div class="eq">B<sub>rms</sub> = (D₁/2π) √[Σw<sub>μ</sub>(μ−μ̄)²]<br>r = [max E(t) − min E(t)] / mean E(t)</div>
 <p>r 用最后 350 ns 的 141 帧计算，输出间隔 2.5 ns。等间隔采样的奈奎斯特频率为 200 MHz，离散频格约为 1/(141 × 2.5 ns) ≈ 2.84 MHz。高频振荡可能混叠，慢漂移可能没有走完一个周期。过渡区要同时检查加密采样与延长观察的结果。</p></details>
-<details><summary>展开查看四个开发点的原文标签和本地读数</summary>
+<details><summary>展开查看四个开发点的原文标签和 CPU 读数</summary>
 <table><thead><tr><th>Δ</th><th>X</th><th>原文</th><th>本地候选</th><th>尾窗峰区</th><th>能量相对波动</th></tr></thead>
 <tbody><tr><td>0</td><td>6.3</td><td>SMI</td><td>SMI</td><td>13</td><td>0</td></tr>
 <tr><td>3.9</td><td>10.5</td><td>UMI</td><td>UMI</td><td>1–11</td><td>0.448</td></tr>
 <tr><td>4.8</td><td>10.5</td><td>UCS</td><td>UCS</td><td>1–3</td><td>0.186</td></tr>
 <tr><td>4.8</td><td>6.3</td><td>SCS</td><td>SCS</td><td>3</td><td>2.14 × 10⁻¹⁴</td></tr></tbody></table>
 <p>种子 42，513 模，RK4 2.5 ps，2.5 ns 一帧。第三点末帧只有一个半高峰区，整段有周期起伏。四点用于开发规则，需另选工作点检查候选的适用范围。</p></details>
-<p>独立判读练习可另建 2 × 2 扫描，种子取 43，Δ 从 0.6 到 4.4，X 从 4.0 到 9.6。四个点共用一份新制备态。先隐藏建议，记录判断，再展开下表。</p>
-<details><summary>完成独立判读后再展开 · 为什么有些点会保留问号？</summary>
+<p>独立判读练习可另建 CPU 的 2 × 2 扫描，种子取 43，Δ 从 0.6 到 4.4，X 从 4.0 到 9.6。四个点共用一份新制备态。先隐藏建议，记录判断，再展开下表。</p>
+<details><summary>完成独立判读后再展开 · CPU 候选为什么会保留问号？</summary>
 <table><thead><tr><th>Δ，X</th><th>尾窗峰区</th><th>末帧峰区</th><th>能量波动 r</th><th>程序候选</th></tr></thead><tbody>
 <tr><td>0.6，4.0</td><td>11</td><td>11</td><td>3.91 × 10⁻¹⁵</td><td>SMI</td></tr>
 <tr><td>4.4，4.0</td><td>0</td><td>0</td><td>0</td><td>CW</td></tr>
 <tr><td>0.6，9.6</td><td>3–15</td><td>8</td><td>0.162</td><td>?</td></tr>
 <tr><td>4.4，9.6</td><td>1–3</td><td>1</td><td>0.349</td><td>UCS</td></tr>
 </tbody></table>
-<p>独立盲评中，程序给出 3 项候选，覆盖 3/4。这 3 项与人工判断一致。另 1 项仍计入总数。样本只覆盖一个制备态，缺少人工判为 SCS 的点，无法用这四项估计一般准确率。</p>
+<p>这张表使用 CPU。用 GPU 复算时，请单独记录结果。相同的 4 个坐标有 1 个末态峰区数不同。独立盲评中，程序给出 3 项候选，覆盖 3/4。这 3 项与人工判断一致。另 1 项仍计入总数。样本只覆盖一个制备态，缺少人工判为 SCS 的点，无法用这四项估计一般准确率。</p>
 <p>第三点的最强非零能量频率在第 1 格，没达到候选规则所需的第 4 格。将同一条轨迹的观察窗从末尾 350 ns 向前扩到 700 和 1400 ns，最强格仍是第 1 格，对应频率从 2.84 变到 1.42、0.71 MHz。频率跟着格宽移动，难以据此认定存在固定周期。第四点在末尾 350 和 700 ns 的最强格约为 122 和 124 MHz，取 1400 ns 后也移到第 1 格。把较早的慢暂态算进来会影响判断。</p>
 <p>只看第三点。基准、仅保持段减半步长、全程减半步长、再扩窗至 769 模，2 µs 时分别有 8、11、9、9 个峰区，只有最后一组提示 UMI。三对相邻设置的共同模最大相对复场差均超过 1。把基准延长到 3.8 µs，尾窗仍有 3–17 个峰区，程序继续保留问号。读数对数值设置敏感，复核时要保留最初条件和未定记录。</p>
 </details>
+<details id="gridStudy"><summary>完成判读后再展开 · 从两档 GPU 网格查找图 2(b) 的转折</summary>
+<h3>只想复查四条截线？</h3>
+<p>可直接用桌面端的两次小扫描。选 CUDA、种子 42、二维扫描，X 从 0 到 10.5 取 17 点。第一次 Δ 从 0 到 2.5 只取 2 点，第二次从 3.9 到 4.8 也只取 2 点。使用两个新目录，分别记录左右两列的判读，再打开程序建议。这样只需计算 68 个坐标，便能核对下面的四条截线。本地从桌面运行这两次扫描，68 个分类结果（含未定点）与大网格及补列逐点相同。小扫描不提供列与列之间的区域信息。</p>
+<h3>再用完整网格检查重复点</h3>
+<p>在“二维扫描”选 CUDA 和种子 42。设 Δ 从 0 到 6.21，X 从 0 到 10.5，两轴先各取 9 点，再各取 17 点。每批都从 Δ = 0、X = 6.3 制备 200 ns，瞬跳后再算 1.8 µs。使用 513 模、1029 点 FFT、分离泵浦、双精度 RK4，最大步长 2.5 ps。每条保持段走 720009 步，输出 721 帧。两批共用的坐标位于细网格的第 1、3、5…17 行和列。</p>
+<p>本地用 RTX 4070 Ti SUPER、CuPy 14.3.0 和同一个设备内核重算。81 个重复点的能量和峰区数在每一帧都相同，末帧复场也逐项一致。这个检查能发现批次混淆，但两档网格的积分步长和模式窗相同，不能据此证明时间或模式窗已收敛。</p>
+<table><thead><tr><th>网格与后端</th><th>X &gt; 0</th><th>CW</th><th>SMI</th><th>UMI</th><th>UCS</th><th>SCS</th><th>未定</th></tr></thead>
+<tbody><tr><td>9 × 9 CPU</td><td>72</td><td>22</td><td>10</td><td>11</td><td>6</td><td>6</td><td>17</td></tr>
+<tr><td>9 × 9 GPU</td><td>72</td><td>22</td><td>9</td><td>10</td><td>8</td><td>6</td><td>17</td></tr>
+<tr><td>17 × 17 GPU</td><td>272</td><td>91</td><td>30</td><td>34</td><td>27</td><td>23</td><td>67</td></tr></tbody></table>
+<p class="figure">程序候选的分母去掉了 X = 0 的衰减对照。两档 GPU 网格分别还有 9、17 个零驱动点，能量衰减到数值零，均未定。CPU 粗网格只保留了频数，跨后端至少有两处分类不同，无法据此定位具体坐标。网格密度变化会改变取样权重，这些比例不能解释为从噪声起振的概率。</p>
+<p>把每对相邻粗网格点及其新增的中点放在一起检查。横纵共 144 段，73 段至少有一个问号。余下 71 段中，50 段三点同类，21 段两端不同、中点与一端同类。没有发现两端同类而中点不同的段，但仍可能漏掉更窄的区域。</p>
+<div class="box">
+<div class="line"><b>沿 X 增大的方向读图</b><label>固定失谐 Δ <select id="cutDelta"><option value="0.0">0</option><option value="2.5">2.5</option><option value="3.9">3.9</option><option value="4.8">4.8</option></select></label></div>
+<p class="figure">每一行共用 X = 0 至 10.5 的横轴。上条标出原图估读范围，竖线是中心估读值。下条连接同序的两个候选点，斜纹表示中间有未定样本。图中范围不代表置信区间。</p>
+<div id="cutResults" aria-live="polite"></div>
+</div>
+<p>细网格的 X 间隔为 0.65625。只用原图给出的截线坐标，Δ = 0 直接取细网格，另外三列独立补算 51 个点。连同 289 个细网格点共 340 个不同坐标。10 处转折中，有 6 处相邻明确点跨出的区间与原图估读范围相交，2 处需要跨过问号才相交。Δ = 0 的大驱动端保留问号，没能读出 SMI→UMI。Δ = 4.8 的 SCS→UCS 出现在更低的取样区间，下一点 X = 8.53125 又未定。两项差异都应保留。</p>
+<p>试把 Δ 切换到 0。连续波的局部失稳值 X ≈ 2.068 落在 CW→SMI 的取样区间内。再看 Δ = 2.5，横跨四个问号的区域无法定位一条精确分界。可以在原区间内加密 X、延长观察时间、检查步长和模式窗，再单独记录新判读。</p>
+<details><summary>如何用源码复算额外三列？</summary>
+<p>在仓库根目录配置好 GPU 环境后运行以下 Python 代码，<code>cuts-gpu</code> 必须是新目录。三列共用同一制备态，先改 Δ 再改 X。运行结束时读出各列的候选。只保留清单，关掉会话后需要重算。</p>
+<pre><code>import numpy as np
+from pycme.cuda_replay import CudaBatch
+from pycme.study import Study
+
+targets = tuple((d, float(x)) for x in np.linspace(0, 10.5, 17)
+                for d in (2.5, 3.9, 4.8))
+batch = CudaBatch.create("cuts-gpu", Study(seed=42, targets=targets))
+batch.run()
+rows = batch.report().rows
+assert len(rows) == 51 and all(r.status == "completed" for r in rows)
+for i in range(3):
+    print(rows[i].delta, [r.diagnosis.candidate for r in rows[i::3]])</code></pre>
+</details>
+</details>
 <h3 id="sampling">只改输出间隔，为什么末态也会变？</h3>
-<p>从种子 42 的同一份 0.2 µs 制备态出发。在下表每个工作点保持驱动到 2 µs，513 模、最大步长 2.5 ps、双精度。A 每 2.5 ns 输出，F 每 0.625 ns 输出后每四帧取一帧。两次积分命中相同的 721 个观测时刻，实际走了 720009 步和 720018 步。</p>
+<p>以下对照均用 CPU，从种子 42 的同一份 0.2 µs 制备态出发。在下表每个工作点保持驱动到 2 µs，513 模、最大步长 2.5 ps、双精度。A 每 2.5 ns 输出，F 每 0.625 ns 输出后每四帧取一帧。两次积分命中相同的 721 个观测时刻，实际走了 720009 步和 720018 步。</p>
 <p>再做一个限于这段恒定驱动的对照 G。用整数记录步数，严格走 720000 个等长步，分别每 1000 步和每 250 步读出。两次计算在共同采样点上复场逐项相同。最后保持 G 的步序，将起始复场每个非零实部移至下一个更大的可表示浮点数，记作 H。两组初值相对差为 1.05 × 10⁻¹⁶。</p>
 <div class="eq">ε(t) = ‖a(t) − b(t)‖₂ / ‖a(t)‖₂</div>
 <table><thead><tr><th>Δ，X</th><th>A 与 F<br>最大 ε</th><th>A 与 F<br>末态 ε</th><th>G 与 H<br>末态 ε</th><th>末态峰区数<br>A / F / G / H</th></tr></thead>
@@ -531,7 +646,7 @@ def norm(field):
 error = norm(a.amplitudes - f.amplitudes[::4]) / norm(a.amplitudes)
 print(a.steps, f.steps, error.max(), error[-1])</code></pre>
 </details>
-<details><summary>把相同的数值检查用在四个开发点</summary>
+<details><summary>把相同的数值检查用在四个开发点 · CPU</summary>
 <p>下表每格给出末帧半高峰区数。基准 A 沿用原预设。“保持段”仅把跳变后的步长改成 1.25 ps。“全程”再把制备步长减半。“扩窗”沿用全程 1.25 ps，把 513 模改为 769 模，外侧初态为零。F 只改 A 的输出间隔。最后一列从 A 的末态继续保持至 3.8 µs，其余列都在 2 µs 计数。</p>
 <table><thead><tr><th>Δ，X</th><th>基准 A</th><th>保持段</th><th>全程</th><th>扩窗</th><th>F</th><th>延长 A</th></tr></thead><tbody>
 <tr><td>0，6.3</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td><td>13</td></tr>
@@ -539,7 +654,7 @@ print(a.steps, f.steps, error.max(), error[-1])</code></pre>
 <tr><td>4.8，10.5</td><td>1</td><td>3</td><td>2</td><td>3</td><td>3</td><td>2</td></tr>
 <tr><td>4.8，6.3</td><td>3</td><td>3</td><td>3</td><td>3</td><td>3</td><td>3</td></tr>
 </tbody></table>
-<p>再看保持段 721 个共同时刻的最大复场相对差。左三列依次比较上表相邻的方案，第四列把 F 与 A 比。各项均限于共同的 513 个模式，分母是变化前的场范数。</p>
+<p>再看 CPU 在保持段 721 个共同时刻的最大复场相对差。左三列依次比较上表相邻的方案，第四列把 F 与 A 比。各项均限于共同的 513 个模式，分母是变化前的场范数。</p>
 <table><thead><tr><th>Δ，X</th><th>保持段步长</th><th>制备步长</th><th>全程扩窗</th><th>输出加密</th></tr></thead><tbody>
 <tr><td>0，6.3</td><td>8.72 × 10⁻¹³</td><td>2.25 × 10⁻¹³</td><td>7.33 × 10⁻¹⁴</td><td>2.34 × 10⁻¹⁴</td></tr>
 <tr><td>3.9，10.5</td><td>1.45</td><td>1.52</td><td>1.45</td><td>1.4</td></tr>
@@ -549,7 +664,7 @@ print(a.steps, f.steps, error.max(), error[-1])</code></pre>
 <p>第四行的峰数一直为 3，扩窗时场差却超过 10⁻⁶。第二、三行仅改变保持段步长就足以改变末态峰数。对各自的同一帧改用 16384、32768 点重建角域波形，末帧峰区数均未改变。这里的差异已出现在演化结果中。</p>
 <p>另看第三行的 F。用同一条密集轨迹的全部样本、每两帧取一帧、每四帧取一帧，末态始终是 3 个峰区，尾窗能量相对波动却从 0.451 变为 0.449、0.444。A 的尾窗波动只有 0.186。把重新积分和单纯抽帧的变化分开，才能解释两种差异的量级。</p></details>
 <details id="paddingStudy"><summary>三峰点的扩窗误差，来自模式数还是 FFT 长度？</summary>
-<p>取 Δ=4.8、X=6.3，仍从种子 42 制备。固定 μ=−256…256 的初态，扩窗时只在外侧补零。固定每个慢时间的输出时刻，末态波形一律用 32768 点重建。用从制备起算的 801 个样本比较公共模的复场，分母是各行左边的条件。复场差直接用模式振幅计算，无需角域重建。</p>
+<p>在 CPU 上取 Δ=4.8、X=6.3，仍从种子 42 制备。固定 μ=−256…256 的初态，扩窗时只在外侧补零。固定每个慢时间的输出时刻，末态波形一律用 32768 点重建。用从制备起算的 801 个样本比较公共模的复场，分母是各行左边的条件。复场差直接用模式振幅计算，无需角域重建。</p>
 <p>先把步长从 1.25 ps 减到 0.625 ps。513、769、1025 模的全程最大相对差依次为 2.11 × 10⁻⁹、2.34 × 10⁻⁸、3.89 × 10⁻⁸。在 0.625 ps 下继续扩窗，513→769→1025→1281 模的相邻差却依次为 1.49 × 10⁻⁵、1.10 × 10⁻⁵、7.89 × 10⁻⁶。最后一对只看末帧为 7.50 × 10⁻⁷，会漏掉早先的较大差异。</p>
 <p>原因还要分开查。默认补零长度 M 随 N 改变。下面另做数值对照，把步长固定在 1.25 ps，每次只改变其中一项。表中给出全程最大复场相对差，最大值都在 0.425 µs 的过渡阶段。</p>
 <table><thead><tr><th>改变的量</th><th>固定条件</th><th>范围</th><th>最大相对差</th></tr></thead><tbody>
@@ -570,7 +685,7 @@ print(a.steps, f.steps, error.max(), error[-1])</code></pre>
 <li>r &gt; 0.02、b &gt; 0.01 时，对去均值能量序列加 Hann 窗，计算单边频谱。非零最强频点需在第 4 频格及以上，且上方至少有两格。取该点与两侧相邻格总功率占全部非直流功率的比例。超过或等于 0.6、有峰且 c ≥ 4 时，提示振荡局域脉冲 UCS。小于 0.3 且 RMS 带宽大于一个 FSR 时，提示不规则调制 UMI。</li></ul>
 <p>低频漂移、欠采样和慢暂态可能混淆判读。对有疑问的点应先延长观察、加密时间采样，再细化步长和物理模式窗。人工检查也要看脉冲间距、背景与相邻轨迹。</p></details>
 <details><summary>为什么 8 个峰都在，程序却换了标签？</summary>
-<p>取种子 42，按图 2(b) 上的交界位置选 Δ = 2.5、X = 3.16。保持段在 2 µs 结束，接着用同一驱动再算 1.8 µs。延长段的 721 帧都有 8 个半高峰区。要分辨等间隔图样，还需看复场转过一周的八分之一后是否重合。</p>
+<p>用 CPU 和种子 42，按图 2(b) 上的交界位置选 Δ = 2.5、X = 3.16。保持段在 2 µs 结束，接着用同一驱动再算 1.8 µs。延长段的 721 帧都有 8 个半高峰区。要分辨等间隔图样，还需看复场转过一周的八分之一后是否重合。</p>
 <p>把 A(θ) 在 8 个等间隔角度上的值取平均。对单个模 e<sup>iμθ</sup>，移位产生的相位因子构成等比数列。只有 μ 是 8 的整数倍时，八项的平均值才是 1，其余模的平均值都为 0。</p>
 <div class="eq">P₈A(θ) = ⅛ Σ<sub>j=0…7</sub> A(θ + 2πj/8)<br>C₈ = Σ<sub>μ≠0，8 整除 μ</sub> |a<sub>μ</sub>|² / Σ<sub>μ≠0</sub> |a<sub>μ</sub>|²</div>
 <p>用傅里叶正交性可知，原场与平均场之差的平方范数，除以去掉泵浦模后的原场平方范数，正好是 1 − C₈。排除泵浦能避免强背景掩盖边带上的差异。C₈ 衡量复场的八重对称性，只看峰区个数会漏掉这种变化。</p>
@@ -636,6 +751,7 @@ for i in (720, 990, 1080, 1440):
 <p>上式的模系数来自把 √(2Δ) sech(θ√(Δ/d₂)) 的周期延拓展开成 Fourier 级数。各周期的积分合并成实轴积分，利用 ∫sech(x)e<sup>−ikx</sup>dx = π sech(πk/2)（积分范围为整条实轴），最后除以 2π。</p>
 <p>相位近似来自平衡脉冲损耗和泵浦补给。在忽略弱背景的核心近似下，∫v²dτ ≈ √X cosφ ∫v dτ。代入 ∫v²dτ=4√Δ 和 ∫v dτ=π√2 即得上式。若根号给出大于 1 的值，就没有满足这一近似的实相位。制备完成还要用完整有驱动、有损耗的方程积分。</p>
 <p>取 d₂=1，81 模，RK4 归一化步长 0.00125，保持到 T=30，取 T=25…30 的 51 帧。按 4096 点周期网格从最高点两侧作线性插值，不扣背景。窗口内要求单个半高峰区，能量相对峰峰差小于 10⁻⁵，缩放宽度与峰值的峰峰差各不超过 0.0005。使用滑块查看尾窗，若多峰、呼吸或漂移，应停止作稳态单脉冲解读。</p>
+<p>在 RTX 4070 Ti SUPER 上使用 CuPy 14.3.0 重算这六个预设，每个 24000 步。与同一步长的 CPU 对照，逐帧复场相对 L₂ 差最大为 2.90×10⁻¹²，两项缩放观测量的绝对差均小于 7×10⁻¹⁴。这项检查只覆盖给定的制备态。</p>
 <p>步长减半、扩至 113 模、快时间增加到 8192 点、保持到 T=45，四类变化最大约 0.000102。以 d₂=0.25、161 模将周期加倍，最大变化约 0.000051。等效尺度同 E01。在预设外自行改变失谐时初始脉冲不会自动重新制备。</p></details>
 <p class="note">此例只检验可维持单脉冲的形态。无法由这些点推断从噪声起振的成功率或不稳定分支。原图还有其他泵浦水平。</p>
 <p>Coen 与 Erkintalo，<a href="https://doi.org/10.1364/OL.38.001790">Optics Letters 38, 1790 (2013)</a>，式 (1)–(2) 与图 2。制备近似参考 <a href="https://arxiv.org/pdf/1211.0733#page=12">Herr 等补充材料</a>。</p>
@@ -643,21 +759,30 @@ for i in (720, 990, 1080, 1440):
 <section id="replay">
 <h2><small>复算与判断　/　保存策略</small>关闭窗口后，还能找回什么？</h2>
 <p>在桌面程序的“示例”菜单中选择<a href="#E03">多种子统计</a>或<a href="#E04">工作区间与复核</a>。新建批次默认只写一份 <code>seeds.json</code>，适合愿意用重算时间换取小文件的研究。单条项目另存为 JSON 或 HDF5 的行为不变。</p>
+<h3>选择 CPU 或 GPU</h3>
+<p>源码桌面版默认 CPU。Windows GPU 版默认选“GPU · CUDA”，也能切到 CPU。先看当前批次窗口的选择。读数对照的“本地基准”取自 CPU，“本次输出”标注实际运行的后端。改选后端后，请重新运行再比较。</p>
+<table><thead><tr><th>任务</th><th>可用后端</th><th>核对重点</th></tr></thead><tbody>
+<tr><td>E01、E05</td><td>CPU 或 GPU</td><td>增益斜率、稳定尾窗和脉冲标度</td></tr>
+<tr><td>E02</td><td>CPU</td><td>DOP853 与 101 模原预设</td></tr>
+<tr><td>E03、E04</td><td>CPU 或 GPU</td><td>同一后端重算先核对清单。换后端请另建批次，分开统计</td></tr>
+</tbody></table>
+<p>GPU 以 NumPy 准备输入和各阶段系数，CuPy 管理显存与计算流，预编译 CUDA 核完成 FFT、Kerr 项和 RK4。实测设备为 RTX 4070 Ti SUPER，要求设备 0 计算能力 8.9。当前仅支持泵浦居中、双精度 RK4 及指定窗口。GPU 不可用时请先查错误提示，再决定是否改用 CPU。</p>
 <h3>第一次试跑</h3>
 <ol><li>选“E03 快速教学”，起始种子 42，样本 2，选择“仅种子与环境”。核对新建预览后输入一个尚不存在的目录名。每条都求解至 2 µs，快速教学只缩小样本量。单条可能需要数分钟。</li>
 <li>完成后查看频率和累计比例，点选编号 2，核对种子 43。拖动滑块查看各帧。当前会话保留每行统计和最近四条轨迹。要带走结果，请在关闭或切换批次前主动导出。</li>
 <li>关闭批次窗口，再从“示例”打开 E03 多种子统计。点“重开批次”，选择含 <code>seeds.json</code> 的目录。确认编号与种子仍在，计算行均为“未开始”。重新选中编号 2，核对种子 43，点“复算选中”。核对结果后，再点“整批复算”从头重建全部统计。上方的“新建预览”只影响下一批。</li></ol>
-<p class="note">这一步只能重建演化。清单不保留上次的进度、失败原因、统计、初始复振幅或计算结果。若意外中断，重新开始所需的任务。需要立即回看很多帧时，请在新建时选择带结果的保存方式。</p>
+<p class="note">这一步只能重建演化。清单不保留上次的进度、失败原因、统计、初始复振幅或计算结果。若意外中断，重新开始所需的任务。需要立即回看很多帧时，请用 CPU 新建带结果的批次。</p>
 <table><thead><tr><th>新建选项</th><th>自动保留什么</th><th>重开后</th></tr></thead><tbody>
 <tr><td>仅种子与环境</td><td>起始种子与数量或制备种子与坐标、计算协议和环境</td><td>手动重算选中行或整批。E04 先重新制备</td></tr>
-<tr><td>分层保存</td><td>每条的时间、能量、峰数和末 350 ns 复场。E03 第一条、E04 代表点与指定编号存全程复场</td><td>直接查看已保存帧。额外全存编号从 1 开始，用逗号分隔</td></tr>
-<tr><td>全部完整</td><td>每条实际计算到的全部复场和观测量</td><td>直接逐帧回看。取消后仍需核对有效范围</td></tr>
+<tr><td>分层保存 · CPU</td><td>每条的时间、能量、峰数和末 350 ns 复场。E03 第一条、E04 代表点与指定编号存全程复场</td><td>直接查看已保存帧。额外全存编号从 1 开始，用逗号分隔</td></tr>
+<tr><td>全部完整 · CPU</td><td>每条实际计算到的全部复场和观测量</td><td>直接逐帧回看。取消后仍需核对有效范围</td></tr>
 </tbody></table>
-<p>后两种方式要保留整个含 <code>batch.json</code> 的目录，包括编号输入、HDF5 和 E04 的 <code>preparation.h5</code>。旧批次可以重开。三种方式使用相同的计算与测量网格。默认用一个 CPU 进程，可选 2 或 4 个。不同轨迹独立积分，短任务可能受启动和回收耗时影响。取消会停止派发新任务，已开始的任务在检查点停止。</p>
+<p>后两种方式要保留整个含 <code>batch.json</code> 的目录，包括编号输入、HDF5 和 E04 的 <code>preparation.h5</code>。旧批次可以重开。三种方式使用相同的计算与测量网格。CPU 默认用一个进程，可选 2 或 4 个。GPU 批次只保存种子、协议和环境。不同轨迹独立积分，短任务可能受启动和回收耗时影响。取消会停止派发新任务，已开始的任务在检查点停止。</p>
 <h3>重算多久？</h3>
-<p>每组同时计算的轨迹数最多等于 CPU 进程数。1000 条轨迹用 4 个进程，需分 250 组。先把教学样本数设为 4，同样选 4 进程，测一整组。假如每组用时 3 分钟，则 250 组约 12.5 小时。实际用时受设备和负载影响。整批运行从第二组起，按已完成各组的用时估算剩余时间。E04 的一次制备、最后读档和画图另计。</p>
+<p>在 CPU 上，每组同时计算的轨迹数最多等于进程数。1000 条轨迹用 4 个进程，需分 250 组。先把教学样本数设为 4，同样选 4 进程，测一整组。假如每组用时 3 分钟，则 250 组约 12.5 小时。实际用时受设备和负载影响。整批运行从第二组起，按已完成各组的用时估算剩余时间。E04 的一次制备、最后读档和画图另计。</p>
+<p>GPU 用一个主机进程，每组最多推进 64 条。1000 条共 16 组，末组 40 条。一个线程块推进一条轨迹。若只计算一个种子，可同时工作的线程块很少。请用实际组宽测速，避免用单条时间乘以总条数估计并行用时。本地 RTX 4070 Ti SUPER 在设备检测和清单准备后，E03 的 1000 条用时约 40.3 分钟，含额外的数值复核。E04 的 9 × 9 和 17 × 17 分别约 4.7 和 12.1 分钟。实际用时取决于硬件、负载和观测方式。</p>
 <h3>为什么要记运行环境？</h3>
-<p>相同整数只有配合固定的发生器、抽样顺序、噪声强度和模号范围才能重建初态。积分还依赖预设版本、物理参数、步长、输出时刻和浮点实现。清单把这些条件与软件、系统、CPU 及线程设置一起记录。发现环境不同会显示差异并停止原样复算。请恢复原程序与环境。若需检验新算法，请新建另一批，作配对比较。</p>
+<p>相同整数只有配合固定的发生器、抽样顺序、噪声强度和模号范围才能重建初态。积分还依赖预设版本、物理参数、步长、输出时刻和浮点实现。清单把这些条件与软件、系统、CPU 及线程设置一起记录。GPU 另记分组宽度、显卡、驱动接口、CuPy、运行时及实际内核标识。发现环境不同会显示差异并停止原样复算。请恢复原程序与环境。若需检验新算法，请新建另一批，作配对比较。</p>
 <details><summary>从源码用命令行核对</summary>
 <p>在已有项目环境的仓库根目录运行。假设清单在当前目录的 <code>two-seeds</code> 文件夹内。第一行只核对条件，第二行计算编号 2，第三行重新完成整批，并显式导出到一个新文件。</p>
 <pre style="overflow:auto"><code>python -m pycme replay two-seeds
@@ -671,8 +796,8 @@ python -m pycme replay two-seeds --all --csv two-seeds.csv</code></pre>
 <p>等级只适用于具体结论。改变条件后保留原图和参考值，修改后的轨迹按新条件记录。</p>
 <table><thead><tr><th>验证等级</th><th>当前证据与限制</th></tr></thead><tbody>
 <tr><td>定量复现</td><td>E01 的小信号斜率对照解析式，E05 的六个制备点对照图上估读。限于所列条件和误差预算。</td></tr>
-<tr><td>统计复现</td><td>E03 的目标是峰数分布。目前只完成小样本，逐条长时收敛检查未通过。科研规模入口不代表统计复现通过。</td></tr>
-<tr><td>定性复现</td><td>E02 支持台阶与局域脉冲变化的关联。E04 四个开发点可与原文比较。另四点盲评中，3 项有候选且与人工判断一致，1 项未定。不能据此推断整幅工作区间图。</td></tr>
+<tr><td>统计复现</td><td>E03 的目标是峰区分布。<a href="#checkCounts">载入 GPU 的 1000 条频数</a>可核对 D = 0.047。逐条长时收敛未通过，论文计数细节不全，统计复现证据不足。</td></tr>
+<tr><td>定性复现</td><td>E02 支持台阶与局域脉冲变化的关联。E04 四个开发点可与原文比较。另四点盲评中，3 项有候选且与人工判断一致，1 项未定。<a href="#gridStudy">两档 GPU 网格与四条截线</a>提供可复算的候选区间，未验证完整相图。</td></tr>
 <tr><td>教学演示</td><td>修改种子、积分设置或扫描路径，观察现象何时出现或改变。这类实验不能给出某一器件的成功率。</td></tr>
 </tbody></table>
 <div class="box"><label>判读练习 · 假设重算与原图不一致
@@ -749,9 +874,137 @@ function comparisonRows(data, cumulative) {
   return chart;
 }
 </script>
-<script>
+<script id="linearResponse">
+function modeResponse(mu, level) {
+  const steps = 1000 * 2**level;
+  const h = 2.5e-9 / steps;
+  const x = -7.2772e8 * h / 2;
+  const y = -13457450.171834908 * mu**2 * h / 2;
+  // Horner evaluation of R4(x+iy). The largest single rotation is below π.
+  let re = 1, im = 0;
+  for (let j=4; j>0; j--) {
+    const real = 1 + (x*re - y*im)/j;
+    im = (y*re + x*im)/j;
+    re = real;
+  }
+  const gain = Math.hypot(re, im);
+  const ratio = Math.exp(steps * (Math.log(gain) - x));
+  const phase = steps * (Math.atan2(im, re) - y);
+  return {steps, gain, ratio, phase};
+}
+</script>
+<script id="gpuObservations">
 const byId = id => document.getElementById(id);
 const put = (id, text) => { byId(id).textContent = text; };
+
+// Observation times in µs on the same 1000 trajectories. Counts are compared to the last frame.
+const gpuHistograms = {
+  "1.30": {counts:[0,6,12,84,176,304,271,126,20,1], changed:208},
+  "1.475": {counts:[0,6,20,112,204,301,238,102,17], changed:122},
+  "1.65": {counts:[0,9,28,124,223,300,214,88,14], changed:56},
+  "1.825": {counts:[0,11,31,135,226,295,209,80,13], changed:25},
+  "2.00": {counts:[0,11,34,139,231,300,202,71,12], changed:0}
+};
+// The sample interval is absent if the two states were not observed in order.
+const gridCuts = [
+  {delta:"0.0", transition:"CW→SMI", center:2.21, reading:[1.96,2.32], sample:[1.96875,2.625], unknown:0},
+  {delta:"0.0", transition:"SMI→UMI", center:7.19, reading:[6.6,7.3]},
+  {delta:"2.5", transition:"CW→SCS", center:2.41, reading:[2.22,2.6], sample:[1.96875,2.625], unknown:0},
+  {delta:"2.5", transition:"SCS→SMI", center:3.16, reading:[2.84,3.49], sample:[3.28125,3.9375], unknown:0},
+  {delta:"2.5", transition:"SMI→UMI", center:4.83, reading:[4.62,5.05], sample:[3.9375,7.21875], unknown:4},
+  {delta:"3.9", transition:"CW→SCS", center:4.31, reading:[4.12,4.51], sample:[3.9375,4.59375], unknown:0},
+  {delta:"3.9", transition:"SCS→UCS", center:7.53, reading:[7.41,7.66], sample:[6.5625,7.875], unknown:1},
+  {delta:"3.9", transition:"UCS→UMI", center:8.87, reading:[8.44,9.32], sample:[8.53125,9.1875], unknown:0},
+  {delta:"4.8", transition:"CW→SCS", center:5.68, reading:[5.46,5.89], sample:[5.25,5.90625], unknown:0},
+  {delta:"4.8", transition:"SCS→UCS", center:8.21, reading:[8.02,8.4], sample:[7.21875,7.875], unknown:0}
+];
+function readCounts() {
+  const field = byId("peakCounts");
+  const data = readDistribution(field.value);
+  field.setAttribute("aria-invalid", String(!data));
+  byId("countTable").hidden = !data;
+  byId("countComparison").hidden = !data;
+  if (!data) {
+    put("countReadout","请输入方括号内的非负整数，用英文逗号分隔。从 0 峰起，最高 32768 峰，合计 1 至 10000 条。");
+    byId("countRows").innerHTML = "";
+    byId("barRows").innerHTML = "";
+    return;
+  }
+  const {n,single,interval,rows,distance} = data;
+  const percent = (value,digits) => (value*100).toFixed(digits)+"%";
+  put("countReadout","已计数 "+n+" 条，单峰 "+single+" 条（"+percent(single/n,4)+"），95% 区间 "+
+    interval.map(value=>percent(value,4)).join(" 至 ")+"，D = "+distance.toFixed(5)+"。");
+  const cumulative = byId("comparisonMode").value === "cdf";
+  const bar = value => '<span style="width:'+value*100+'%"></span>';
+  byId("barRows").innerHTML = comparisonRows(data,cumulative).map(row =>
+    '<tr><th scope="row">'+row.label+'</th><td aria-hidden="true">'+bar(row.paper)+bar(row.local)+
+    '</td><td>'+percent(row.paper,2)+'</td><td>'+percent(row.local,2)+'</td></tr>'
+  ).join("");
+  byId("countRows").innerHTML = rows.map(row=>{
+    const style = row.difference === distance && distance > 0 ? ' class="maximum"' : "";
+    const cells = [row.k,row.count,(row.count/n).toFixed(5),row.cdf.toFixed(5),
+      row.ref.toFixed(5),row.difference.toFixed(5)];
+    return "<tr"+style+"><td>"+cells.join("</td><td>")+"</td></tr>";
+  }).join("");
+}
+byId("loadCounts").onclick = () => {
+  const time = byId("gpuTime").value;
+  const {counts,changed} = gpuHistograms[time];
+  byId("peakCounts").value = "["+counts.join(", ")+"]";
+  const note = time === "2.00" ? "末态主对照" : "与末态相比有 "+changed+" 条计数不同，仅研究观察时间";
+  put("countOrigin","本地 GPU · 种子 10000 至 10999，"+time+" µs，"+note);
+  readCounts();
+};
+byId("peakCounts").oninput = () => {
+  put("countOrigin","手动输入 · 请检查种子范围、计数时刻和有效样本数");
+  readCounts();
+};
+byId("comparisonMode").onchange = readCounts;
+byId("resetCounts").onclick = () => {
+  put("countOrigin","本地 CPU 教学 · 种子 42、43，2.00 µs");
+  byId("peakCounts").value = byId("peakCounts").defaultValue;
+  readCounts();
+};
+readCounts();
+function drawCuts() {
+  const fraction = x => (100*x/10.5).toFixed(5)+"%";
+  const bar = (a,b,kind) => '<span class="'+kind+'" style="left:'+fraction(a)+';width:'+fraction(b-a)+'"></span>';
+  const delta = byId("cutDelta").value;
+  const selected = gridCuts.filter(row => row.delta === delta);
+  byId("cutResults").innerHTML = selected.map(({transition,center,reading,sample,unknown}) => {
+    const [a,b] = reading;
+    let candidate = "";
+    let text = "没有观察到同序的两个明确点";
+    if (sample) {
+      const [lo,hi] = sample;
+      const overlap = Math.max(a,lo) <= Math.min(b,hi);
+      candidate = bar(lo,hi,unknown ? "gap" : "local");
+      text = lo+"–"+hi+(unknown ? "，中间 "+unknown+" 个未定点" : "，相邻两点");
+      text += overlap ? "，区间相交" : "，区间分离";
+    }
+    return '<div class="cut"><b>'+transition+'</b><p>原图约 '+center+'，读图范围 '+a+'–'+b+'</p>'+
+      '<div aria-hidden="true"><div class="track">'+bar(a,b,"")+'<i style="left:'+fraction(center)+'"></i></div>'+
+      '<div class="track">'+candidate+'</div><div class="scale"><span>0</span><span>X</span><span>10.5</span></div></div>'+
+      '<p>GPU 取样　'+text+'</p></div>';
+  }).join("");
+}
+byId("cutDelta").onchange = drawCuts;
+drawCuts();
+</script>
+<script>
+function showModeResponse() {
+  const mu = Number(byId("edgeMode").value);
+  const response = modeResponse(mu, Number(byId("edgeStep").value));
+  put("edgeModeOut", mu);
+  put("modeGain", "每步 |R₄| = "+response.gain.toFixed(8)+"，共 "+response.steps+" 步");
+  const ratio = response.ratio < .001 ? response.ratio.toExponential(4) : response.ratio.toFixed(6);
+  put("modeRatio", "2.5 ns 后，RK4 振幅 / 解析振幅 = "+ratio);
+  const phase = Math.abs(response.phase) < 1e-10 ? "的绝对值小于 10⁻¹⁰" : " = "+response.phase.toPrecision(5);
+  put("modePhase", "累计相位差"+phase+" rad");
+}
+byId("edgeMode").oninput = showModeResponse;
+byId("edgeStep").onchange = showModeResponse;
+showModeResponse();
 
 function drawField() {
   const order = Number(byId("order").value);
@@ -895,42 +1148,6 @@ function drawHistogram() {
     return '<g text-anchor="middle" fill="#163347" font-size="15"><rect x="'+(x-22)+'" y="'+(185-h)+'" width="44" height="'+h+'" fill="#087970"/><text x="'+x+'" y="'+(178-h)+'">'+(cumulative?(sum/paperTotal).toFixed(3):value)+'</text><text x="'+x+'" y="206">'+i+'</text></g>';
   }).join("");
 }
-function readCounts() {
-  const field = byId("peakCounts");
-  const data = readDistribution(field.value);
-  field.setAttribute("aria-invalid", String(!data));
-  byId("countTable").hidden = !data;
-  byId("countComparison").hidden = !data;
-  if (!data) {
-    put("countReadout","请输入方括号内的非负整数，用英文逗号分隔。从 0 峰起，最高 32768 峰，合计 1 至 10000 条。");
-    byId("countRows").innerHTML = "";
-    byId("barRows").innerHTML = "";
-    return;
-  }
-  const {n,single,interval,rows,distance} = data;
-  const percent = (value,digits) => (value*100).toFixed(digits)+"%";
-  put("countReadout","已计数 "+n+" 条，单峰 "+single+" 条（"+percent(single/n,4)+"），95% 区间 "+
-    interval.map(value=>percent(value,4)).join(" 至 ")+"，D = "+distance.toFixed(5)+"。");
-  const cumulative = byId("comparisonMode").value === "cdf";
-  const bar = value => '<span style="width:'+value*100+'%"></span>';
-  byId("barRows").innerHTML = comparisonRows(data,cumulative).map(row =>
-    '<tr><th scope="row">'+row.label+'</th><td aria-hidden="true">'+bar(row.paper)+bar(row.local)+
-    '</td><td>'+percent(row.paper,2)+'</td><td>'+percent(row.local,2)+'</td></tr>'
-  ).join("");
-  byId("countRows").innerHTML = rows.map(row=>{
-    const style = row.difference === distance && distance > 0 ? ' class="maximum"' : "";
-    const cells = [row.k,row.count,(row.count/n).toFixed(5),row.cdf.toFixed(5),
-      row.ref.toFixed(5),row.difference.toFixed(5)];
-    return "<tr"+style+"><td>"+cells.join("</td><td>")+"</td></tr>";
-  }).join("");
-}
-byId("peakCounts").oninput = readCounts;
-byId("comparisonMode").onchange = readCounts;
-byId("resetCounts").onclick = () => {
-  byId("peakCounts").value = byId("peakCounts").defaultValue;
-  readCounts();
-};
-readCounts();
 function convertPoint() {
   const [d,x] = [[0,6.3],[3.9,10.5],[4.8,10.5],[4.8,6.3]][Number(byId("workpoint").value || 0)];
   const watts = x*(1-d/3340000)/105.02887465;

@@ -56,26 +56,27 @@ export_spectrum("stop.csv", project, result, index=240)
 
 HDF5 格式 1 的 `amplitudes` 为 [慢时间样本, 模式] 的 complex128 复场。固定泵浦的 `reference_omega` 是一维模式轴，扫频时为每个采样时刻分别保存一行。重读时会核对初态、坐标、形状、精度及状态。请先查 `status`，`failed` 或 `cancelled` 时只使用实际保存的时间范围。当前没有断点续算功能。
 
-导出时使用同次 `project.run()` 的项目与结果。与轨迹不匹配的输入或已存在的输出路径会被拒绝。大于 100000 个复振幅时，请显式指定文件输出。仅导出 CSV 时不能恢复整段历史。
+导出时使用同一次运行的项目与结果。HDF5 根属性 `backend` 区分 CPU 与 CUDA，读入后可用 `result.runtime["backend"]` 查看。读取 GPU 结果和分析已有场数据可以使用 CPU 环境。用 `project.run()` 复算时执行 CPU 方法。上面的五模示例只支持 CPU。要用 GPU，请从[七模示例](cuda.md#从源码运行)开始，先核对可用窗口、RK4 和设备环境。与轨迹不匹配的输入或已存在的输出路径会被拒绝。大于 100000 个复振幅时，请显式指定文件输出。仅导出 CSV 时不能恢复整段历史。
 
 ## 从文献预设复算
 
 在桌面版“示例”菜单中选择 E01。先运行“小信号增益”比较 ±8 模场幅的对数斜率，再运行“小噪声起振”查看主梳间距。点击“推导与操作”可打开[随程序提供的离线实验手册](../examples/guide/index.html#E01)。手册中的滑块只改变解析预测。
 
-保存项目时可选字段 `preset` 标识原始预设与版本，如 `E01-noise-v1`。它只提供参考来源，计算以项目中的实际 SI 参数与初始数组为准。旧版无标识项目沿用载入时的条件作比较。HDF5 中的项目 JSON 保留该标识，带标识项目导出的频谱 CSV 末列也包含它。编辑后的输入通过“另存项目”保存，频谱和 HDF5 对应已经运行的结果。重新载入修改过的预设会列出变化项，可用“恢复文献预设”返回原始条件。
+保存项目时可选字段 `preset` 标识原始预设与版本，如 `E01-noise-v1`。它只提供参考来源，计算以项目中的实际 SI 参数与初始数组为准。旧版无标识项目沿用载入时的条件作比较。HDF5 中的项目 JSON 保留该标识，带标识项目导出的频谱 CSV 中也有 `preset` 列。CUDA 结果还会在末尾加上 `backend` 和 `device` 两列。请按列名读取。编辑后的输入通过“另存项目”保存，频谱和 HDF5 对应已经运行的结果。重新载入修改过的预设会列出变化项，可用“恢复文献预设”返回原始条件。
 
 ## 用一份种子清单复算 E03 和 E04
 
 需要重算一百次扫频时，可以只记录起始种子、样本数和复算所需的条件。每批只写一个 `seeds.json`。E03 为连续种子，E04 为一个制备种子和按顺序排列的目标坐标。文件中还记录以下信息。
 
 - 预设版本、腔参数、泵浦和失谐协议、保留模式、补零长度、噪声模式与幅度、输出时间网格、积分方法、步长和精度。
-- pyCME 的版本和计算代码标识、Python、NumPy、SciPy、系统、处理器、线程相关设置和 CPU 进程上限。源码版标识来自计算与分析所用的源码，便携版标识来自可执行文件。
+- pyCME 的版本和计算代码标识、Python、NumPy、SciPy、系统、处理器、线程相关设置。源码版标识来自计算与分析所用的源码，便携版标识来自可执行文件。
+- CPU 清单记录进程上限。[CUDA 清单](cuda.md)另记分组宽度、显卡、驱动接口、CuPy、运行时、GPU 代码和实际内核标识。复算沿用清单中的后端。
 
 **种子只确定抽样的起点。** 要重建初态，程序还需按相同顺序为每个模式抽取两个正态变量。要重建轨迹，积分步长和采样时刻也须相同。RK4 为命中采样点会缩短区间末步。单独保存一个整数无法恢复这组条件。
 
 ### 用命令行重算一条
 
-在仓库根目录使用已有 Python 环境。下面的例子新建一个包含种子 42 和 43 的 E03 清单。创建和检查时都不积分，路径须尚不存在。
+在仓库根目录使用已有 Python 环境。下面的例子新建一个包含种子 42 和 43 的 E03 CPU 清单。创建和检查时都不积分，路径须尚不存在。
 
 ```powershell
 uv run --no-sync python -c "from pycme.replay import SeedBatch; from pycme.study import Study; SeedBatch.create('two-seeds', Study(seed=42, count=2, workers=2))"
@@ -100,7 +101,7 @@ uv run --no-sync python -m pycme replay two-seeds --all
 
 先核对 `status`、`completed`、`failed`。有有效 E03 样本时，`peak_counts[k]` 包含全部恰有 k 个峰区的样本，`peak_cdf[k]` 为不超过 k 个的累计比例，均从 0 峰起。核对频数之和等于完成数。`peak_mode` 列出全部众数，`single_ci_95` 给出单峰比例的精确二项 95% 区间，`figure_cdf_distance` 是与图 1(b) 估读累计比例的最大绝对差。统计口径与[离线教程 E03](../examples/guide/index.html#E03)一致。
 
-要手工复核，在桌面窗口选“导出 → 复制峰区频数”，或复制上面命令返回的 `peak_counts` 数组，粘贴到[教程的频数练习](../examples/guide/index.html#checkCounts)。种子 42、43 对应的教学输入为 `[0, 0, 0, 0, 0, 2, 0, 0, 0]`。两条都在 5 峰一档，单峰比例的 95% 区间为 0 至 84.19%，累计比例的最大绝对差为 0.4500。部分完成时只会复制已计数的频数，需另行核对完成数和原计划数。这一步无需写结果文件。
+要手工复核，在桌面窗口选“导出 → 复制峰区频数”，或复制上面命令返回的 `peak_counts` 数组，粘贴到[教程的频数练习](../examples/guide/index.html#checkCounts)。在这里的 CPU 环境中，种子 42、43 对应的教学频数为 `[0, 0, 0, 0, 0, 2, 0, 0, 0]`。两条都在 5 峰一档，单峰比例的 95% 区间为 0 至 84.19%，累计比例的最大绝对差为 0.4500。部分完成时只会复制已计数的频数，需另行核对完成数和原计划数。这一步无需写结果文件。也可以在教程里选取观察时刻，点击“载入 1000 条频数”查看 GPU 科研样本，再用“恢复 CPU 教学”切回这两个 CPU 种子。载入和恢复会替换输入框中的内容，不影响桌面端数据。
 
 要同时保存逐条统计，在**开始运行前**加上 `--csv`。单独执行下例会再算一遍。已有文件受到保护。若只算一条，表内其余行标记为 `not_run`。E04 命令行 CSV 包含程序候选和论文对照，独立判读请使用桌面窗口的隐藏模式。
 
@@ -113,10 +114,10 @@ uv run --no-sync python -m pycme replay two-seeds --all --csv two-seeds.csv
 Python API 的行号从 0 开始。将下列代码放在仓库根目录的 Python 脚本中运行。批次使用多个进程时应保留主入口保护，避免子进程重新启动整批计算。
 
 ```python
-from pycme.replay import SeedBatch
+from pycme.cuda_replay import open_seed_batch
 
 if __name__ == "__main__":
-    batch = SeedBatch.open("two-seeds")
+    batch = open_seed_batch("two-seeds")
     batch.run(index=1)
     row = batch.report().rows[1]
     if row.status != "completed":
@@ -125,7 +126,7 @@ if __name__ == "__main__":
     print(row.seed, record.fields.shape, record.time[-1])
 ```
 
-正常输出对应种子 43，复场形状为 (801, 513)，末时刻为 2 × 10⁻⁶ s。可从 `record.project.model.mu` 读取对应的模号。E04 每次重算先从种子重新制备 200 ns，再从同一复场分别跳到请求的工作点。用 `from pycme.study import representatives` 并在新目录以 `SeedBatch.create("four-points", representatives(seed=42))` 创建四点清单。
+正常输出对应种子 43，复场形状为 (801, 513)，末时刻为 2 × 10⁻⁶ s。可从 `record.project.model.mu` 读取对应的模号。E04 每次重算先从种子重新制备 200 ns，再从同一复场分别跳到请求的工作点。CPU 批次用 `from pycme.replay import SeedBatch` 和 `from pycme.study import representatives`，在新目录以 `SeedBatch.create("four-points", representatives(seed=42))` 创建四点清单。
 
 ### 能找回哪些信息
 
