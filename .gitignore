@@ -1,7 +1,35 @@
-# Local engineering skill configuration and working drafts
+# Windows build intermediates, logs and portable packages
+/build/
+/dist/
+
+# Python environment and tool caches
+/.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+/.coverage
+/.coverage.*
+/htmlcov/
+
+# Local engineering configuration, tickets and internal documents
 /AGENTS.md
+/GLOSSARY.md
+/docs/_dev/
+/docs/adr/
 /docs/agents/domain.md
 /docs/agents/issue-tracker.md
 /docs/agents/triage-labels.md
 /.scratch/
 /.agents/skills/
+skills-lock.json
+
+# Local settings and desktop metadata
+.vscode/
+.idea/
+.env
+.env.local
+.DS_Store
+Thumbs.db
+Desktop.ini
