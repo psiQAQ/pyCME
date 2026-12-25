@@ -57,7 +57,7 @@ class Diagnosis:
     candidate: str | None
 
 
-def diagnose(model, times, energy, field, *, recommend=True):
+def diagnose(model, times, energy, field, *, recommend=True, window_s=WINDOW_S):
     """Exploratory, coordinate-blind descriptors of the tail and last field."""
     pulse = pulse_metrics(model, field)
     weights = abs(field)**2
@@ -73,14 +73,14 @@ def diagnose(model, times, energy, field, *, recommend=True):
         comb = weights[(mu != 0) & (mu % pulse.count == 0)].sum()/side
     mean = pulse.intensity.mean()
     contrast = pulse.intensity.max()/mean if mean else 0.
-    first = np.searchsorted(times, np.nextafter(times[-1]-WINDOW_S, -np.inf))
+    first = np.searchsorted(times, np.nextafter(times[-1]-window_s, -np.inf))
     tail = energy[first:]
     t = times[first:]
     span = np.ptp(tail)/tail.mean() if tail.mean() else 0.
     # Fraction of AC energy in the strongest resolved three-bin band.
     periodicity = 0.
     resolved = False
-    valid = (len(t) >= 100 and t[-1]-t[0] >= WINDOW_S*(1-1e-9)
+    valid = (len(t) >= 100 and t[-1]-t[0] >= window_s*(1-1e-9)
              and np.allclose(np.diff(t), t[1]-t[0], rtol=1e-8, atol=0))
     if valid and span > 1e-12:
         power = abs(np.fft.rfft((tail-tail.mean())*np.hanning(len(t))))**2
