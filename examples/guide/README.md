@@ -23,26 +23,24 @@ Markdown 适合查阅原始文字和公式。插图、交叉引用、实验读�
 
 ## 从源码构建
 
-在仓库根目录用 PowerShell 操作。已验证 Node.js 24.19.0。构建只读本地模块。已有对应工具时直接生成，模块可以放在 `tools/guide/node_modules` 或通过当前终端的 `NODE_PATH` 提供。
+在仓库根目录用 PowerShell 操作。已验证 Node.js 24.19.0 和 npm 11.17.0。教材构建依赖见 [package.json](../../tools/guide/package.json)，直接和间接依赖的具体版本由 [package-lock.json](../../tools/guide/package-lock.json) 锁定。
 
-没有这些模块时，可以在允许访问 npm 的环境显式执行以下命令，只安装到项目的构建工具目录。该操作会下载依赖，不由 GUI、测试或打包命令自动执行。
-
-```powershell
-$modules = @(
-    'unified@11.0.5', 'remark-parse@11.0.0', 'remark-gfm@4.0.1',
-    'remark-rehype@11.1.2', 'rehype-stringify@10.0.1',
-    'katex@0.16.22', 'parse5@8.0.1'
-)
-npm install --prefix tools/guide --ignore-scripts --no-save --no-package-lock --no-audit --no-fund --cache build/npm-cache @modules
-```
-
-生成预览并检查完整性。第一条命令只在通过校验后替换 `examples/guide/index.html`。第二条可独立检查已经生成或从 ZIP 解出的同名文件。第三条在 `build/` 中使用独立目录做构建测试。
+首次构建或锁文件更新后，先执行下列命令。`npm ci` 会清空并重建 `tools/guide/node_modules`，缺少缓存时需要联网。GUI、测试和打包命令不会自动下载依赖。安装完成后可离线构建，无需设置 `NODE_PATH`。
 
 ```powershell
-node tools/guide/build.mjs
-node tools/guide/validate.mjs examples/guide/index.html
-node --test tools/guide/test.mjs
+$env:npm_config_cache = Join-Path $PWD 'build/npm-cache'
+npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
 ```
+
+依次生成预览、独立校验预览并运行构建测试。第一条命令只在通过校验后替换 `examples/guide/index.html`。测试在 `build/` 中使用独立目录。
+
+```powershell
+npm.cmd --prefix tools/guide run build
+npm.cmd --prefix tools/guide run validate
+npm.cmd --prefix tools/guide test
+```
+
+也可直接运行 `node tools/guide/build.mjs`。要检查从 ZIP 解出的教材，运行 `node tools/guide/validate.mjs "解压目录/pyCME/_internal/examples/guide/index.html"`，将解压目录替换为实际路径。
 
 源码桌面版可选择“示例 → 构建并打开离线教程”。打开普通教程和案例时遇到文件缺失或发现源文件比预览新，会先提示。切换源码版本、删除文件或更换排版工具后请主动重建。若出现模块缺失提示，确认 `node --version` 和当前环境的模块位置，按上面的方法准备。若提示具体章节、公式或链接，修正后重试。构建失败不会打开旧文件冒充本次结果。
 
