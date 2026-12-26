@@ -14,6 +14,8 @@ Start with [your first simulation](en/chapters/02.md) and [the parameter panel](
 | E04 | [Preparation and multistability](en/chapters/cases/E04.md) | [Review and cuts](en/chapters/cases/E04-lab.md) |
 | E05 | [Pulse width](en/chapters/cases/E05.md) | [Six operating points](en/chapters/cases/E05-lab.md) |
 
+In [Chapter 10](en/chapters/10.md), follow a sample across the coupler, then compare fast time, slow time and the trip index. Change the occupied bandwidth in the mean-field diagnostic. [Appendix C](en/appendices/C.md) derives the LLE from the Ikeda map and checks the linear steady state.
+
 Search for a term, author or a LaTeX command. Use a reference backlink to return to the passage. Select **Full book** for continuous reading. Printing uses A4 pages with derivations expanded and the current values of the exercises. The controls in the book affect its illustrations only. Run the solver in pyCME.
 
 ## Build both editions

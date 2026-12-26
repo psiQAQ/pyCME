@@ -1,0 +1,52 @@
+<div class="box ring-lab">
+  <div class="line">
+    <b>平均场近似条件检查器</b>
+    <label>对照刻度
+      <select id="mf-limit">
+        <option>0.01</option><option>0.05</option><option selected>0.10</option><option>0.20</option>
+      </select>
+    </label>
+  </div>
+  <div class="mf-presets">
+    <button type="button" id="mf-reset">恢复例题</button>
+    <button type="button" id="mf-wide">最大单侧频偏改为 20 THz</button>
+    <button type="button" id="mf-strong">峰值改为 900 W</button>
+  </div>
+  <div id="mf-inputs">
+    <label>FSR (GHz)<input type="number" name="fsrGHz" data-positive step="any" value="100"></label>
+    <label>周长 L (mm)<input type="number" name="lengthMm" data-positive step="any" value="1.499"></label>
+    <label>内损耗 κ₀/2π (MHz)<input type="number" name="intrinsicMHz" min="0" step="any" value="100"></label>
+    <label>外耦合 κ<sub>ex</sub>/2π (MHz)<input type="number" name="externalMHz" min="0" step="any" value="100"></label>
+    <label>失谐 Δ₀/2π (MHz)<input type="number" name="detuningMHz" step="any" value="300"></label>
+    <label>输入功率 (mW)<input type="number" name="inputMw" min="0" step="any" value="20"></label>
+    <label>β₂ (ps²/km)<input type="number" name="beta2" step="any" value="-100"></label>
+    <label>γ (W⁻¹ m⁻¹)<input type="number" name="gamma" step="any" value="0.971"></label>
+    <label>腔内峰值 (W)<input type="number" name="peakW" data-positive step="any" value="2"></label>
+    <label>最大单侧频偏 (THz)<input type="number" name="maxOffsetTHz" min="0" step="any" value="2"></label>
+  </div>
+  <p class="figure">红失谐取正。频偏从泵浦量到有显著能量的最远梳齿。假设均匀环只有一个耦合器，泵浦接近共振，只计二阶色散。</p>
+  <p id="mf-warning" role="status"></p>
+  <div id="mf-results">
+    <div class="mf-summary" id="mf-summary">
+      <span>T<sub>R</sub> = <span id="mf-period"></span> ps</span>
+      <span>ℓ = <span id="mf-loss"></span></span>
+      <span>κT<sub>R</sub>/2 = <span id="mf-log"></span></span>
+      <span>δ₀ = <span id="mf-delta"></span> rad</span>
+      <span>场幅寿命 <span id="mf-trips"></span> 圈</span>
+    </div>
+    <div id="mf-scales">
+      <div data-key="intrinsic"><span>内部功率衰减指数 αᵢL</span></div>
+      <div data-key="coupling"><span>功率耦合比 Θ</span></div>
+      <div data-key="detuning"><span>失谐相位 |δ₀| (rad)</span></div>
+      <div data-key="dispersion"><span>带边色散相移 Φ<sub>D</sub> (rad)</span></div>
+      <div data-key="nonlinear"><span>Kerr 相移 Φ<sub>K</sub> (rad)</span></div>
+      <div data-key="drive"><span>注入场比 ε<sub>inj</sub></span></div>
+    </div>
+    <p id="mf-comparison" role="status"></p>
+    <div class="mf-linear">
+      弱连续波对照 · 稳态复场相对误差
+      <output id="mf-linear" aria-live="off"></output>
+    </div>
+  </div>
+  <p class="figure">刻度线只标记展开参数的大小，不给出通过或失败判定。图条为线性刻度，在两倍刻度处截断，数值完整显示。</p>
+</div>

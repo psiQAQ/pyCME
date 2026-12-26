@@ -5,10 +5,98 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'nod
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const builder = fileURLToPath(new URL('build.mjs', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, [builder, ...args], { cwd: root, encoding: 'utf8' });
+
+function ringPhysics() {
+  const source = readFileSync(join(root, 'examples/guide/interactions/ringPhysics.js'), 'utf8');
+  return runInNewContext(source + '\n({ pulseSample, ringFieldAt, meanFieldScales })');
+}
+
+function close(actual, expected) {
+  assert.ok(Math.abs(actual - expected) < 1e-12, actual + ' vs ' + expected);
+}
+
+test('a trip ends and the next one starts at the same event, with coherent field addition', () => {
+  const { pulseSample } = ringPhysics();
+  for (const sign of [1, -1]) {
+    for (const fast of [0, 1, 2, 3, 4, 9.9]) {
+      const drive = ({ 1: 0.5, 2: 1, 3: 0.5 })[fast] ?? 0;
+      let entrance = drive;
+      for (let m = 0; m <= 8; ++m) {
+        const mid = pulseSample(m, 0.5, fast, sign);
+        const end = pulseSample(m, 1, fast, sign);
+        const next = pulseSample(m + 1, 0, fast, sign);
+        close(mid.slowPs, 10 * m);
+        close(mid.labPs, 10 * m + 5 + fast);
+        close(end.labPs, next.labPs);
+        close(mid.field, entrance * Math.sqrt(8 / 9));
+        close(end.field, entrance * 8 / 9);
+        entrance = drive + sign * 0.9 * end.field;
+        close(next.field, entrance);
+      }
+    }
+  }
+});
+
+test('a laboratory snapshot can contain parts of two different rows on either side of the coupler', () => {
+  const { ringFieldAt } = ringPhysics();
+  assert.equal(ringFieldAt(2, 0.9, 1), 0);
+  for (const sign of [1, -1]) {
+    const peak = 1 + sign * 0.8;
+    close(ringFieldAt(12, 0, sign), peak);
+    assert.equal(ringFieldAt(12, 1, sign), 8 / 9);
+    close(ringFieldAt(12, 0.1, sign), peak * 0.5 * (8 / 9) ** 0.1);
+    close(ringFieldAt(12, 0.9, sign), 0.5 * (8 / 9) ** 0.9);
+    assert.equal(ringFieldAt(12, 0.5, sign), 0);
+  }
+});
+
+test('the mean-field diagnostics recover the GHz example and the exact linear fixed point', () => {
+  const { meanFieldScales } = ringPhysics();
+  const standard = { fsrGHz: 100, intrinsicMHz: 100, externalMHz: 100, detuningMHz: 300,
+    lengthMm: 1.499, beta2: -100, gamma: 0.971, peakW: 2, inputMw: 20, maxOffsetTHz: 2 };
+  const narrow = meanFieldScales(standard);
+  close(narrow.periodPs, 10);
+  close(narrow.intrinsic, 2 * Math.PI * 1e8 * 1e-11);
+  close(narrow.coupling, 1 - Math.exp(-narrow.intrinsic));
+  close(narrow.loss, (narrow.intrinsic + narrow.coupling) / 2);
+  close(narrow.logLoss, 2 * Math.PI * 1e-3);
+  close(narrow.detuning, 6 * Math.PI * 1e-3);
+  close(narrow.drive, Math.sqrt(narrow.coupling * 0.020 / 2));
+  close(narrow.nonlinear, 0.971 * 1.499e-3 * 2);
+  close(narrow.dispersion, 100e-27 * 1.499e-3 * (4e12 * Math.PI) ** 2 / 2);
+  const wide = meanFieldScales({ ...standard, maxOffsetTHz: 20, detuningMHz: -300 });
+  close(wide.dispersion, narrow.dispersion * 100);
+  close(wide.detuning, -narrow.detuning);
+  close(wide.linearError, narrow.linearError);
+  for (const detuningMHz of [-50001, -50000, -49999, 49999, 50000, 50001]) {
+    const check = meanFieldScales({ ...standard, detuningMHz });
+    assert.equal(check.checkResonance, Math.abs(detuningMHz) >= 50000);
+  }
+  for (const [s, percent] of [[0.01, 1.186], [0.005, 0.594], [0.0025, 0.297]]) {
+    const units = 1e5 / (2 * Math.PI);
+    const row = meanFieldScales({ ...standard, intrinsicMHz: units * s, gamma: 0,
+      externalMHz: -units * Math.log(1 - s), detuningMHz: 2 * units * s, maxOffsetTHz: 0 });
+    close(row.loss, s);
+    close(row.coupling, s);
+    close(row.dispersion, 0);
+    close(row.nonlinear, 0);
+    assert.equal(Number((100 * row.linearError).toFixed(3)), percent);
+  }
+  for (const intrinsicMHz of [0, 100]) {
+    const closed = meanFieldScales({ ...standard, intrinsicMHz, externalMHz: 0, detuningMHz: 0 });
+    close(closed.coupling, 0);
+    close(closed.drive, 0);
+    assert.equal(closed.linearError, null);
+  }
+  for (const invalid of [{ fsrGHz: 0 }, { lengthMm: -1 }, { externalMHz: -1 }, { peakW: 0 },
+    { maxOffsetTHz: 1e280 }, { maxOffsetTHz: -1 }, { intrinsicMHz: -1 }, { detuningMHz: NaN }, { inputMw: -1 }])
+    assert.equal(meanFieldScales({ ...standard, ...invalid }), null);
+});
 
 function fixture(t) {
   const tmp = join(root, 'build', 'guide-tests');

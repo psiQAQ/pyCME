@@ -85,6 +85,7 @@ Write down the model and units before comparing numbers. For questions about exp
 1. The fixed point is $\sqrt\Theta E_{\rm in}/(1-\sqrt{1-\Theta}\,e^{-\alpha_iL/2-i\delta_0})$. Its denominator to first order is $(\alpha_i L+\Theta)/2+i\delta_0$, giving the mean-field steady state.
 2. Drift moves the peak from one round trip to the next. Breathing produces slower oscillations in peak height or width. Strict period doubling requires agreement two round trips apart and a difference between adjacent round trips. Saving every second round trip aliases it to a stationary state. If only phase alternates, compare the complex fields.
 3. The local phase shift per round trip depends on $\gamma LP_{\rm peak}$. A short pulse can have a low duty cycle and a large local phase shift.
+4. Before and after coupling the clock reads $41\,\mathrm{ps}$. The row time advances from $30$ to $40\,\mathrm{ps}$. The sample is $\sin^2(\pi/4)=1/2$ of the peak on its own row. The synchronous injections all have the same shape, even when feedback changes sign.
 
 <!-- close -->
 
@@ -211,7 +212,7 @@ Write down the model and units before comparing numbers. For questions about exp
 
 - **A**　Retaining only the waveguide input noise makes the commutator tend to $\kappa_{\rm ex}/\kappa=1/2$ at long times, indicating an inconsistent quantum description. Each of the two ports satisfies $s_{j,\rm out}=s_{j,\rm in}-\sqrt{\kappa_j}a$. Driving port 1 alone gives a resonant photon-flux fraction $4\kappa_1\kappa_2/\kappa^2$ at port 2.
 - **B**　Doubling the ring length doubles the effective volume, halves $g_0$, leaves $\gamma$ unchanged and doubles $T_R$. The round-trip phase shift per photon is proportional to $g_0T_R$ and remains unchanged. Without spatial overlap both integrals vanish. Angular matching must be accompanied by spatial overlap and the appropriate polarization selection.
-- **C**　Write $s=\Theta=\alpha_i L$. On resonance the denominator is $1-\sqrt{1-s}\,e^{-s/2}=s-s^2/4+O(s^3)$, giving $U_{\rm map}/U_{\rm mf}=1+s/4+O(s^2)$. Reversing the phase every round trip gives a difference of $-2U_j$. The intensity remains constant, but the round-trip increment of the complex field is too large.
+- **C**　Write $s=\Theta=\alpha_i L$. On resonance the denominator is $1-\sqrt{1-s}\,e^{-s/2}=s-s^2/4+O(s^3)$, giving $U_{\rm map}/U_{\rm mf}=1+s/4+O(s^2)$. Reversing the phase every round trip gives a difference of $-2U_m$. The intensity remains constant, but the round-trip increment of the complex field is too large.
 
 <!-- close -->
 

@@ -10,6 +10,7 @@
 
 - 第一次做微腔仿真，先读[第 1 章](chapters/01.md)和[第 2 章](chapters/02.md)。在桌面程序运行七模验证和固定功率扫频，回到教材核对停扫点、末帧和脉冲计数。
 - 要推导方程，从[开放腔](chapters/06.md)走到[耦合模方程](chapters/09.md)，再从[环形腔逐圈传播](chapters/10.md)推到 [LLE 与模态投影](chapters/11.md)。[附录 I](appendices/I.md)对照常用约定。
+- 在[第 10 章](chapters/10.md)跟着一个样本经过耦合器，比较快时间、慢时间和圈号，再改变带宽检查平均场近似的条件。[附录 C](appendices/C.md)从 Ikeda 映射逐步推导 LLE，并核对线性稳态误差。
 - 要验证文献，先读[物理边界](chapters/26.md)和[可预测性](chapters/28.md)，再按[研究设计](chapters/31.md)写出可测量量、判据和数值对照。用[已有实验](chapters/32.md)练习区分复场和强度谱。
 - [练习选答](appendices/answers.md)、[参考文献和教学数据](appendices/J.md)与[公开书目](references/bibliography.json)可以独立阅读。目录和顺序由 [book.json](book.json) 指定。
 

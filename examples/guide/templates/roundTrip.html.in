@@ -1,0 +1,68 @@
+<div class="box ring-lab">
+  <div class="line">
+    <b>同一个样本，下一圈在哪里？</b>
+    <label>回注相位
+      <select id="rt-phase">
+        <option value="1">0 · 同相</option>
+        <option value="-1">π · 反相</option>
+      </select>
+    </label>
+  </div>
+  <div class="rt-pair">
+    <svg viewBox="0 0 280 264" role="img" aria-label="顺时针传播的参考样本和上方的耦合器">
+      <path d="M12 31 H269" stroke="#b9d9d4" stroke-width="8" stroke-linecap="round"/>
+      <path d="M12 31 H138 M138 31 V54" fill="none" stroke="#006965" stroke-width="2.5"/>
+      <path d="M70 26 L80 31 L70 36Z M133 43 L138 52 L143 43Z" fill="#006965"/>
+      <rect id="rt-coupler" x="111" y="23" width="58" height="42" rx="9" fill="#ebad5c" fill-opacity=".22" stroke="#a34520"/>
+      <text x="140" y="15" text-anchor="middle">耦合器</text>
+      <text x="13" y="17">注入</text><text x="266" y="17" text-anchor="end">直通</text>
+      <circle cx="140" cy="149" r="93" fill="none" stroke="#d2e2e0" stroke-width="13"/>
+      <path id="rt-pulse" fill="#267fa0"/>
+      <circle id="rt-arc" cx="140" cy="149" r="93" transform="rotate(-90 140 149)" pathLength="100"
+        fill="none" stroke="#00726d" stroke-width="5" stroke-linecap="round"/>
+      <path d="M226 141 L233 153 L240 141Z M40 157 L47 145 L54 157Z" fill="#164052"/>
+      <circle id="rt-marker" cx="140" cy="56" r="7" stroke="white" stroke-width="2" fill="#ae4214"/>
+      <g text-anchor="middle">
+        <text id="rt-row" x="140" y="111" font-size="16"></text>
+        <text id="rt-field" x="140" y="153" font-size="30" font-weight="600" fill="#006965"></text>
+        <text x="140" y="176">样本场幅</text>
+        <text id="rt-stage" x="140" y="203" fill="#a34520" font-weight="600"></text>
+      </g>
+    </svg>
+    <svg id="rt-history" viewBox="0 0 318 274" role="img" aria-label="耦合后的逐圈波形，横向为快时间，纵向为圈号，虚线是探针">
+      <text x="15" y="15" text-anchor="middle">m</text>
+      <text x="166" y="15" text-anchor="middle">耦合后 Uₘ · 统一场幅刻度</text>
+      <rect id="rt-active" x="1" width="309" height="23" rx="4" fill="#d9eee8"/>
+      <g id="rt-traces"></g>
+      <path id="rt-probe" stroke="#a34520" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <circle id="rt-point" r="4.4" stroke="white" stroke-width="1.3" fill="#a34520"/>
+      <text x="166" y="262" text-anchor="middle">快时间 τ<tspan baseline-shift="sub" font-size="10">f</tspan> (ps)</text>
+    </svg>
+  </div>
+  <div class="rt-times">
+    <div>实验室时钟<strong id="rt-lab"></strong></div>
+    <div>行的慢时间<strong id="rt-slow"></strong></div>
+    <div>圈内群延迟<strong id="rt-delay"></strong></div>
+  </div>
+  <div class="rt-sliders">
+    <label>圈号 m <span class="reading" id="rt-trip-value"></span>
+      <input type="range" id="rt-trip" min="0" max="8" step="1" value="3">
+    </label>
+    <label>距离 z/L <span class="reading" id="rt-position-value"></span>
+      <input type="range" id="rt-position" min="0" max="100" step="1" value="0">
+    </label>
+    <label>快时间探针 <span class="reading" id="rt-fast-value"></span>
+      <input type="range" id="rt-fast" min="0" max="9.9" step="0.1" value="2">
+    </label>
+  </div>
+  <div class="rt-buttons">
+    <button type="button" id="rt-play">播放</button>
+    <button type="button" id="rt-step">到耦合器前</button>
+    <button type="button" id="rt-restart">回到第 0 圈</button>
+  </div>
+  <div class="rt-equation">
+    <b>本圈结束时，注入场与返回场相加</b>
+    <output id="rt-boundary" aria-live="off"></output>
+  </div>
+  <p class="figure">蓝色外沿的厚度表示此刻环上各处的场幅，橙点跟踪快时间探针，绿色弧线标出它走过的距离。拖动滑块即暂停。到耦合器前再点一次，观察同一时刻的回注。</p>
+</div>

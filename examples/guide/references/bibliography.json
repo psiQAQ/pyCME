@@ -389,6 +389,29 @@
     "URL": "https://arxiv.org/abs/2103.10517"
   },
   {
+    "id": "cav-ikeda1979",
+    "type": "article-journal",
+    "title": "Multiple-valued stationary state and its instability of the transmitted light by a ring cavity system",
+    "author": [
+      {
+        "family": "Ikeda",
+        "given": "Kensuke"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          1979
+        ]
+      ]
+    },
+    "container-title": "Optics Communications",
+    "volume": "30",
+    "issue": "2",
+    "page": "257-261",
+    "DOI": "10.1016/0030-4018(79)90090-7"
+  },
+  {
     "id": "cav-hansson2015",
     "type": "article-journal",
     "title": "Frequency comb generation beyond the Lugiato–Lefever equation: multi-stability and super cavity solitons",

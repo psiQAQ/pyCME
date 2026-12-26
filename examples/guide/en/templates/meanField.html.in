@@ -1,0 +1,52 @@
+<div class="box ring-lab">
+  <div class="line">
+    <b>Mean-field approximation check</b>
+    <label>Scale
+      <select id="mf-limit">
+        <option>0.01</option><option>0.05</option><option selected>0.10</option><option>0.20</option>
+      </select>
+    </label>
+  </div>
+  <div class="mf-presets">
+    <button type="button" id="mf-reset">Reset example</button>
+    <button type="button" id="mf-wide">Set offset to 20 THz</button>
+    <button type="button" id="mf-strong">Set peak to 900 W</button>
+  </div>
+  <div id="mf-inputs">
+    <label>FSR (GHz)<input type="number" name="fsrGHz" data-positive step="any" value="100"></label>
+    <label>Length L (mm)<input type="number" name="lengthMm" data-positive step="any" value="1.499"></label>
+    <label>Intrinsic κ₀/2π (MHz)<input type="number" name="intrinsicMHz" min="0" step="any" value="100"></label>
+    <label>External κ<sub>ex</sub>/2π (MHz)<input type="number" name="externalMHz" min="0" step="any" value="100"></label>
+    <label>Detuning Δ₀/2π (MHz)<input type="number" name="detuningMHz" step="any" value="300"></label>
+    <label>Bus input (mW)<input type="number" name="inputMw" min="0" step="any" value="20"></label>
+    <label>β₂ (ps²/km)<input type="number" name="beta2" step="any" value="-100"></label>
+    <label>γ (W⁻¹ m⁻¹)<input type="number" name="gamma" step="any" value="0.971"></label>
+    <label>Cavity peak (W)<input type="number" name="peakW" data-positive step="any" value="2"></label>
+    <label>Max. offset (THz)<input type="number" name="maxOffsetTHz" min="0" step="any" value="2"></label>
+  </div>
+  <p class="figure">Use positive detuning on the red side. Measure offset from the pump to the furthest appreciably occupied line. Assumes a uniform ring near resonance, one coupler and second-order dispersion only.</p>
+  <p id="mf-warning" role="status"></p>
+  <div id="mf-results">
+    <div class="mf-summary" id="mf-summary">
+      <span>T<sub>R</sub> = <span id="mf-period"></span> ps</span>
+      <span>ℓ = <span id="mf-loss"></span></span>
+      <span>κT<sub>R</sub>/2 = <span id="mf-log"></span></span>
+      <span>δ₀ = <span id="mf-delta"></span> rad</span>
+      <span>Field lifetime <span id="mf-trips"></span> trips</span>
+    </div>
+    <div id="mf-scales">
+      <div data-key="intrinsic"><span>Power loss exponent αᵢL</span></div>
+      <div data-key="coupling"><span>Power coupling Θ</span></div>
+      <div data-key="detuning"><span>Detuning |δ₀| (rad)</span></div>
+      <div data-key="dispersion"><span>Band-edge phase Φ<sub>D</sub> (rad)</span></div>
+      <div data-key="nonlinear"><span>Kerr phase Φ<sub>K</sub> (rad)</span></div>
+      <div data-key="drive"><span>Injected field ratio ε<sub>inj</sub></span></div>
+    </div>
+    <p id="mf-comparison" role="status"></p>
+    <div class="mf-linear">
+      Weak CW reference · relative steady-state field error
+      <output id="mf-linear" aria-live="off"></output>
+    </div>
+  </div>
+  <p class="figure">The reference line compares expansion parameters without certifying validity. Linear bars end at twice the scale. Read the numerical values for larger entries.</p>
+</div>

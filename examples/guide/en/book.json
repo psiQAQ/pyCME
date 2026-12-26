@@ -11,6 +11,8 @@
     "A": "Derivations, tables and sources"
   },
   "captions": {
+    "roundTrip": "Analytical example of a linear ring. The marker follows the selected fast-time sample. Each row shows the field just after coupling. Times are in ps.",
+    "meanField": "Six quantities per trip in a uniform ring. Check their scales, then examine whether the actual waveform changes smoothly from trip to trip.",
     "field": "Synthesize one round trip at a fixed slow time. Before changing the phases, predict which readings will stay the same.",
     "units": "Calibrate a device at a fixed ratio of intrinsic to external loss. Detuning is the cold resonance frequency minus the pump frequency.",
     "padding": "Direct summation and circular convolution for two three-mode inputs. Contributions to each frequency bin add as complex amplitudes.",
