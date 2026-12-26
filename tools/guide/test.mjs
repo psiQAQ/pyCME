@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { validate } from './validate.mjs';
+import { validate, validatePair } from './validate.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -63,10 +63,23 @@ test('a broken reference, duplicated identifier or bad formula never replaces a 
 
 test('complete book preserves the original experiments and can be printed offline', t => {
   const f = fixture(t);
-  const r = run('--out', f.output);
+  const r = run('--out', f.dir);
   assert.equal(r.status, 0, r.stderr.slice(-1200));
-  const html = readFileSync(f.output, 'utf8');
+  const html = readFileSync(join(f.dir, 'zh', 'index.html'), 'utf8');
+  const english = readFileSync(join(f.dir, 'en', 'index.html'), 'utf8');
   const book = JSON.parse(readFileSync(join(root, 'examples/guide/book.json'), 'utf8'));
+  const [zh, en] = validatePair(html, english, book);
+  assert.equal(en.pages, 47);
+  assert.deepEqual(en, zh);
+  assert.match(english, /<html lang="en">/);
+  assert.match(html, /href="\.\.\/en\/index\.html"/);
+  assert.match(english, /href="\.\.\/zh\/index\.html"/);
+  assert.throws(() => validate(english.replace('../zh/index.html', '../elsewhere/index.html'), book), /resource/);
+  assert.throws(() => validatePair(html, english.replace('application/x-tex">', 'application/x-tex">p+'), book), /formula/i);
+  assert.throws(() => validatePair(html, english.replace('application/json" id="data-', 'application/json" id="wrong-'), book), /scripts/);
+  assert.match(english, /Example 5\.1/);
+  assert.match(english, /Copy LaTeX/);
+  assert.match(english, /Search the book/);
   const { required } = book;
   assert.ok(required.length >= 107);
   assert.equal(validate(html, book).pages, 47);

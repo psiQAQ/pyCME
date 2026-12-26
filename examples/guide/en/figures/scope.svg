@@ -1,0 +1,16 @@
+<svg viewBox="0 0 760 244" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="scopeTitle">
+  <title id="scopeTitle">Three slow-time snapshots in a fixed-power sweep. Each shows a full round trip in fast time.</title>
+  <g fill="#244051" font-size="15">
+    <path d="M45 108H721M45 108V20" stroke="#87a0a4" fill="none"/>
+    <path d="M45 98L299 34H721" stroke="#b35229" stroke-width="3" fill="none"/>
+    <g stroke="#7b9397" fill="none" stroke-dasharray="4 4">
+      <path d="M299 34V109M139 75V130M373 34V130M609 34V130"/>
+    </g>
+    <text x="49" y="24">Detuning</text><text x="236" y="24">Sweep ends at 95.49 ns</text>
+    <text x="475" y="24">Hold pump frequency fixed</text><text x="714" y="97" text-anchor="end">Slow time t →</text>
+    <g fill="#176e6a"><circle cx="139" cy="75" r="5"/><circle cx="373" cy="34" r="5"/><circle cx="609" cy="34" r="5"/></g>
+    <path d="M45 194H233M279 194H467M515 194H703" stroke="#a5babc"/>
+    <path d="M45 181H233M279 186H298C309 186 311 157 318 157S327 186 335 186H367C376 186 376 135 383 135S391 186 400 186H420C424 186 429 160 434 160S441 186 450 186H467M515 186H595C603 186 602 127 609 127S615 186 624 186H703" stroke="#176e6a" stroke-width="2.8" fill="none"/>
+    <g text-anchor="middle"><text x="139" y="216">Nearly uniform field</text><text x="373" y="216">Multiple peaks (sketch)</text><text x="609" y="216">Single peak (sketch)</text><text x="374" y="239" font-size="13">Each horizontal axis spans one round trip in fast time, about 10 ps.</text></g>
+  </g>
+</svg>

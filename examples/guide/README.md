@@ -1,58 +1,42 @@
-# 从光学微腔到耗散孤子
+# From optical microcavities to dissipative solitons
 
-《耦合模方程理论与 pyCME 数值实验》的章节、插图和离线实验都在这里维护。**阅读便携版**时，在 pyCME 的“示例”菜单点“共用基础与离线教程”，或直接用浏览器打开解压目录中的 `_internal\examples\guide\index.html`。教材是单个文件，可以单独复制。打开它不需要联网、Node.js、TeX、Python 或本地服务器。主动打开论文链接才需要网络。
+[简体中文](README_zh.md) · [Read in English](https://psiqaq.github.io/pyCME/guide/en/) · [中文教材](https://psiqaq.github.io/pyCME/guide/zh/)
 
-按 `/` 查找中文术语、作者或 LaTeX 片段，例如 `\kappa`。点击式号可定位公式，鼠标移入公式或用 Tab 聚焦后可复制源码。文献表的“引用位置”可返回正文。按 Esc 清空搜索。选择“展开全书”连续阅读。“打印整书”按 A4 输出，自动展开推导和书末选答，交互图打印当前选择及读数。纸版定位使用章节、图表和公式号。
+Press **F1** in the desktop application or open `_internal/examples/guide/en/index.html` in the extracted Windows distribution. Each edition contains the entire text, diagrams, teaching data, controls, mathematical fonts and scripts. Copy either HTML file for offline reading. Keep the adjacent `en` and `zh` directories to switch languages at the same chapter or equation. Following a DOI requires a connection.
 
-## 从哪一章开始
+Start with [your first simulation](en/chapters/02.md) and [the parameter panel](en/chapters/03.md). Read the [open-cavity model](en/chapters/06.md), [coupled-mode derivation](en/chapters/09.md) and [projection from the LLE](en/chapters/11.md) together. For research, check the [model limits](en/chapters/26.md), [experimental design](en/chapters/31.md) and [numerical controls](en/chapters/32.md) before selecting an observable.
 
-- 第一次做微腔仿真，先读[第 1 章](chapters/01.md)和[第 2 章](chapters/02.md)。在桌面程序运行七模验证和固定功率扫频，回到教材核对停扫点、末帧和脉冲计数。
-- 要推导方程，从[开放腔](chapters/06.md)走到[耦合模方程](chapters/09.md)，再从[环形腔逐圈传播](chapters/10.md)推到 [LLE 与模态投影](chapters/11.md)。[附录 I](appendices/I.md)对照常用约定。
-- 要验证文献，先读[物理边界](chapters/26.md)和[可预测性](chapters/28.md)，再按[研究设计](chapters/31.md)写出可测量量、判据和数值对照。用[已有实验](chapters/32.md)练习区分复场和强度谱。
-- [练习选答](appendices/answers.md)、[参考文献和教学数据](appendices/J.md)与[公开书目](references/bibliography.json)可以独立阅读。目录和顺序由 [book.json](book.json) 指定。
-
-| 文献案例 | 物理背景与推导 | 操作和现有证据 |
+| Experiment | Theory | Reproduction protocol |
 |---|---|---|
-| E01 | [第一对边带的位置](chapters/cases/E01.md) | [增益与起振先后](chapters/cases/E01-lab.md) |
-| E02 | [扫频台阶与多脉冲](chapters/cases/E02.md) | [同一帧的能量、波形与模谱](chapters/cases/E02-lab.md) |
-| E03 | [单孤子获取的随机性](chapters/cases/E03.md) | [固定功率的频数与差异研究](chapters/cases/E03-lab.md) |
-| E04 | [工作点、制备路径与多稳态](chapters/cases/E04.md) | [盲评、网格和截线](chapters/cases/E04-lab.md) |
-| E05 | [失谐与孤子宽度](chapters/cases/E05.md) | [六个工作点的定量对照](chapters/cases/E05-lab.md) |
+| E01 | [Which sidebands grow?](en/chapters/cases/E01.md) | [Gain and onset](en/chapters/cases/E01-lab.md) |
+| E02 | [Energy steps](en/chapters/cases/E02.md) | [Inspect a synchronized frame](en/chapters/cases/E02-lab.md) |
+| E03 | [Capture statistics](en/chapters/cases/E03.md) | [A discrepancy study](en/chapters/cases/E03-lab.md) |
+| E04 | [Preparation and multistability](en/chapters/cases/E04.md) | [Review and cuts](en/chapters/cases/E04-lab.md) |
+| E05 | [Pulse width](en/chapters/cases/E05.md) | [Six operating points](en/chapters/cases/E05-lab.md) |
 
-Markdown 适合查阅原始文字和公式。插图、交叉引用、实验读数、折叠解答和案例操作会在生成 HTML 时合入正文。教材里的滑块只改变教学图。运行 CME 或保存复算记录需回到 pyCME。
+Search for a term, author or a LaTeX command. Use a reference backlink to return to the passage. Select **Full book** for continuous reading. Printing uses A4 pages with derivations expanded and the current values of the exercises. The controls in the book affect its illustrations only. Run the solver in pyCME.
 
-## 从源码构建
+## Build both editions
 
-在仓库根目录用 PowerShell 操作。已验证 Node.js 24.19.0 和 npm 11.17.0。教材构建依赖见 [package.json](../../tools/guide/package.json)，直接和间接依赖的具体版本由 [package-lock.json](../../tools/guide/package-lock.json) 锁定。
+Use Node.js 24 and npm from the repository root. The first command replaces the local builder dependencies from the [lockfile](../../tools/guide/package-lock.json). It needs network access if the cache is empty.
 
-首次构建或锁文件更新后，先执行下列命令。`npm ci` 会清空并重建 `tools/guide/node_modules`，缺少缓存时需要联网。GUI、测试和打包命令不会自动下载依赖。安装完成后可离线构建，无需设置 `NODE_PATH`。
-
-```powershell
-$env:npm_config_cache = Join-Path $PWD 'build/npm-cache'
-npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
+```sh
+npm --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
+npm --prefix tools/guide run build
+npm --prefix tools/guide run validate
+npm --prefix tools/guide test
 ```
 
-依次生成预览、独立校验预览并运行构建测试。第一条命令只在通过校验后替换 `examples/guide/index.html`。测试在 `build/` 中使用独立目录。
+After installation the builder works offline. The output files are `examples/guide/en/index.html` and `examples/guide/zh/index.html`. Use `node tools/guide/build.mjs --out build/guide` to generate the same directory structure elsewhere. To check an extracted copy, run `node tools/guide/validate.mjs path/to/pyCME/_internal/examples/guide`. The source GUI can rebuild the book from the Examples menu. A failed build reports the cause and leaves validated previews in place when input checks fail. Windows packaging always builds fresh copies.
 
-```powershell
-npm.cmd --prefix tools/guide run build
-npm.cmd --prefix tools/guide run validate
-npm.cmd --prefix tools/guide test
-```
+## Edit chapters
 
-也可直接运行 `node tools/guide/build.mjs`。要检查从 ZIP 解出的教材，运行 `node tools/guide/validate.mjs "解压目录/pyCME/_internal/examples/guide/index.html"`，将解压目录替换为实际路径。
+The [manifest](book.json) defines IDs, sequence, data and scripts. Edit Chinese Markdown under [chapters](chapters/) and [appendices](appendices/). The [English tree](en/) mirrors these files, with a [small catalog](en/book.json) for part titles and captions. Keep heading levels, anchor names, equations, citations and table order synchronized. Validation compares the IDs, link targets, mathematical expressions, scripts and data across editions. Review prose in LaTeX `\text{}` separately.
 
-源码桌面版可选择“示例 → 构建并打开离线教程”。打开普通教程和案例时遇到文件缺失或发现源文件比预览新，会先提示。切换源码版本、删除文件或更换排版工具后请主动重建。若出现模块缺失提示，确认 `node --version` 和当前环境的模块位置，按上面的方法准备。若提示具体章节、公式或链接，修正后重试。构建失败不会打开旧文件冒充本次结果。
+* Start each chapter with one level-one heading. Link to another source file by relative path. Use `<!-- anchor:name -->` to preserve a named target. For numbered examples begin a heading with “Example” followed by a full-width space.
+* Enclose inline mathematics in dollar signs. Place each double-dollar delimiter on its own line for display mathematics. Put `<!-- eq:key -->` above an equation and cite it with `[[eq:key]]`. The renderer uses KaTeX and preserves literal code. Its MIT notice and the font license are embedded in the book.
+* Use `<!-- figure:name -->` or `<!-- lab:name -->` for a local SVG or experiment template. Define captions in both catalogs. Link with `[[fig:name]]`, `[[table:chapterID-number]]` or `[[ex:chapterID-number]]`.
+* Wrap derivations in `<!-- open:Heading -->` and `<!-- close -->`. A case directive such as `<!-- experiment:E01 -->` includes its companion lab. Appendix J uses `<!-- solutions -->` and `<!-- references -->`.
+* Use `[@id]` for records in the [shared bibliography](references/bibliography.json). Give figure or equation numbers near each claim. Check reuse rights for any added material.
 
-指定 `--out build/guide/index.html` 可以单独生成到构建目录。Windows 打包走相同入口，每次从受版本控制的源文件生成，保留当次 `guide.log`。便携版只携带校验过的 HTML。依赖故障或内容不一致会中止打包。
-
-## 写作约定
-
-- 在 `chapters/` 或 `appendices/` 写 UTF-8 Markdown。每章以一个一级标题开始，目录使用清单里的稳定 ID。用相对 Markdown 链接引用另一章。旧链接使用 `<!-- anchor:名称 -->` 标记下一段或下一组折叠内容。
-- 行内公式用 `$...$`。独立公式前后各写一行 `$$`。在公式前单独写 `<!-- eq:键 -->`，正文以 `[[eq:键]]` 引用。公式编号按章节顺序生成，使用 KaTeX 支持的 LaTeX 语法。反引号和代码围栏内的公式保留原样。
-- 图片和实验分别用 `<!-- figure:名称 -->`、`<!-- lab:名称 -->` 引用本地 SVG 或模板，图注在清单的 `captions` 中定义。正文可以写 `[[fig:名称]]`、`[[table:章节ID-序号]]`、`[[ex:章节ID-序号]]`。例题标题以“例题”和一个全角空格开头。
-- 用 `<!-- open:标题 -->` 和 `<!-- close -->` 包围可选推导和长操作。`<!-- experiment:E01 -->` 会插入同目录下的 `E01-lab.md`。附录 J 的 `<!-- references -->` 和 `<!-- solutions -->` 分别插入按首次引用编号的书目和选答。
-- 文献使用 `[@条目标识]`。把版次、图号、公式号、来源页和适用条件写在对应论述附近。公开资料不含个人文献库标识、附件路径或未获授权的原图。
-- [边带谱重算程序](data/sidebands.py)生成 E01 的六帧归一化光子数谱。[同帧图的重算程序](data/staircase.py)会替换相邻的教学数据。[第 32 章的对照程序](data/controlled.py)只打印结果。[E04 网格重算程序](data/atlas.py)另需 GPU 环境，重算 340 个坐标后只替换相邻的标量教学数据。日常生成 HTML 无需重跑。
-- 复算时从仓库根目录运行 `python -m examples.guide.data.sidebands`、`python -m examples.guide.data.staircase`、`python -m examples.guide.data.controlled` 或 `python -m examples.guide.data.atlas`，使用已准备好的 pyCME 环境。重算可能得到不同的末态，先对照正文中的输入、频数和未定点再决定是否采用新数据。不要把新结果写回原论文的读数栏。
-- 生成器会内嵌 KaTeX 的 CSS、数学字体和许可文本。页面底部“数学排版与字体许可”保留再分发说明。
+The stored data are sufficient for a normal build. To regenerate them, run the modules [sidebands](data/sidebands.py), [staircase](data/staircase.py) or [atlas](data/atlas.py) from the repository root, for example `python -m examples.guide.data.sidebands`. These commands replace their respective local datasets. The atlas needs a supported GPU. [controlled](data/controlled.py) only prints comparisons. Review changes against the protocols and keep observations from the original papers separate.

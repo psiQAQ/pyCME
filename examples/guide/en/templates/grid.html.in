@@ -1,0 +1,10 @@
+<div class="box">
+<h3>Estimate the cost of a continuous sweep</h3>
+<div class="stack">
+<label>Modes<select id="gridModes"><option>97</option><option>257</option><option selected>513</option></select></label>
+<label>Points per axis<select id="gridSize"><option>5</option><option>9</option><option selected>17</option><option>33</option><option>51</option></select></label>
+<label>Direction<select id="gridLegs"><option value="1">Forward</option><option value="2">Forward and back</option></select></label>
+</div>
+<output id="gridCost" aria-live="polite"></output>
+<p>Each point stores N complex128 values at 16 bytes each. This estimate excludes metadata, statistics and separately saved hold branches. With independent runs at every point, the task count equals the number of grid points.</p>
+</div>

@@ -1,0 +1,4 @@
+<div class="box">
+<div class="line"><b>Convert the plotted coordinates to MHz and mW</b><label>Operating point <select id="workpoint"><option value="0">Fig. 2(c)</option><option value="1">Fig. 2(d)</option><option value="2">Fig. 2(e)</option><option value="3">Fig. 2(f)</option></select></label></div>
+<output id="power" aria-live="polite"></output>
+</div>

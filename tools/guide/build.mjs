@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { layout } from './layout.mjs';
-import { validate } from './validate.mjs';
+import { validate, validatePair } from './validate.mjs';
 import { bibliography, escapeHtml as esc } from './references.mjs';
 
 const require = createRequire(import.meta.url);
@@ -18,7 +18,7 @@ const katexDir = dirname(require.resolve('katex'));
 const markdown = unified().use(require('remark-parse').default).use(require('remark-gfm').default)
   .use(require('remark-rehype').default).use(require('rehype-stringify').default);
 
-function mathAssets() {
+function mathAssets(english) {
   const families = new Set();
   const css = read(join(katexDir, 'katex.min.css')).replace(
     /src:url\((fonts\/(KaTeX_\w+)-\w+\.woff2)\)[^}]+/g, (_, path, name) => {
@@ -30,7 +30,8 @@ function mathAssets() {
   const license = read(join(katexDir, '..', 'LICENSE'));
   const fonts = 'Copyright (c) 2009-2010 Design Science, Inc.\nCopyright (c) 2014-2018 Khan Academy\n' +
     'Reserved Font Names: ' + [...families].join(', ') + '\n\n' + read(join(root, 'OFL-1.1.txt'));
-  return { css, notices: '<details class="licenses"><summary>数学排版与字体许可</summary><h3>KaTeX ' +
+  const heading = english ? 'Mathematics and font licenses' : '数学排版与字体许可';
+  return { css, notices: '<details class="licenses"><summary>' + heading + '</summary><h3>KaTeX ' +
     esc(katex.version) + '</h3><pre>' + esc(license) + '</pre><h3>KaTeX fonts</h3><pre>' + esc(fonts) + '</pre></details>' };
 }
 
@@ -46,7 +47,7 @@ function formula(tex, displayMode) {
 
 function directives(chapter, context, take) {
   const { id, label, file } = chapter;
-  const { book, folder } = context;
+  const { book, folder, english } = context;
   const source = chapter.body.replace(/^<!-- solutions -->$/gm, () =>
     read(join(folder, 'appendices', 'answers.md'))
   ).replace(/^<!-- experiment:(E0[1-5]) -->$/gm, (_, key) => {
@@ -66,7 +67,8 @@ function directives(chapter, context, take) {
     context.equations.set(key, n);
     return take('<div class="equation" id="eq-' + key + '"><div class="math">' +
       formula(tex, true) + '</div><a class="number" href="#eq-' + key + '">(' + n + ')</a>' +
-      '<button type="button" class="copy" aria-label="复制公式 ' + n + ' 的 LaTeX">复制</button></div>');
+      '<button type="button" class="copy" aria-label="' +
+      (english ? 'Copy LaTeX for equation ' + n + '">Copy' : '复制公式 ' + n + ' 的 LaTeX">复制') + '</button></div>');
   }
   function command(kind, value) {
     if (kind === 'open' && value) {
@@ -85,7 +87,7 @@ function directives(chapter, context, take) {
       const body = read(join(folder, path));
       const n = label + '.' + ++figure;
       context.figures.set(value, n);
-      return take('<figure id="fig-' + value + '">' + body + '<figcaption><b>图 ' + n +
+      return take('<figure id="fig-' + value + '">' + body + '<figcaption><b>' + (english ? 'Figure ' : '图 ') + n +
         '</b>　' + esc(caption) + '</figcaption></figure>');
     }
     throw Error('Unknown or unbalanced directive ' + kind);
@@ -142,12 +144,13 @@ function render(chapter, context) {
     if (node.type === 'heading') {
       node.depth = Math.min(6, node.depth + 1);
       const first = node.children[0];
-      if (first?.type === 'text' && first.value.startsWith('例题　')) {
+      const prefix = context.english ? 'Example' : '例题';
+      if (first?.type === 'text' && first.value.startsWith(prefix + '　')) {
         const key = chapter.id + '-' + ++example;
         const number = chapter.label + '.' + example;
         context.examples.set(key, number);
         node.data = { hProperties: { id: 'ex-' + key, className: ['example-heading'] } };
-        first.value = '例题 ' + number + '　' + first.value.slice(3);
+        first.value = prefix + ' ' + number + '　' + first.value.slice(prefix.length + 1);
       } else {
         node.data = { hProperties: { id: chapter.id + '-s' + ++heading } };
       }
@@ -164,12 +167,23 @@ function render(chapter, context) {
     .replace(/<p>(\uE000\d+\uE001)<\/p>/g, '$1')
     .replace(/\uE000(\d+)\uE001/g, (_, i) => fragments[i])
     .replace(/<table id="table-([\w-]+)">([\s\S]*?)<\/table>/g, (_, key, inside) =>
-      '<div class="table-wrap"><table id="table-' + key + '"><caption>表 ' +
+      '<div class="table-wrap"><table id="table-' + key + '"><caption>' + (context.english ? 'Table ' : '表 ') +
       context.tables.get(key) + '</caption>' + inside + '</table></div>');
 }
 
-function build(bookPath, book) {
-  const folder = dirname(bookPath);
+function build(source, book, english = false) {
+  const folder = english ? join(source, 'en') : source;
+  if (english) {
+    const labels = JSON.parse(read(join(folder, 'book.json')));
+    const parts = book.parts.map(part => {
+      const title = labels.parts[part.chapters[0].id];
+      if (!title) throw Error('Missing English part title ' + part.title);
+      return { ...part, title };
+    });
+    if (Object.keys(book.captions).sort().join() !== Object.keys(labels.captions).sort().join())
+      throw Error('Mismatched caption keys');
+    book = { ...book, title: labels.title, subtitle: labels.subtitle, captions: labels.captions, parts };
+  }
   const pages = book.parts.flatMap(part => part.chapters.map(c => {
     const file = resolve(folder, c.file);
     const [, title, body] = read(file).match(/^# (.+)\n([\s\S]*)$/) || [];
@@ -177,12 +191,14 @@ function build(bookPath, book) {
     return { ...c, title: title.trim(), file, body, part: part.title };
   }));
   const context = { files: new Map(pages.map(c => [c.file, c.id])), equations: new Map(),
-    book, folder, figures: new Map(), examples: new Map(), tables: new Map(), refs: bibliography(folder, book.references) };
+    book, folder, english, figures: new Map(), examples: new Map(), tables: new Map(),
+    refs: bibliography(source, book.references, english) };
   let article = '';
   for (const page of pages) {
     try {
       const html = render(page, context);
-      article += '<section id="' + page.id + '"><h2><small>' + esc(page.part) + '　/　' + (/^\d+$/.test(page.label) ? '第 ' + page.label + ' 章' : esc(page.label)) + '</small>' +
+      const serial = /^\d+$/.test(page.label) ? (english ? 'Chapter ' + page.label : '第 ' + page.label + ' 章') : esc(page.label);
+      article += '<section id="' + page.id + '"><h2><small>' + esc(page.part) + '　/　' + serial + '</small>' +
         esc(page.title) + '</h2>' + html + '</section>\n';
     } catch (e) {
       throw Error(basename(page.file) + ' ' + e.message);
@@ -192,30 +208,52 @@ function build(bookPath, book) {
     const [map, display] = type === 'eq' ? [context.equations, '式'] :
       type === 'fig' ? [context.figures, '图'] : type === 'ex' ? [context.examples, '例题'] : [context.tables, '表'];
     if (!map.has(key)) throw Error('Unknown ' + type + ' ' + key);
-    return '<a href="#' + type + '-' + key + '">' + display + '（' + map.get(key) + '）</a>';
+    const words = { eq: 'Eq.', fig: 'Fig.', ex: 'Example', table: 'Table' };
+    const text = english ? words[type] + ' ' + map.get(key) : display + '（' + map.get(key) + '）';
+    return '<a href="#' + type + '-' + key + '">' + text + '</a>';
   });
-  return layout(folder, book, pages, article, mathAssets());
+  return layout(source, book, pages, article, mathAssets(english), english);
 }
 
 const { values } = parseArgs({ options: { book: { type: 'string' }, out: { type: 'string' } } });
 const bookPath = resolve(values.book || join(root, 'book.json'));
-const output = resolve(values.out || join(dirname(bookPath), 'index.html'));
-if (basename(output) !== 'index.html') throw Error('Output must be named index.html');
+const source = dirname(bookPath);
 const book = JSON.parse(read(bookPath));
-const html = build(bookPath, book);
-console.log(validate(html, book));
-mkdirSync(dirname(output), { recursive: true });
-const temp = output + '.' + process.pid + '.tmp';
-const fd = openSync(temp, 'wx');
-try {
-  try {
-    writeFileSync(fd, html);
-  } finally {
-    closeSync(fd);
-  }
-  renameSync(temp, output);
-} catch (error) {
-  rmSync(temp, { force: true });
-  throw error;
+const books = new Map();
+if (values.book) {
+  // A standalone fixture has its own manifest and no translation.
+  const output = resolve(values.out || join(source, 'index.html'));
+  if (basename(output) !== 'index.html') throw Error('Output must be named index.html');
+  const html = build(source, book);
+  console.log(validate(html, book));
+  books.set(output, html);
+} else {
+  const output = resolve(values.out || source);
+  if (basename(output).endsWith('.html')) throw Error('Use --out with a directory for both languages');
+  const zh = build(source, book);
+  const en = build(source, book, true);
+  console.log(validatePair(zh, en, book));
+  books.set(join(output, 'zh', 'index.html'), zh);
+  books.set(join(output, 'en', 'index.html'), en);
 }
-console.log('Guide · ' + Buffer.byteLength(html) + ' bytes · ' + output);
+const staged = new Map();
+try {
+  for (const [output, html] of books) {
+    mkdirSync(dirname(output), { recursive: true });
+    const temp = output + '.' + process.pid + '.tmp';
+    const fd = openSync(temp, 'wx');
+    staged.set(temp, output);
+    try {
+      writeFileSync(fd, html);
+    } finally {
+      closeSync(fd);
+    }
+  }
+  for (const [temp, output] of staged) {
+    renameSync(temp, output);
+    staged.delete(temp);
+    console.log('Guide · ' + Buffer.byteLength(books.get(output)) + ' bytes · ' + output);
+  }
+} finally {
+  for (const temp of staged.keys()) rmSync(temp, { force: true });
+}

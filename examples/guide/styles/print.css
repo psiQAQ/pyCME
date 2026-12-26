@@ -3,7 +3,7 @@
 @page{
   size:A4;
   margin:20mm 17mm 19mm;
-  @top-left{content:"pyCME     /     耦合模方程理论与数值实验";font:9pt "Microsoft YaHei";color:#476266}
+  @top-left{content:"pyCME     /     {{runningTitle}}";font:9pt "Segoe UI","Microsoft YaHei";color:#476266}
   @bottom-right{content:counter(page);font:10pt Georgia;color:#476266}
 }
 @media print{

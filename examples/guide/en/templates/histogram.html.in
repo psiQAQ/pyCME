@@ -1,0 +1,5 @@
+<div class="box">
+<div class="line"><b>Bar heights read from Fig. 1(b)</b><label>Show <select id="histMode"><option value="freq">Counts</option><option value="cdf">Cumulative fraction</option></select></label></div>
+<svg viewBox="0 0 630 220" id="hist" role="img" aria-label="Estimated peak-count distribution from the paper, including zero peaks."></svg>
+<p class="figure">The horizontal axis shows peak count. The nine estimated bars sum to 1000 trials. The most frequent outcome is 5 peaks, and about 12 trials have one peak. The figure leaves the treatment of the last bin’s tail unclear. Estimates use the bar heights and vertical scale. The authors’ individual runs were unavailable.</p>
+</div>

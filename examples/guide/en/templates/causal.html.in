@@ -1,0 +1,7 @@
+<div class="box flow-lab">
+  <div class="line"><b>From inputs to conclusions</b><span>Select a stage to see how to check it independently.</span></div>
+  <svg id="chain-plot" viewBox="0 0 678 282" role="group" aria-label="Eight selectable stages covering the physical model, initial perturbation, mode window, nonlinearity, integration, evolution, observation and conclusion."></svg>
+  <label class="chain-select">Stage <select id="chain-select" aria-label="Select a stage of the calculation"></select></label>
+  <div id="chain-explain" aria-live="polite"></div>
+  <div class="print-only" id="chain-print"></div>
+</div>

@@ -119,7 +119,7 @@ def create_build_directory(out=None, *, gpu=False):
 
 def build_guide(out):
     """Generate into this build only. A source-tree preview is never a fallback."""
-    target = out / "guide" / "index.html"
+    target = out / "guide"
     log = out / "guide.log"
     if target.exists():
         raise SystemExit("Use an empty guide build directory")
@@ -131,16 +131,19 @@ def build_guide(out):
                 status = child.wait()
         except OSError as error:
             raise SystemExit(f"Cannot launch Node.js for the guide: {error}") from error
-    if status or not target.is_file() or not target.stat().st_size:
+    editions = [target / lang / "index.html" for lang in ("zh", "en")]
+    if status or any(not path.is_file() or not path.stat().st_size for path in editions):
         raise SystemExit(f"Cannot build guide, see {log} and examples/guide/README.md")
     return target
 
 
 def verify_guide(internal, generated):
-    bundled = internal / "examples" / "guide" / "index.html"
-    if (not generated.is_file() or not bundled.is_file()
-            or not filecmp.cmp(bundled, generated, shallow=False)):
-        raise ValueError("Missing or stale offline guide")
+    for lang in ("zh", "en"):
+        bundled = internal / "examples" / "guide" / lang / "index.html"
+        source = generated / lang / "index.html"
+        if (not source.is_file() or not bundled.is_file()
+                or not filecmp.cmp(bundled, source, shallow=False)):
+            raise ValueError(f"Missing or stale offline guide ({lang})")
 
 
 def build(out=None, *, gpu=False):

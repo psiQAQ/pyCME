@@ -1,0 +1,17 @@
+<div class="box">
+  <div class="line">
+    <label>Sampling
+      <select id="atlas-view">
+        <option value="grid">Full 17 × 17 grid</option>
+        <option value="coarse">9 × 9 subset</option>
+        <option value="cuts">4 exact cuts</option>
+      </select>
+    </label>
+    <label>Detuning Δ <select id="atlas-delta"></select></label>
+    <label>Drive X <select id="atlas-x"></select></label>
+  </div>
+  <svg id="atlas-plot" viewBox="0 0 684 525" role="img" aria-label="Operating map for seed 42 with drive on the vertical axis and detuning on the horizontal axis. Select a coordinate pair above to inspect the candidate state and observables at that point."></svg>
+  <output id="atlas-value" aria-live="polite"></output>
+  <p id="atlas-counts" class="figure"></p>
+  <p class="figure">Click a cell or select coordinates. C, M, m, S and s denote CW, SMI, UMI, SCS and UCS respectively. A question mark means insufficient evidence. Each cell represents a single computed point, with no interpolation. The 9 × 9 subset comes from the fine grid. The four cuts use equally spaced columns regardless of their actual detuning differences.</p>
+</div>

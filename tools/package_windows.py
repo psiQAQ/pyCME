@@ -34,7 +34,7 @@ def verify_build(app):
                    cwd=ROOT, check=True)
     native = json.loads((app / "binaries.json").read_text(encoding="utf-8"))
     internal = app / "_internal"
-    verify_guide(internal, app.parents[1] / "guide" / "index.html")
+    verify_guide(internal, app.parents[1] / "guide")
     image = app.parents[1] / "native" / IMAGE_NAME if gpu else None
     verify_target(internal, image)
     if gpu and info["cuda"] != image_record(image):

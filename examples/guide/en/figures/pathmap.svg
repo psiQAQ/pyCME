@@ -1,0 +1,16 @@
+<svg viewBox="0 0 754 234" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pathTitle">
+  <title id="pathTitle">A jump, a continuous sweep and stepwise transfer of the final field can reach the same operating point. The control trace alone cannot identify a steady state.</title>
+  <g stroke="#b0c3c6" fill="none">
+    <path d="M30 37V178H238M276 37V178H484M522 37V178H730"/>
+    <path stroke-dasharray="3 4" d="M30 60H238M276 60H484M522 60H730"/>
+  </g>
+  <g fill="none" stroke="#147470" stroke-width="3" stroke-linejoin="round">
+    <path d="M30 152H101V60H238M276 152H304L440 60H484M522 152H563V129H604V106H645V83H686V60H730"/>
+  </g>
+  <g font-size="15" text-anchor="middle" fill="#243d50">
+    <text x="133" y="23">Prepare and jump</text><text x="380" y="23">Sweep and hold</text><text x="626" y="23">Stepwise transfer</text>
+    <text x="133" y="204">Hold each target separately</text><text x="380" y="204">Pass through all detunings</text><text x="626" y="204">Hold and pass on the field</text>
+    <text x="380" y="229" font-size="13">Detuning versus slow time. Dashed lines mark the same target.</text>
+  </g>
+  <path stroke="#ba5228" stroke-width="6" d="M183 60H238M440 60H484M686 60H730"/>
+</svg>

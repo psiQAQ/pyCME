@@ -348,7 +348,7 @@ def test_noise_readings_export_and_guide_url(window, tmp_path, monkeypatch, guid
     from pycme.desktop import QtGui
 
     window.load_example("E01-noise-v1")
-    monkeypatch.setattr("pycme.desktop.EXAMPLES", guide_file.parents[1])
+    monkeypatch.setattr("pycme.desktop.EXAMPLES", guide_file.parents[2])
     opened = []
     monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
     window.guide_button.click()
@@ -370,7 +370,7 @@ def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, mon
     from pycme.desktop import QtGui
     from pycme.literature import TITLES
 
-    monkeypatch.setattr("pycme.desktop.EXAMPLES", guide_file.parents[1])
+    monkeypatch.setattr("pycme.desktop.EXAMPLES", guide_file.parents[2])
     opened = []
     monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
     window.edits["detuning"].setText(str(.45 / (2*np.pi*1e6)))
@@ -638,13 +638,13 @@ def test_source_guide_build_is_explicit_and_preserves_target(window, tmp_path, m
     from pycme import desktop
 
     examples = tmp_path / "examples"
-    folder = examples / "guide"
+    folder = examples / "guide" / "zh"
     folder.mkdir(parents=True)
     (folder / "book.json").write_bytes(b"{}")
     builder = tmp_path / "tools/guide/build.mjs"
     builder.parent.mkdir(parents=True)
     builder.write_text(
-        "import fs from 'node:fs'; fs.writeFileSync('examples/guide/index.html','fresh');",
+        "import fs from 'node:fs'; fs.writeFileSync('examples/guide/zh/index.html','fresh');",
         encoding="utf-8")
     monkeypatch.setattr(desktop, "EXAMPLES", examples)
     opened = []

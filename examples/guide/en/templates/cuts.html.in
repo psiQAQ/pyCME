@@ -1,0 +1,5 @@
+<div class="box">
+<div class="line"><b>Read in order of increasing X</b><label>Fixed detuning Δ <select id="cutDelta"><option value="0.0">0</option><option value="2.5">2.5</option><option value="3.9">3.9</option><option value="4.8">4.8</option></select></label></div>
+<p class="figure">Each row uses the same horizontal scale from X = 0 to 10.5. The upper bar shows the range read from the original figure, with a vertical mark at the central estimate. The lower bar joins two candidate states in the same order. Hatching indicates unresolved points between them. These ranges are estimates from the plot, without a statistical confidence level.</p>
+<div id="cutResults" aria-live="polite"></div>
+</div>

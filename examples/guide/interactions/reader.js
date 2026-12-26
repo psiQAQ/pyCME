@@ -1,7 +1,10 @@
 (() => {
   'use strict';
   const find=id=>document.getElementById(id);
-  const nav=[...document.querySelectorAll('nav a')];
+  const en=document.documentElement?.lang==='en';
+  const alternate=find('switch-language');
+  const otherBook=alternate?.getAttribute('href')?.split('#')[0];
+  const nav=[...document.querySelectorAll('nav a[href^="#"]')];
   const chapters=nav.map(link=>find(link.hash.slice(1)));
   const search=find('search'), results=find('results'), catalog=find('catalog');
   const mobile=matchMedia('(max-width: 880px)');
@@ -16,6 +19,12 @@
     for (const a of nav) a.removeAttribute('aria-current');
     const link=nav[index];
     link.setAttribute('aria-current','location');
+    if(otherBook) {
+      // Scrolling through the expanded book can leave the URL at an earlier chapter.
+      const hash=location.hash;
+      const stale=expanded && (index!==0 || hash) && find(hash.slice(1))?.closest('section')!==chapters[index];
+      alternate.setAttribute('href',otherBook+(stale ? link.hash : hash));
+    }
     if (!mobile.matches && !search.value) {
       const y=link.getBoundingClientRect();
       const bounds=catalog.getBoundingClientRect();
@@ -50,7 +59,8 @@
     chapters.forEach(ch=>ch.classList.toggle('current',ch===section));
     document.body.classList.toggle('interior',index!==0 && !expanded);
     find('allChapters').hidden=false;
-    find('allChapters').textContent=expanded?'按章阅读':'展开全书';
+    find('allChapters').textContent=en
+      ? (expanded?'Chapter view':'Full book') : (expanded?'按章阅读':'展开全书');
     find('allChapters').setAttribute('aria-pressed',String(expanded));
     find('pager').hidden=expanded;
     mark(index);
@@ -87,6 +97,8 @@
   // Index once. The mathematical presentation is excluded in favour of its TeX source.
   const index=[];
   for (const ch of chapters) {
+    const heading=ch.querySelector('h2');
+    const chapter=en ? [...heading.childNodes].map(n=>n.textContent.trim()).join(' ') : heading.textContent;
     const nodes=ch.querySelectorAll('h2,h3,h4,p,li,summary,tr,.equation');
     for (const node of nodes) {
       if (node.closest('figure') || (node.matches('li') && node.querySelector('p'))) continue;
@@ -97,8 +109,8 @@
         const n=walker.currentNode;
         if (n.parentElement.localName==='annotation' || !n.parentElement.closest('.katex-html,math,.copy,.number')) parts.push(n.textContent);
       }
-      const text=parts.join('').trim().replace(/\s+/g,' ');
-      index.push({ name, text, lower:text.toLowerCase(), chapter:ch.querySelector('h2').textContent });
+      const text=(node===heading ? chapter : parts.join('')).trim().replace(/\s+/g,' ');
+      index.push({ name, text, lower:text.toLowerCase(), chapter });
     }
   }
   function filter() {
@@ -109,7 +121,9 @@
     find('search-count').textContent='';
     if(!query) { mark(current); return; }
     const matches=index.filter(item=>item.lower.includes(query));
-    find('search-count').textContent=matches.length ? '共 '+matches.length+' 处' : '没有结果，请缩短关键词';
+    find('search-count').textContent=en
+      ? (matches.length ? matches.length+(matches.length===1?' match':' matches') : 'No matches. Try a shorter term.')
+      : (matches.length ? '共 '+matches.length+' 处' : '没有结果，请缩短关键词');
     for (const hit of matches) {
       const a=document.createElement('a');
       const b=document.createElement('b');
@@ -137,9 +151,9 @@
     const tex=copy.closest('.equation').querySelector('annotation').textContent;
     try{
       await navigator.clipboard.writeText(tex);
-      find('announcement').textContent='已复制 LaTeX';
+      find('announcement').textContent=en?'LaTeX copied':'已复制 LaTeX';
       setTimeout(()=>{find('announcement').textContent='';},1800);
-    } catch { window.prompt('复制这段 LaTeX',tex); }
+    } catch { window.prompt(en?'Copy the LaTeX below':'复制这段 LaTeX',tex); }
   });
 
   let folded=null;

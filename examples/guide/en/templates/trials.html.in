@@ -1,0 +1,2 @@
+<div class="box"><label for="trials">Number of trials n, still with zero successes <span class="reading" id="trialsOut"></span><input aria-label="Trial count with no successes" type="range" min="1" max="1000" value="2" id="trials"></label>
+<output id="upperBound" aria-live="polite"></output></div>

@@ -4,7 +4,7 @@ import { escapeHtml as esc } from './references.mjs';
 
 const read = path => readFileSync(path, 'utf8').replace(/\r\n/g, '\n').trim();
 
-export function layout(root, book, pages, article, assets) {
+export function layout(root, book, pages, article, assets, english) {
   const titles = new Map(pages.map(page => [page.id, page.title]));
   function listing(print) {
     return book.parts.map(part => {
@@ -27,7 +27,18 @@ export function layout(root, book, pages, article, assets) {
     return '<script id="' + name + '">\n' + js + '\n</script>';
   });
   const fields = {
-    title: esc(book.title || 'pyCME'), subtitle: esc(book.subtitle || ''), styles: styles.join('\n'),
+    ...(english ? {
+      lang: 'en', alternate: 'zh', otherLang: 'zh-CN', otherName: '简体中文',
+      skip: 'Skip to text', menu: 'Contents', expand: 'Full book', print: 'Print',
+      search: 'Search the book', hint: 'Equations, terms, authors', chapters: 'Chapters',
+    } : {
+      lang: 'zh-CN', alternate: 'en', otherLang: 'en', otherName: 'English',
+      skip: '跳到正文', menu: '目录与搜索', expand: '展开全书', print: '打印整书',
+      search: '搜索教材', hint: '章节、公式、术语、作者', chapters: '章节',
+    }),
+    title: esc(book.title || 'pyCME'), subtitle: esc(book.subtitle || ''),
+    styles: styles.join('\n').replace('{{runningTitle}}',
+      english ? 'Coupled-mode theory and numerical experiments' : '耦合模方程理论与数值实验'),
     nav: listing(false), toc: listing(true), article, notices: assets.notices, scripts: [...datasets, ...scripts].join('\n'),
   };
   const template = new URL('../../examples/guide/templates/layout.html.in', import.meta.url);

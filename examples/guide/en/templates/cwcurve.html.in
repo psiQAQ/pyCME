@@ -1,0 +1,9 @@
+<div class="box">
+  <div class="line"><b>Where the drive line meets the response curve</b><button type="button" id="cw-reset">Restore three roots</button></div>
+  <div class="stack">
+    <label>Detuning α <output id="cw-alpha-value"></output><input type="range" id="cw-alpha" min="0" max="3.5" value="2.5" step=".05"></label>
+    <label>Drive X <output id="cw-drive-value"></output><input type="range" id="cw-drive" min=".05" max="6" value="2.5" step=".05"></label>
+  </div>
+  <svg id="cw-plot" viewBox="0 0 660 248" role="img" aria-label="The horizontal axis shows intracavity intensity and the vertical axis the required drive. The intersections of the horizontal line and the cubic give the steady states."></svg>
+  <output id="cw-answers" aria-live="polite"></output>
+</div>

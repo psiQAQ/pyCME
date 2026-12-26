@@ -18,7 +18,7 @@ function entry(ref) {
     (ref.DOI ? ' · <span class="doi">DOI ' + escapeHtml(ref.DOI) + '</span>' : '');
 }
 
-export function bibliography(folder, files = []) {
+export function bibliography(folder, files = [], english = false) {
   const records = new Map();
   const byId = new Map();
   for (const file of files) {
@@ -43,9 +43,12 @@ export function bibliography(folder, files = []) {
   function list() {
     const items = Array.from(records.values()).filter(r => r.index).sort((a,b) => a.index - b.index);
     return '<ol class="references">' + items.map(({ item, citations }) => {
-      const back = citations.map(({ from, page }, i) => '<a href="#' + from +
-        '" title="返回第 ' + (i + 1) + ' 处引用">' + escapeHtml(page) + '</a>').join(' ');
-      return '<li id="ref-' + item.id + '">' + entry(item) + '<div>引用位置　' + back + '</div></li>';
+      const back = citations.map(({ from, page }, i) => {
+        const title = english ? 'Back to citation ' + (i + 1) : '返回第 ' + (i + 1) + ' 处引用';
+        return '<a href="#' + from + '" title="' + title + '">' + escapeHtml(page) + '</a>';
+      }).join(' ');
+      return '<li id="ref-' + item.id + '">' + entry(item) +
+        '<div>' + (english ? 'Cited in ' : '引用位置　') + back + '</div></li>';
     }).join('\n') + '</ol>';
   }
   return { cite, list };

@@ -3,8 +3,10 @@
   function preview() {
     const [modes, size, legs] = menus.map(item => Number(item.value));
     const cost = gridPractice(modes, size, size, legs);
-    document.getElementById("gridCost").textContent =
-      cost.sweeps + " 程扫频，" + cost.points + " 个工作点，点场占 " + (cost.bytes/1048576).toFixed(2) + " MiB";
+    const sizeMiB = (cost.bytes/1048576).toFixed(2) + " MiB";
+    document.getElementById("gridCost").textContent = document.documentElement?.lang === "en"
+      ? cost.sweeps + " sweeps, " + cost.points + " operating points, " + sizeMiB + " for the stored fields"
+      : cost.sweeps + " 程扫频，" + cost.points + " 个工作点，点场占 " + sizeMiB;
   }
   menus.forEach(item => item.addEventListener("change", preview));
   preview();

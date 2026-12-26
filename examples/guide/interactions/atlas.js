@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const en = document.documentElement?.lang === 'en';
   const el = id => document.getElementById('atlas-' + id);
   const { grid, cuts } = JSON.parse(document.getElementById('data-atlas').textContent);
   const view = el('view'), delta = el('delta'), x = el('x'), plot = el('plot');
@@ -30,8 +31,15 @@
     const box = el('cursor');
     box.setAttribute('x', 90 + i * 578 / ds.length);
     box.setAttribute('y', 25 + (xs.length - 1 - j) * 442 / xs.length);
-    const span = point.span === 0 ? '小于 5 × 10⁻⁹' : point.span.toPrecision(4);
-    const energy = point.x === 0 ? '衰减到数值零' : point.energy_pj.toPrecision(5) + ' pJ';
+    const span = point.span === 0 ? (en ? 'below 5 × 10⁻⁹' : '小于 5 × 10⁻⁹') : point.span.toPrecision(4);
+    const energy = point.x === 0 ? (en ? 'decayed to numerical zero' : '衰减到数值零') : point.energy_pj.toPrecision(5) + ' pJ';
+    if (en) {
+      el('value').textContent = 'Δ = ' + point.delta + ', X = ' + point.x +
+        '. Candidate ' + point.candidate + ', final energy ' + energy +
+        (point.x === 0 ? '. No shape assigned to the final field.' : ', regions above half maximum ' +
+          point.peaks + ', peak-to-peak energy range divided by the mean in the final window ' + span + '.');
+      return;
+    }
     el('value').textContent = 'Δ = ' + point.delta + '，X = ' + point.x +
       '。候选 ' + point.candidate + '，末帧能量' + (point.x === 0 ? '' : ' ') + energy +
       (point.x === 0 ? '，不解释末态形态。' : '，半高峰区 ' + point.peaks +
@@ -47,7 +55,8 @@
     options(x, xs);
     const w = 578 / ds.length, h = 442 / xs.length;
     const counts = new Map(Object.keys(categories).map(name => [name, 0]));
-    let marks = label(75, 17, 'X', undefined, 'end') + label(379, 516, '失谐 Δ');
+    const comma = en ? ', ' : '，';
+    let marks = label(75, 17, 'X', undefined, 'end') + label(379, 516, en ? 'Detuning Δ' : '失谐 Δ');
     xs.forEach((power, j) => {
       const top = 25 + (xs.length - 1 - j) * h;
       marks += label(78, top + h / 2 + 5, power, undefined, 'end');
@@ -58,7 +67,7 @@
         counts.set(candidate, counts.get(candidate) + 1);
         const foreground = ['SCS', 'UCS'].includes(candidate) ? 'white' : '#152c33';
         marks += '<g data-col="' + i + '" data-row="' + j + '"><title>Δ = ' + detuning +
-          '，X = ' + power + '，' + candidate + '</title><rect x="' + left + '" y="' + top +
+          comma + 'X = ' + power + comma + candidate + '</title><rect x="' + left + '" y="' + top +
           '" width="' + w + '" height="' + h + '" stroke="white" fill="' + color + '"/>' +
           label(left + w / 2, top + h / 2 + 5, ds.length === 4 ? candidate : symbol, foreground) + '</g>';
         if (!j && (ds.length <= 4 || i % (ds.length === 17 ? 4 : 2) === 0)) {
@@ -68,8 +77,9 @@
     });
     plot.innerHTML = marks + '<rect id="atlas-cursor" width="' + w + '" height="' + h +
       '" stroke="#111a22" stroke-width="3" pointer-events="none" fill="none"/>';
-    el('counts').textContent = view.selectedOptions[0].textContent + '，共 ' + ds.length * xs.length +
-      ' 个点，含零驱动。' + [...counts].map(([name, n]) => name + ' ' + n).join('　');
+    el('counts').textContent = view.selectedOptions[0].textContent + (en ? ' · ' : '，共 ') + ds.length * xs.length +
+      (en ? ' points including zero drive. ' : ' 个点，含零驱动。') +
+      [...counts].map(([name, n]) => name + ' ' + n).join('　');
     describe();
   }
   plot.addEventListener('click', e => {

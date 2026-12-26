@@ -1,0 +1,7 @@
+<div class="box">
+  <div class="line"><b>Vary detuning at fixed dispersion</b><span>Angle θ, d₂ = 0.02</span></div>
+  <label>Detuning α <output id="sol-alpha-value"></output><input id="sol-alpha" type="range" min="5" max="18" step=".5" value="10"></label>
+  <svg id="sol-plot" viewBox="0 0 660 248" role="img" aria-label="Squared hyperbolic secant pulse with its full width at half maximum. The dashed reference has detuning 5."></svg>
+  <output id="sol-answers" aria-live="polite"></output>
+  <p class="figure">The analytical pulse omits the continuous-wave background. Changing the curve does not test whether the applied drive can sustain the solution.</p>
+</div>

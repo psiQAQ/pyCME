@@ -28,8 +28,8 @@ def guide_file(tmp_path_factory):
 
     root = Path(__file__).resolve().parents[1]
     examples = tmp_path_factory.mktemp("textbook") / "examples"
-    path = examples / "guide/index.html"
+    path = examples / "guide"
     subprocess.run(["node", "tools/guide/build.mjs", "--out", path], cwd=root, check=True)
     for name in ("seven_modes.json", "fixed_power.json"):
         shutil.copyfile(root / "examples" / name, examples / name)
-    return path
+    return path / "zh/index.html"

@@ -1,0 +1,7 @@
+<div class="box">
+  <div class="line"><b>Translate the pulse and compare complex fields</b><button id="shift-reset" type="button">Back to zero</button></div>
+  <label>Shift as a fraction of a round trip <output id="shift-frac-value"></output><input id="shift-frac" type="range" min="0" max="1" step=".005" value=".18" data-reset="0"></label>
+  <svg id="shift-plot" viewBox="0 0 660 232" role="img" aria-label="On the left the modal power spectra coincide before and after translation. On the right the localized waveform shifts around the ring."></svg>
+  <output id="shift-answers" aria-live="polite"></output>
+  <p class="figure">Use μ = −8…8 with amplitudes exp(−μ²/16). The dashed curve marks the original waveform. The theoretical power-spectrum difference is zero. The complex-field difference uses the actual phase change of every mode.</p>
+</div>

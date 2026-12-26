@@ -26,6 +26,10 @@ button:focus-visible,a:focus-visible,summary:focus-visible,select:focus-visible,
 .series{margin-left:8px;border-left:1px solid #66828c;padding-left:20px;color:#d2e7e6}
 .mast button{background:none;border:1px solid #678590;color:#e9f4f5}
 .mast button:hover{background:#265462}
+#switch-language{color:#eefbf8;white-space:nowrap;text-underline-offset:4px}
+.actions button{white-space:nowrap}
+html[lang="en"] article,html[lang="en"] #catalog{overflow-wrap:anywhere}
+html[lang="en"] article p{hyphens:auto}
 #contents{display:none}
 .progress{position:sticky;top:var(--header);height:3px;z-index:4}
 #progress-bar{background:#e59253;height:3px}
@@ -140,11 +144,18 @@ figure .reading,figure output{color:var(--teal);font-weight:600;font-variant-num
   #contents{display:block}
   main{margin:auto;padding-top:25px}
 }
+@media(max-width:360px){
+  .mast .identity{display:none}
+  .mast .actions{width:100%;justify-content:space-between}
+}
 @media(max-width:600px){
   :root{--header:54px}
   .identity,.actions{gap:5px}
   .mark{width:24px}.identity b{font-size:18px}
   .mast{padding:0 10px}.mast button{font-size:12px;padding:5px 6px}
+  #switch-language{font-size:12px}
+  .mast .identity .mark{display:none}
+  .mast .identity b{font-size:16px}
   .page{padding:0 15px}body{font-size:17px}
   h3{font-size:20px}h4{font-size:17px}
   details{padding:.6em}

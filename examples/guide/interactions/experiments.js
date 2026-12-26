@@ -1,12 +1,17 @@
+const englishLabels = document.documentElement?.lang === "en";
+const labLabel = (zh, en) => englishLabels ? en : zh;
 function showModeResponse() {
   const mu = Number(byId("edgeMode").value);
   const response = modeResponse(mu, Number(byId("edgeStep").value));
   put("edgeModeOut", mu);
-  put("modeGain", "每步 |R₄| = "+response.gain.toFixed(8)+"，共 "+response.steps+" 步");
+  put("modeGain", labLabel("每步 |R₄| = ", "Per step |R₄| = ")+response.gain.toFixed(8)+
+    labLabel("，共 ", ", ")+response.steps+labLabel(" 步", " steps"));
   const ratio = response.ratio < .001 ? response.ratio.toExponential(4) : response.ratio.toFixed(6);
-  put("modeRatio", "2.5 ns 后，RK4 振幅 / 解析振幅 = "+ratio);
-  const phase = Math.abs(response.phase) < 1e-10 ? "的绝对值小于 10⁻¹⁰" : " = "+response.phase.toPrecision(5);
-  put("modePhase", "累计相位差"+phase+" rad");
+  put("modeRatio", labLabel("2.5 ns 后，RK4 振幅 / 解析振幅 = ", "After 2.5 ns, RK4 amplitude / exact amplitude = ")+ratio);
+  const phase = Math.abs(response.phase) < 1e-10
+    ? labLabel("累计相位差的绝对值小于 10⁻¹⁰", "Absolute phase difference < 10⁻¹⁰")
+    : labLabel("累计相位差", "Accumulated phase difference")+" = "+response.phase.toPrecision(5);
+  put("modePhase", phase+" rad");
 }
 byId("edgeMode").oninput = showModeResponse;
 byId("edgeStep").onchange = showModeResponse;
@@ -23,8 +28,8 @@ function drawField() {
     const intensity = (1 + .8*Math.cos(angle))**2;
     points.push((310+320*j/640).toFixed(2)+","+(168-intensity*40).toFixed(2));
   }
-  let svg = '<g font-size="15" fill="#294455"><text x="18" y="20">各模光子数</text>'+
-            '<text x="310" y="20">强度 |A|²</text>'+
+  let svg = '<g font-size="15" fill="#294455"><text x="18" y="20">'+labLabel('各模光子数','Photons per mode')+'</text>'+
+            '<text x="310" y="20">'+labLabel('强度','Intensity')+' |A|²</text>'+
             '<path d="M30 38V168H254 M310 38V168H630" stroke="#77909e" fill="none"/>'+
             '<text x="12" y="48">1</text><text x="268" y="45">3.24</text>';
   for (const m of [-order, 0, order]) {
@@ -34,12 +39,14 @@ function drawField() {
            '<text x="'+x+'" y="188" text-anchor="middle">'+m+'</text>';
   }
   svg += '<polyline points="'+points.join(' ')+'" fill="none" stroke="#087970" stroke-width="2.5"/>'+
-         '<text x="142" y="209" text-anchor="middle">模号 μ</text>'+
+         '<text x="142" y="209" text-anchor="middle">'+labLabel('模号 μ','Mode μ')+'</text>'+
          '<text x="310" y="188">0</text><text x="620" y="188">10</text>'+
-         '<text x="470" y="209" text-anchor="middle">快时间 / ps</text></g>';
+         '<text x="470" y="209" text-anchor="middle">'+labLabel('快时间','Fast time')+' / ps</text></g>';
   byId("synthesis").innerHTML = svg;
   const first = (phase%360)/360*10/order;
-  put("fieldReadout", "一圈 "+order+" 个峰　首个峰位 "+first.toFixed(3)+" ps　周期平均强度 1.32");
+  put("fieldReadout", englishLabels
+    ? "Peaks per round trip "+order+" · First peak at "+first.toFixed(3)+" ps · Mean intensity 1.32"
+    : "一圈 "+order+" 个峰　首个峰位 "+first.toFixed(3)+" ps　周期平均强度 1.32");
 }
 byId("order").oninput = byId("phase").oninput = drawField;
 byId("resetField").onclick = () => {
@@ -85,11 +92,13 @@ function showAliasing() {
     const folded = coefficients.filter(([k])=>k!==m && (k-m)%length===0);
     const a = folded.reduce((v,t)=>v+t[1], re);
     const b = folded.reduce((v,t)=>v+t[2], im);
-    const source = folded.map(t=>t[0]).join("、") || "无";
+    const source = folded.map(t=>t[0]).join(labLabel("、",", ")) || labLabel("无","None");
     rows += "<tr><td>"+m+"</td><td>"+complex(re,im)+"</td><td>"+complex(a,b)+"</td><td>"+source+"</td></tr>";
   }
   byId("aliased").innerHTML = rows;
-  put("padVerdict", length<5 ? "发生混叠。请试 M ≥ 5。" : "三个保留模都与直接求和一致。");
+  put("padVerdict", length<5
+    ? labLabel("发生混叠。请试 M ≥ 5。", "Aliasing occurs. Try M ≥ 5.")
+    : labLabel("三个保留模都与直接求和一致。", "All three retained modes agree with direct summation."));
 }
 byId("padLength").onchange = showAliasing;
 byId("padField").onchange = showAliasing;
@@ -119,31 +128,44 @@ function countShape() {
   }
   const level = 139-105*half;
   byId("counterPlot").innerHTML = '<g font-size="15" fill="#294455">'+
-      '<text x="34" y="18">强度</text><text x="35" y="163">0</text><text x="530" y="163">一圈末</text>'+
+      '<text x="34" y="18">'+labLabel('强度','Intensity')+'</text><text x="35" y="163">0</text>'+
+      '<text x="585" y="163" text-anchor="end">'+labLabel('一圈末','One round trip')+'</text>'+
       '<path d="M35 26V139H585" stroke="#77909e" fill="none"/>'+
       '<path d="M35 '+level+'H585" stroke="#8a5a3d" stroke-width="1.5" stroke-dasharray="6 5"/>'+
       '<text x="593" y="'+(level+5)+'">H</text>'+
       '<polyline points="'+points.join(" ")+'" fill="none" stroke="#087970" stroke-width="3"/>'+
       entries.map(x=>'<circle r="5" cx="'+(35+550*x/n)+'" cy="'+level+'" fill="#bd5017"/>').join("")+'</g>';
-  const notes = {seam:"首尾是同一个峰区。", twin:"谷底低于半高，两个峰区分开。",
+  const notes = englishLabels ? {
+    seam:"The two ends belong to one peak region.",
+    twin:"The valley drops below half maximum and separates the two regions.",
+    bridge:"The intensity stays above half maximum between the two local maxima, leaving one region.",
+    cw:"The entire ring is above half maximum, so there is no upward crossing."
+  } : {seam:"首尾是同一个峰区。", twin:"谷底低于半高，两个峰区分开。",
                  bridge:"两个局部极大值之间始终高于半高，只计一个峰区。", cw:"全圈均高于半高，没有起点。"};
-  put("counterText", "半高峰区 "+entries.length+" 个。"+notes[profile]);
+  put("counterText", labLabel("半高峰区 ", "Regions above half maximum · ")+entries.length+
+    labLabel(" 个。", ". ")+notes[profile]);
 }
 byId("shape").onchange = countShape;
 countShape();
 function zeroTrials() {
   const n = Number(byId("trials").value);
   put("trialsOut", n);
-  put("upperBound", "单峰比例的双侧 95% 区间为 0 至 "+(100*upperLimit(0,n)).toFixed(2)+"%。");
+  put("upperBound", labLabel("单峰比例的双侧 95% 区间为 0 至 ", "Two-sided 95% interval for the single-peak fraction · 0 to ")+
+    (100*upperLimit(0,n)).toFixed(2)+labLabel("%。","%."));
 }
 byId("trials").oninput = zeroTrials;
 zeroTrials();
 function explainClaim() {
-  byId("decision").textContent = [
+  const decisions = englishLabels ? [
+    "The numerical check failed. Keep the failing inputs and first test the operator and convergence.",
+    "Insufficient evidence. Record the published inputs and local assumptions separately and test sensitivity to missing parameters.",
+    "Discrepancy study · Reproduction of this claim failed. Keep the original target, preset version, inputs, individual differences, criteria and independent review."
+  ] : [
     "数值检查未通过。保留失败输入，先检验算子和收敛。",
     "证据不足。分开记录文献输入与本地补充假设，检查结论对缺参的敏感性。",
     "差异研究案例 · 该项复现未通过。保留原始目标、预设版本、输入、逐项差值、判据与独立复核记录。"
-  ][Number(byId("claim").value || 0)];
+  ];
+  byId("decision").textContent = decisions[Number(byId("claim").value || 0)];
 }
 byId("claim").onchange = explainClaim;
 explainClaim();
@@ -160,7 +182,7 @@ function drawHistogram() {
 function convertPoint() {
   const [d,x] = [[0,6.3],[3.9,10.5],[4.8,10.5],[4.8,6.3]][Number(byId("workpoint").value || 0)];
   const watts = x*(1-d/3340000)/105.02887465;
-  byId("power").textContent = "Δ = "+d+"，X = "+x+"　Δ₀/2π = "+(d*363.86/(2*Math.PI)).toFixed(5)+" MHz　P = "+(watts*1000).toFixed(6)+" mW";
+  byId("power").textContent = "Δ = "+d+labLabel("，", ", ")+"X = "+x+"　Δ₀/2π = "+(d*363.86/(2*Math.PI)).toFixed(5)+" MHz　P = "+(watts*1000).toFixed(6)+" mW";
 }
 byId("histMode").onchange = drawHistogram;
 byId("workpoint").onchange = convertPoint;
@@ -185,7 +207,7 @@ function showPeakPositions() {
       svg += '<path d="M'+x(t)+' '+(y-13)+'v26" stroke="#006c65" stroke-width="4"/>';
     }
     const values = gaps ? times.map((t,j) => (times[j+1] ?? times[0]+roundTripFs)-t) : times;
-    digits.push(labels[i]+'　'+values.map(t=>t.toFixed(1)).join('、')+' fs');
+    digits.push(labels[i]+'　'+values.map(t=>t.toFixed(1)).join(labLabel('、',', '))+' fs');
   });
   for (const t of [0,1000,2000,3000,4000]) {
     svg += '<text text-anchor="middle" x="'+x(t)+'" y="162">'+t+'</text>';
@@ -225,7 +247,8 @@ function drawGain() {
     svg += '<text x="'+(x+12)+'" text-anchor="middle" y="219" fill="#294455" font-size="14">'+m+'</text>';
   }
   byId('chart').innerHTML = svg;
-  byId('peak').textContent = (best>0?'最快增长 ±'+mode:'无净增长')+'　Γmax = '+best.toFixed(6)+'　F² = '+(rho*(1+(rho-1)**2)).toFixed(4);
+  const outcome = best>0 ? labLabel('最快增长 ±','Fastest growth at ±')+mode : labLabel('无净增长','No net growth');
+  byId('peak').textContent = outcome+'　Γmax = '+best.toFixed(6)+'　F² = '+(rho*(1+(rho-1)**2)).toFixed(4);
 }
 byId('reset').onclick = () => { byId('rho').value=1.2; byId('beta').value=-.04; drawGain(); };
 byId('rho').oninput = byId('beta').oninput = drawGain;

@@ -225,8 +225,7 @@ class _GuideLink(QtCore.QObject):
             raise ValueError(f"Wrong offline guide link for {fragment}")
 
 
-def _exercise_examples(window, app, folder, report):
-    path = EXAMPLES / "guide/index.html"
+def _check_book(path):
     guide = path.read_text(encoding="utf-8")
     for section in ("E01", "E02", "E03", "E04", "E05", "model", "units",
                     "panel", "drive", "noise", "grid", "hold", "storage",
@@ -236,6 +235,15 @@ def _exercise_examples(window, app, folder, report):
             raise ValueError(f"Missing offline chapter {section}")
     if "<math " not in guide or "data:font/woff2;base64," not in guide:
         raise ValueError("Offline mathematics or fonts missing")
+    if not getattr(sys, "frozen", False) and guide_build_reason(path):
+        raise ValueError("Rebuild the offline guide with node tools/guide/build.mjs")
+
+
+def _exercise_examples(window, app, folder, report):
+    path = EXAMPLES / "guide/zh/index.html"
+    alternate = EXAMPLES / "guide/en/index.html"
+    _check_book(path)
+    _check_book(alternate)
     window.show()
     app.processEvents()
     actions = {a.text(): a for a in window.examples_button.menu().actions()}
@@ -246,11 +254,13 @@ def _exercise_examples(window, app, folder, report):
                 "E05-x30d24-v1", "E05-x30d30-v1", "E05-x30d33-v1"}
     if missing := required.difference(TITLES):
         raise ValueError(f"Missing presets: {sorted(missing)}")
-    if not getattr(sys, "frozen", False) and guide_build_reason(path):
-        raise ValueError("Rebuild the offline guide with node tools/guide/build.mjs")
     links = _GuideLink()
     links.check(actions["共用基础与离线教程"].trigger, path, "model")
+    window.set_language("en")
+    links.check(actions["共用基础与离线教程"].trigger, alternate, "model")
+    window.set_language("zh-CN")
     report["guide_links"] = ["model"]
+    report["guide_languages"] = ["zh-CN", "en"]
     report["presets"] = {}
     chosen = window.backend.currentData()
     for name, title in TITLES.items():
@@ -263,6 +273,11 @@ def _exercise_examples(window, app, folder, report):
         if project.preset != name or not window.guide_button.isVisible():
             raise ValueError(f"Missing example or guide for {name}")
         links.check(window.guide_button.click, path, name[:3])
+        window.set_language("en")
+        links.check(window.guide_button.click, alternate, name[:3])
+        if window.editor.snapshot().to_json() != project.to_json():
+            raise ValueError(f"Language change modified {name}")
+        window.set_language("zh-CN")
         report["guide_links"].append(name[:3])
         # The E03 teaching batch below already integrates this exact ramp.
         if name == "E03-ramp-v1":

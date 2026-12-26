@@ -1,0 +1,11 @@
+<div class="box">
+<div class="line"><b>One round trip from three spectral lines</b><button id="resetField" type="button">Reset</button></div>
+<p class="figure">Set a₀ = 1, a<sub>+q</sub> = 0.4 e<sup>−iφ</sup> and a<sub>−q</sub> = 0.4 e<sup>iφ</sup>. A free spectral range (FSR) of 100 GHz gives a round-trip time of 10 ps.</p>
+<div class="stack">
+<label for="order">Sideband index q <span class="reading" id="orderOut"></span><input aria-label="Sideband index q" id="order" type="range" min="1" max="8" value="3"></label>
+<label for="phase">Phase φ <span class="reading" id="phaseOut"></span><input aria-label="Sideband phase φ in degrees" id="phase" type="range" min="0" max="360" value="0" step="5"></label>
+</div>
+<svg viewBox="0 0 660 214" id="synthesis" role="img" aria-label="Photon numbers of three lines on the left and the corresponding intensity waveform on the right. Changing the phase shifts only the waveform."></svg>
+<output id="fieldReadout" aria-live="polite"></output>
+<p class="figure">Drag only the phase slider. The line heights stay fixed while the peaks of |1 + 0.8 cos(qθ − φ)|² move. This exercise synthesizes a single frame without integrating the equations of motion.</p>
+</div>

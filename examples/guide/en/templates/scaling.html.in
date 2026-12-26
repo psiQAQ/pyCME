@@ -1,0 +1,5 @@
+<div class="box">
+<div class="line"><b>Independent pulse preparation in each row</b><label>Show <select id="quantity"><option value="width">Scaled FWHM</option><option value="peak">Scaled peak</option></select></label></div>
+<table><thead><tr><th>X</th><th>Δ</th><th>Plot</th><th>CPU</th><th>Approx.</th><th>CPU − plot</th><th>Rel. to approx.</th></tr></thead><tbody id="points"></tbody></table>
+<p class="figure">The thickness of the plotted curve limits our reading to about ±0.020. We allow another 0.002 for changes under numerical refinement. Across the six points the largest difference from the plot estimate is at most 0.00427. The final column gives the deviation from the approximation separately.</p>
+</div>

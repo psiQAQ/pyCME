@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const en = document.documentElement?.lang === 'en';
   const byId = id => document.getElementById(id);
   const data = JSON.parse(byId('data-sidebands').textContent);
   const time = byId('pair-time'), line = byId('pair-line');
@@ -32,13 +33,18 @@
       });
       return marks;
     }
-    let marks = spectrum('受控边带　T = ' + Math.min(4, Number(time.value)), top, 0, '#146461') +
-      spectrum('小噪声　T = ' + time.value, bottom, 193, '#ae451c');
+    let marks = spectrum((en ? 'Controlled sidebands · T = ' : '受控边带　T = ') + Math.min(4, Number(time.value)), top, 0, '#146461') +
+      spectrum((en ? 'Weak noise · T = ' : '小噪声　T = ') + time.value, bottom, 193, '#ae451c');
     for (let k = -48; k <= 48; k += 8) marks += label(x(k), 385, k);
-    byId('sideband-spectra').innerHTML = marks + label(360, 409, '模号 μ');
+    byId('sideband-spectra').innerHTML = marks + label(360, 409, en ? 'Mode μ' : '模号 μ');
     const amplitude = row => Math.sqrt(row[mu + 48]).toExponential(4);
-    readout.textContent = valid ? 'μ = ' + mu + ' 的归一化场幅　受控 ' + amplitude(top) +
-      '，小噪声 ' + amplitude(bottom) + '。' : '请输入 −48 到 48 之间的整数模号。';
+    if (!valid) {
+      readout.textContent = en ? 'Enter an integer mode index from −48 to 48.' : '请输入 −48 到 48 之间的整数模号。';
+      return;
+    }
+    readout.textContent = en
+      ? 'Normalized amplitude at μ = ' + mu + ' · Controlled ' + amplitude(top) + ', weak noise ' + amplitude(bottom) + '.'
+      : 'μ = ' + mu + ' 的归一化场幅　受控 ' + amplitude(top) + '，小噪声 ' + amplitude(bottom) + '。';
   }
   time.onchange = line.oninput = redraw;
   redraw();

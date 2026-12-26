@@ -1,0 +1,15 @@
+<div class="box">
+<div class="line"><b>Unit conversion · E01 equivalent cavity</b><button id="resetUnits" type="button">Reset E01</button></div>
+<p class="figure">Fix ω₀/2π = 193.5 THz, g₀/2π = 1 Hz, D₂/2π = 4 MHz and κ<sub>ex</sub>/κ = 0.5. The three sliders control loaded linewidth, detuning (cold-cavity resonance minus pump frequency) and input power.</p>
+<div class="stack">
+<label for="linewidth">κ/2π <span class="reading" id="linewidthOut"></span><input aria-label="Loaded linewidth in MHz" type="range" id="linewidth" min="50" max="400" step="5" value="200"></label>
+<label for="detuning">Δ₀/2π <span class="reading" id="detuningOut"></span><input aria-label="Detuning in MHz" type="range" id="detuning" min="-300" max="500" step="5" value="100"></label>
+<label for="pump">P <span class="reading" id="pumpOut"></span><input aria-label="Input power in mW" type="range" id="pump" min="0" max="50" step="0.000001" value="10.053823"></label>
+</div>
+<div class="readout" aria-live="polite">
+<div><small>Field lifetime 2/κ</small><output id="lifetime"></output></div>
+<div><small>Normalized detuning α</small><output id="alphaOut"></output></div>
+<div><small>Dispersion β</small><output id="dispersionOut"></output></div>
+<div><small>Drive power F²</small><output id="driveOut"></output></div></div>
+<p>Check the initial values by hand. You should get α = 2×100/200 = 1, β = −2×4/200 = −0.04 and F² ≈ 1.248. Halving the linewidth at fixed coupling fraction quadruples F². Which other physical parameters would you need to adjust to preserve the original dimensionless problem?</p>
+</div>

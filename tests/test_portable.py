@@ -37,8 +37,8 @@ def test_missing_lesson_stops_the_examples_check(tmp_path, monkeypatch, qt_app):
     import shutil
 
     shutil.copy("examples/seven_modes.json", tmp_path)
-    (tmp_path / "guide").mkdir()
-    (tmp_path / "guide/index.html").write_text('<section id="E01"></section>', encoding="utf-8")
+    (tmp_path / "guide/zh").mkdir(parents=True)
+    (tmp_path / "guide/zh/index.html").write_text('<section id="E01"></section>', encoding="utf-8")
     monkeypatch.setattr("pycme.selftest.EXAMPLES", tmp_path)
     output = tmp_path / "示例 自检"
     assert self_test(output, examples=True) == 1
@@ -51,7 +51,7 @@ def test_missing_lesson_stops_the_examples_check(tmp_path, monkeypatch, qt_app):
 def test_missing_preset_in_both_the_menu_and_catalog_is_detected(tmp_path, monkeypatch, qt_app, guide_file):
     from pycme.literature import TITLES
 
-    monkeypatch.setattr("pycme.selftest.EXAMPLES", guide_file.parents[1])
+    monkeypatch.setattr("pycme.selftest.EXAMPLES", guide_file.parents[2])
     monkeypatch.delitem(TITLES, "E02-ramp-v1")
     monkeypatch.setattr("pycme.selftest._run", lambda *a, **kw: pytest.fail("incomplete catalog"))
     output = tmp_path / "incomplete"
@@ -109,12 +109,15 @@ def test_example_self_test_checks_the_actual_local_guide_link(qt_app, monkeypatc
     from pycme import desktop
     from pycme.selftest import _GuideLink
 
-    monkeypatch.setattr(desktop, "EXAMPLES", guide_file.parents[1])
-    window = desktop.Window(guide_file.parents[1] / "seven_modes.json")
+    monkeypatch.setattr(desktop, "EXAMPLES", guide_file.parents[2])
+    window = desktop.Window(guide_file.parents[2] / "seven_modes.json")
     links = _GuideLink()
     try:
         window.load_example("E01-pair-v1")
         links.check(window.guide_button.click, guide_file, "E01")
+        window.set_language("en")
+        links.check(window.guide_button.click, guide_file.parents[1] / "en/index.html", "E01")
+        window.set_language("zh-CN")
         with pytest.raises(ValueError, match="E02"):
             links.check(window.guide_button.click, guide_file, "E02")
     finally:

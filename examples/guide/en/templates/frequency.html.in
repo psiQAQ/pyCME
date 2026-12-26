@@ -1,0 +1,23 @@
+<div class="box" id="checkCounts">
+<div class="line"><b>Check the distribution with your counts</b><button id="resetCounts">Restore CPU example</button></div>
+<p>In the desktop app, choose “Export → Copy region counts” or copy the <code>peak_counts</code> array from the command line, then paste below. The default CPU example uses seeds 42 and 43. Both runs fall in the bin for 5 peaks. To try CPU seeds 43 and 44, set the sixth entry to 1 and the seventh to 1.</p>
+<p>With the same seeds 42 and 43, the local GPU teaching run gave 1 and 3 peak regions. Enter <code>[0, 1, 0, 1]</code>. The single-peak fraction becomes 50%, but the 95% interval extends from 1.26% to 98.74%. Only trailing zeros are omitted here. Two trajectories cannot tell us which backend’s distribution is closer to the published one.</p>
+<div class="line"><label>GPU sample time <select id="gpuTime"><option value="2.00">2.00 µs · Final state</option><option value="1.825">1.825 µs</option><option value="1.65">1.65 µs</option><option value="1.475">1.475 µs</option><option value="1.30">1.30 µs · Sweep ends</option></select></label><button id="loadCounts">Load counts for 1000 runs</button></div>
+<p class="figure">Loading replaces the current array. All five samples in time come from the same trajectories and cannot count as 5000 trials. Only 2.00 µs was chosen in advance for the primary local comparison. Select the end of the sweep and inspect the high-count tail.</p>
+<p><output id="countOrigin" aria-live="polite">Local CPU example · Seeds 42 and 43 at 2.00 µs</output></p>
+<label for="peakCounts">Enter the counts for 0, 1, 2 and more peaks, in that order</label>
+<input id="peakCounts" type="text" autocomplete="off" spellcheck="false" value="[0, 0, 0, 0, 0, 2, 0, 0, 0]">
+<output id="countReadout" for="peakCounts" aria-live="polite"></output>
+<div id="countComparison">
+<div class="line"><b>Fig. 1(b) estimates and your data</b><label>Compare <select id="comparisonMode"><option value="freq">Relative frequency</option><option value="cdf">Cumulative fraction</option></select></label></div>
+<table aria-label="Comparison of two peak-region distributions">
+<thead><tr><th>Regions</th><th>0 to 100%</th><th>Top · Paper</th><th class="accent">Bottom · Input</th></tr></thead>
+<tbody id="barRows"></tbody>
+</table>
+<p class="figure">Each distribution uses its own total. We assume 1000 runs for the paper. The chart groups counts of 9 or more peaks into one row. The table below and the calculation of D still use the individual bins. In cumulative view the final row includes every sample.</p>
+</div>
+<div id="countTable" role="region" aria-label="Local counts compared with the published plot" tabindex="0">
+<table><thead><tr><th>Regions k</th><th>Count</th><th>Fraction</th><th>Local CDF</th><th>Plot CDF</th><th>Abs. gap</th></tr></thead><tbody id="countRows"></tbody></table>
+</div>
+<p class="figure">The highlighted row marks the largest gap. Above 8 peaks only occupied local bins appear. We assume the nine published bars cover the full sample. For incomplete batches, the denominator includes only counted runs. Separately check the planned sample size, run conditions, independence and reasons for missing results. This arithmetic check alone cannot establish reproduction of the paper.</p>
+</div>

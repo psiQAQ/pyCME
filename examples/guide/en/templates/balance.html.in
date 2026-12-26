@@ -1,0 +1,13 @@
+<div class="box">
+  <div class="line"><b>How is the field changing right now?</b><button type="button" id="term-reset">Select all</button></div>
+  <fieldset class="term-group"><legend>Terms to include</legend>
+    <label><input type="checkbox" checked id="term-loss">Loss</label>
+    <label><input type="checkbox" checked id="term-detune">Detuning</label>
+    <label><input type="checkbox" checked id="term-disp">Dispersion</label>
+    <label><input type="checkbox" checked id="term-kerr">Kerr</label>
+    <label><input type="checkbox" checked id="term-pump">Drive</label>
+  </fieldset>
+  <svg id="terms-plot" viewBox="0 0 660 248" role="img" aria-label="Instantaneous slow-time derivative of a real envelope, with real and imaginary parts plotted separately."></svg>
+  <output id="terms-answers" aria-live="polite"></output>
+  <p class="figure">Take the real envelope U = 1 + 0.35 cos(4θ), with α = 1.5, d₂ = 0.05 and F = 1. The solid curve shows the real part of the derivative and the dashed curve the imaginary part. We evaluate the derivative at each position around the ring without advancing time.</p>
+</div>

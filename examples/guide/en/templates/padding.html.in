@@ -1,0 +1,6 @@
+<div class="box">
+<div class="line"><b>Watch out-of-band terms fold back</b><label>Amplitudes <select id="padField"><option value="complex">1, 0, i</option><option value="real">1, 0, 1</option></select></label><label>FFT length M <select id="padLength"><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option><option value="8">8</option></select></label></div>
+<table><thead><tr><th>Target μ</th><th>Direct sum</th><th>Circular convolution</th><th>Aliased from</th></tr></thead><tbody id="aliased"></tbody></table>
+<p><output id="padVerdict" aria-live="polite"></output></p>
+<p class="figure">Circular convolution combines cubic terms whose indices differ by integer multiples of M. Switch to M = 4 and see which sidebands acquire spurious terms. This exercise deliberately allows lengths that the solver rejects.</p>
+</div>

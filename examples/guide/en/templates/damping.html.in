@@ -1,0 +1,11 @@
+<div class="box" id="damping">
+<h3>Why can a stable calculation underestimate a sideband?</h3>
+<p>Use the initial detuning and second-order dispersion of E03. Isolate one mode with no drive or nonlinearity. Here κ = 7.2772 × 10⁸ s⁻¹ and D₂ ≈ 1.345745 × 10⁷ rad/s. Define z = (−κ/2 − iD₂μ²/2)h and n = 2.5 ns / h. The exact field multiplier is exp(nz). RK4 gives R₄(z)ⁿ.</p>
+<div class="stack">
+<label for="edgeMode">Mode |μ| <span class="reading" id="edgeModeOut"></span><input id="edgeMode" type="range" min="0" max="256" value="256" step="1"></label>
+<label>Step h (ps) <select id="edgeStep"><option value="0">2.5</option><option value="1">1.25</option><option value="2">0.625</option><option value="3">0.3125</option><option value="4">0.15625</option><option value="5">0.078125</option><option value="6">0.0390625</option></select></label>
+</div>
+<p class="readout"><output id="modeGain"></output><output id="modeRatio"></output><output id="modePhase"></output></p>
+<p class="figure">Amplitude ratio = |R₄(z)|ⁿ / exp(n Re z). A ratio of 1 means the decay is correct. Accumulated phase error = n [arg R₄(z) − Im z], without wrapping. Double-precision roundoff also contributes to very small differences.</p>
+<p>Start with mode 256 and a step of 2.5 ps. The magnitude of the one-step factor is less than 1, yet after 1000 steps the amplitude is only about 2.35 × 10⁻⁵ of the exact value. Halve the step twice and watch the ratio approach 1. Then decrease the mode index to 13 and compare phase errors at the same step size. This exercise isolates the linear term. See also the <a href="#E03">short nonlinear comparison in E03</a>.</p>
+</div>

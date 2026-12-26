@@ -1,0 +1,6 @@
+<div class="box">
+<div class="line"><b>One threshold for different waveforms</b><label>Waveform <select id="shape"><option value="seam">Peak across the boundary</option><option value="twin">Two separate peaks</option><option value="bridge">Two peaks joined above half height</option><option value="cw">Continuous wave</option></select></label></div>
+<svg viewBox="0 0 620 178" id="counterPlot" role="img" aria-label="Intensity, half-maximum threshold and start of each peak region."></svg>
+<output id="counterText" aria-live="polite"></output>
+<p class="figure">Green shows the synthetic intensity, the dashed line marks half maximum and orange dots mark upward crossings. A uniform continuous wave has no threshold crossings, so its main-peak width is undefined. This exercise illustrates the counting rule only.</p>
+</div>

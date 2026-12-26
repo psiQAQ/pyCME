@@ -1,0 +1,27 @@
+<svg viewBox="0 0 738 267" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="existTitle existDesc">
+  <title id="existTitle">Estimated interval and computed points for fixed drive X = 10</title>
+  <desc id="existDesc">The asymptotic estimate guides a search. E05 tested a prepared pulse at three discrete points. The probability of reaching the state spontaneously and linear stability across the interval remain unknown.</desc>
+  <g stroke="#b0c3c6" fill="none">
+    <path d="M163 39V216H695"/>
+    <path d="M239 39V216M315 39V216M391 39V216M467 39V216M543 39V216M619 39V216M695 39V216" stroke-dasharray="3 3"/>
+    <path d="M163 88H695M163 149H695"/>
+  </g>
+  <rect x="317.72" y="48" width="314.09" height="27" fill="#d1e4dd"/>
+  <path d="M317.72 44V79M631.81 44V79" stroke="#147470" stroke-width="2"/>
+  <g fill="#147470" stroke="white" stroke-width="2">
+    <circle cx="467" cy="118" r="7"/><circle cx="543" cy="118" r="7"/><circle cx="581" cy="118" r="7"/>
+  </g>
+  <g font-size="15" text-anchor="middle" fill="#193949">
+    <g text-anchor="start" font-weight="bold">
+      <text x="17" y="67">Search interval</text><text x="17" y="123">Pulse survival</text><text x="17" y="185">Sweep success</text>
+    </g>
+    <text x="318" y="32">≈ 4.07</text><text x="632" y="32">≈ 12.34</text>
+    <text x="475" y="67">CW fold to phase limit (estimated)</text>
+    <text x="305" y="123">E05 · One peak in the tail window</text>
+    <text x="467" y="143">8</text><text x="543" y="143">10</text><text x="581" y="143">11</text>
+    <text fill="#9e431b" x="429" y="185">Requires an ensemble with specified initial fields and sweep paths</text>
+    <text x="163" y="236">0</text><text x="239" y="236">2</text><text x="315" y="236">4</text><text x="391" y="236">6</text>
+    <text x="467" y="236">8</text><text x="543" y="236">10</text><text x="619" y="236">12</text><text x="695" y="236">14</text>
+    <text x="429" y="259">Normalized detuning α</text>
+  </g>
+</svg>

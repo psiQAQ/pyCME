@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  const en = document.documentElement?.lang === 'en';
   const el = id => document.getElementById(id);
   const runs = JSON.parse(el('data-staircase').textContent);
   const seed = el('ramp'), slider = el('step-slider');
@@ -46,13 +47,13 @@
       label(32, 37, top, 'end') + label(32, 157, '0', 'end') +
       path([[44, 31], [44, 155], [644, 155]], ink);
     for (let j = 0; j <= 1000; j += 200) svg += label(x(j), 175, j/4);
-    svg += label(345, 195, '慢时间 T') +
+    svg += label(345, 195, en ? 'Slow time T' : '慢时间 T') +
       path(series.map((p, j) => [x(j), y(p)]), teal) +
       path([[x(960), 31], [x(960), 155]], rust, true) +
       path([[x(cursor), 31], [x(cursor), 155]], ink) +
       '<circle r="4" fill="' + rust + '" cx="' + x(cursor) + '" cy="' + y(series[cursor]) + '"/>';
-    svg += label(46, 222, '环上强度，峰值 ' + peak.toFixed(2), 'start') +
-      label(376, 222, '光子数谱 / dB', 'start') +
+    svg += label(46, 222, (en ? 'Ring intensity, peak ' : '环上强度，峰值 ') + peak.toFixed(2), 'start') +
+      label(376, 222, en ? 'Photon-number spectrum / dB' : '光子数谱 / dB', 'start') +
       path([[44, 234], [44, 350], [310, 350]], ink) +
       path([[376, 234], [376, 350], [644, 350]], ink) +
       path(power.map((p, i) => [44 + 266 * i / 1024, 350 - 116 * p / peak]), teal);
@@ -61,14 +62,16 @@
       const pos = 376 + 2.68 * i;
       svg += path([[pos, 350], [pos, 234 - db * 116 / 60]], rust);
     });
-    svg += label(44, 369, '0') + label(310, 369, '1') + label(177, 389, '环上位置 θ / 2π') +
+    svg += label(44, 369, '0') + label(310, 369, '1') + label(177, 389, en ? 'Ring position θ / 2π' : '环上位置 θ / 2π') +
       label(368, 239, '0', 'end') + label(368, 354, '−60', 'end') +
       label(376, 369, '−50') + label(510, 369, '0') + label(644, 369, '+50') +
-      label(510, 389, '模号 μ');
+      label(510, 389, en ? 'Mode μ' : '模号 μ');
     el('step-plot').innerHTML = svg;
-    el('step-frame').textContent = '样本 ' + frame.sample + '，T = ' + cursor/4;
-    el('step-readout').textContent = 'ζ₀ = ' + frame.detuning + '，平均强度 ' +
-      trace[cursor].toFixed(3) + '，腔内能量 ' + energy_pj[cursor].toFixed(3) + ' pJ，共 ' + frame.count + ' 个半高峰区。';
+    el('step-frame').textContent = (en ? 'Sample ' : '样本 ') + frame.sample + (en ? ', T = ' : '，T = ') + cursor/4;
+    const average = trace[cursor].toFixed(3), energy = energy_pj[cursor].toFixed(3);
+    el('step-readout').textContent = 'ζ₀ = ' + frame.detuning + (en
+      ? ', mean intensity ' + average + ', cavity energy ' + energy + ' pJ, regions above half maximum ' + frame.count + '.'
+      : '，平均强度 ' + average + '，腔内能量 ' + energy + ' pJ，共 ' + frame.count + ' 个半高峰区。');
     for (const [i, row] of Array.from(el('stairs').rows).entries()) {
       row.classList.toggle('chosen', i === Number(slider.value));
       row.querySelector('button').setAttribute('aria-pressed', String(i === Number(slider.value)));

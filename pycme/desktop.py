@@ -28,8 +28,8 @@ def guide_build_reason(path):
     if not path.is_file():
         return tr("尚未生成离线教材。")
     output_time = path.stat().st_mtime_ns
-    tools = path.parents[2] / "tools" / "guide"
-    for source in path.parent.rglob("*"):
+    tools = path.parents[3] / "tools" / "guide"
+    for source in path.parents[1].rglob("*"):
         if (source.suffix in {".md", ".json", ".css", ".in", ".js", ".svg", ".txt"}
                 and source.stat().st_mtime_ns > output_time):
             return tr("教材内容已更新。")
@@ -774,11 +774,16 @@ class Window(W.QMainWindow):
         return dialog.clickedButton() == build
 
     def open_guide(self, checked=False, *, section=None, rebuild=False):
-        path = EXAMPLES / "guide" / "index.html"
-        url = Qt.QUrl.fromLocalFile(str(path))
-        url.setFragment(section or self.editor.base.preset[:3])
+        folder = EXAMPLES / "guide"
+        fragment = section or (self.editor.base.preset[:3] if self.editor.base.preset else "model")
+
+        def book_path():
+            return folder / ("en" if messages.language == "en" else "zh") / "index.html"
 
         def show_book():
+            path = book_path()
+            url = Qt.QUrl.fromLocalFile(str(path))
+            url.setFragment(fragment)
             if not path.is_file() or not QtGui.QDesktopServices.openUrl(url):
                 self.statusBar().showMessage(tr("请检查离线教程和系统浏览器    {0}", path))
 
@@ -789,7 +794,7 @@ class Window(W.QMainWindow):
             self.statusBar().showMessage(tr("正在构建离线教材，请稍候。"))
             return
         if not rebuild:
-            reason = guide_build_reason(path)
+            reason = guide_build_reason(book_path())
             if not reason:
                 show_book()
                 return
@@ -811,7 +816,7 @@ class Window(W.QMainWindow):
             if self.guide_closing:
                 Qt.QTimer.singleShot(0, self.close)
                 return
-            if code or status != Qt.QProcess.NormalExit or not path.is_file():
+            if code or status != Qt.QProcess.NormalExit or not book_path().is_file():
                 bar.showMessage(tr("教材构建失败。请检查 Node.js 24 和构建依赖，见 examples/guide/README.md。"))
                 bar.setToolTip(error or job.errorString())
                 return

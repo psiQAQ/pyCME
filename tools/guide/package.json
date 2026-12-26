@@ -6,7 +6,7 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "validate": "node validate.mjs ../../examples/guide/index.html",
+    "validate": "node validate.mjs ../../examples/guide",
     "test": "node --test test.mjs"
   },
   "devDependencies": {
