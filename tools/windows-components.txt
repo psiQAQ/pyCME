@@ -1,0 +1,93 @@
+Third-party components in the Windows ZIPs
+Windows 便携包的第三方组件
+
+English
+
+The project code is MIT-licensed. Third-party terms apply to their respective
+files only. Read NOTICE.txt and the texts in licenses/. Before using or
+redistributing the Windows binaries, distributors and end users must agree
+to the applicable third-party terms below. If you do not agree, use the
+project sources with a separately licensed environment.
+
+Microsoft Visual C++
+The Microsoft runtime DLLs are provided solely as part of the application.
+Use and redistribute them only as permitted by the applicable Microsoft
+terms, with this application, unchanged and with all proprietary notices
+preserved. No standalone distribution rights are granted. Do not reverse
+engineer, decompile or disassemble these components except to the extent
+applicable law permits. Microsoft does not sponsor or endorse pyCME.
+Visual Studio 2022 Community, section 4, and the Visual C++ REDIST list
+https://visualstudio.microsoft.com/license-terms/vs2022-ga-community/
+https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
+
+Only the application-local, signed v14 x64 DLLs are included. The reviewed
+set is 14.44.35211. Two dependencies of the GPU wheels use 14.44.35230.
+Some wheels import msvcp140 under a private name. These names are retained
+for loading and do not indicate the hash of the file in this package.
+The ZIP and pyCME.exe are unsigned. The source code remains under MIT.
+
+GPU edition
+CUDA runtime portions are supplied only for use by this application. The
+driver is separate. The CUDA 12.9 runtime and the output of the CUDA 12.3
+compiler are subject to applicable NVIDIA terms. Do not extract the runtime
+for unrelated applications or reverse engineer the generated device code
+to translate it to a non-NVIDIA platform. See the SDK licenses, including
+the distribution and license restrictions and Attachment A.
+https://docs.nvidia.com/cuda/archive/12.9.1/eula/index.html
+https://docs.nvidia.com/cuda/archive/12.3.2/eula/index.html
+The original solver source in native/cme.cu is licensed under MIT.
+
+Qt and Python bindings
+The above proprietary-component conditions do not apply to LGPL libraries.
+Qt 6.12.1 including Qt Base, SVG, Image Formats, Translations, PySide6 and
+Shiboken6 can be replaced by interface-compatible builds. For published
+builds, get the matching sources alongside the Windows archives on the
+release page. Local builds use the same files in build/redistribution/.
+For the original URLs see licenses/sources.json. For sizes and checksums
+consult Qt's download indexes and licenses/Qt-6.12.1-SHA256SUMS.txt.
+https://github.com/psiQAQ/pyCME/releases/tag/v0.1.0
+
+The five upstream tar.xz files contain source and build scripts. Use the
+64-bit MSVC 2022 shared release configuration and matching Python 3.12 ABI.
+Build qtbase first. Use its installed qt-configure-module for qtsvg and
+qtimageformats. Use Qt Linguist's lrelease to rebuild qtbase_zh_CN.qm
+from qttranslations. Build the shiboken6 and PySide6 runtime and bindings
+from pyside-setup with the same Qt prefix. Instructions and prerequisites
+https://doc.qt.io/qt-6.12/windows-building.html
+https://doc.qt.io/qtforpython-6/building_from_source/windows.html
+
+Close the application. In a separate extracted copy, replace corresponding
+files in _internal/PySide6 and _internal/shiboken6. Keep DLL, .pyd, .py,
+plugins and translations paths and filenames intact. Use a coherent set
+of compatible libraries, including their dependencies. No signing key or
+relink of pyCME.exe is required. Run the seven-mode check in README.txt.
+You may modify the LGPL libraries and debug those changes, including by
+reverse engineering as necessary. Preserve notices, sources and the license
+texts when passing on the combined work.
+
+简体中文
+
+pyCME 源码采用 MIT 许可证。第三方条款只适用于相应组件。使用或转发 Windows
+便携版之前，分发者和最终用户须同意适用的第三方条款。请阅读上方的原文链接、
+NOTICE.txt 及 licenses 目录。若不同意，可使用项目源码并自行准备许可合适的环境。
+
+微软运行库
+包内 Microsoft Visual C++ x64 DLL 仅随本应用提供。使用和转发时请遵守上列
+微软条款，保留原始文件和权利声明，未经许可不得单独分发或反向工程。适用法律
+允许的情况除外。微软未赞助或认可本软件。部分 DLL 使用扩展模块要求的别名，
+文件名里的字符不作为本包校验值。微软运行库的签名不代表 pyCME.exe 或 ZIP 已签名。
+
+GPU 版
+CUDA 运行库组件只用于本应用。驱动需另行提供。请遵守上列 NVIDIA 条款，
+不得提取运行库供无关应用使用，也不得以移植至非 NVIDIA 平台为目的逆向分析
+已编译的设备代码。原始 native/cme.cu 源码仍采用 MIT 许可证。
+
+Qt 及其 Python 绑定
+前述专有组件的限制不适用于 LGPL 库。已发布版本的五份源码和构建脚本随
+Windows 附件在同一发布页提供。本地构建时位于 build/redistribution/。
+上方列出了构建文档、库版本和编译顺序，源文件索引与校验值见 licenses。
+关闭程序，在单独解压的一份副本内，将 _internal/PySide6 和 _internal/shiboken6
+中的动态库、Python 模块、插件和翻译文件替换成接口兼容、架构匹配的版本。
+保留文件名及相对目录，确保依赖配套。无需签名密钥或重新链接 pyCME.exe。
+可按《使用说明》运行七模自检。可以修改 LGPL 库并为调试相应修改进行必要的
+反向工程。再次分发组合程序时，须按许可要求一并提供声明、对应源码和许可文本。

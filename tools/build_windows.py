@@ -1,4 +1,4 @@
-"""Build a Windows x64 CPU or CUDA test directory from the locked project environment."""
+"""Build a Windows x64 CPU or CUDA directory from the locked project environment."""
 
 import argparse
 from datetime import datetime
@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 INPUTS = ["pycme", "pycme_app.py", "examples", "pyproject.toml", "uv.lock", "LICENSE",
           "docs", "native", "tools/guide", "tools/build_cuda.py", "tools/build_windows.py", "tools/pyCME.spec",
           "tools/package_windows.py", "tools/windows_notices.py", "tools/windows-readme.txt",
-          "tools/windows-gpu.txt", "tools/windows-notice.txt"]
+          "tools/windows-gpu.txt", "tools/windows-notice.txt", "tools/windows_runtime.py",
+          "tools/windows_sources.py", "tools/windows-readme-en.txt", "tools/windows-gpu-en.txt",
+          "tools/windows-components.txt"]
 
 
 COMPONENTS = {
@@ -159,6 +161,8 @@ def build(out=None, *, gpu=False):
                    env={**os.environ, "UV_PROJECT_ENVIRONMENT": sys.prefix})
     verify_sources()
     version = project_version()
+    from tools.windows_runtime import REDIST, application_icon, prepare_runtime, verify_libraries
+
     component_versions(gpu)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     out = create_build_directory(out, gpu=gpu)
@@ -171,6 +175,9 @@ def build(out=None, *, gpu=False):
             image = compile_image(out / "native", log=log)
     env = os.environ.copy()
     env["PYCME_BUILD_GUIDE"] = str(guide)
+    env["PYCME_BUILD_ICON"] = str(application_icon(out))
+    env["PYCME_BUILD_VERSION"] = version
+    env["PYCME_BUILD_MSVC"] = str(prepare_runtime(out / "msvc"))
     for name in ("PYTHONHOME", "PYTHONPATH", "CONDA_PREFIX", "VIRTUAL_ENV", "QT_PLUGIN_PATH",
                  "QT_QPA_PLATFORM", "QML2_IMPORT_PATH", "PYINSTALLER_RESET_ENVIRONMENT",
                  "PYCME_CUDA_IMAGE", "PYCME_BUILD_CUDA", "CUDA_HOME", "CUPY_CUDA_LIB_PATH", "NVCC"):
@@ -200,9 +207,10 @@ def build(out=None, *, gpu=False):
     app = out / "dist" / "pyCME"
     verify_guide(app / "_internal", guide)
     verify_target(app / "_internal", image)
+    verify_libraries(app / "_internal")
     info = dict(version=version, application_revision=revision, python=platform.python_version(),
                 os=platform.platform(), architecture="Windows x64 CUDA" if gpu else "Windows x64 CPU",
-                format="onedir", environment=packages)
+                format="onedir", environment=packages, msvc=REDIST, signed=False)
     if image is not None:
         info["cuda"] = image_record(image)
     (app / "BUILD.json").write_text(json.dumps(info, indent=2, sort_keys=True) + "\n",

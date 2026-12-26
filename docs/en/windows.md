@@ -4,11 +4,42 @@
 
 These instructions apply to the local v0.1.0 candidate builds. Check [the latest GitHub release](https://github.com/psiQAQ/pyCME/releases/latest) for the actual public version and available CPU and GPU assets. The candidates are unsigned. Obtain both the ZIP and its checksum from a trusted source and keep system security checks enabled. SHA-256 verifies file integrity. It cannot authenticate the publisher.
 
+Before using or redistributing a portable build, read the [component terms](../../tools/windows-components.txt). The terms for Microsoft's runtime and the optional CUDA libraries apply only to their respective components. For Qt and its Python bindings, the same file explains how to get the matching source archives and replace the shared libraries. The original pyCME sources retain the [MIT license](../../LICENSE).
+
 ## Where to find the portable builds
 
 After a local build, open `dist\` at the repository root. Both CPU and GPU packages go there. Each ZIP has a matching `.zip.sha256` checksum file. Choose the package by the filename suffix and extract it manually into a separate folder. Rebuilding leaves previously extracted applications as they were.
 
 To build from source, first prepare Node.js and the typesetting tools using the [guide build instructions](../../examples/guide/README.md). By default, `tools/build_windows.py` creates a timestamped directory under `build\cpu\`. Adding `--gpu` selects `build\gpu\`. To specify a directory, choose a new path under `build\` in the repository. Each build regenerates and verifies `guide\zh\index.html` and `guide\en\index.html` there. A failure stops the build without falling back to a source preview. The build directory holds intermediate files, `guide.log` for the guide, `build.log` for PyInstaller and `nvcc.log` for the GPU build. Pass this build directory and the reviewed license directory to `tools/package_windows.py`. The files in `dist\` at the repository root are updated only after verification succeeds.
+
+### Building the archives yourself
+
+Use PowerShell at the root of a clean Git checkout on Windows x64. Install Git, uv, Python 3.12.13 and Node.js 24 first. The build checks the exact component versions. It reads the original x64 Microsoft v14 runtime from the installed 14.44.35211 package cache or from a folder specified by `PYCME_CRT_DIR`. That folder must contain the five reviewed DLLs listed in [windows_runtime.py](../../tools/windows_runtime.py). Check your right to redistribute the components before distributing a binary.
+
+The following commands prepare both targets in a dedicated checkout. Omit `--extra gpu` for a CPU-only environment. The first command retains other packages. The build itself expects the environment to match the lock, so use a fresh checkout if the check finds extra packages. The npm command replaces `tools/guide/node_modules`. The last two commands retrieve missing source archives and notices without replacing local copies.
+
+```powershell
+uv sync --locked --inexact --python 3.12.13 --extra gui --extra gpu --group build
+npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
+.\.venv\Scripts\python.exe -B tools/windows_sources.py --fetch
+.\.venv\Scripts\python.exe -B tools/windows_notices.py build/notice-inputs
+```
+
+Review the notices, then run each command only after the previous one succeeds. Choose new build directories each time. Packaging replaces the same version and edition in `dist` after verification. Preserve the ZIP and its checksum first if older simulations depend on that exact build.
+
+```powershell
+.\.venv\Scripts\python.exe -B tools/build_windows.py build/cpu/v0.1.0
+.\.venv\Scripts\python.exe -B tools/package_windows.py build/cpu/v0.1.0 build/notice-inputs
+```
+
+For the optional GPU edition, use an x64 Visual Studio 2022 developer PowerShell with MSVC 14.39 and `CUDA_PATH` set to CUDA Toolkit 12.3.2. See [GPU requirements](cuda.md).
+
+```powershell
+.\.venv\Scripts\python.exe -B tools/build_windows.py --gpu build/gpu/v0.1.0
+.\.venv\Scripts\python.exe -B tools/package_windows.py build/gpu/v0.1.0 build/notice-inputs
+```
+
+Check the ZIP, verify the extracted app as described below, and keep the five unmodified source archives and checksums in `build/redistribution` with any binary distribution.
 
 ## Choosing a package
 

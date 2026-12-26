@@ -1,4 +1,4 @@
-"""Write the Windows test ZIP and its SHA-256 file to the repository's dist/ directory."""
+"""Write the Windows ZIP and its SHA-256 file to the repository's dist/ directory."""
 
 import argparse
 from contextlib import contextmanager
@@ -16,7 +16,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from build_cuda import IMAGE_NAME
 from build_windows import (INPUTS, ROOT, component_versions, image_record, project_packages,
                            project_version, verify_guide, verify_sources, verify_target)
-from windows_notices import QT_BASE, QT_INDEX, TEXTS, license_blocks, qt_sources
+from windows_notices import QT_BASE, QT_INDEX, TEXTS, license_blocks, qt_sources, verify_texts
+from windows_runtime import REDIST, verify_libraries
+from windows_sources import ARCHIVES, CHECKSUMS, checksums, origin, verify_sources as verify_qt_sources
 
 
 def verify_build(app):
@@ -37,13 +39,17 @@ def verify_build(app):
     verify_guide(internal, app.parents[1] / "guide")
     image = app.parents[1] / "native" / IMAGE_NAME if gpu else None
     verify_target(internal, image)
+    verify_libraries(internal)
+    if info["msvc"] != REDIST or info["signed"] is not False:
+        raise ValueError("Build metadata and redistributable inputs differ")
     if gpu and info["cuda"] != image_record(image):
         raise ValueError("GPU image differs from the recorded build")
     found = {str(p.relative_to(internal)) for p in internal.rglob("*")
              if p.suffix.lower() in {".dll", ".pyd", ".exe"}}
     if not found or found != set(native):
         raise ValueError("Native inventory does not match application contents")
-    bases = {"venv": Path(sys.prefix).resolve(), "python": Path(sys.base_prefix).resolve()}
+    bases = {"venv": Path(sys.prefix).resolve(), "python": Path(sys.base_prefix).resolve(),
+             "msvc": app.parents[1].resolve() / "msvc"}
     for name, (label, relative) in native.items():
         source = (bases[label] / relative).resolve(strict=True)
         if (not source.is_relative_to(bases[label])
@@ -53,6 +59,7 @@ def verify_build(app):
 
 
 def license_files(texts, components):
+    verify_texts(texts)
     files = {"Python/LICENSE.txt": Path(sys.base_prefix) / "LICENSE.txt"}
     for name in components:
         dist = metadata.distribution(name)
@@ -61,8 +68,6 @@ def license_files(texts, components):
                     and any(s in item.name.lower() for s in ("license", "copying", "notice"))):
                 files[f"{name}/{item.as_posix()}"] = dist.locate_file(item)
     for name in TEXTS:
-        if name.endswith(".html"):
-            continue
         path = texts / name
         if not path.is_file() or path.stat().st_size < 600:
             raise ValueError(f"Supply {path} from {TEXTS[name]}")
@@ -120,6 +125,7 @@ def staged_zip(filename):
 
 def package(build, texts):
     app = build / "dist" / "pyCME"
+    verify_qt_sources(ROOT / "build/redistribution")
     info, components = verify_build(app)
     target = "gpu" if "cuda" in info else "cpu"
     entries = {p.relative_to(app).as_posix(): p for p in app.rglob("*") if p.is_file()}
@@ -127,39 +133,45 @@ def package(build, texts):
             "BUILD.json", "binaries.json", "_internal", "pyCME.exe"}:
         raise ValueError("Unexpected application layout")
     entries["LICENSE"] = ROOT / "LICENSE"
-    entries["使用说明.txt"] = ROOT / "tools/windows-readme.txt"
+    entries["COMPONENTS.txt"] = ROOT / "tools/windows-components.txt"
+    readmes = {}
+    for edition, filename in (("", "使用说明.txt"), ("-en", "README.txt")):
+        content = (ROOT / f"tools/windows-readme{edition}.txt").read_text(encoding="utf-8")
+        if target == "gpu":
+            gpu = (ROOT / f"tools/windows-gpu{edition}.txt").read_text(encoding="utf-8")
+            content = gpu.rstrip() + "\n" + content.split("\n", 1)[1]
+        if info["version"] not in content.splitlines()[0]:
+            raise ValueError("Update Windows documentation for this version")
+        readmes[filename] = content
     for name, source in license_files(texts, components).items():
         entries[f"licenses/{name}"] = source
     notice = (ROOT / "tools/windows-notice.txt").read_text(encoding="utf-8")
     if target == "gpu":
         notice = notice.replace("Windows x64 CPU", "Windows x64 CUDA")
         notice += (
-            "\nCuPy and CUDA Python\n"
-            "See the licenses in licenses/cupy-cuda12x, cuda-bindings and cuda-pathfinder.\n"
-            "The optional build environment also includes cuda-core and nvmath-python.\n"
-            "Their notices are included for reference. This application uses its own\n"
-            "precompiled sm_89 kernel. It does not ship the driver or the CUDA Toolkit.\n"
-            "The CUDA terms and the wheel runtime notices require separate review\n"
-            "before any distribution. https://docs.nvidia.com/cuda/archive/12.3.0/eula/\n"
+            "\nCuPy and CUDA Python (GPU edition only)\n"
+            "CuPy uses the MIT license. cuda-bindings and cuda-pathfinder are Apache-2.0.\n"
+            "See their directories under licenses/. cuda-core and nvmath-python are build\n"
+            "environment dependencies. Their notices are included for reference.\n"
+            "The bindings include CUDA 12.9 static runtime code (cudart_static).\n"
+            "pyCME's sm_89 kernel was compiled with Toolkit 12.3.2. The driver, compiler\n"
+            "and standalone CUDA Toolkit DLLs are not bundled. See COMPONENTS.txt.\n"
         )
-        brief = (ROOT / "tools/windows-gpu.txt").read_text(encoding="utf-8")
-        common = entries.pop("使用说明.txt").read_text(encoding="utf-8").split("\n", 1)[1]
-        readme = brief.rstrip() + "\n" + common
     notice += "\n\n" + "\n".join(f"{k} {v}" for k, v in components.items()) + "\n"
     qt = qt_sources(texts)
-    sources = {**TEXTS, QT_INDEX: QT_BASE + QT_INDEX, **qt}
+    sources = {**TEXTS, QT_INDEX: QT_BASE + QT_INDEX, **qt,
+               **{name: origin(name) for name in ARCHIVES}}
     notices = "\n\n".join(url + "\n\n" + license_blocks(texts, name)
                             for name, url in qt.items())
-    mesa = license_blocks(texts, "Mesa-11.2.2.html")
     filename = f"pyCME-{info['version']}-windows-x64-{target}.zip"
     with staged_zip(filename) as staged, ZipFile(staged, "x", compression=ZIP_DEFLATED) as archive:
         for name, source in sorted(entries.items()):
             archive.write(source, "pyCME/" + name)
-        if target == "gpu":
-            archive.writestr("pyCME/使用说明.txt", readme.encode("utf-8"))
+        for name, readme in readmes.items():
+            archive.writestr("pyCME/" + name, readme.encode("utf-8"))
         archive.writestr("pyCME/NOTICE.txt", notice.encode("utf-8"))
         archive.writestr("pyCME/licenses/Qt-6.12.1-notices.txt", notices + "\n")
-        archive.writestr("pyCME/licenses/Mesa-11.2.2.txt", mesa + "\n")
+        archive.writestr("pyCME/licenses/" + CHECKSUMS, checksums())
         archive.writestr("pyCME/licenses/sources.json", json.dumps(sources, indent=2) + "\n")
 
 

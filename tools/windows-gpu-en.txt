@@ -1,0 +1,16 @@
+pyCME 0.1.0 · Windows x64 GPU
+
+The default backend is CUDA on NVIDIA device 0, compute capability 8.9.
+The test target is an RTX 4070 Ti SUPER. A compatible driver is required.
+The package includes CuPy and precompiled kernels. An unavailable GPU
+produces a diagnostic. You can select CPU manually.
+
+Choose CPU for E02, DOP853 and direct summation. The GPU supports double-
+precision RK4 with FFT or pump-split FFT and centered mode windows of
+7, 33, 65, 81, 97, 129, 193, 257, 513, 769 or 1025 modes.
+
+GPU literature batches for E03 and E04 use one host process and groups of
+up to 64 trajectories. They store the inputs and environment. Use separate
+batches for cross-backend comparisons. Small discrepancies can grow in
+nonlinear evolution, even at a fixed seed. The self-tests use GPU where
+supported and CPU for E02.

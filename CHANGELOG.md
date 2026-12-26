@@ -1,35 +1,51 @@
-# 版本记录
+# Changelog · 版本记录
 
-## 0.1.0.dev0（未发布）
+[English](#v010) · [简体中文](#v010-中文版)
 
-### 离线教材
+## v0.1.0
 
-- [《从光学微腔到耗散孤子》](examples/guide/README.md)包含 32 章、五组文献实验及十份附录。支持章节搜索、复制公式、课后选答和整书打印。
-- Markdown 与 LaTeX 作为教材源码。Windows 两种测试包在构建时分别生成并校验离线 HTML，保留旧版链接。运行便携版无需 Node.js。
+The first pyCME release series covers a single pumped Kerr mode family. Check [GitHub Releases](https://github.com/psiQAQ/pyCME/releases) for published files. A local build may have the same version number as a public one. Compare `BUILD.json` and the archive checksum when reproducing a run.
 
-### 参数与工作区研究
+### Desktop and data
 
-- 桌面支持工程单位和归一化参数联动，允许按行锁定。独立归一化工程可在无器件尺度时运行，扫频保持 X。
-- 新增通用二维扫描、正反向演化和选点停扫，默认保存网格点复场与统计。配套离线练习和 `--self-test-panel`。
+- Use the File, Edit, View, Simulation, Examples, Settings and Help menus in English or Simplified Chinese. Change language during a run. Open a project with Ctrl+O, start with F5, stop with Shift+F5 and open the guide with F1.
+- Link engineering and normalized inputs, or create an independent normalized model at fixed X. Keep separate defaults. Preview measured mode tables before creating a project. Save JSON projects, HDF5 fields and scan reviews, or export the selected spectrum as CSV.
+- Run a two-dimensional scan, compare forward and reverse paths, then hold selected points at fixed detuning. For E03 and E04, save the replay manifest and export statistics before closing the batch.
 
-### 计算和复现
+### Science and learning
 
-- 单模式族、单泵浦的 Kerr 耦合模方程支持二阶色散和按模式输入的积分色散、损耗。CPU 使用 `complex128`，可选直接求和或去混叠 FFT。参见[模型与单位](docs/theory.md)。
-- 固定步长 RK4 和自适应 DOP853 共用项目输入。命令行、Python API 和桌面应用可以重放[同一项目](docs/projects.md)。HDF5 记录项目、复场、实际采样时间和运行状态。CSV 导出当前采样点的频谱。
-- [固定功率扫频](docs/fixed-power.md)提供 97 模合成案例。种子 42 的初始场在停扫末段呈单脉冲，改变初始扰动或步长后应重新检查收敛。该模型不含热效应。
-- [离线教程](examples/guide/README.md)将共同基础与五组文献案例分开。E03 提供快速教学和 1000 条扫描，E04 提供代表点和二维扫描。程序候选可隐藏，供人工独立复核。新批次默认只保存种子、协议和环境。关闭前可另行导出统计。
-- [可选 GPU 后端](docs/cuda.md)使用 NumPy、CuPy 和预编译 CUDA 核，在 RTX 4070 Ti SUPER 上运行双精度 RK4、FFT 和分泵 FFT。E02 的 DOP853 仍使用 CPU。短时算子检查与长时逐种子一致性分别评价，长时复场对照已有未通过的案例。
+- Use double-precision direct summation or dealiased FFT on the CPU with RK4 or DOP853. The optional Windows GPU backend uses CuPy and precompiled CUDA kernels for selected RK4 windows on the RTX 4070 Ti SUPER. E02 uses CPU DOP853.
+- Work through [32 chapters, five literature studies and ten appendices](examples/guide/README.md) with equations, interactive data, exercises and A4 printing. The two self-contained editions live in `examples/guide/en/` and `examples/guide/zh/` after building.
+- The [fixed-power sweep](docs/en/fixed-power.md) ends with a single pulse for the specified seed 42 run. Thermal effects are outside this model. In a [32-seed CPU/GPU comparison](docs/en/cuda.md), all final peak counts matched. None of the 32 full complex trajectories passed the relative 10⁻⁶ check. E03 still has individual time-step and mode-window convergence failures. E04 retains unresolved points.
 
-### Windows 便携测试版
+### Distribution
 
-[便携版指南](docs/windows.md)说明如何校验独立 CPU 和 GPU ZIP 以及运行自检。两个包均为本地测试版，保留各自的校验文件和 `BUILD.json`。同一开发版本号可能对应多次不同构建。
+- Separate [Windows x64 archives](docs/en/windows.md) contain both languages and both textbooks. Verify the matching `.zip.sha256` before extracting. The application is unsigned. Update checks run only on request. The program never installs updates.
+- The [MIT license](LICENSE) covers pyCME. Review the [Windows component terms](tools/windows-components.txt) and the source archives for replaceable Qt libraries. See the [source instructions](README.md#installation-from-source) to build your own environment.
 
-#### 早期 CPU 包（不含文献示例）
+## v0.1.0 中文版
 
-已在 Windows 11 专业版 25H2 x64 的离线普通账户中验证七模算例、取消与重算、导出、关闭及移除程序后的数据保留。未验证其他操作系统、安装器或 GPU。
+首版研究单模式族、单泵浦 Kerr 微腔。公开附件以 [GitHub 发布页](https://github.com/psiQAQ/pyCME/releases)为准。同一版本号可能对应多次本地构建。复现实验时请同时核对 `BUILD.json` 和压缩包校验值。
 
-这次 CPU 验证的程序来自提交 `5cd68e4891fe3663dce81973d20ab76c8f62add6`，依赖使用同一提交的 `uv.lock`。`pyCME-0.1.0.dev0-windows-x64-cpu.zip` 的 SHA-256 为 `f0fe5c067d4e79f59a33530ff3d4e42007290b39b2ad5ca42da9f08d87a2f6d7`。该摘要只标识这一次构建的文件。测试版未签名。
+### 桌面与数据
 
-### 在研究记录中注明版本
+- 文件、编辑、视图、仿真、示例、设置和帮助七个菜单支持中英文即时切换。Ctrl+O 打开工程，F5 运行，Shift+F5 取消，F1 打开教材。
+- 工程单位和归一化参数可以双列联动，也可以独立建立保持 X 的归一化模型。两类工程分别保存默认值。先预览实测模式表，再新建工程。支持保存 JSON 工程、HDF5 复场与扫描复核，以及导出指定时刻的 CSV 频谱。
+- 二维扫描可比较正反向路径，在选定工作点停扫验证。E03 与 E04 默认保留复算清单。需要保留统计结果时，请在关闭批次前导出。
 
-建议注明软件名、版本、提交和所用项目。例如，使用上述早期 CPU 便携版运行内置扫频时可记录为“pyCME 0.1.0.dev0，提交 5cd68e4，固定功率扫频，CPU complex128，97 模，去混叠 FFT，RK4，种子 42”。同时保留实际项目 JSON 与 HDF5，供复核初始复场、参数、积分步长、模式窗口和软件环境。
+### 数值研究与学习
+
+- CPU 支持双精度直接求和、去混叠 FFT、RK4 和 DOP853。Windows GPU 版使用 CuPy 和预编译 CUDA 核，覆盖 RTX 4070 Ti SUPER 上的指定 RK4 模式窗口。E02 使用 CPU DOP853。
+- [32 章、五组文献实验和十份附录](examples/guide/README_zh.md)包含推导、交互数据、练习与 A4 打印。中英文离线教材分别生成到 `examples/guide/zh/` 和 `examples/guide/en/`，可以单独复制使用。
+- [固定功率扫频](docs/fixed-power.md)的种子 42 案例在末段出现单脉冲。模型不含热效应。[32 个种子的 CPU/GPU 对照](docs/cuda.md)中，末态峰数全部相同，逐条全程复场均未通过相对误差 10⁻⁶ 的检查。E03 仍有个别轨迹未通过时间步长和模式窗口收敛检查。E04 保留未定工作点。
+
+### 分发
+
+- [Windows x64 两个便携包](docs/windows.md)均含双语界面与两本教材。解压前核对同名 `.zip.sha256`。程序未签名，仅在手动点击后检查更新，不会自动安装。
+- pyCME 源码采用 [MIT 许可证](LICENSE)。使用便携版前请阅读 [Windows 第三方组件条款](tools/windows-components.txt)，发布附件同时提供可替换 Qt 库的对应源码。自行配置环境请参阅[中文说明](README_zh.md)。
+
+## 0.1.0.dev0 · Unpublished builds / 未公开测试版
+
+The early CPU-only archive from `5cd68e4891fe3663dce81973d20ab76c8f62add6` predates the literature studies. Its SHA-256 was `f0fe5c067d4e79f59a33530ff3d4e42007290b39b2ad5ca42da9f08d87a2f6d7`. This checksum applies only to that archive.
+
+上述早期 CPU 包在 Windows 11 专业版 25H2 x64 离线普通账户中通过七模、取消、重算、导出和移除后数据保留测试。该包尚未包含文献案例，上述校验值只适用于这一次构建。

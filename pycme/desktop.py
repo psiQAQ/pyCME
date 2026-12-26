@@ -19,6 +19,7 @@ from .editor import Editor
 from .normalized import normalized_project, scales
 from .literature import TITLES, example, observation, preset_title, reading, references
 from .observables import cavity_energy, hold_statistics, pulse_metrics
+from .version import __version__
 
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -1158,6 +1159,8 @@ class Window(W.QMainWindow):
 def launch(path=None, *, language=None):
     app = W.QApplication.instance() or W.QApplication(sys.argv)
     app.setApplicationName("pyCME")
+    app.setApplicationVersion(__version__)
+    app.setWindowIcon(QtGui.QIcon(str(Path(__file__).with_name("icon.svg"))))
     example = EXAMPLES / "seven_modes.json"
     win = Window(path or example, config_path=default_config(), language=language)
     win.show()

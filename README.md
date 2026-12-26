@@ -28,7 +28,7 @@ The [fixed-power experiment](docs/en/fixed-power.md) uses 97 modes, seed 42 and 
 
 ## Download
 
-Choose an asset actually listed under [Latest Release](https://github.com/psiQAQ/pyCME/releases/latest). The ZIP files are unsigned. Download the matching `.zip.sha256` file as well.
+Read the [Windows component terms](tools/windows-components.txt) before using or redistributing the binaries. Choose an asset listed under [Latest Release](https://github.com/psiQAQ/pyCME/releases/latest). The ZIP files are unsigned. Download the matching `.zip.sha256` file as well.
 
 | Windows x64 ZIP | When to choose it |
 |---|---|

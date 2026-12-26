@@ -28,7 +28,7 @@ pyCME 求解单模式族、单泵浦的经典 Kerr 耦合模方程（CME）。Py
 
 ## 下载
 
-从 [GitHub 最新正式版](https://github.com/psiQAQ/pyCME/releases/latest)选择实际列出的附件，同时下载 ZIP 和对应的 `.zip.sha256`。便携程序未签名。
+使用或转发便携版前，请阅读 [Windows 第三方组件条款](tools/windows-components.txt)。从 [GitHub 最新正式版](https://github.com/psiQAQ/pyCME/releases/latest)选择实际列出的附件，同时下载 ZIP 和对应的 `.zip.sha256`。便携程序未签名。
 
 | Windows x64 压缩包 | 适用场景 |
 |---|---|

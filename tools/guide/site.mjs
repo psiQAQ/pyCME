@@ -111,6 +111,7 @@ function home(lang) {
 <meta name="theme-color" content="#fcfbf7">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'">
 <title>${t.title}</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${Buffer.from(read('pycme/icon.svg')).toString('base64')}">
 <style>${assets.css}
 ${read('site/style.css')}</style></head>
 <body>
@@ -184,7 +185,7 @@ ${read('site/style.css')}</style></head>
 <section id="download"><div class="section pair">
   <div><h2>${t.start}</h2><p>${t.get}</p><div class="cta">${mainLink} ${link}</div>
     <small>${t.book}</small></div>
-  <div><p>${t.gpu}</p><p>${t.verify}</p>
+  <div><p>${t.gpu}</p><p>${t.verify} <a href="${repo}/blob/main/tools/windows-components.txt">${english?'Windows component terms':'Windows 第三方组件条款'} ${arrow}</a></p>
     <p class="downloadLinks"><a href="${repo}/blob/main/${english?'README.md':'README_zh.md'}">${t.source} ${arrow}</a>
     <a href="${repo}/releases">${t.versions} ${arrow}</a></p>
   </div>

@@ -1,13 +1,16 @@
-pyCME · Windows x64 CPU 本地测试版
+pyCME 0.1.0 · Windows x64 CPU
 
-完整解压 ZIP，保留 pyCME.exe 旁边的 _internal 目录。双击 pyCME.exe。
+使用前请阅读 COMPONENTS.txt 和 NOTICE.txt 中的第三方组件条款。
+核对同名 .zip.sha256 后，完整解压 ZIP。保留 pyCME.exe 旁边的 _internal 目录。
+双击 pyCME.exe。在“设置 → 语言”选择简体中文或 English。按 F1 打开离线教材。
+“帮助 → 检查更新”仅在点击后访问 GitHub，不会自动下载或安装。
 请将项目和导出结果保存在程序目录之外。关闭窗口后可移除解压目录。
 
 第一次运行
-点击“运行仿真”，七模短时验证应完成 80 步，得到 81 个样本。
+点击“运行仿真”或按 F5，七模短时验证应完成 80 步，得到 81 个样本。
 从“示例”选择“固定功率扫频”，运行后应得到 641 个样本和 32000 步。
 拖动滑块查看各时刻的频谱与快时间波形。示例为合成数据，峰数不能直接判定孤子数。
-取消会保留已算出的样本。导出 HDF5 保存整段结果，导出频谱保存当前时刻的 CSV。
+按 Shift+F5 取消会保留已算出的样本。从“文件”导出 HDF5 保存整段结果，导出频谱保存当前时刻的 CSV。
 修改参数后先重新运行，再导出对应结果。保存时请使用新文件名。
 
 新建与二维扫描
@@ -42,6 +45,10 @@ $p.ExitCode
 退出码 2 表示参数或输出目录不可用，请检查权限、路径和同名文件。
 如未生成报告，请确认已完整解压，并核对 ZIP 旁的 SHA-256 记录。
 
+可选的参数面板和二维扫描自检
+$p = Start-Process .\pyCME.exe -ArgumentList '--self-test-panel "..\扫描 自检"' -WindowStyle Hidden -Wait -PassThru
+$p.ExitCode
+
 可选的五例自检
 这项检查耗时较长，只在明确执行下列命令时启动。请保留一个新的输出目录名。
 $p = Start-Process .\pyCME.exe -ArgumentList '--self-test-examples "..\示例 自检"' -WindowStyle Hidden -Wait -PassThru
@@ -51,5 +58,5 @@ $p.ExitCode
 输出为 report.json 和 E03、E04 两份种子清单。退出码含义同上。
 程序运行通过只说明这些操作能完成。科研结论、数值收敛和人工判读请另看各章。
 
-本包仅供本地验证，未签名。不要关闭系统安全功能。
+本包未签名。请保持系统安全功能开启。
 应用源码版本、构建环境和运行库清单见 BUILD.json、binaries.json 和 NOTICE.txt。

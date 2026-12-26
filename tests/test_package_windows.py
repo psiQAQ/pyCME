@@ -10,6 +10,19 @@ from zipfile import ZipFile
 import pytest
 
 
+def test_corresponding_sources_must_match_the_reviewed_release(tmp_path):
+    from tools.windows_sources import ARCHIVES, verify_sources
+
+    assert {name.split("-everywhere-")[0] for name in ARCHIVES} == {
+        "qtbase", "qtsvg", "qtimageformats", "qttranslations", "pyside-setup"}
+    with pytest.raises(FileNotFoundError):
+        verify_sources(tmp_path)
+    for name in ARCHIVES:
+        (tmp_path / name).write_bytes(b"not a source archive")
+    with pytest.raises(ValueError, match="SHA-256"):
+        verify_sources(tmp_path)
+
+
 @pytest.fixture
 def package(tmp_path, monkeypatch):
     tools = Path(__file__).resolve().parents[1] / "tools"
@@ -18,7 +31,8 @@ def package(tmp_path, monkeypatch):
 
     root = tmp_path / "repo"
     (root / "tools").mkdir(parents=True)
-    for name in ("windows-readme.txt", "windows-gpu.txt", "windows-notice.txt"):
+    for name in ("windows-readme.txt", "windows-gpu.txt", "windows-notice.txt",
+                 "windows-readme-en.txt", "windows-gpu-en.txt", "windows-components.txt"):
         shutil.copyfile(tools / name, root / "tools" / name)
     shutil.copyfile(tools.parent / "LICENSE", root / "LICENSE")
     monkeypatch.chdir(tmp_path)
@@ -27,7 +41,7 @@ def package(tmp_path, monkeypatch):
         json.loads((app / "BUILD.json").read_text(encoding="utf-8")), {}))
     monkeypatch.setattr(package_windows, "license_files", lambda texts, components: {})
     monkeypatch.setattr(package_windows, "qt_sources", lambda texts: {})
-    (tmp_path / "Mesa-11.2.2.html").write_text("<pre>Notice</pre>", encoding="utf-8")
+    monkeypatch.setattr(package_windows, "verify_qt_sources", lambda folder: None)
 
     def run(target, content):
         build = tmp_path / target / "work"
@@ -67,6 +81,21 @@ def test_packages_land_in_repository_dist_across_build_directories(tmp_path, pac
         path = tmp_path / "repo" / "dist" / f"pyCME-0.1.0-windows-x64-{target}.zip"
         with ZipFile(path) as archive:
             assert archive.read("pyCME/pyCME.exe") == target.upper().encode()
+            en = archive.read("pyCME/README.txt").decode()
+            zh = archive.read("pyCME/使用说明.txt").decode()
+            for readme in (en, zh):
+                assert "0.1.0" in readme and target.upper() in readme.splitlines()[0]
+                assert "guide" in readme and "NOTICE.txt" in readme
+            notice = archive.read("pyCME/NOTICE.txt").decode()
+            assert "LGPL" in notice and "libffi 3.4.2" in notice
+            assert ("cudart_static" in notice) == (target == "gpu")
+            assert "Microsoft" in archive.read("pyCME/COMPONENTS.txt").decode()
+            checks = archive.read("pyCME/licenses/Qt-6.12.1-SHA256SUMS.txt").decode()
+            assert checks.count(".tar.xz") == 5
+            assert not any("mesa-" in f.lower() for f in archive.namelist())
+            sources = json.loads(archive.read("pyCME/licenses/sources.json"))
+            assert sources["libffi-3.4.2.txt"].endswith("16fad4855b3d8c03b5910e405ff3a04395b39a98/LICENSE")
+            assert "PSF-3.7.0.txt" in sources
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         assert path.with_suffix(".zip.sha256").read_text() == f"{digest}  {path.name}\n"
         assert not (tmp_path / target / path.name).exists()

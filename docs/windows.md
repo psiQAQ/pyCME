@@ -4,11 +4,42 @@
 
 以下步骤适用于 v0.1.0 本地候选包。正式版及可用的 CPU、GPU 附件以 [GitHub 最新正式发布](https://github.com/psiQAQ/pyCME/releases/latest)页面实际列出的文件为准。候选包未签名。请从可信来源获取 ZIP 和校验文件，保留系统的安全检查。SHA-256 用于核对文件完整性，不能代替发布者签名。
 
+使用或转发便携版前，请阅读[第三方组件条款](../tools/windows-components.txt)。微软运行库与可选 CUDA 组件的条款各自适用于相应组件。Qt 及其 Python 绑定的对应源码和动态库替换方法也列在该文件中。pyCME 自身的源码继续采用 [MIT 许可证](../LICENSE)。
+
 ## 在哪里找便携包
 
 本地打包完成后，打开仓库根目录下的 `dist\`。CPU 和 GPU 便携包都放在这里，每个 ZIP 旁边都有同名的 `.zip.sha256` 校验文件。按文件名末尾选择版本，手动解压到独立目录。重新打包不会更新已解压的程序。
 
 自行构建时，先按[教材构建说明](../examples/guide/README_zh.md)准备 Node.js 和排版工具。`tools/build_windows.py` 默认在 `build\cpu\` 下按时间新建目录，加 `--gpu` 则使用 `build\gpu\`。要指定目录，请选择仓库 `build\` 下尚不存在的路径。每次在此目录重新生成并校验 `guide\zh\index.html` 和 `guide\en\index.html`。构建失败会停止，不会回退到源码预览。构建目录保留中间文件、教材的 `guide.log`、PyInstaller 的 `build.log` 和 GPU 版的 `nvcc.log`。将这次构建目录与审核过的许可目录传给 `tools/package_windows.py`，校验完成后才会更新根目录 `dist\` 中的成品。
+
+### 自行构建便携包
+
+在 Windows x64 上准备 Git、uv、Python 3.12.13 和 Node.js 24。在干净的 Git 仓库根目录打开 PowerShell。构建器会核对组件的确切版本，从已装的微软 x64 运行库 14.44.35211 的安装包缓存读取原件。也可以将 `PYCME_CRT_DIR` 指向包含 [windows_runtime.py](../tools/windows_runtime.py) 所列五个 DLL 原件的目录。对外分发前请核对相应的再分发权限。
+
+以下命令为两个目标准备独立的构建环境。只构建 CPU 版可去掉 `--extra gpu`。首条命令保留额外的包，构建时会核对环境是否与锁文件一致。若提示存在额外包，可换用新检出的仓库。npm 会替换 `tools/guide/node_modules`。最后两条命令下载缺失的源码和许可材料，保留已有文件。
+
+```powershell
+uv sync --locked --inexact --python 3.12.13 --extra gui --extra gpu --group build
+npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
+.\.venv\Scripts\python.exe -B tools/windows_sources.py --fetch
+.\.venv\Scripts\python.exe -B tools/windows_notices.py build/notice-inputs
+```
+
+审核许可后按顺序执行，每条命令成功后再执行下一条。每次为构建指定新目录。打包验证成功会替换 `dist` 中同版本、同类型的 ZIP 和校验文件。若旧实验依赖某次具体构建，请先保留对应的 ZIP 和校验文件。
+
+```powershell
+.\.venv\Scripts\python.exe -B tools/build_windows.py build/cpu/v0.1.0
+.\.venv\Scripts\python.exe -B tools/package_windows.py build/cpu/v0.1.0 build/notice-inputs
+```
+
+打包 GPU 版时，在 x64 Visual Studio 2022 开发者 PowerShell 中启用 MSVC 14.39，将 `CUDA_PATH` 指向 CUDA Toolkit 12.3.2。详见 [GPU 运行条件](cuda.md)。
+
+```powershell
+.\.venv\Scripts\python.exe -B tools/build_windows.py --gpu build/gpu/v0.1.0
+.\.venv\Scripts\python.exe -B tools/package_windows.py build/gpu/v0.1.0 build/notice-inputs
+```
+
+核对 ZIP 后，按下文步骤验收解压程序。分发时应一并提供 `build/redistribution` 中五份未修改的对应源码与校验文件。
 
 ## 选择一个包
 

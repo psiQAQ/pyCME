@@ -7,6 +7,59 @@ import pytest
 from tools.build_windows import check_inputs
 
 
+def test_windows_icon_contains_small_and_high_dpi_images(tmp_path):
+    pytest.importorskip("PySide6.QtSvg")
+    from PySide6.QtGui import QImageReader
+    from tools.windows_runtime import application_icon
+
+    icon = application_icon(tmp_path)
+    reader = QImageReader(str(icon))
+    sizes = []
+    for frame in range(reader.imageCount()):
+        assert reader.jumpToImage(frame)
+        image = reader.read()
+        assert not image.isNull()
+        assert image.pixelColor(0, 0).alpha() == 0
+        assert image.pixelColor(image.width() // 2, image.height() // 2).alpha() == 255
+        sizes.append(image.width())
+    assert {16, 24, 32, 48, 64, 128, 256}.issubset(sizes)
+
+
+def test_reviewed_microsoft_runtime_covers_wheel_aliases_and_rejects_mismatches(tmp_path):
+    from tools.windows_runtime import runtime_origin, verify_runtime_dll
+
+    assert runtime_origin("PySide6/MSVCP140.dll") == "msvcp140.dll"
+    assert runtime_origin("shiboken6/VCRUNTIME140_1.dll") == "vcruntime140_1.dll"
+    assert runtime_origin("numpy.libs/msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll") == "msvcp140.dll"
+    assert runtime_origin("cuda_bindings.libs/msvcp140-19e7201c25bff372ad918022fb62814a.dll") is None
+    assert runtime_origin("PySide6/Qt6Gui.dll") is None
+    with pytest.raises(ValueError, match="runtime"):
+        runtime_origin("vendor/msvcp140-unknown.dll")
+    dll = tmp_path / "MSVCP140.dll"
+    dll.write_bytes(b"unverified Microsoft DLL")
+    with pytest.raises(ValueError, match="runtime"):
+        verify_runtime_dll(dll)
+
+
+def test_qt_packages_keep_replaceable_libraries_and_exclude_software_opengl(tmp_path):
+    from tools.windows_runtime import verify_qt
+
+    for name in ("PySide6/__init__.py", "shiboken6/__init__.py", "PySide6/Qt6Core.dll",
+                 "PySide6/translations/qtbase_zh_CN.qm", "PySide6/QtWidgets.pyd",
+                 "PySide6/pyside6.abi3.dll", "shiboken6/shiboken6.abi3.dll"):
+        path = tmp_path / name
+        path.parent.mkdir(exist_ok=True, parents=True)
+        path.write_bytes(b"standalone")
+    verify_qt(tmp_path)
+    (tmp_path / "PySide6/opengl32sw.dll").touch()
+    with pytest.raises(ValueError, match="Mesa"):
+        verify_qt(tmp_path)
+    (tmp_path / "PySide6/opengl32sw.dll").unlink()
+    (tmp_path / "PySide6/__init__.py").unlink()
+    with pytest.raises(ValueError, match="PySide6"):
+        verify_qt(tmp_path)
+
+
 def test_each_build_keeps_its_own_target_directory(tmp_path, monkeypatch):
     from tools import build_windows
 
