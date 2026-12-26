@@ -19,6 +19,11 @@ def translate_error(error):
 
 
 ZH_ERRORS = {
+    "through power requires positive reference frequencies": "参考频率必须为正，无法换算波导功率。",
+    "relative output requires uniform linewidth and coupling": "相对输出要求各模线宽和外耦合占比一致。",
+    "relative output requires a nonzero normalized drive": "没有入射泵浦，无法计算相对输出光子流。",
+    "analysis eta requires an uncalibrated project": "仅未标定的归一化工程可以假设外耦合占比。",
+    "eta must not exceed 1": "外耦合占比 η 不能超过 1。",
     "use --task or --all to compute results for --csv": "导出 CSV 需要 --task 或 --all 进行复算",
     "choose a task between 1 and {0}": "请选择 1 到 {0} 之间的任务编号",
     "CSV already exists or its parent directory is missing": "CSV 已存在或其上级目录不存在",

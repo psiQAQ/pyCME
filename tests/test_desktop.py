@@ -55,7 +55,7 @@ def test_small_desktop_keeps_the_decibel_label_inside_the_axis(window):
 def test_each_plot_keeps_manual_zoom_until_its_own_reset(window):
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
-    plots = (window.modes_plot, window.pulse_plot, window.energy_plot)
+    plots = (window.modes_plot, window.pulse_plot, window.panels[2].plot)
     for plot in plots:
         plot.setRange(xRange=(.1, .2), yRange=(.1, .2), padding=0)
     window.sample_slider.setValue(7)
@@ -101,10 +101,23 @@ def test_plots_follow_the_real_worker_and_invalid_input_is_localized(window):
     x, y = window.modes_curve.getData()
     np.testing.assert_array_equal(x, p.model.mu)
     np.testing.assert_array_equal(y, spectrum(p.model, a).photons)
-    x, y = window.pulse_curve.getData()
+    wave = window.panels[1]
+    x, y = wave.curve.getData()
     tau, field = reconstruct(p.model, a, size=len(x))
     np.testing.assert_allclose(x, tau*1e12, rtol=1e-13)
+    np.testing.assert_allclose(y, 4*abs(field)**2, rtol=1e-13)
+    assert "|u|²" in wave.plot.getAxis("left").labelText
+    wave.wave_unit.setCurrentIndex(wave.wave_unit.findData("envelope"))
+    x, y = wave.curve.getData()
     np.testing.assert_allclose(y, abs(field)**2, rtol=1e-13)
+    assert "|A|²" in wave.plot.getAxis("left").labelText
+    assert " W" not in wave.info.text()
+    wave.wave_unit.setCurrentIndex(wave.wave_unit.findData("watts"))
+    from scipy.constants import hbar
+    np.testing.assert_allclose(wave.curve.getData()[1], abs(field)**2*hbar*1000*10/(2*np.pi),
+                               rtol=1e-13)
+    assert " W" in wave.info.text() and "W" in wave.plot.getAxis("left").labelText
+    assert not window.pending.isVisible()
     window.edits["power"].setText("-1")
     window.run_button.click()
     assert window.status == "failed"
@@ -220,7 +233,7 @@ def test_table_project_roundtrips_without_injecting_polynomial_controls(window):
     assert window.editor.snapshot().to_json() == p.to_json()
 
 
-def test_selecting_a_sample_updates_energy_fields_and_export(window, tmp_path):
+def test_selecting_a_sample_updates_power_fields_and_export(window, tmp_path):
     import csv
     from pycme import CME, Scan, Perturbation
     from pycme.observables import cavity_energy
@@ -234,9 +247,13 @@ def test_selecting_a_sample_updates_energy_fields_and_export(window, tmp_path):
     window.run_button.click()
     wait_until(lambda: window.status != "running")
     assert window.status == "completed"
-    x, y = window.energy_curve.getData()
+    panel = window.panels[2]
+    x, y = panel.curve.getData()
     np.testing.assert_array_equal(x, p.time_s*1e6)
-    np.testing.assert_array_equal(y, cavity_energy(m, p.run().amplitudes)*1e12)
+    np.testing.assert_allclose(y*(2*np.pi/m.d1), cavity_energy(m, p.run().amplitudes), rtol=1e-12)
+    assert "W" in panel.plot.getAxis("left").labelText
+    assert "μs" in panel.plot.getAxis("bottom").labelText
+    assert "包络强度" in window.panels[1].wave_unit.currentText()
     window.sample_slider.setValue(1)
     _, photons = window.modes_curve.getData()
     np.testing.assert_allclose(photons, abs(p.run().amplitudes[1])**2)
@@ -245,6 +262,28 @@ def test_selecting_a_sample_updates_energy_fields_and_export(window, tmp_path):
     with output.open(encoding="utf-8-sig") as f:
         row = next(csv.DictReader(f))
     assert float(row["time_s"]) == .2 and float(row["reference_rad_s"]) == 89
+
+
+def test_switching_to_through_port_shows_coherent_pump_and_weak_comb(window):
+    from scipy.constants import hbar
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    result = window.result
+    panel = window.panels[2]
+    window.sample_slider.setValue(3)
+    panel.content.setCurrentIndex(panel.content.findData("port"))
+    m = window.project.model
+    omega = m.omega0-m.detuning+m.mu*m.d1
+    f = -np.sqrt(m.kappa_ex)*result.amplitudes
+    f[:, m.pump_index] += np.sqrt(m.power/(hbar*(m.omega0-m.detuning)))
+    watts = abs(f)**2*(hbar*omega)
+    np.testing.assert_allclose(panel.curve.getData()[1], 1e3*watts.sum(axis=1), rtol=1e-12)
+    np.testing.assert_allclose(panel.comb.getData()[1], 1e3*watts[:, m.mu != 0].sum(axis=1), rtol=1e-12)
+    assert "mW" in panel.plot.getAxis("left").labelText
+    assert panel.cursor.value() == result.time[3]*1e6
+    panel.lines.setCurrentIndex(panel.lines.findData("comb"))
+    assert not panel.curve.isVisible() and panel.comb.isVisible()
+    assert window.result is result and not window.pending.isVisible()
 
 
 def test_engineering_panel_preserves_source_and_converts_edits(window):
@@ -756,3 +795,37 @@ def test_close_cancels_a_slow_guide_build_and_running_solver(window, tmp_path, m
     wait_until(lambda: window.guide_job is None and not window.worker.isRunning())
     assert not window.isVisible() and not opened
     assert window.status == "cancelled"
+
+
+def test_uncalibrated_output_uses_optional_eta_without_reintegrating(window):
+    from pycme.normalized import normalized_project
+
+    p = normalized_project(modes=7, stop=.02, finish=.03, samples=7, phase=.31)
+    window.display_project(p, title="新建归一化工程")
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    panel = window.panels[2]
+    window.sample_slider.setValue(3)
+    result = window.result
+    assert window.eta_edit.isVisible() and not window.eta_edit.text()
+    panel.content.setCurrentIndex(panel.content.findData("port"))
+    assert "η" in panel.info.text() and not panel.lines.isEnabled()
+    assert "W" not in panel.plot.getAxis("left").labelText
+    window.eta_edit.setText("0.25")
+    comb = panel.comb.getData()[1].copy()
+    assert np.all(comb > 0) and panel.lines.isEnabled()
+    panel.plot.setXRange(.01, .02, padding=0)
+    window.eta_edit.setText("0.5")
+    np.testing.assert_allclose(panel.comb.getData()[1], 4*comb, rtol=1e-12)
+    np.testing.assert_allclose(panel.plot.viewRange()[0], [.01, .02])
+    assert window.result is result and window.sample_slider.value() == 3
+    assert not window.worker.isRunning() and not window.pending.isVisible()
+    assert "α" in window.sample_info.text()
+    window.eta_edit.setText("1e-")
+    assert not panel.lines.isEnabled() and panel.curve.getData()[0] is None
+    window.set_language("en")
+    assert window.eta_edit.text() == "1e-" and "η" in panel.info.text()
+    window.eta_edit.clear()
+    window.set_language("zh-CN")
+    window.load_project(EXAMPLE)
+    assert not window.eta_edit.isVisible()

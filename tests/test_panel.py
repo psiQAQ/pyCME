@@ -83,10 +83,11 @@ def test_switching_axes_uses_the_completed_run_without_editing_or_solving(qt_app
         result = w.result
         w.editor.view.setCurrentIndex(2)
         assert w.result is result and not w.pending.isVisible()
-        x, y = w.energy_curve.getData()
+        power = w.panels[2]
+        x, y = power.curve.getData()
         np.testing.assert_allclose(x, result.time*.2)
         np.testing.assert_allclose(y, 4*np.sum(abs(result.amplitudes)**2, axis=1))
-        assert "α" in w.sample_info.text() and "pJ" not in w.energy_plot.getAxis("left").labelText
+        assert "α" in w.sample_info.text() and "pJ" not in power.plot.getAxis("left").labelText
         w.editor.view.setCurrentIndex(1)
         assert "MHz" in w.sample_info.text()
         w.frequency.setCurrentIndex(1)

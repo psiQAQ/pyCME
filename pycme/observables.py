@@ -219,6 +219,9 @@ class HoldStatistics:
     peak_span_w: float
     width_span_s: float | None
 
+    def circulating_span(self, model):
+        return self.energy_span_j * (model.d1/(2*np.pi))
+
 
 def hold_statistics(project, result, *, start_s=None, cancelled=None):
     """Peak-to-peak changes during a hold or an explicit constant-drive window."""

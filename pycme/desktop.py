@@ -11,6 +11,7 @@ import pyqtgraph as pg
 
 from . import preferences, messages
 from .menus import main_menu
+from .plots import PlotPanel, SlowTraces, width_text
 from .localization import StatusLabel, default_config, install_language, system_language, translate_widgets
 from .messages import tr, translate_error
 from . import Project, run_project, spectrum
@@ -18,8 +19,9 @@ from .archive import export_spectrum, load_result, save_result
 from .editor import Editor
 from .normalized import normalized_project, scales
 from .literature import HERR_PRESETS, TITLES, example, observation, preset_title, reading, references
-from .observables import cavity_energy, hold_statistics, pulse_metrics
+from .observables import hold_statistics, pulse_metrics
 from .version import __version__
+from .units import analysis_eta
 
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -60,12 +62,6 @@ def diagnostic(error, project):
         "at most 65536 points including both directions": tr("含往返在内，最多可计算 65536 点。"),
         "use positive pre_s only for a common preparation": tr("制备时长须大于零。"),
     }.get(text, translate_error(text))
-
-
-def width_text(seconds):
-    if 0 < seconds < 1e-12:
-        return f"{seconds*1e15:.5g} fs"
-    return f"{seconds*1e12:.5g} ps"
 
 
 def check_output_path(path):
@@ -252,6 +248,14 @@ class Window(W.QMainWindow):
         left.setContentsMargins(0, 0, 0, 0)
         body.addWidget(pane)
         self.editor = Editor()
+        self.eta_edit = W.QLineEdit()
+        self.eta_edit.setAccessibleName("外耦合占比 η")
+        self.eta_edit.setPlaceholderText("选填 · 0 < η ≤ 1")
+        self.editor.form.insertRow(3, "外耦合占比 η", self.eta_edit)
+        self.eta_notice = label("", "warning")
+        self.eta_notice.setWordWrap(True)
+        self.editor.form.insertRow(4, self.eta_notice)
+        self.eta_edit.textChanged.connect(self.update_eta)
         self.editor.physical_view = preferences.index(self.preferences, "layout", 3)
         self.pending = label("输入已编辑。图表和结果导出仍对应上次运行。", "warning")
         self.pending.setWordWrap(True)
@@ -298,7 +302,7 @@ class Window(W.QMainWindow):
         plots = W.QWidget()
         right = W.QVBoxLayout(plots)
         right.setContentsMargins(0, 0, 0, 0)
-        right.setSpacing(12)
+        right.setSpacing(5)
         body.addWidget(plots)
         body.setSizes([505, max(self.width()-557, 400)])
 
@@ -321,19 +325,19 @@ class Window(W.QMainWindow):
         self.stems = self.modes_plot.plot(pen=pg.mkPen("#10857d", width=2), connect="pairs")
         self.modes_curve = self.modes_plot.plot(pen=None, symbol="o", symbolSize=8,
                                                 symbolBrush="#10857d", symbolPen="w")
-        self.sampling = label("")
-        self.pulse_plot = self.chart(right, "快时间波形", "快时间 τ", "包络强度 |A|²", self.sampling)
-        self.pulse_plot.setLabel("bottom", "快时间 τ / ps", color="#395671")
-        self.pulse_curve = self.pulse_plot.plot(pen=pg.mkPen("#305bb2", width=2),
-                                                fillLevel=0, antialias=True,
-                                                brush=(64, 111, 203, 24))
+        self.wave_panel = PlotPanel("快时间波形")
+        self.wave_panel.setup_wave()
+        self.pulse_plot = self.wave_panel.plot
+        self.wave_panel.wave_unit.currentIndexChanged.connect(self.change_units)
+        right.addWidget(self.wave_panel, 1)
+        self.power_panel = PlotPanel("")
+        self.power_panel.setup_power()
+        self.power_panel.content.currentIndexChanged.connect(self.draw_traces)
+        self.power_panel.lines.currentIndexChanged.connect(self.draw_traces)
+        right.addWidget(self.power_panel, 1)
+        self.panels = [self.modes_plot.parentWidget(), self.wave_panel, self.power_panel]
         self.sample_info = label("")
-        self.energy_plot = self.chart(right, "腔内能量", "慢时间 t", "能量", self.sample_info)
-        self.energy_plot.setLabel("left", "能量 / pJ", color="#395671")
-        self.energy_plot.setLabel("bottom", "慢时间 t / μs", color="#395671")
-        self.energy_curve = self.energy_plot.plot(pen=pg.mkPen("#906229", width=2), antialias=True)
-        self.cursor = pg.InfiniteLine(angle=90, pen=pg.mkPen("#233850", width=1.5))
-        self.energy_plot.addItem(self.cursor, ignoreBounds=True)
+        right.addWidget(self.sample_info)
         self.sample_slider = W.QSlider(Qt.Qt.Orientation.Horizontal)
         self.sample_slider.setAccessibleName("选择慢时间样本")
         self.sample_slider.valueChanged.connect(self.select_sample)
@@ -341,7 +345,6 @@ class Window(W.QMainWindow):
         self.hold_text = label("")
         self.hold_text.setWordWrap(True)
         right.addWidget(self.hold_text)
-        self.timeline = self.energy_plot.parentWidget()
         self.message = StatusLabel()
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
@@ -401,7 +404,7 @@ class Window(W.QMainWindow):
         reset.setObjectName("resetZoom")
         row.addWidget(reset)
         plot.heading = heading
-        plot.setMinimumSize(320, 110)
+        plot.setMinimumSize(320, 102)
         plot.setMenuEnabled(False)
         plot.hideButtons()
         plot.showGrid(x=False, y=True, alpha=0.16)
@@ -427,27 +430,12 @@ class Window(W.QMainWindow):
         self.scale.setItemText(0, "|uμ|²" if norm else tr("光子数"))
         self.scale.setItemText(1, tr("dB · 参考 |uμ|² = 1") if norm else tr("dB · 参考 1 光子"))
         self.refresh_spectrum()
-        self.pulse_plot.setLabel("bottom", tr("方位角 θ / rad") if norm else tr("快时间 τ / ps"))
-        self.pulse_plot.setLabel("left", "|u(θ)|²" if norm else tr("包络强度 |A|²"))
-        self.pulse_curve.setData(pulse.time_s*(model.d1 if norm else 1e12),
-                                 pulse.intensity*self.field_factor)
-        if getattr(self, "pulse_normalized", None) != norm:
-            self.pulse_plot.enableAutoRange()
-            self.pulse_normalized = norm
+        self.wave_panel.draw_wave(project, pulse, norm)
         if norm:
             self.details.setText(tr(
-                "{0} 模 · Σ|uμ|² = {1:.6g}",
-                model.mu.size, spec.photons.sum() * self.field_factor))
-            width = "—" if pulse.fwhm_s is None else f"{model.d1*pulse.fwhm_s:.5g} rad"
-            self.sampling.setText(tr(
-                "半高峰区 {0}  ·  宽度 {1}  ·  峰值 {2:.6g}",
-                pulse.count, width, pulse.intensity.max() * self.field_factor))
-            return
-        self.details.setText(tr("{0} 个模式    ·    总光子数 {1:.6g}", model.mu.size, spec.photons.sum()))
-        width = "—" if pulse.fwhm_s is None else width_text(pulse.fwhm_s)
-        self.sampling.setText(tr(
-            "半高峰区 {0}    ·    主峰宽度 {1}    ·    等效峰值 ≈ {2:.5g} W",
-            pulse.count, width, pulse.peak_w))
+                "{0} 模 · Σ|uμ|² = {1:.6g}", model.mu.size, spec.photons.sum() * self.field_factor))
+        else:
+            self.details.setText(tr("{0} 个模式    ·    总光子数 {1:.6g}", model.mu.size, spec.photons.sum()))
 
     def refresh_spectrum(self):
         mu = self.display_mu
@@ -485,15 +473,14 @@ class Window(W.QMainWindow):
             return
         t = result.time[index]
         self.draw(self.project, result.amplitudes[index], t)
+        self.power_panel.mark_sample(index)
         if self.project.preset in HERR_PRESETS and result.status == "completed":
             self.update_guide(self.project, self.changed, result, index)
         if self.normalized_view(self.project):
             rate, _ = scales(self.project.model)
-            self.cursor.setValue(t*rate)
             self.sample_info.setText(f"{index+1} / {len(result.time)}  ·  T = {t*rate:.7g}  ·  "
                                      f"α = {self.project.detuning_at(t)/rate:.7g}")
             return
-        self.cursor.setValue(t*1e6)
         self.sample_info.setText(f"{index+1} / {len(result.time)}    ·    "
                                  f"t = {t*1e6:.7g} μs    ·    "
                                  f"Δ₀/2π = {self.project.detuning_at(t)/(2*np.pi*1e6):.7g} MHz")
@@ -506,31 +493,43 @@ class Window(W.QMainWindow):
     def change_units(self):
         if not hasattr(self, "result"):
             return
+        self.draw_traces()
         if self.result is None:
             p = self.editor.base
             self.draw(p, p.initial, p.time_s[0])
         else:
-            self.draw_energy()
             self.select_sample(self.sample_slider.value())
             self.show_hold()
 
-    def draw_energy(self):
-        m, r = self.project.model, self.result
-        norm = self.normalized_view(self.project)
-        self.energy_plot.heading.setText(tr("归一化平均强度") if norm else tr("腔内能量"))
-        self.energy_plot.setLabel("left", "Σ|uμ|²" if norm else tr("能量 / pJ"))
-        self.energy_plot.setLabel("bottom", tr("慢时间 T") if norm else tr("慢时间 t / μs"))
-        if norm:
-            rate, factor = scales(m)
-            self.energy_curve.setData(r.time*rate, np.sum(abs(r.amplitudes)**2, axis=1)*factor**2)
-        else:
-            self.energy_curve.setData(r.time*1e6, cavity_energy(m, r.amplitudes)*1e12)
-        if getattr(self, "energy_normalized", None) != norm:
-            self.energy_plot.enableAutoRange()
-            self.energy_normalized = norm
+    def draw_traces(self):
+        project = self.editor.base if self.result is None else self.project
+        self.power_panel.draw_power(project, self.traces, self.normalized_view(project),
+                                    self.sample_slider.value())
+
+    def eta_value(self):
+        text = self.eta_edit.text().strip()
+        if not text:
+            return None
+        try:
+            return analysis_eta(float(text))
+        except (ValueError, OverflowError):
+            raise ValueError(tr("请填写外耦合占比 η（0 < η ≤ 1）。")) from None
+
+    def update_eta(self, *, redraw=True):
+        try:
+            eta = self.eta_value()
+            self.eta_notice.clear()
+        except ValueError as error:
+            eta = None
+            self.eta_notice.setText(str(error))
+        self.editor.form.setRowVisible(self.eta_notice, bool(self.eta_notice.text()))
+        if self.traces and not self.project.physical:
+            self.traces.set_eta(eta)
+            if redraw and self.power_panel.content.currentData() == "port":
+                self.draw_traces()
 
     def reset_plots(self):
-        for plot in self.modes_plot, self.pulse_plot, self.energy_plot:
+        for plot in self.modes_plot, self.pulse_plot, self.power_panel.plot:
             plot.enableAutoRange()
 
     def show_status(self, status, message, *values):
@@ -539,7 +538,7 @@ class Window(W.QMainWindow):
         self.message.style().polish(self.message)
         self.message.report(message, *values)
         busy = status == "running"
-        self.timeline.setVisible(self.result is not None)
+        self.sample_info.setVisible(self.result is not None)
         self.sample_slider.setVisible(self.result is not None)
         self.hold_text.setVisible(self.result is not None and bool(self.hold_text.text()))
         self.cancel_button.setEnabled(busy)
@@ -941,11 +940,17 @@ class Window(W.QMainWindow):
 
     def display_project(self, project, path=None, *, title=None):
         self.result = None
+        self.traces = None
         self.reset_plots()
         self.editor.load(project)
+        self.editor.form.setRowVisible(self.eta_edit, not project.physical)
+        with Qt.QSignalBlocker(self.eta_edit):
+            self.eta_edit.clear()
+        self.update_eta()
         self.saved_project = project
         self.dirty = False
         self.draw(project, project.initial, project.time_s[0])
+        self.draw_traces()
         self.pending.hide()
         self.project_title = title
         self.display_title(tr(title) if title else path)
@@ -978,6 +983,8 @@ class Window(W.QMainWindow):
             self.show_status("failed", "请检查参数    {0}", detail)
             return
         self.result = None
+        self.traces = None
+        self.draw_traces()
         self.pending.hide()
         self.hold_text.clear()
         self.show_status("running", "正在计算…   {0}   {1}", self.backend.currentText,
@@ -1011,10 +1018,12 @@ class Window(W.QMainWindow):
             return
         result = self.result
         try:
-            self.draw_energy()
             with Qt.QSignalBlocker(self.sample_slider):
                 self.sample_slider.setRange(0, len(result.time)-1)
                 self.sample_slider.setValue(len(result.time)-1)
+            self.traces = SlowTraces(self.project, result)
+            self.update_eta(redraw=False)
+            self.draw_traces()
             self.select_sample(len(result.time)-1)
         except (ValueError, ArithmeticError) as error:
             self.show_status("failed", "绘图失败    {0}", partial(translate_error, str(error)))
@@ -1038,16 +1047,17 @@ class Window(W.QMainWindow):
     def show_hold(self):
         hold = self.worker.hold
         if hold is not None and self.normalized_view(self.project):
-            energy = self.energy_curve.getData()[1]
+            intensity = self.traces.get("cavity", True).total
             self.hold_text.setText(tr(
                 "停扫后 {0} 点 · 峰区 {1}–{2} · Σ|uμ|² 峰峰差 {3:.5g}",
-                hold.samples, hold.count_range[0], hold.count_range[1], np.ptp(energy[-hold.samples:])))
+                hold.samples, hold.count_range[0], hold.count_range[1], np.ptp(intensity[-hold.samples:])))
         elif hold is not None:
             width = tr("未定义") if hold.width_span_s is None else width_text(hold.width_span_s)
             self.hold_text.setText(
                 tr(
-                    "停扫后 {0} 点   ·   峰区 {1}–{2}   ·   峰峰差    能量 {3:.4g} pJ    等效峰值 {4:.4g} W    半高宽 {5}",
-                    hold.samples, hold.count_range[0], hold.count_range[1], hold.energy_span_j * 1000000000000.0, hold.peak_span_w, width))
+                    "停扫后 {0} 点 · 峰区 {1}–{2} · 峰峰差  平均循环功率 {3:.4g} W  瞬时峰值 {4:.4g} W  半高宽 {5}",
+                    hold.samples, *hold.count_range, hold.circulating_span(self.project.model),
+                    hold.peak_span_w, width))
         elif self.worker.error:
             self.hold_text.setText(tr("统计失败    {0}", translate_error(self.worker.error)))
 
