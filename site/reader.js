@@ -4,7 +4,44 @@ const data = JSON.parse(get('study-data').textContent);
 const {sweep, labels:t} = data;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = get('motion');
+const arcs = get('formation'), teeth = [...document.querySelectorAll('.chip .teeth line')];
+let lastTick = 0, elapsed = 0, playingHero = false, inView = true, heroTimer = 0;
+function animateSweep(now) {
+  heroTimer = 0;
+  if (!playingHero || !inView || document.hidden) return;
+  if (lastTick) elapsed += now-lastTick;
+  lastTick = now;
+  // Start on the static final frame, then show the whole sweep in 16 seconds.
+  const t = elapsed % 18000;
+  const i = t < 2000 ? sweep.time.length-1 : Math.min(sweep.time.length-1,
+    Math.floor((t-2000)*(sweep.time.length-1)/16000));
+  if (arcs.dataset.frame !== String(i)) {
+    const {phase, core, lines} = formation(sweep,i);
+    arcs.dataset.frame = i;
+    arcs.style.setProperty('--phase',phase);
+    arcs.setAttribute('opacity',core.length ? 1 : 0);
+    arcs.setAttribute('stroke-dasharray',core.length ? core.join(' ') : 'none');
+    teeth.forEach((tooth,j)=>tooth.setAttribute('y2',617-lines[j]));
+    get('pump-dot').setAttribute('transform','translate(350 '+(617-lines[48])+')');
+    get('hero-time').textContent = sweep.time[i].toFixed(2)+' ns';
+  }
+  heroTimer = requestAnimationFrame(animateSweep);
+}
+function resumeHero() {
+  cancelAnimationFrame(heroTimer);
+  lastTick = 0;
+  if (playingHero && inView && !document.hidden) heroTimer = requestAnimationFrame(animateSweep);
+}
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry])=>{
+    inView=entry.isIntersecting;
+    resumeHero();
+  }).observe(arcs.closest('figure'));
+}
+document.addEventListener('visibilitychange',resumeHero);
 function setMotion(playing) {
+  playingHero=playing;
+  resumeHero();
   document.body.classList.toggle('motion',playing);
   motion.title = t.motion[playing ? 0 : 1];
   motion.setAttribute('aria-label',motion.title);
@@ -39,7 +76,9 @@ processes.forEach((entry,i)=>{
 
 const slider=get('frame'),play=get('play');
 const values=document.querySelectorAll('.telemetry strong');
-const cursors=[...document.querySelectorAll('#energy .cursor')];
+const cursors=[...document.querySelectorAll('#energy .cursor')].map(g=>({
+  g, ...energyAxes(sweep,!g.closest('svg').classList.contains('long'))
+}));
 let progress=0;
 function frame(i) {
   slider.value=i;
@@ -52,11 +91,9 @@ function frame(i) {
   const [a,b]=sweepPlots(sweep,i,t.plots);
   get('spectrum').innerHTML=a;
   get('waveform').innerHTML=b;
-  cursors.forEach((g,k)=>{
-    const v=56+sweep.time[i]/sweep.time.at(-1)*(k?466:1038);
-    const h=k?188:119;
-    g.setAttribute('transform','translate('+v+' 0)');
-    g.querySelector('circle').setAttribute('cy',h-(h-16)*sweep.energy[i]/35);
+  cursors.forEach(({g,x,y})=>{
+    g.setAttribute('transform','translate('+x(sweep.time[i])+' 0)');
+    g.querySelector('circle').setAttribute('cy',y(sweep.energy[i]));
   });
 }
 function stop() {

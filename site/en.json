@@ -11,8 +11,8 @@
   "download": "Download pyCME",
   "guide": "Read the textbook",
   "version": "Windows x64 · Python API · MIT license",
-  "heroAlt": "Schematic of a pulse circulating in a microring coupled to a bus waveguide, with a comb spectrum underneath.",
-  "schematic": "Microring and comb · schematic",
+  "heroAlt": "The computed sweep drives this schematic. Bright arcs mark fast-time regions above half maximum. Up to 97 teeth show modal power above one photon. Rotation is illustrative.",
+  "schematic": "Sweep · schematic",
   "motion": ["Pause animation", "Play animation"],
   "physics": "What happens in the ring?",
   "physicsLabel": "The resonator",
@@ -66,11 +66,51 @@
   "studiesTitle": "What can a simulation establish?",
   "studiesIntro": "Choose a question. Each plot uses a specific protocol, with its own observable and limits. Follow the case link for the paper, derivation, inputs and checks.",
   "studies": [
-    ["Sideband onset", "Which mode grows first?", "Quantitative check", "The prepared ±8 mode pair has a normalized amplitude growth rate of 0.193985. Here, small random initial amplitudes also excite neighboring modes. Change the observation time to see why growth and visibility differ.", "Normalized time T", "Normalized modal intensity (dB)", "Mode index μ"],
-    ["Energy steps", "What changes at an energy step?", "Qualitative reproduction", "In this CPU run with seed 42, the count of regions above half maximum falls from five to four between samples 769 and 817. The same step need not occur at the same time for another initial field.", "Stored sample", "Energy (pJ)", "Normalized time T"],
-    ["Capture statistics", "How often is one peak left?", "Discrepancy study", "Out of 1,000 GPU runs, 11 had one region above half maximum at 2 µs. A similar histogram can hide large trajectory differences. Step and window changes failed the trajectory checks.", "Observation time (µs)", "Number of runs", "Regions above half maximum"],
-    ["Operating map", "Where can we identify a state?", "Partial reproduction", "The 17 × 17 GPU scan starts from a common prepared field. Of 272 driven points, 67 remain undetermined. A question mark means the evidence is insufficient. No boundary is interpolated.", "Normalized detuning Δ", "Drive X", "Detuning Δ"],
-    ["Pulse scaling", "How does a pulse narrow?", "Six-point quantitative check", "Compare two groups of three prepared single-pulse states. Within each drive group, larger red detuning produces a shorter pulse. These data cannot tell us how often the state forms from noise.", "Normalized drive X", "Scaled intensity FWHM", "Detuning Δ"]
+    {
+      "title": "Sideband onset",
+      "question": "Which mode grows first?",
+      "level": "Quantitative check",
+      "explain": "The prepared ±8 mode pair has a normalized amplitude growth rate of 0.193985. Here, small random initial amplitudes also excite neighboring modes. Change the observation time to see why growth and visibility differ.",
+      "axis": "Normalized time T",
+      "y": "Normalized modal intensity (dB)",
+      "x": "Mode index μ"
+    },
+    {
+      "title": "Energy steps",
+      "question": "What changes at an energy step?",
+      "level": "Qualitative reproduction",
+      "explain": "In this CPU run with seed 42, the count of regions above half maximum falls from five to four between samples 769 and 817. The same step need not occur at the same time for another initial field.",
+      "axis": "Stored sample",
+      "y": "Energy (pJ)",
+      "x": "Normalized time T"
+    },
+    {
+      "title": "Capture statistics",
+      "question": "How often is one peak left?",
+      "level": "Discrepancy study",
+      "explain": "Out of 1,000 GPU runs, 11 had one region above half maximum at 2 µs. A similar histogram can hide large trajectory differences. Step and window changes failed the trajectory checks.",
+      "axis": "Observation time (µs)",
+      "y": "Number of runs",
+      "x": "Regions above half maximum"
+    },
+    {
+      "title": "Operating map",
+      "question": "Where can we identify a state?",
+      "level": "Partial reproduction",
+      "explain": "The 17 × 17 GPU scan starts from a common prepared field. Of 272 driven points, 67 remain undetermined. A question mark means the evidence is insufficient. No boundary is interpolated.",
+      "axis": "Normalized detuning Δ",
+      "y": "Drive X",
+      "x": "Detuning Δ"
+    },
+    {
+      "title": "Pulse scaling",
+      "question": "How does a pulse narrow?",
+      "level": "Six-point quantitative check",
+      "explain": "Compare two groups of three prepared single-pulse states. Within each drive group, larger red detuning produces a shorter pulse. These data cannot tell us how often the state forms from noise.",
+      "axis": "Normalized drive X",
+      "y": "Scaled intensity FWHM",
+      "x": "Detuning Δ"
+    }
   ],
   "caseLink": "Open the full experiment",
   "words": {

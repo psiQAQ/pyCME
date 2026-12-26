@@ -4,7 +4,7 @@ export function mark() {
     <path d="M2 20v-4m4 8V12m4 15V9m5 22V5m5 29V2m5 29V5m5 22V9m4 15V12m4 8v-4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>`;
 }
 
-export function ring(alt) {
+export function ring(alt, frame) {
   // A photonic ring in oblique projection, evanescently coupled to a straight waveguide.
   const rails = Array.from({length: 11}, (_,i) =>
     `<ellipse rx="245" ry="155" cy="${12-i}" fill="none" stroke="#1b6478" opacity=".26" stroke-width="23"/>`).join('');
@@ -12,11 +12,10 @@ export function ring(alt) {
     const a=i*Math.PI/90, x=245*Math.cos(a), y=155*Math.sin(a);
     return `<path d="M${(x*1.08).toFixed(1)} ${(y*1.08).toFixed(1)}l${(x*(i%5?.013:.038)).toFixed(1)} ${(y*(i%5?.013:.038)).toFixed(1)}"/>`;
   }).join('');
-  const spectrum = Array.from({ length: 71 }, (_, i) => {
-    const x=59+i*8.3, center=i-35;
-    const h=center===0?111:86/Math.cosh(center/11);
+  const spectrum = frame.lines.map((h, i) => {
+    const x=56+i*588/(frame.lines.length-1), center=i-48;
     const color=center===0?'#ffcc8b':center<0?'#56e3cf':'#8fe3fa';
-    return `<path d="M${x.toFixed(1)} 617v-${h.toFixed(1)}" stroke="${color}" stroke-width="2.3"/>`;
+    return `<line x1="${x}" x2="${x}" y1="617" y2="${617-h}" stroke="${color}" stroke-width="2.3"/>`;
   }).join('');
   return `<svg class="chip" viewBox="0 0 700 686" role="img" aria-label="${alt}">
   <defs>
@@ -50,9 +49,12 @@ export function ring(alt) {
       <use href="#orbit" stroke="url(#color)" stroke-width="11" filter="url(#glow)" opacity=".85"/>
       <use href="#orbit" stroke="url(#color)" stroke-width="3.8"/>
       <use href="#orbit" stroke="#f3ffff" stroke-width="1.15"/>
-      <use href="#orbit" class="circulating" stroke="#4bfff6" stroke-dasharray="160 840" style="--phase:-465" stroke-linecap="round" stroke-width="36" filter="url(#mist)"/>
-      <use href="#orbit" class="circulating" stroke="#cafff9" stroke-dasharray="80 920" style="--phase:-505" stroke-linecap="round" stroke-width="17" filter="url(#glow)"/>
-      <use href="#orbit" class="circulating" stroke="#fff" stroke-dasharray="36 964" style="--phase:-527" stroke-linecap="round" stroke-width="7"/>
+      <g id="formation" class="circulating" stroke-linecap="round"
+         style="--phase:${frame.phase}" stroke-dasharray="${frame.core.join(' ')}" opacity="${frame.core.length ? 1 : 0}">
+        <use href="#orbit" stroke="#4bfff6" stroke-width="62" filter="url(#mist)"/>
+        <use href="#orbit" stroke="#cafff9" stroke-width="20" filter="url(#glow)"/>
+        <use href="#orbit" stroke="#fff" stroke-width="7"/>
+      </g>
     </g>
     <g mask="url(#ends)">
       <path d="M-500 195H500" stroke="#063048" stroke-width="18"/>
@@ -68,9 +70,11 @@ export function ring(alt) {
   </g>
   <g transform="translate(0 -7)">
     <path d="M49 617h602M49 623v-12m602 12v-12" fill="none" stroke="#608397" stroke-width="1"/>
-    <g class="teeth" stroke-linecap="round">${spectrum}</g>
-    <circle cx="349.5" cy="506" r="6" fill="#ffc17b" filter="url(#glow)"/>
-    <circle cx="349.5" cy="506" r="2.7" fill="#fff3d2"/>
+    <g class="teeth">${spectrum}</g>
+    <g id="pump-dot" transform="translate(350 ${617-frame.lines[48]})">
+      <circle r="6" fill="#ffc17b" filter="url(#glow)"/>
+      <circle r="2.7" fill="#fff3d2"/>
+    </g>
   </g></svg>`;
 }
 

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { escapeHtml as esc } from './references.mjs';
 import { mathAssets, formula } from './math.mjs';
 import { mark, ring, mixing } from '../../site/illustrations.mjs';
-import { energyPlot, studyChart, sweepPlots } from '../../site/plots.mjs';
+import { energyPlot, formation, studyChart, sweepPlots } from '../../site/plots.mjs';
 
 const root = fileURLToPath(new URL('../../',import.meta.url));
 const read = file => readFileSync(join(root,file),'utf8').replaceAll('\r\n','\n');
@@ -44,7 +44,7 @@ function studies(text,guide) {
     return `<label>${title} <select>${options.join('')}</select></label>`;
   }
   return text.studies.map((entry,i)=>{
-    const [title,question,level,explain,axis,y,x]=entry;
+    const {question,level,explain,axis,y,x}=entry;
     const [values,start]=controls[i], second=String(rows[10]);
     const {svg,text:summary,legend}=studyChart(data,i,start,second,text.studies,text.words);
     const id='E0'+(i+1);
@@ -128,8 +128,8 @@ ${read('site/style.css')}</style></head>
     <div class="cta">${mainLink} ${link}</div>
     <small>${t.version}</small>
   </div>
-  <figure class="optics">${ring(t.heroAlt)}
-    <figcaption>${t.schematic}</figcaption>
+  <figure class="optics">${ring(t.heroAlt,formation(sweep,end))}
+    <figcaption>${t.schematic} · <span id="hero-time">${readouts[0]}</span></figcaption>
     <button class="interactive" id="motion" aria-label="${t.motion[0]}" title="${t.motion[0]}"><span></span></button>
   </figure>
 </section>
@@ -173,7 +173,7 @@ ${read('site/style.css')}</style></head>
 </div></section>
 <section class="section" id="studies">
   <p class="eyebrow">${t.studiesLabel}</p><h2>${t.studiesTitle}</h2><p class="intro">${t.studiesIntro}</p>
-  <div class="tabs interactive">${t.studies.map(([title],i)=>`<button aria-controls="E0${i+1}" aria-pressed="${i===0}"><b>E0${i+1}</b> ${title}</button>`).join('')}</div>
+  <div class="tabs interactive">${t.studies.map(({title},i)=>`<button aria-controls="E0${i+1}" aria-pressed="${i===0}"><b>E0${i+1}</b> ${title}</button>`).join('')}</div>
   ${studies(t,guide)}
   <aside><h3>${t.limits}</h3><div><p>${t.caution}</p><p>${t.scope}</p><a class="more" href="${guide}#sensitivity">${t.limitsLink} ${arrow}</a></div></aside>
 </section>

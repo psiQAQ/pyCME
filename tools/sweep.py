@@ -136,7 +136,11 @@ def main():
     output.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     studies = {
         "paperCounts": FIGURE_COUNTS,
-        "scaling": [[x, d, *observed, *SCALED_CPU[x, d]] for (x, d), observed in FIGURE.items()],
+        "scaling": [
+            {"drive": drive, "delta": delta, "paperWidth": width,
+             "computedWidth": SCALED_CPU[drive, delta][0]}
+            for (drive, delta), (width, _) in FIGURE.items()
+        ],
     }
     output.with_name("comparisons.json").write_text(json.dumps(studies), encoding="utf-8")
     if args.gallery:

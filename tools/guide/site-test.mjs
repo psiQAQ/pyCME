@@ -6,10 +6,21 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { Script } from 'node:vm';
 import { parse } from 'parse5';
+import { formation } from '../../site/plots.mjs';
 
 const output = fileURLToPath(new URL('../../build/site/', import.meta.url));
 const read = file => readFileSync(resolve(output, file), 'utf8');
 const solver = JSON.parse(read('../sweep.json'));
+
+test('ring animation follows the solver from a CW state to the held pulse', () => {
+  for (const [index, expected] of [[120, 0], [240, 5], [640, 1]]) {
+    const frame = formation(solver, index);
+    assert.equal(frame.core.length / 2, expected);
+    assert.equal(frame.lines.length, 97);
+    assert.equal(frame.lines.filter(v => v > 0).length, solver.db[index].filter(v => v > 0).length);
+    if (expected) assert.ok(Math.abs(frame.core.reduce((a,b) => a + b, 0) - 1000) < 1e-9);
+  }
+});
 
 for (const lang of ['en', 'zh']) {
   test('complete offline home, data, case links and book · ' + lang, () => {
@@ -40,7 +51,8 @@ for (const lang of ['en', 'zh']) {
     assert.ok(math.length >= 5);
     assert.doesNotMatch(html, /(?:localhost|file:\/\/|\.scratch|[a-z]:[\\/]Users|@import|https:\/\/cdn\.)/i);
     for (const id of ['physics', 'sweep', 'theory', 'applications', 'studies', 'download', 'language',
-                      'frame', 'play', 'hold', 'spectrum', 'waveform', 'energy']) assert.ok(ids.has(id), id);
+                      'formation', 'hero-time', 'frame', 'play', 'hold', 'spectrum', 'waveform', 'energy'])
+      assert.ok(ids.has(id), id);
     for (const href of hrefs) {
       assert.ok(href);
       if (href.startsWith('https://')) continue;
