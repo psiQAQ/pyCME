@@ -1,4 +1,4 @@
-"""Observations of one slow-time sample in the pump's reference frame."""
+"""Modal observations in the pump's reference frame, for a sample or a trajectory."""
 
 from dataclasses import dataclass
 
@@ -7,7 +7,8 @@ from scipy.constants import hbar
 
 from .fourier import reconstruct
 from .model import complex_state
-from .units import numeric_array
+from .normalized import scales
+from .units import analysis_eta, numeric_array
 
 
 @dataclass(frozen=True, eq=False)
@@ -47,21 +48,108 @@ def spectrum(model, amplitudes, *, detuning=None):
 def through_port(model, amplitudes, *, detuning=None):
     """Return modal amplitudes in sqrt(photons/s), including the incident pump."""
     a = complex_state(amplitudes, model.mu.size)
+    incident = model.incident_at(model.detuning if detuning is None else detuning)
+    return _through_fields(model, a, incident)
+
+
+def _through_fields(model, amplitudes, incident):
     with np.errstate(over="raise", invalid="raise"):
-        out = -np.sqrt(model.kappa_ex) * a
-        out[model.pump_index] += model.incident_at(model.detuning if detuning is None else detuning)
+        out = -np.sqrt(model.kappa_ex) * amplitudes
+        out[..., model.pump_index] += incident
         return out
+
+
+def _field_array(model, amplitudes):
+    state = numeric_array(amplitudes, "amplitudes")
+    if (state.ndim not in (1, 2) or state.shape[-1] != model.mu.size
+            or state.dtype.kind not in "iufc" or not np.isfinite(state).all()):
+        raise ValueError("expected a finite field with one column per retained mode")
+    return np.asarray(state, dtype=np.complex128)
 
 
 @np.errstate(over="raise", invalid="raise")
 def cavity_energy(model, amplitudes):
     """Energy in J of the populated cold modes, weighted by hbar*omega_mu."""
-    state = numeric_array(amplitudes, "amplitudes")
-    if (state.ndim not in (1, 2) or state.shape[-1] != model.mu.size
-            or state.dtype.kind not in "iufc" or not np.isfinite(state).all()):
-        raise ValueError("expected a finite field with one column per retained mode")
-    photons = np.abs(np.asarray(state, dtype=np.complex128))**2
+    photons = np.abs(_field_array(model, amplitudes))**2
     return np.sum(photons * (hbar * model.omega), axis=-1)
+
+
+@dataclass(frozen=True, eq=False)
+class ModalTotals:
+    """All modes and all except μ=0, on the same slow-time samples."""
+
+    total: np.ndarray
+    comb: np.ndarray
+
+
+def _sum_modes(values, pump):
+    # Subtraction from the total would discard weak sidebands of a bright pump.
+    comb = values[..., :pump].sum(axis=-1) + values[..., pump+1:].sum(axis=-1)
+    return ModalTotals(values.sum(axis=-1), comb)
+
+
+@np.errstate(over="raise", invalid="raise")
+def circulating_power(model, amplitudes):
+    """Mean circulating watts using cold-mode energies and a single round-trip time."""
+    photons = np.abs(_field_array(model, amplitudes))**2
+    photons *= hbar * model.omega * (model.d1/(2*np.pi))
+    return _sum_modes(photons, model.pump_index)
+
+
+@np.errstate(over="raise", invalid="raise")
+def through_power(project, times, amplitudes):
+    """Through-port watts on the reference grid ωp(t) + μ D1, not instantaneous frequencies."""
+    if not project.physical:
+        raise ValueError("through power requires a calibrated device")
+    model = project.model
+    field = _field_array(model, amplitudes)
+    t = numeric_array(times, "times")
+    if (field.ndim != 2 or t.shape != (len(field),) or t.dtype.kind not in "iuf"
+            or not np.isfinite(t).all()):
+        raise ValueError("expected one time per modal field")
+    total, comb = np.empty(len(t)), np.empty(len(t))
+    # Bound the temporary field and frequency matrices, including on wide windows.
+    rows = max(1, 131072 // model.mu.size)
+    for start in range(0, len(t), rows):
+        block = slice(start, start+rows)
+        detunings = [project.detuning_at(time) for time in t[block]]
+        omega = reference_frequencies(model, detunings)
+        if np.any(omega <= 0):
+            raise ValueError("through power requires positive reference frequencies")
+        incident = np.array([model.incident_at(delta) for delta in detunings])
+        out = _through_fields(model, field[block], incident)
+        power = _sum_modes(np.abs(out)**2 * (hbar * omega), model.pump_index)
+        total[block], comb[block] = power.total, power.comb
+    return ModalTotals(total, comb)
+
+
+@np.errstate(over="raise", invalid="raise")
+def mean_intensity(model, amplitudes):
+    """Angular mean of |u|², via Parseval on the physical mode window."""
+    _, factor = scales(model)
+    values = np.abs(_field_array(model, amplitudes))**2
+    values *= factor**2
+    return _sum_modes(values, model.pump_index)
+
+
+@np.errstate(over="raise", invalid="raise", divide="raise")
+def relative_output(project, amplitudes, eta):
+    """Through-port photon flux / incident photon flux at fixed complex drive F."""
+    eta = analysis_eta(eta)
+    model = project.model
+    if project.physical:
+        raise ValueError("analysis eta requires an uncalibrated project")
+    if not (np.all(model.kappa == model.kappa[0]) and np.all(model.kappa_ex == model.kappa_ex[0])):
+        raise ValueError("relative output requires uniform linewidth and coupling")
+    rate, factor = scales(model)
+    drive = model.drive * (factor/rate)
+    if not np.isfinite(drive) or drive == 0:
+        raise ValueError("relative output requires a nonzero normalized drive")
+    # The equivalent device sets the scale of u and F only, never the user's eta.
+    field = _field_array(model, amplitudes)
+    out = field * ((-2*eta/drive) * factor)
+    out[..., model.pump_index] += 1
+    return _sum_modes(np.abs(out)**2, model.pump_index)
 
 
 @dataclass(frozen=True, eq=False)
@@ -71,6 +159,25 @@ class Pulse:
     count: int
     peak_w: float
     fwhm_s: float | None
+
+
+def _instantaneous_watts(model, intensity):
+    # Narrowband approximation: all photons assigned the pump-mode energy.
+    return hbar*model.omega0*intensity / (2*np.pi/model.d1)
+
+
+@np.errstate(over="raise", invalid="raise")
+def waveform(project, pulse, unit="normalized"):
+    """Scale the same fast-time samples without normalizing by a frame's peak."""
+    if unit == "normalized":
+        return pulse.intensity * scales(project.model)[1]**2
+    if not project.physical:
+        raise ValueError("physical waveform units require a calibrated device")
+    if unit == "envelope":
+        return pulse.intensity
+    if unit == "watts":
+        return _instantaneous_watts(project.model, pulse.intensity)
+    raise ValueError("unknown waveform unit")
 
 
 @np.errstate(over="raise", invalid="raise")
@@ -86,7 +193,7 @@ def pulse_metrics(model, amplitudes, size=None):
     intensity = np.abs(field)**2
     peak = int(np.argmax(intensity))
     period = 2*np.pi/model.d1
-    watts = hbar*model.omega0*intensity[peak]/period
+    watts = _instantaneous_watts(model, intensity[peak])
     half = intensity[peak]/2
     above = intensity > half
     count = int(np.count_nonzero(above & ~np.roll(above, 1)))

@@ -147,6 +147,14 @@ def coupling_fraction(kappa0, kappa_ex):
     return external / total if total else None
 
 
+def analysis_eta(value):
+    """An assumed external coupling fraction at fixed nonzero normalized drive."""
+    fraction = scalar(value, "eta", positive=True)
+    if fraction > 1:
+        raise ValueError("eta must not exceed 1")
+    return fraction
+
+
 def dbm(power_w):
     power = scalar(power_w, "power", nonnegative=True)
     return 10 * math.log10(power) + 30 if power else -math.inf
