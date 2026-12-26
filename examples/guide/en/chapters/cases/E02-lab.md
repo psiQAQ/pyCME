@@ -69,7 +69,8 @@ Next fix h at 0.00125 and repeat the entire sweep. Preserve each seed's field on
 
 | Modes | 101 | 129 | 193 | 257 | 513 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Flagged intervals | 113 | 57 | 2 | 0 | 17 |
+| Flagged intervals | 113 | 57 | 2 | 0 | 18 |
+| Unresolved counts within these drops | 4 | 0 | 0 | 0 | 1 |
 | Trajectories with a drop and fewer regions | 31 | 27 | 2 | 0 | 12 |
 
 At 257 modes no drop met the criteria, so the conditional fraction cannot be estimated. The 513-mode window includes distant modes where the extrapolated quadratic and cubic terms in the preset's integrated dispersion cancel again near positive mode 231. This extrapolation needs independent device data. The comparison alone cannot isolate a single cause.

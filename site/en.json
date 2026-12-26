@@ -135,7 +135,7 @@
   "review": "Read the microcomb review",
   "start": "Run your first sweep",
   "get": "Choose the CPU ZIP to begin. Extract the whole folder and open pyCME.exe. Choose Examples → Seven-mode check and press F5. A completed run returns 81 samples. Press F1 for the offline textbook.",
-  "gpu": "The optional GPU build targets NVIDIA device 0, compute capability 8.9. Local tests use an RTX 4070 Ti SUPER. Choose CPU for E02, DOP853 or direct summation.",
+  "gpu": "The optional GPU build targets NVIDIA device 0, compute capability 8.9. Local tests use an RTX 4070 Ti SUPER. The 101-mode E02 RK4 preset runs on CPU or GPU. Choose CPU for DOP853 or direct summation.",
   "verify": "Use the files listed on GitHub. The Windows builds are unsigned. Verify the ZIP against its matching SHA-256 file before extraction.",
   "source": "Install from source",
   "versions": "Releases and checksums",

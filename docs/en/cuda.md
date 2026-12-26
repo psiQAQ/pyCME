@@ -12,8 +12,8 @@ The current kernels target NVIDIA device 0 with compute capability 8.9. Earlier 
 
 | Workload | Backend |
 |---|---|
-| Seven-mode check, fixed-power sweep, E01, E03, E04, E05 | CPU or GPU. Use the same initial field, mode window, step size and output times |
-| E02, direct summation, DOP853, off-center windows | CPU |
+| Seven-mode check, fixed-power sweep, E01, E02 RK4, E03, E04, E05 | CPU or GPU. Use the same initial field, mode window, step size and output times |
+| Original E02 reference, direct summation, DOP853, off-center windows | CPU |
 | Saving multiple complete trajectories or a tiered archive | CPU batch. Select the storage mode explicitly |
 | Reading existing HDF5 files and analyzing observables | A CPU environment suffices |
 
@@ -21,13 +21,54 @@ The current kernels target NVIDIA device 0 with compute capability 8.9. Earlier 
 
 The GPU uses `complex128`, fixed-step RK4 and either `fft` or `fft-split`, which separates the pumped mode. The pump must be at the center of the mode window. M in the table is the grid length used to de-alias the cubic term. Increasing M leaves the number of retained physical modes unchanged. Use the CPU for windows outside the table.
 
-| N | 7 | 33 | 65 | 81 | 97 | 129 | 193 | 257 | 513 | 769 | 1025 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| M | 14 | 66 | 132 | 162 | 196 | 264 | 385 | 525 | 1029 | 1540 | 2058 |
+| N | 7 | 33 | 65 | 81 | 97 | 101 | 129 | 193 | 257 | 513 | 769 | 1025 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| M | 14 | 66 | 132 | 162 | 196 | 210 | 264 | 385 | 525 | 1029 | 1540 | 2058 |
 
 From the SI parameters, NumPy constructs a common sequence of step lengths and the pump and detuning at each RK4 stage. Interval endpoints, sweep breakpoints and the remaining fraction of a final step follow the CPU rules. CuPy manages device arrays, the memory pool, streams and synchronization. Precompiled CUDA kernels evaluate mixed-radix FFTs, Kerr terms and RK4 updates on the device, advancing up to 16 steps per launch. The host synchronizes, checks progress and reads new samples at least once every 256 steps. Each trajectory uses one thread block. The standalone FFT benchmark uses cuFFT separately, so its timings cannot substitute for solver timings.
 
 The memory estimate in the window covers computational arrays and output. Python, Qt, the display driver and runtime libraries consume additional memory. On this Windows host, the 1000 research runs in E03 were split into groups. The software estimated about 530 MiB, while the source process including statistical review reached a peak working set of about 979 MiB. Allow extra memory for the runtime and check available device memory.
+
+## Choosing a mode count
+
+Open **Help → GPU mode counts and FFT**. The [interactive table](https://psiqaq.github.io/pyCME/guide/en/#gpuWindows) shows padding, factorization and batch timings for each window. For a new device, first check convergence under window enlargement. Keep the initial complex field on common modes and set new modes to zero. Use a step stable for all windows. Compare spectral wings, pulse widths and changes in the pulse count. For capture during a sweep, compare statistics over the same set of seeds. Use the CPU if you need an exact N outside the GPU list.
+
+### Physical modes and zero padding
+
+N = 2K + 1 retains modes −K through K. The Kerr index i − j + k ranges from −3K to 3K. Its distance from any retained index is at most 4K. Since FFT indices wrap modulo M, choosing M ≥ 4K + 1 = 2N − 1 prevents out-of-band products from aliasing into the window. Increasing M alone changes the numerical grid and rounding. Increasing N also changes the mixing channels and the largest linear dispersion and can require a smaller time step.
+
+The [CUDA kernel](../../native/cme.cu) fixes N, M, the FFT radices and thread count at compile time. Each block holds the symmetric mode pairs of one trajectory. Before launch, the [host plan](../../pycme/cuda_plan.py) checks the compiled length against the CPU default `next_fast_len(2*N-1)`. Transforms use shared memory with a block barrier at each stage. The radices affect arithmetic and register use. Each RK4 step takes four forward/inverse pairs. A single trajectory occupies one block. Batches can run more blocks concurrently.
+
+### End-to-end timing at equal step counts
+
+Windows 11, one thread on an i5-13600KF, RTX 4070 Ti SUPER. Medians of three timed runs after warm-up. With X = 3 and D₂/κ = 0.12, α swept from −2 to 3.1 by T = 0.375 and held until 0.5. Pump-separated FFT and double-precision RK4 with h = 1/16384 gave 8,192 steps and returned 33 frames. Seeds started at 42, with RMS 10⁻⁶ noise on modes −3 to 3. All times are in ms. The last column is total time for 32 trajectories. Single-trajectory speedup is CPU time divided by GPU time.
+
+| N | M | CPU 1 | GPU 1 | Speedup for 1 | GPU 32 |
+|---:|---:|---:|---:|---:|---:|
+| 65 | 132 | 878.79 | 291.20 | 3.02× | 352.60 |
+| 81 | 162 | 897.61 | 225.98 | 3.97× | 288.53 |
+| 97 | 196 | 930.28 | 283.72 | 3.28× | 344.42 |
+| 101 | 210 | 930.07 | 307.84 | 3.02× | 372.71 |
+| 129 | 264 | 940.26 | 369.32 | 2.55× | 438.00 |
+| 257 | 525 | 1194.09 | 699.93 | 1.71× | 794.10 |
+| 513 | 1029 | 1572.77 | 1348.63 | 1.17× | 1487.17 |
+| 769 | 1540 | 1909.92 | 2085.83 | 0.92× | 2258.25 |
+| 1025 | 2058 | 2332.83 | 2802.53 | 0.83× | 3016.18 |
+
+If 65, 81 and wider windows all agree on your target, try 81 first. The factorization 162 = 2 × 3⁴ uses small radices, while 132 = 2² × 3 × 11 includes a costlier radix-11 stage. The CPU was faster for one trajectory at 769 and 1025 modes. Stable step sizes and output density also affect the total time of a physical run. After the source setup below and the thread settings in [E02](#e02), run `python -m benchmarks.mode_cost --batches 1 8 32 64` to time all windows.
+
+### What would general odd windows cost?
+
+One option is to share a legal M and supply N at runtime. In this isolated prototype N = 101 stayed fixed while M and its factorization changed. The device ran the same input and step count as above with 64 threads and 16 steps per launch. CUDA events measured 512 launches on resident arrays. Medians of ten measurements after warm-up exclude transfers and periodic host reads. Do not divide these times by numbers in the previous table.
+
+| M | 210 | 216 | 224 | 225 | 256 |
+|---|---:|---:|---:|---:|---:|
+| One trajectory / ms | 298.12 | 307.01 | 259.60 | 318.40 | 278.43 |
+| 32 trajectories / ms | 298.60 | 307.68 | 260.65 | 319.15 | 279.11 |
+
+With M = 210 and N = 99, 101, 103 or 105, passing N at runtime took 0.22% to 0.45% longer in the sample medians than specialized builds. Variation within some groups exceeded that difference, so these data do not resolve a consistent penalty. Choosing the transform length had a larger effect here, with 224 points taking about 13% less device time than 210. Both observations apply to this prototype. E02 ships with M = 210 on both backends. The GPU build does not offer 99, 103 or 105 modes.
+
+A general implementation needs to select padding and thread layouts, then check mode indexing, direct sums, stability, batch isolation and replay records. Extra padding adds work. The FFT array and pump alone consume 16(M + 1) bytes of shared memory per block. Very large windows would need more than one block or a general batched FFT path with additional memory traffic, scheduling and plan costs to measure. The small-window overhead above cannot predict the cost for arbitrary odd counts.
 
 ## Running from source
 
@@ -117,6 +158,76 @@ $env:OPENBLAS_NUM_THREADS = $env:MKL_NUM_THREADS = $env:OMP_NUM_THREADS = "1"
 .\.venv\Scripts\python.exe -B -m benchmarks.cuda --modes 257
 .\.venv\Scripts\python.exe -B -m benchmarks.cuda --batch 64
 .\.venv\Scripts\python.exe -B -m benchmarks.cuda --scan 32
+```
+
+## E02
+
+Under **Examples**, choose **E02 Power steps during a sweep**. The original `E02-ramp-v1` uses CPU DOP853. The separate `E02-rk4-v1` runs RK4 on CPU or GPU with h = κΔt/2 = 0.005 (about 1,649.274 ps). Both share the [101-mode device and initial state](../../pycme/herr.py), M = 210, pump-separated FFT and a fixed input of 100 mW. Normalized detuning sweeps from −10 to 35 by T = 240, then holds until 250, with 1,001 frames. The complex Gaussian field has half a photon per mode on average in modes −50 to 50. The schedule and initial noise realization are local choices. See the [case study and waveforms](https://psiqaq.github.io/pyCME/guide/en/#E02).
+
+### Speed and step convergence
+
+Same hardware and timing boundaries as above, Python 3.12.13, NumPy 2.5.5, SciPy 1.18.1, CuPy 14.3.0 and double precision. With seed 42, a first call and one warm-up preceded three timed calls. Medians cover the interval from prepared input until all complex fields are available on the host, excluding analysis, plotting and disk output. Speedup divides CPU time by GPU time in the same row. Adaptive steps and RK4 steps cost different amounts.
+
+| h or solver | Steps | CPU / s | GPU / s | Speedup | Early field error | Early sideband error | Full GPU vs CPU |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| CPU DOP853 | 10,380 | 4.214 | — | — | 6.03×10⁻¹¹ | 2.26×10⁻⁶ | — |
+| 0.01 | 25,000 | 2.867 | 0.982 | 2.92× | 4.90×10⁻⁶ | 2.91×10⁻⁴ | 1.709 |
+| 0.005 | 50,000 | 5.737 | 1.920 | 2.99× | 3.04×10⁻⁷ | 1.81×10⁻⁵ | 1.548 |
+| 0.0025 | 100,000 | 11.534 | 3.800 | 3.03× | 1.90×10⁻⁸ | 1.13×10⁻⁶ | 1.813 |
+| 0.00125 | 200,000 | 23.055 | 7.574 | 3.04× | 1.18×10⁻⁹ | 7.06×10⁻⁸ | 1.681 |
+| 0.000625 | 400,000 | 45.973 | 15.072 | 3.05× | 7.39×10⁻¹¹ | 4.39×10⁻⁹ | 1.423 |
+
+Errors are maxima over frames of the relative complex L₂ difference without phase or position alignment. Early errors cover the first 41 frames through T = 10, relative to CPU DOP853 at rtol = 10⁻¹³ and atol = 10⁻¹⁵. The sideband comparison removes the pump from both numerator and denominator. The table lists CPU errors. GPU errors round to the same values. The original DOP853 tolerances are 10⁻⁹ and 10⁻¹⁰. The early full-field order was 4.001–4.010. For weak sidebands, start at h = 0.00125 and check a further halving. Every matched-step CPU–GPU comparison failed the full-trajectory 10⁻⁶ criterion.
+
+### Power drops and pulse loss
+
+Seeds 42 to 73, four single-threaded CPU workers or one batch of 32 on the GPU. Each trajectory has 11 five-frame windows ending at T = 120, 132, …, 240. Compare adjacent windows only when the range of mean intensity in each is at most 5% of its median. Flag a drop if the next median is at least 10% lower. Then count regions above half maximum on 1,024 angular samples. If the count varies within either window, mark the interval unresolved. Other intervals have quiet endpoints and miss the 10% threshold. The last two columns use readable intervals in each group as denominators.
+
+| Solver | 32 runs / s | Runs per second | Drops | Unresolved drops | Fewer regions in drops | Fewer in other intervals |
+|---|---:|---:|---:|---:|---:|---:|
+| CPU DOP853 | 35.237 | 0.91 | 128 | 0 | 128/128 | 16/152 |
+| CPU RK4 | 47.768 | 0.67 | 130 | 2 | 128/128 | 17/152 |
+| GPU RK4 | 2.283 | 14.01 | 129 | 4 | 125/125 | 10/151 |
+
+Batch speedup at matched RK4 settings was 20.92×. All seeds for each method had at least one flagged drop with fewer regions. These intervals share trajectories and are dependent. Final region counts matched for 30/32 CPU–GPU pairs. Full-trajectory agreement passed for 0/32 pairs. Extending the window to 129 modes with zero initial amplitudes in the added modes changed the GPU drop count to 51. These data support a qualitative mechanism. Step height alone cannot determine soliton number or long-term stability.
+
+To compare the size of a step, group the readable drops by the same sweep interval and the net decrease in half-height regions. The values below are median drops in circulating power in watts, with event counts in parentheses. Circulating power equals the cavity energy times the FSR. The through-port signal is a separate observable.
+
+| Method | T = 192–204, one fewer | Two fewer | T = 228–240, one fewer | Two fewer |
+|---|---:|---:|---:|---:|
+| CPU DOP853 | 10.94 (11) | 27.11 (5) | 18.10 (13) | 37.19 (3) |
+| CPU RK4 | 10.74 (12) | 26.45 (9) | 18.11 (8) | 37.21 (5) |
+| GPU RK4 | 11.16 (7) | 26.55 (11) | 18.10 (7) | 37.15 (8) |
+
+The same change in count produces different median drops at different detunings. These small groups describe selected intervals. They cannot calibrate a fixed energy per soliton. The benchmark returns these groups as `drop_heights`.
+
+| h | 0.01 | 0.005 | 0.0025 | 0.00125 | 0.000625 |
+|---|---:|---:|---:|---:|---:|
+| CPU flagged drops | 126 | 130 | 126 | 128 | 140 |
+| CPU readable drops with fewer regions | 123 | 128 | 124 | 122 | 137 |
+| CPU trajectories showing both, out of 32 | 32 | 32 | 32 | 32 | 32 |
+| GPU flagged drops | 134 | 129 | 134 | 113 | 124 |
+| GPU readable drops with fewer regions | 131 | 125 | 131 | 109 | 121 |
+| GPU trajectories showing both, out of 32 | 32 | 32 | 32 | 31 | 32 |
+
+In these 101-mode RK4 runs, every readable drop coincided with fewer regions. At h = 0.00125 on the GPU, the only drop for seed 65 had an unresolved endpoint where the count varied between 14 and 15. The frequencies do not converge monotonically.
+
+Next fix h = 0.00125 and repeat the full sweep at 101, 129, 193, 257 and 513 modes. Over 32 GPU trajectories, the numbers of flagged intervals were 113, 57, 2, 0 and 18. At 513 modes, 17 of the 18 drops coincided with fewer regions and one count was indeterminate. At 257 modes the conditional fraction is undefined. Throughput cannot establish convergence with mode count. To repeat, vary `--radius` over 50, 64, 96, 128 and 256 with `--steps .00125 --count 32 --once`.
+
+Use the source setup above and run the commands in order. `--once` runs without repetitions. With one seed, `--steps` or `--dop853` also runs a tighter CPU reference. With `--compare-cpu`, the GPU benchmark repeats each input on CPU RK4 and reports per-seed field errors. `--workers` sets the number of CPU workers. Reference and paired runs are outside the timer. JSON output includes raw times, per-seed intervals and comparisons at drop thresholds of 5%, 10% and 15%.
+
+```powershell
+$env:OMP_NUM_THREADS = $env:OPENBLAS_NUM_THREADS = $env:MKL_NUM_THREADS = "1"
+$py = ".\.venv\Scripts\python.exe"
+& $py -m benchmarks.herr_rk4 --dop853
+& $py -m benchmarks.herr_rk4 --backend cpu --steps .01 .005 .0025 .00125 .000625
+& $py -m benchmarks.herr_rk4 --backend cuda --compare-cpu --steps .01 .005 .0025 .00125 .000625
+& $py -m benchmarks.herr_rk4 --dop853 --count 32 --workers 4
+& $py -m benchmarks.herr_rk4 --backend cpu --count 32 --workers 4
+& $py -m benchmarks.herr_rk4 --backend cuda --count 32 --compare-cpu --workers 4
+& $py -m benchmarks.herr_rk4 --backend cuda --count 32 --radius 64 --once
+& $py -m benchmarks.herr_rk4 --backend cpu --workers 4 --count 32 --steps .01 .005 .0025 .00125 .000625 --once
+& $py -m benchmarks.herr_rk4 --backend cuda --count 32 --steps .01 .005 .0025 .00125 .000625 --once
 ```
 
 ## Interpreting the results

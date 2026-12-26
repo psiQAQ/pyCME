@@ -33,7 +33,7 @@ Read the [Windows component terms](tools/windows-components.txt) before using or
 | Windows x64 ZIP | When to choose it |
 |---|---|
 | `-cpu.zip` | Start here. Includes the desktop application, both books and all five studies. No system Python or CUDA installation required. |
-| `-gpu.zip` | Includes CPU plus the optional GPU backend. The tested target is an NVIDIA RTX 4070 Ti SUPER, device 0, compute capability 8.9. Use CPU for E02. |
+| `-gpu.zip` | Includes CPU plus the optional GPU backend. The tested target is an NVIDIA RTX 4070 Ti SUPER, device 0, compute capability 8.9. E02 offers CPU DOP853 and [CPU or GPU RK4](docs/en/cuda.md#e02). |
 
 In PowerShell, run the following from the folder containing both files. Change the filename if needed. Stop if the checksum differs. SHA-256 checks file integrity. It does not establish the identity of the publisher.
 
@@ -125,7 +125,7 @@ Each case links to its derivation, controls and evidence. The stated scope appli
 | Study | What the calculation tests | Evidence and limits |
 |---|---|---|
 | [E01 · Sideband gain](https://psiqaq.github.io/pyCME/guide/en/#E01) | Which pair grows first? | Quantitative small-signal check. The prepared ±8 mode pair grows at about 0.193985 per normalized time unit. |
-| [E02 · Energy steps](https://psiqaq.github.io/pyCME/guide/en/#E02) | How do steps relate to the waveform? | Qualitative reproduction on CPU. Between samples 769 and 817, the count above half maximum changes from five to four in the reference run. |
+| [E02 · Energy steps](https://psiqaq.github.io/pyCME/guide/en/#E02) | How do steps relate to the waveform? | Qualitative reproduction. The original CPU reference drops from five regions above half maximum to four. Run the separate 101-mode RK4 preset to compare CPU and GPU sweeps. |
 | [E03 · Capture statistics](https://psiqaq.github.io/pyCME/guide/en/#E03) | How often does one peak remain at 2 µs? | Discrepancy study. In the GPU ensemble 11 of 1,000 runs had one peak. Step and window checks failed to establish trajectory convergence. |
 | [E04 · Operating map](https://psiqaq.github.io/pyCME/guide/en/#E04) | How does the prepared state evolve after the pump changes? | Partial reproduction and independent review. On the 17 × 17 GPU map, 67 of 272 driven points remained undetermined. |
 | [E05 · Pulse scaling](https://psiqaq.github.io/pyCME/guide/en/#E05) | How does detuning affect a prepared single pulse? | Quantitative comparison at six points. Width decreases with detuning. This protocol does not measure capture probability. |

@@ -135,7 +135,7 @@
   "review": "阅读微腔光梳综述",
   "start": "亲手完成一次扫频",
   "get": "首次使用可选择 CPU 版。完整解压后打开 pyCME.exe，选择“示例 → 七模短时验证”，按 F5。正常结束会得到 81 个采样点。按 F1 阅读离线教材。",
-  "gpu": "可选 GPU 版面向计算能力 8.9 的第 0 号 NVIDIA 设备。本机使用 RTX 4070 Ti SUPER 实测。E02、DOP853 和直接求和请选择 CPU。",
+  "gpu": "可选 GPU 版面向计算能力 8.9 的第 0 号 NVIDIA 设备。本机使用 RTX 4070 Ti SUPER 实测。E02 的 101 模 RK4 预设支持 CPU 和 GPU。DOP853 和直接求和请选择 CPU。",
   "verify": "以 GitHub 实际列出的文件为准。Windows 包未签名。解压前请用同名 SHA-256 文件校验 ZIP。",
   "source": "从源码安装",
   "versions": "正式版与校验文件",

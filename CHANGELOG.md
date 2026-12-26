@@ -14,7 +14,7 @@ The first pyCME release series covers a single pumped Kerr mode family. Check [G
 
 ### Science and learning
 
-- Use double-precision direct summation or dealiased FFT on the CPU with RK4 or DOP853. The optional Windows GPU backend uses CuPy and precompiled CUDA kernels for selected RK4 windows on the RTX 4070 Ti SUPER. E02 uses CPU DOP853.
+- Use double-precision direct summation or dealiased FFT on the CPU with RK4 or DOP853. The optional Windows GPU backend uses CuPy and precompiled CUDA kernels for selected RK4 windows on the RTX 4070 Ti SUPER. E02 retains its CPU DOP853 reference and adds a 101-mode CPU/GPU RK4 sweep. Open **Help → GPU mode counts and FFT** to compare measured costs.
 - Work through [32 chapters, five literature studies and ten appendices](examples/guide/README.md) with equations, interactive data, exercises and A4 printing. The two self-contained editions live in `examples/guide/en/` and `examples/guide/zh/` after building.
 - The [fixed-power sweep](docs/en/fixed-power.md) ends with a single pulse for the specified seed 42 run. Thermal effects are outside this model. In a [32-seed CPU/GPU comparison](docs/en/cuda.md), all final peak counts matched. None of the 32 full complex trajectories passed the relative 10⁻⁶ check. E03 still has individual time-step and mode-window convergence failures. E04 retains unresolved points.
 
@@ -35,7 +35,7 @@ The first pyCME release series covers a single pumped Kerr mode family. Check [G
 
 ### 数值研究与学习
 
-- CPU 支持双精度直接求和、去混叠 FFT、RK4 和 DOP853。Windows GPU 版使用 CuPy 和预编译 CUDA 核，覆盖 RTX 4070 Ti SUPER 上的指定 RK4 模式窗口。E02 使用 CPU DOP853。
+- CPU 支持双精度直接求和、去混叠 FFT、RK4 和 DOP853。Windows GPU 版使用 CuPy 和预编译 CUDA 核，覆盖 RTX 4070 Ti SUPER 上的指定 RK4 模式窗口。E02 保留 CPU DOP853 参考，新增 101 模 CPU/GPU RK4 扫频。“帮助 → GPU 模式数与 FFT”提供模式选择和实测对照。
 - [32 章、五组文献实验和十份附录](examples/guide/README_zh.md)包含推导、交互数据、练习与 A4 打印。中英文离线教材分别生成到 `examples/guide/zh/` 和 `examples/guide/en/`，可以单独复制使用。
 - [固定功率扫频](docs/fixed-power.md)的种子 42 案例在末段出现单脉冲。模型不含热效应。[32 个种子的 CPU/GPU 对照](docs/cuda.md)中，末态峰数全部相同，逐条全程复场均未通过相对误差 10⁻⁶ 的检查。E03 仍有个别轨迹未通过时间步长和模式窗口收敛检查。E04 保留未定工作点。
 

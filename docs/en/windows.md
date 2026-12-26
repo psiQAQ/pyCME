@@ -46,7 +46,7 @@ Check the ZIP, verify the extracted app as described below, and keep the five un
 | Filename suffix | Requirements | On startup |
 |---|---|---|
 | `-cpu.zip` | Windows x64. No separate Python or CUDA installation required | CPU with direct summation, FFT, pump-split FFT and DOP853 available |
-| `-gpu.zip` | Windows x64, NVIDIA device 0 with compute capability 8.9 and a driver that can load the bundled kernels. The local acceptance target is an RTX 4070 Ti SUPER | GPU by default, with double-precision RK4 and both FFT methods. Switch to CPU manually for E02 |
+| `-gpu.zip` | Windows x64, NVIDIA device 0 with compute capability 8.9 and a driver that can load the bundled kernels. The local acceptance target is an RTX 4070 Ti SUPER | GPU by default, with double-precision RK4 and both FFT methods. E02 runs RK4 on the GPU. Switch to CPU for DOP853 |
 
 The GPU build includes the CPU implementation and precompiled device kernels. The CPU build omits the CuPy runtime. Both archives contain a folder named `pyCME`, so extract them into different new directories if you try both. For supported mode counts, algorithm constraints and troubleshooting, see [GPU computing](cuda.md).
 
@@ -101,7 +101,7 @@ To compute results yourself, try two seeds in **E03 Multi-seed statistics** or t
 
 ### Optional check of all five examples
 
-Run this from the extracted `pyCME` folder. The check previews the 1000 research tasks and executes only the teaching workloads. The CPU package uses 2 workers for E03 and 4 for E04. The GPU package runs batches in a single host process and uses the CPU for E02. Both check cancellation, replay, reopening and trajectory agreement. This can take several minutes or longer. Choose a directory that does not yet exist.
+Run this from the extracted `pyCME` folder. The check previews the 1000 research tasks and executes only the teaching workloads. The CPU package uses 2 workers for E03 and 4 for E04. The GPU package runs batches in a single host process and checks both E02 presets, DOP853 on the CPU and RK4 on the GPU. Both check cancellation, replay, reopening and trajectory agreement. This can take several minutes or longer. Choose a directory that does not yet exist.
 
 ```powershell
 $p = Start-Process .\pyCME.exe -ArgumentList '--self-test-examples "..\Example checks"' -WindowStyle Hidden -Wait -PassThru

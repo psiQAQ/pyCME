@@ -46,7 +46,7 @@ npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-f
 | 文件名结尾 | 使用条件 | 启动后 |
 |---|---|---|
 | `-cpu.zip` | Windows x64，无需另装 Python 或 CUDA | 使用 CPU，可选直接求和、FFT、分泵 FFT 和 DOP853 |
-| `-gpu.zip` | Windows x64、NVIDIA 设备 0 计算能力 8.9、能加载所附内核的驱动。本机验收目标为 RTX 4070 Ti SUPER | 默认 GPU，支持双精度 RK4 和两种 FFT。选 E02 时手动切换 CPU |
+| `-gpu.zip` | Windows x64、NVIDIA 设备 0 计算能力 8.9、能加载所附内核的驱动。本机验收目标为 RTX 4070 Ti SUPER | 默认 GPU，支持双精度 RK4 和两种 FFT。E02 的 RK4 预设可用 GPU，DOP853 预设需手动切换 CPU |
 
 GPU 包含 CPU 路径和预编译的设备核。CPU 包不带 CuPy 运行库。两个包的目录名都是 `pyCME`，同时试用请分别解压到两个新目录。GPU 的可用模式数、算法限制和排错步骤见 [GPU 计算](cuda.md)。
 
@@ -101,7 +101,7 @@ $p.ExitCode
 
 ### 可选的五例自检
 
-在解压出的 `pyCME` 目录执行。脚本只预览 1000 条科研任务，实际运行教学规模。CPU 包为 E03 使用 2 个工作进程，为 E04 使用 4 个工作进程。GPU 包在同一主机进程中批量运行，E02 单独使用 CPU。两者均检查取消、复算、重开和轨迹一致性。需要数分钟或更久。输出目录必须尚不存在。
+在解压出的 `pyCME` 目录执行。脚本只预览 1000 条科研任务，实际运行教学规模。CPU 包为 E03 使用 2 个工作进程，为 E04 使用 4 个工作进程。GPU 包在同一主机进程中批量运行，E02 的两种预设分别用 CPU DOP853 和 GPU RK4。两者均检查取消、复算、重开和轨迹一致性。需要数分钟或更久。输出目录必须尚不存在。
 
 ```powershell
 $p = Start-Process .\pyCME.exe -ArgumentList '--self-test-examples "..\示例 自检"' -WindowStyle Hidden -Wait -PassThru

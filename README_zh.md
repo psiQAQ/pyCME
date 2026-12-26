@@ -33,7 +33,7 @@ pyCME 求解单模式族、单泵浦的经典 Kerr 耦合模方程（CME）。Py
 | Windows x64 压缩包 | 适用场景 |
 |---|---|
 | `-cpu.zip` | 建议首次使用时选择。包含桌面程序、双语教材和全部五组研究，不需要系统 Python 或 CUDA。 |
-| `-gpu.zip` | 同时包含 CPU 和可选 GPU 后端。实测目标为第 0 号 NVIDIA RTX 4070 Ti SUPER，计算能力 8.9。E02 请选择 CPU。 |
+| `-gpu.zip` | 同时包含 CPU 和可选 GPU 后端。实测目标为第 0 号 NVIDIA RTX 4070 Ti SUPER，计算能力 8.9。E02 提供 CPU DOP853 和 [CPU 或 GPU RK4](docs/cuda.md#e02)。 |
 
 在下载目录打开 PowerShell，按实际文件名修改第一行。若校验不一致，请停止使用这份文件。SHA-256 用于检查文件完整性，无法证明发布者身份。
 
@@ -125,7 +125,7 @@ print(result.steps, len(result.time), pulse.count, pulse.fwhm_s)
 | 案例 | 研究问题 | 验证程度与限制 |
 |---|---|---|
 | [E01 · 边带增益](https://psiqaq.github.io/pyCME/guide/zh/#E01) | 哪一对边带最先增长？ | 小信号定量核对。预制 ±8 模对的场幅增长率约为每单位归一化时间 0.193985。 |
-| [E02 · 能量台阶](https://psiqaq.github.io/pyCME/guide/zh/#E02) | 台阶与波形变化怎样对应？ | CPU 定性复现。参考轨迹从第 769 帧到第 817 帧，半高峰区由 5 个减至 4 个。 |
+| [E02 · 能量台阶](https://psiqaq.github.io/pyCME/guide/zh/#E02) | 台阶与波形变化怎样对应？ | 定性复现。原 CPU 参考轨迹从第 769 帧到第 817 帧，半高峰区由 5 个减至 4 个。另有 101 模 RK4 预设可比较 CPU 与 GPU。 |
 | [E03 · 捕获统计](https://psiqaq.github.io/pyCME/guide/zh/#E03) | 到 2 µs 时，出现单峰的频率是多少？ | 差异研究。GPU 的 1,000 条轨迹中 11 条为单峰。步长和模式窗口对照未能证明逐条轨迹收敛。 |
 | [E04 · 工作区间](https://psiqaq.github.io/pyCME/guide/zh/#E04) | 制备好的场在改变泵浦后如何演化？ | 局部复现与独立复核。GPU 的 17 × 17 网格中，272 个非零驱动点有 67 个未定。 |
 | [E05 · 脉宽标度](https://psiqaq.github.io/pyCME/guide/zh/#E05) | 预制单脉冲的宽度如何随失谐变化？ | 六个工作点定量对照。红失谐增大时脉宽减小。该协议无法测量从噪声起算的捕获概率。 |
