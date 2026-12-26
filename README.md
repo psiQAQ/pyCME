@@ -20,11 +20,11 @@ pyCME solves the classical coupled-mode equations (CME) for one mode family and 
 
 ## Gallery
 
-![English desktop showing the final spectrum, one pulse per round trip and the energy staircase](docs/assets/desktop-en.png)
+![English desktop showing the final spectrum, normalized waveform and mean circulating power with and without the pump](docs/assets/desktop-en.png)
 
 ![A CPU calculation of a fixed-power sweep. Left, fast-time intensity. Right, intracavity spectrum. Below, energy versus slow time.](docs/assets/sweep.svg)
 
-The [fixed-power experiment](docs/en/fixed-power.md) uses 97 modes, seed 42 and 32,000 RK4 steps. The animation shows every tenth stored sample, with spectrum clipped below −60 dB relative to one photon. The dashed marker is the end of the sweep. [Scrub all 641 frames](https://psiqaq.github.io/pyCME/#sweep) and watch the field reorganize during the hold.
+The [fixed-power experiment](docs/en/fixed-power.md) uses 97 modes, seed 42 and 32,000 RK4 steps. The animation shows every tenth stored sample, with spectrum clipped below −60 dB relative to one photon. The dashed marker is the end of the sweep. The animation plots energy in pJ. The desktop multiplies that energy by the FSR (100 GHz here) to show mean circulating power in W. [Scrub all 641 frames](https://psiqaq.github.io/pyCME/#sweep) and watch the field reorganize during the hold.
 
 ## Download
 
@@ -47,7 +47,7 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { thr
 
 1. Extract the entire ZIP into a new folder. Keep `pyCME.exe` and `_internal` together. Start `pyCME\pyCME.exe`. For English, choose **设置 → 语言 → English**.
 2. Choose **Examples → Seven-mode check** and press **F5**. Check for a completed run with 81 samples. Drag the bottom slider to inspect the spectrum and waveform at the same instant.
-3. Choose **Examples → Fixed-power sweep**. On CPU keep the supplied inputs. Run it, compare sample 241 with 641 and look for the corresponding energy changes.
+3. Choose **Examples → Fixed-power sweep**. On CPU keep the supplied inputs. Run it, compare sample 241 with 641 and compare total cavity power with the trace that excludes the pump.
 4. From **File**, export the selected spectrum as CSV or the computed trajectory as HDF5. Save the current project inputs separately with **Ctrl+Shift+S**. Choose new filenames outside the application folder.
 
 Press **F1** for the matching offline book. See the [Windows guide](docs/en/windows.md) for troubleshooting and [projects and scans](docs/en/projects.md) to use your own measurements.
@@ -92,7 +92,7 @@ uv run --no-sync python -m pycme cuda-info
 uv run --no-sync python -m pycme run examples/seven_modes.json --backend cuda --output seven-gpu.h5
 ```
 
-Set `PYCME_CUDA_IMAGE` again in new terminals. Select **GPU · CUDA** explicitly in a source launch. Check the [GPU guide](docs/en/cuda.md) for supported mode windows, batch replay and diagnostic commands.
+Set `PYCME_CUDA_IMAGE` again in new terminals. Launch with `uv run --no-sync python -m pycme --lang en gui` and choose **Simulation → Compute backend → GPU · CUDA**. For Python or UI changes, close the window and repeat the launch command. The device image can be reused while the CUDA sources and build settings are unchanged. Check the [GPU guide](docs/en/cuda.md) for supported mode windows, batch replay and diagnostic commands.
 
 **Python**
 
@@ -114,9 +114,11 @@ print(result.steps, len(result.time), pulse.count, pulse.fwhm_s)
 |---|---|
 | Load or create inputs | **File** opens a JSON project or single-run HDF5, and previews a measured CSV. **Edit** restores the loaded inputs. |
 | Relate units to the model | **View** selects linked columns, engineering units or normalized variables. A lock selects which quantity stays fixed as the device changes. |
-| Run and inspect | **Simulation** or **F5** runs the current inputs. **Shift+F5** requests cancellation. The spectrum, waveform and energy cursor share one timeline. Edited inputs leave the last result labeled as such. |
+| Run and inspect | **Simulation** or **F5** runs the current inputs. **Shift+F5** requests cancellation. All plots share one timeline. Edited inputs leave the last result labeled as such. |
+| Choose plots | Use **+ Add plot** or **−** for one to three panels. Select each plot independently, scroll to zoom, drag to pan and click **Reset zoom** on just that panel. |
+| Read power | Compare total and pump-filtered traces in **Cavity power** (W) or **Through power** (mW). [Uncalibrated models](docs/en/projects.md#reading-power-and-saving-eta) give relative output flux after you supply η. |
 | Compare many runs | Use **Two-dimensional scan** for your device. **Examples** includes the E03 and E04 literature protocols with their own review windows. |
-| Customize and learn | **Settings** stores language, display preferences and separate new-project defaults. **Help** opens the book, version and a manual update check. No automatic updates or telemetry. |
+| Customize and learn | **Settings → Show hover help** explains fields, axes and options by default. **Settings** stores language, display preferences and separate new-project defaults. **Help** opens the book, version and a manual update check. No automatic updates or telemetry. |
 
 ## Scientific examples
 

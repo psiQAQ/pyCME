@@ -24,7 +24,7 @@ The figure uses $\Delta/X$ on the horizontal axis. The vertical axes give the wi
 
 ### Check Fig. 2(a) at six separately prepared points
 
-1. Under “Examples”, run E05 at X = 10 and Δ = 10. Inspect the energy and waveform near the end. Verify that the final window contains a single peak throughout, then compare the scaled width and peak reported on the desktop.
+1. Under “Examples”, run E05 at X = 10 and Δ = 10. Inspect the mean intensity or circulating power and the corresponding waveform near the end. Verify that the final window contains a single peak throughout, then compare the scaled width and peak reported on the desktop.
 1. Select the corresponding readings in the table below. The scaled width is 1.69296. With $d_2=1$ and FSR = 100 GHz as in this example, the physical width is $1.69296\sqrt{d_2}/(\sqrt X D_1)\simeq0.852$ ps.
 1. Return to the menu to select Δ = 8 and 11, then try the three presets at X = 30. Compare the curves at equal Δ/X. Editing the detuning directly in the panel will leave the previously prepared pulse unchanged.
 

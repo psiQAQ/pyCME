@@ -115,7 +115,16 @@ $$
 
 The superscript $N$ denotes a photon-flux ratio. For the exact optical power ratio, weight the numerator mode by mode by $\hbar\omega_{{\rm out},\mu}$ and multiply the denominator by $\hbar\omega_p$. In the narrowband approximation the photon-flux ratio estimates the power ratio. A physical argument is needed for the actual output frequencies. In particular, do not substitute cold-cavity eigenfrequencies automatically. For mode-dependent external coupling, retain $\kappa_{{\rm ex},\mu}$ inside the sum. Equation (1) of [@sol-xue-efficiency] defines conversion efficiency using the bus output power with the residual pump removed. Equations (8) and (11) of [@sol-gartner] distinguish intracavity and external definitions.
 
-At steady state, use [[eq:sol-balance]] and complete the square,
+**How can η change after a run?** In an uncalibrated model with uniform linewidth and external coupling across modes, retain the complex drive $F=\sqrt X\,e^{i\phi}$. Substitute the same normalized field, $0<\eta\le 1$ and $X>0$ into [[eq:sol-conversion]]. Parseval's identity gives two relative output traces.
+
+$$
+R_{\rm comb}=\frac{4\eta^2}{X}\sum_{\mu\ne0}|u_\mu|^2,\qquad
+R_{\rm total}=R_{\rm comb}+\left|1-\frac{2\eta u_0}{F}\right|^2.
+$$
+
+At fixed complex drive, increasing η from 0.25 to 0.5 quadruples the comb contribution. The coherent pump term prevents the same simple scaling of the total. These relations also hold during a transient. In a physical device, a change of coupling can change the linewidth, drive and field.
+
+Now choose the pump phase as the reference so that $F>0$. At steady state, use [[eq:sol-balance]] and complete the square,
 
 $$
 \langle|U|^2\rangle-|u_0|^2

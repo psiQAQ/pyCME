@@ -14,11 +14,20 @@ uv run --no-sync python -m pycme run examples/fixed_power.json --output scan.h5 
 ```
 
 1. Check that the seed is 42 and select **Run**. The completed run should contain 641 samples and 32000 RK4 steps.
-2. Drag the slider at the bottom of the window. The sweep stops at sample 241, about 95.49 ns into the run. Keep moving forward to see how much the intracavity energy still changes during the hold. Samples 577 through 641 cover the final interval of about 25.46 ns used here.
-3. In that interval, examine the spectrum, the energy plateau, the main peak in fast time and its width. Select **Export spectrum** to save a CSV file for the time of interest. **Export HDF5** always saves the complex field over the full computed trajectory.
+2. Drag the slider at the bottom of the window. The sweep stops at sample 241, about 95.49 ns into the run. Keep moving forward to see how much the mean circulating power still changes during the hold. Samples 577 through 641 cover the final interval of about 25.46 ns used here.
+3. In that interval, examine the spectrum, the power plateau, the main peak in fast time and its width. Select **Export spectrum** to save a CSV file for the time of interest. **Export HDF5** always saves the complex field over the full computed trajectory.
 4. Change the final detuning, the time at which the sweep stops, the end time or the perturbation amplitude, then run the simulation again. Changing the end time rescales the output times proportionally and keeps the number of samples fixed. Select **Restore loaded parameters and initial state** to return to the baseline inputs. If you have opened a new project you saved yourself, reopen this example to recover the original conditions.
 
 The statistics below the plots include every stored sample from the instant the sweep stops. The peak-to-peak range is the maximum minus the minimum over that interval. Here, the 401 samples in the hold have between 1 and 5 connected regions above half maximum. All 235 consecutive samples from sample 407 (about 161.54 ns) onward have a single region. The energy and pulse shape continue to evolve, so we also measure fluctuations over the final 65 samples. pyCME reports the region count without automatically labeling the regions as solitons.
+
+In engineering units, choose **Cavity power** and **Through power** in two panels and select **Total and comb** on both. These readings come from the CPU reference trajectory. The comb columns exclude the pump mode.
+
+| Sample | Cavity total / W | Cavity comb / W | Through total / mW | Through comb / mW |
+|---:|---:|---:|---:|---:|
+| 241 | 2.87077 | 0.46111 | 4.26937 | 2.89724 |
+| 641 | 0.87505 | 0.48777 | 18.66975 | 3.06473 |
+
+From the end of the sweep to the last sample, mean circulating power falls sharply while comb power rises slightly. The pump mode accounts for most of the change. At the through port, the incident and leaking fields interfere and the total output rises. Divide the final 0.87505 W by 100 GHz to recover about 8.7505 pJ. Switching the fast-time waveform to instantaneous power gives a peak of about 8.8314 W on the default 1024-point grid. The calculation below uses a finer grid for the peak and half-maximum width.
 
 ## Inputs for reproducing the run
 

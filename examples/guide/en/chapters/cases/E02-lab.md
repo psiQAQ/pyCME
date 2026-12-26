@@ -20,7 +20,7 @@ $$
 
 In this approximation, losing a pulse usually removes one such contribution. The background, width and peak intensity also vary with detuning, so the steps have a slope. Return to the fast-time waveform to count the pulses.
 
-The intracavity energy plot weights the photon count of each mode by $\hbar\omega_\mu$ and displays the energy in pJ. When comparing with the paper, distinguish intracavity energy, normalized mean intensity and through-port power. Take a 100 mW pump at 193 THz, critical coupling and $Q=2\times10^8$. Then $\kappa/2\pi=965$ kHz. With $n_0=1.37$, $n_2=0.9\times10^{-20}$ m²/W and an effective mode volume of 5.6 × 10⁻¹³ m³, the expression $\hbar\omega_0^2cn_2/(n_0^2 V)$ gives $g_0\simeq3.981\times10^{-4}$ rad/s per photon.
+The program weights each modal photon count by $\hbar\omega_\mu$, sums the energies and multiplies by the FSR to display mean circulating power in watts. When comparing with the paper, distinguish intracavity energy, normalized mean intensity and through-port power. Take a 100 mW pump at 193 THz, critical coupling and $Q=2\times10^8$. Then $\kappa/2\pi=965$ kHz. With $n_0=1.37$, $n_2=0.9\times10^{-20}$ m²/W and an effective mode volume of 5.6 × 10⁻¹³ m³, the expression $\hbar\omega_0^2cn_2/(n_0^2 V)$ gives $g_0\simeq3.981\times10^{-4}$ rad/s per photon.
 
 <!-- close -->
 
@@ -34,7 +34,7 @@ The intracavity energy plot weights the photon count of each mode by $\hbar\omeg
 
 ### Do the steps persist when you change solvers at fixed initial field?
 
-Select E02 RK4 and keep seed 42. Run 50,000 steps to obtain 1,001 frames. If you have the GPU build, change only the backend and repeat. Inspect frames 865, 913 and 961. Read the cavity energy first, then count isolated pulses around the ring in the same frame. These dimensionless mean intensities come from the runs plotted above.
+Select E02 RK4 and keep seed 42. Run 50,000 steps to obtain 1,001 frames. If you have the GPU build, change only the backend and repeat. Inspect frames 865, 913 and 961. Read the mean circulating power first, then count isolated pulses around the ring in the same frame. These dimensionless mean intensities come from the runs plotted above.
 
 | Solver | Frame 865 | Frame 913 | Frame 961 | Regions above half maximum |
 | --- | ---: | ---: | ---: | --- |
@@ -46,6 +46,20 @@ Select E02 RK4 and keep seed 42. Run 50,000 steps to obtain 1,001 frames. If you
 In the first interval the CPU trajectory loses a peak. The GPU trajectory keeps three peaks as the combined contribution of background and pulses grows. In the second interval both lose two peaks and the mean circulating power falls from about 58.8 W to 21.5 W. The endpoints are 12 slow-time units apart. They cannot tell us whether two pulses disappeared simultaneously. Inspect frames 933 and 934. Both runs go from three regions to two. At frame 938 both still have two. The first frame showing one region is 942 on the CPU and 944 on the GPU. These are sample indices at a threshold crossing, with finite time resolution.
 
 A high background can merge regions above half maximum. A tall peak can hide weaker neighbors under the threshold. Check the shape and adjacent frames before interpreting a count. Counts alone cannot establish soliton stability. The question is whether downward steps tend to accompany a loss of localized pulses under similar background and pulse shapes.
+
+### How can through power rise during a downward step?
+
+In engineering units, keep a fast-time waveform and select instantaneous power. Set the other two panels to “Cavity power” and “Through power”, both with “Total and comb”. The readings below use double-precision RK4 on an RTX 4070 Ti SUPER with CuPy 14.3.0, 101 modes, seed 42, h = 0.005 and 1024 samples per round trip. Frames start at 1. The first four power columns come from slow-time traces. The peak comes from the fast-time waveform at that frame.
+
+| Frame | Cavity total / W | Cavity comb / W | Through total / mW | Through comb / mW | Peak / W | Regions |
+|---:|---:|---:|---:|---:|---:|---:|
+| 913 | 58.834 | 55.633 | 94.911 | 4.791 | 1794.7 | 3 |
+| 934 | 47.251 | 45.001 | 95.375 | 3.876 | 1813.6 | 2 |
+| 961 | 21.555 | 20.382 | 98.127 | 1.755 | 1882.6 | 1 |
+
+From frame 913 to 961 mean circulating power falls while the remaining pulse grows slightly taller. Through-port comb power also falls. Subtracting it from the through total shows that the residual pump grows from 90.12 mW to 96.37 mW, more than offsetting the comb loss. Interference between the transmitted pump and the leaking cavity field matters for the total. The through-port readings use the [reference frequency approximation](../04.md).
+
+CPU RK4 on the same machine gave the same region counts at these three frames. Through totals were 94.916, 94.827 and 98.117 mW, with a dip at the middle frame. Relative to the CPU, the framewise relative L₂ difference of the complex fields peaked at 1.55 at frame 791 without phase or position alignment, exceeding 10⁻⁶. This power breakdown describes a single run. It cannot establish a universal direction for steps in transmission.
 
 ### How can we check the association between steps and pulse loss?
 

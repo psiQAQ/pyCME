@@ -42,6 +42,26 @@ print(len(loaded.points), len(held.points), held.status)
 
 The first run should print `6 2 completed`. Change the path before saving again. This short example checks data flow. The 11 hold samples are insufficient for classification. The Python scan API measures duration in the solver’s internal seconds, so divide dimensionless time by rate. The desktop uses T directly.
 
+## Reading power and saving eta
+
+Compare a pulse with two measurement locations at the same frame. Set the three panels to **Fast-time waveform**, **Cavity power** and **Through power**. Select **Total and comb** on both power plots and drag the shared slider. Solid lines include every mode. Dashed lines sum only the nonzero modes. At the through port, incident light interferes with the field leaking out of the cavity, so the two totals can move in opposite directions. Compare [two frames of a fixed-power sweep](fixed-power.md) with the [equations](theory.md#reading-the-plots).
+
+| Plot | Physical device in linked or engineering view | Uncalibrated normalized project |
+|---|---|---|
+| Fast-time waveform | Time in ps. Start with normalized intensity or switch to envelope intensity or instantaneous circulating power in W | Angle θ in rad and normalized intensity |
+| Cavity | Round-trip mean power in W against time in μs. Divide by the FSR in Hz to recover energy in J | Mean normalized intensity against T |
+| Through port | Average output power in mW, using the reference frequency of each mode | Output photon flux divided by incident photon flux. Enter η first |
+
+In normalized view a calibrated device uses θ and T on the time axes and mean normalized intensity in the cavity plot. The through port still uses the physical coupling and reads in mW. If g₀ or the pump linewidth is zero, normalization is undefined. Use physical units instead.
+
+Keep one to three panels with **+ Add plot** and **−**. You can display the same waveform twice at different zoom levels. **Reset zoom** at the upper right affects only its own plot. The app remembers plot types, order and options separately for physical and independently normalized projects. Adding reference scales to the latter keeps its layout. **Settings → Show hover help** is on by default. Pause over an axis, field or option to read its definition.
+
+**Vary the coupling fraction.** In an uncalibrated project, select relative output flux and change η from 0.25 to 0.5 after a run. With fixed complex drive F, X = |F|² > 0 and uniform linewidth and coupling across modes, the pump-filtered ratio quadruples. The total also contains a coherent pump term. This change uses the stored field. A physical change of coupling at fixed incident watts would generally change the drive and require another run. Calibration activates the actual device coupling.
+
+**Save the analysis.** Use 0 < η ≤ 1 or clear the field to omit it. Saving a project writes the optional JSON field `postprocess.eta`. Exporting a single result writes the optional HDF5 root attribute `postprocess_eta`. The project contains the current inputs. The result retains the inputs and field of the last run. To share a project with an older reader that rejects the new JSON field, clear η and save to a new file. Older files without η open with a blank value.
+
+In Python, `p = p.with_analysis_eta(0.5)` creates a project copy with the analysis setting. Use `p.save(path)` to save that copy. `p.to_json()` still returns the solver snapshot. Use `p.to_json(include_analysis=True)` to include the analysis setting. In `pycme.observables`, `circulating_power(p.model, r.amplitudes)` and `through_power(p, r.time, r.amplitudes)` both return `.total` and `.comb` in watts for calibrated runs. Use `relative_output(p, r.amplitudes, p.postprocess_eta)` for photon flux ratios in an uncalibrated run.
+
 ## General two-dimensional scans
 
 1. Select the device and edit its parameters in the main window, then choose **Two-dimensional scan**. The scan window takes a snapshot of the project when it opens. If you change the main panel, save the scan results, close the scan window and reopen it.

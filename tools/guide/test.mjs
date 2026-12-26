@@ -159,6 +159,10 @@ test('complete book preserves the original experiments and can be printed offlin
   const [zh, en] = validatePair(html, english, book);
   assert.equal(en.pages, 47);
   assert.deepEqual(en, zh);
+  // A blank line after a Markdown table header can leave both translations as plain text.
+  for (const guide of [html, english]) {
+    assert.doesNotMatch(guide, /<p>\s*\|(?:\s*:?-{3,}:?\s*\|){2,}/);
+  }
   assert.match(english, /<html lang="en">/);
   assert.match(html, /href="\.\.\/en\/index\.html"/);
   assert.match(english, /href="\.\.\/zh\/index\.html"/);
