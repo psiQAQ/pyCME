@@ -1,6 +1,7 @@
 """English equivalents of the desktop source strings. Values are formatted after lookup."""
 
 EN = {
+    "复位": "Reset zoom",
     "模式表与工程设置": "Mode table and project settings",
     "请用实测参考尺度替换示例值。四列依次为模式编号、积分色散、内损耗及外耦合，原始 SI 数据将随工程保存。":
         "Replace the example scales with your measurements. The four input columns give mode, integrated dispersion, intrinsic loss and coupling. Original SI data travel with the project.",

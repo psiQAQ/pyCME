@@ -122,6 +122,7 @@ QPushButton, QComboBox, QLineEdit {
   border: 1px solid #cdd8e1; border-radius: 5px; background: white; padding: 5px 8px;
 }
 QPushButton {padding: 7px 15px; font-weight: bold}
+QPushButton#resetZoom {padding: 2px 7px; font-size: 12px; font-weight: normal}
 QPushButton:hover {background: #e5f5f1; color: #075d56}
 QPushButton:disabled {color: #9baab8; background: #f2f6f9}
 QPushButton#primary {background: #087970; color: white; border: 1px solid #087970}
@@ -381,7 +382,7 @@ class Window(W.QMainWindow):
         panel = W.QFrame()
         panel.setObjectName("panel")
         layout = W.QVBoxLayout(panel)
-        layout.setContentsMargins(16, 12, 16, 8)
+        layout.setContentsMargins(14, 8, 14, 6)
         row = W.QHBoxLayout()
         heading = label(title, "title")
         row.addWidget(heading)
@@ -396,6 +397,9 @@ class Window(W.QMainWindow):
         if control is not None:
             layout.addWidget(info)
         plot = pg.PlotWidget(background="w")
+        reset = button("复位", lambda: plot.enableAutoRange())
+        reset.setObjectName("resetZoom")
+        row.addWidget(reset)
         plot.heading = heading
         plot.setMinimumSize(320, 110)
         plot.setMenuEnabled(False)
@@ -427,7 +431,9 @@ class Window(W.QMainWindow):
         self.pulse_plot.setLabel("left", "|u(θ)|²" if norm else tr("包络强度 |A|²"))
         self.pulse_curve.setData(pulse.time_s*(model.d1 if norm else 1e12),
                                  pulse.intensity*self.field_factor)
-        self.pulse_plot.enableAutoRange()
+        if getattr(self, "pulse_normalized", None) != norm:
+            self.pulse_plot.enableAutoRange()
+            self.pulse_normalized = norm
         if norm:
             self.details.setText(tr(
                 "{0} 模 · Σ|uμ|² = {1:.6g}",
@@ -468,7 +474,10 @@ class Window(W.QMainWindow):
         self.modes_curve.setData(mu, values, symbolSize=5 if len(mu) > 40 else 8)
         stems = np.column_stack((np.full_like(values, floor), values))
         self.stems.setData(np.repeat(mu, 2), stems.ravel())
-        self.modes_plot.enableAutoRange()
+        units = index, self.scale.currentIndex(), self.frequency.isEnabled()
+        if getattr(self, "spectrum_units", None) != units:
+            self.modes_plot.enableAutoRange()
+            self.spectrum_units = units
 
     def select_sample(self, index):
         result = self.result
@@ -516,7 +525,13 @@ class Window(W.QMainWindow):
             self.energy_curve.setData(r.time*rate, np.sum(abs(r.amplitudes)**2, axis=1)*factor**2)
         else:
             self.energy_curve.setData(r.time*1e6, cavity_energy(m, r.amplitudes)*1e12)
-        self.energy_plot.enableAutoRange()
+        if getattr(self, "energy_normalized", None) != norm:
+            self.energy_plot.enableAutoRange()
+            self.energy_normalized = norm
+
+    def reset_plots(self):
+        for plot in self.modes_plot, self.pulse_plot, self.energy_plot:
+            plot.enableAutoRange()
 
     def show_status(self, status, message, *values):
         self.status = status
@@ -926,6 +941,7 @@ class Window(W.QMainWindow):
 
     def display_project(self, project, path=None, *, title=None):
         self.result = None
+        self.reset_plots()
         self.editor.load(project)
         self.saved_project = project
         self.dirty = False
@@ -988,6 +1004,7 @@ class Window(W.QMainWindow):
 
     def show_result(self):
         self.project = self.worker.project
+        self.reset_plots()
         self.result = self.worker.result
         if self.result is None:
             self.show_status("failed", "运行失败    {0}", partial(diagnostic, self.worker.error, self.project))

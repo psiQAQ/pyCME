@@ -52,6 +52,30 @@ def test_small_desktop_keeps_the_decibel_label_inside_the_axis(window):
     assert window.width() <= 1000 and window.height() <= 680
 
 
+def test_each_plot_keeps_manual_zoom_until_its_own_reset(window):
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    plots = (window.modes_plot, window.pulse_plot, window.energy_plot)
+    for plot in plots:
+        plot.setRange(xRange=(.1, .2), yRange=(.1, .2), padding=0)
+    window.sample_slider.setValue(7)
+    window.set_language("en")
+    QtTest.QTest.qWait(40)
+    for plot in plots:
+        np.testing.assert_allclose(plot.viewRange(), [[.1, .2], [.1, .2]])
+    for index, plot in enumerate(plots):
+        panel = plot.parentWidget()
+        reset = next(b for b in panel.findChildren(QtWidgets.QPushButton)
+                     if b.text() == "Reset zoom")
+        reset.click()
+        QtTest.QTest.qWait(25)
+        assert plot.viewRange()[0][0] <= 0
+        assert window.sample_slider.value() == 7
+        for other in plots[index+1:]:
+            np.testing.assert_allclose(other.viewRange(), [[.1, .2], [.1, .2]])
+    window.set_language("zh-CN")
+
+
 def test_portable_exports_stay_outside_the_application(window, tmp_path, monkeypatch):
     app = tmp_path / "软件 目录"
     (app / "_internal").mkdir(parents=True)
