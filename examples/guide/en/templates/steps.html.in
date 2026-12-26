@@ -1,9 +1,12 @@
 <div class="box">
-<div class="line"><b>Synchronized readings · Local CPU runs</b><label>Initial seed <select id="ramp"><option>42</option><option>43</option></select></label><label>Vertical axis <select id="step-axis"><option value="energy_pj">Intracavity energy (pJ)</option><option value="trace">Normalized mean intensity</option></select></label></div>
+<div class="line"><b>Linked readings</b><label>Solver and seed <select id="ramp">
+<option value="42">CPU DOP853 · 42</option><option value="43">CPU DOP853 · 43</option>
+<option value="cpu">CPU RK4 · 42</option><option value="cuda">GPU RK4 · 42</option>
+</select></label><label>Vertical axis <select id="step-axis"><option value="energy_pj">Intracavity energy (pJ)</option><option value="trace">Normalized mean intensity</option></select></label></div>
 <label for="step-slider">Select a frame <output id="step-frame"></output></label>
 <input id="step-slider" type="range" min="0" max="6" value="2" step="1">
 <svg id="step-plot" viewBox="0 0 680 396" role="img" aria-label="The upper plot shows the full intracavity energy or mean intensity trace. A vertical line marks the chosen frame. Below are its intensity around the ring and its modal spectrum."></svg>
 <output id="step-readout" aria-live="polite"></output>
 <p class="figure">Drag the slider or select a sample in the table to compare the two sides of a drop. The upper plot uses a normalized slow-time interval of 0.25. The dashed orange line marks the end of the sweep. The waveform scale adjusts to each frame. The spectrum is relative to the strongest line in that frame, with a cutoff at −60 dB.</p>
 <table><thead><tr><th>Sample</th><th>ζ₀</th><th>Mean |ψ|²</th><th>Energy / pJ</th><th>Regions above half maximum</th></tr></thead><tbody id="stairs"></tbody></table>
-<p class="figure">Switch seeds to compare the two local runs. Sample numbering starts at 1. In the application, set the PCG64 seed to 43 and click “Run”. Do the peak counts match?</p></div>
+<p class="figure">Samples start at 1. Both RK4 runs use h = 0.005. Switch backends at samples 934, 942 and 944. When the original DOP853 table omits a selected frame, it shows the preceding stored snapshot.</p></div>

@@ -109,8 +109,16 @@ figure .box{font:15px/1.75 var(--ui);margin:0}
 figure .box h3{font-size:18px;margin-top:0}
 figure figcaption{font:14px/1.7 var(--ui);margin:10px 6px;color:#485f6a}
 figcaption b{color:var(--teal)}
-#stairs tr.chosen{background:#e2efea}
-#stairs button{padding:1px 8px}
+#stairs tr.chosen,#windowRows tr.chosen{background:#e2efea}
+#stairs button,#windowRows button{padding:1px 8px}
+#windowRows tr.chosen,#windowRows tr.chosen button{font-weight:700}
+#windowRows td{white-space:nowrap}
+#fig-windowCosts .line{justify-content:flex-start}
+#windowModes{width:8em}
+#windowCost{display:block;min-height:3.5em;margin-top:8px}
+#drop-readout{display:flex;flex-wrap:wrap;gap:4px 24px}
+#drop-readout span{white-space:nowrap}
+#drop-readout span:last-child{color:#a33f1a}
 figure td, figure th{overflow-wrap:anywhere}
 figure select{font-size:14px;padding:.25em .5em;background:white;color:var(--ink);border:1px solid #97b4b2;border-radius:4px}
 figure input[type=range]{display:block;width:100%;margin:12px 0}

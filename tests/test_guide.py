@@ -7,7 +7,9 @@ import numpy as np
 import pytest
 
 from pycme import kerr_direct, kerr_fft
-from pycme.herr import herr
+from pycme.cuda_plan import RADICES
+from pycme.fourier import fft_length
+from pycme.herr import herr, herr_rk4
 from pycme.observables import cavity_energy, pulse_metrics
 
 
@@ -31,35 +33,64 @@ def test_hand_worked_aliases_and_legitimate_lengths():
             np.testing.assert_allclose(kerr_fft(mu, state, size), reference, rtol=0, atol=1e-14)
 
 
-def test_linked_staircase_frames_match_the_scan_observables_and_published_table():
-    data = json.loads(Path("examples/guide/data/staircase.json").read_text(encoding="utf-8"))
-    for seed, means, counts in (
-        (42, [4.539, 2.203, 2.340, 2.026, 2.144, .628, .628], [17, 5, 5, 4, 4, 1, 1]),
-        (43, [4.331, 1.884, 1.897, 1.539, 1.627, 1.218, .628], [16, 4, 4, 3, 3, 2, 1]),
-    ):
-        project = herr(seed=seed)
-        model = project.model
-        kappa = model.kappa[model.pump_index]
-        series = data[str(seed)]
-        assert len(series["trace"]) == len(project.time_s) == 1001
-        assert len(series["energy_pj"]) == len(series["trace"])
-        assert np.all(np.isfinite(series["trace"]))
-        assert np.all(np.isfinite(series["energy_pj"])) and min(series["energy_pj"]) >= 0
-        for frame, mean, count in zip(series["frames"], means, counts, strict=True):
-            sample = frame["sample"] - 1
-            real, imaginary = np.array(frame["modes"]).T
-            u = real + 1j * imaginary
-            observed = series["trace"][sample]
-            # Stored trace has seven decimal places. The reprocessed modal fields
-            # have eleven and must also reproduce the same half-maximum regions.
-            assert abs(np.vdot(u, u).real - observed) <= 5.1e-8
-            assert round(observed, 3) == mean
-            state = u * np.sqrt(kappa / (2 * model.g0))
-            energy = cavity_energy(model, state) * 1e12
-            assert abs(series["energy_pj"][sample] - energy) <= 5.1e-9 + 2e-10 * energy
-            assert pulse_metrics(model, state).count == frame["count"] == count
-            delta = 2 * project.detuning_at(project.time_s[sample]) / kappa
-            assert abs(delta - frame["detuning"]) < 1e-11
+@pytest.mark.parametrize("key, means, counts", [
+    ("42", [4.539, 2.203, 2.340, 2.026, 2.144, .628, .628], [17, 5, 5, 4, 4, 1, 1]),
+    ("43", [4.331, 1.884, 1.897, 1.539, 1.627, 1.218, .628], [16, 4, 4, 3, 3, 2, 1]),
+    ("cpu", [4.061, 2.613, 2.412, 2.025, 2.143, 1.716, 1.645, 1.386, 1.209, .842, .701, .628, .628],
+     [15, 6, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1, 1]),
+    ("cuda", [4.054, 3.092, 2.795, 2.023, 1.635, 1.716, 1.656, 1.378, 1.214, 1.167, .835, .629, .628],
+     [15, 7, 6, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1]),
+])
+def test_linked_staircase_frames_match_the_scan_observables_and_published_table(key, means, counts):
+    rk4 = key in ("cpu", "cuda")
+    root = Path("examples/guide/data")
+    path = root / ("staircase-rk4.json" if rk4 else "staircase.json")
+    series = json.loads(path.read_text(encoding="utf-8"))[key]
+    frames = [481, 721, 769, 817, 865, 961, 1001]
+    if rk4:
+        frames[5:5] = [913, 933, 934, 938, 942, 944]
+        last_drop = 942 if key == "cpu" else 944
+        assert series["regions_913_961"] == [
+            3 if j < 934 else 2 if j < last_drop else 1 for j in range(913, 962)
+        ]
+    assert [f["sample"] for f in series["frames"]] == frames
+    project = herr_rk4() if rk4 else herr(seed=int(key))
+    model = project.model
+    kappa = model.kappa[model.pump_index]
+    assert len(series["trace"]) == len(project.time_s) == 1001
+    assert len(series["energy_pj"]) == len(series["trace"])
+    assert np.all(np.isfinite(series["trace"]))
+    assert np.all(np.isfinite(series["energy_pj"])) and min(series["energy_pj"]) >= 0
+    for frame, mean, count in zip(series["frames"], means, counts, strict=True):
+        sample = frame["sample"] - 1
+        real, imaginary = np.array(frame["modes"]).T
+        u = real + 1j * imaginary
+        observed = series["trace"][sample]
+        # Stored trace has seven decimal places. The reprocessed modal fields
+        # have eleven and must also reproduce the same half-maximum regions.
+        assert abs(np.vdot(u, u).real - observed) <= 5.1e-8
+        assert round(observed, 3) == mean
+        state = u * np.sqrt(kappa / (2 * model.g0))
+        energy = cavity_energy(model, state) * 1e12
+        assert abs(series["energy_pj"][sample] - energy) <= 5.1e-9 + 2e-10 * energy
+        assert pulse_metrics(model, state).count == frame["count"] == count
+        if rk4 and 912 <= sample <= 960:
+            assert series["regions_913_961"][sample - 912] == count
+        delta = 2 * project.detuning_at(project.time_s[sample]) / kappa
+        assert abs(delta - frame["detuning"]) < 1e-11
+
+
+def test_guide_timings_cover_exactly_the_compiled_windows():
+    data = json.loads(Path("examples/guide/data/windows.json").read_text(encoding="utf-8"))
+    assert [row["n"] for row in data] == list(RADICES)
+    for row in data:
+        n = row["n"]
+        assert row["radices"] == list(RADICES[n])
+        assert row["m"] == np.prod(RADICES[n]) == fft_length(None, 2*n-1)
+        assert row["m"] >= 2*n-1
+        assert len(row["cuda_ms"]) == 4
+        for t in (row["cpu_ms"], *row["cuda_ms"]):
+            assert np.isfinite(t) and t > 0
 
 
 def test_e04_grid_and_exact_cuts_match_the_published_counts_and_68_readings():

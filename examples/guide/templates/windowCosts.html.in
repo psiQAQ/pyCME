@@ -1,0 +1,12 @@
+<div class="box">
+<div class="line"><label for="windowModes">物理模式数 N</label>
+<input type="number" min="1" step="2" id="windowModes" value="101" aria-describedby="windowCost"></div>
+<output id="windowCost" aria-live="polite"></output>
+<div class="table-wrap">
+<table>
+<caption>8,192 步计时（毫秒）。后端名后的数字为批量，点击 N 查看 FFT 分解。</caption>
+<thead><tr><th>N</th><th>M</th><th>CPU 1</th><th>GPU 1</th><th>GPU 8</th><th>GPU 32</th><th>GPU 64</th></tr></thead>
+<tbody id="windowRows"></tbody>
+</table>
+</div>
+</div>

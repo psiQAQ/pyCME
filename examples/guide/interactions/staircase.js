@@ -2,8 +2,10 @@
   'use strict';
   const en = document.documentElement?.lang === 'en';
   const el = id => document.getElementById(id);
-  const runs = JSON.parse(el('data-staircase').textContent);
-  const seed = el('ramp'), slider = el('step-slider');
+  const runs = { ...JSON.parse(el('data-staircase').textContent),
+                 ...JSON.parse(el('data-staircase-rk4').textContent) };
+  const run = el('ramp'), slider = el('step-slider');
+  let sample;
   const axis = el("step-axis");
   const ink = '#163b49', teal = '#006d69', rust = '#b3451b';
 
@@ -33,9 +35,10 @@
   }
 
   function render() {
-    const {trace, energy_pj, frames} = runs[seed.value];
-    const series = runs[seed.value][axis.value];
+    const {trace, energy_pj, frames} = runs[run.value];
+    const series = runs[run.value][axis.value];
     const frame = frames[Number(slider.value)];
+    sample = frame.sample;
     const power = waveform(frame.modes);
     const spectrum = frame.modes.map(([a, b]) => a*a + b*b);
     const peak = Math.max(...power), strongest = Math.max(...spectrum);
@@ -79,7 +82,10 @@
   }
 
   function load() {
-    const {trace, energy_pj, frames} = runs[seed.value];
+    const {trace, energy_pj, frames} = runs[run.value];
+    slider.max = frames.length - 1;
+    // DOP853 has fewer snapshots. Keep the same frame or the preceding stored frame.
+    if (sample !== undefined) slider.value = frames.findLastIndex(f => f.sample <= sample);
     el('stairs').innerHTML = frames.map(({sample, detuning, count}, i) =>
       '<tr><td><button type="button" data-index="' + i + '">' + sample +
       '</button><span class="print-only">' + sample + '</span></td><td>' + detuning +
@@ -93,8 +99,49 @@
     slider.value = b.dataset.index;
     render();
   };
-  seed.onchange = load;
+  run.onchange = load;
   axis.onchange = render;
   slider.oninput = render;
   load();
+
+  // Resolve the two losses on a common axis. E [pJ] × FSR [Hz] gives circulating power.
+  const cursor = el('drop-sample');
+  const start = Number(cursor.min), stop = Number(cursor.max);
+  const zoom = ['cpu', 'cuda'].map(key => ({
+    power: runs[key].energy_pj.slice(start - 1, stop).map(e => e * 1e-12 * 35.2e9),
+    count: runs[key].regions_913_961
+  }));
+  function detail() {
+    const j = Number(cursor.value) - start;
+    const x = i => 50 + 586 * i / (stop - start);
+    const top = 20 * Math.ceil(Math.max(...zoom.flatMap(z => z.power)) / 20);
+    const y = p => 145 - 112 * p / top;
+    const level = n => 256 - 19 * n;
+    let plot = label(50, 18, en ? 'Mean circulating power / W' : '循环平均功率 / W', 'start') +
+      label(50, 180, en ? 'Regions above half maximum' : '半高峰区数', 'start') +
+      path([[50, 33], [50, 145], [636, 145]], ink) + path([[50, 190], [50, 256], [636, 256]], ink);
+    for (let i = 0; i <= 3; i++) plot += label(37, level(i)+4, i, 'end');
+    for (let i = 0; i <= top; i += 20) plot += label(37, y(i)+4, i, 'end');
+    for (let i = 0; i <= stop - start; i += 6) plot += label(x(i), 276, start+i);
+    plot += label(343, 300, en ? 'Frame' : '帧号');
+    for (const [k, {power, count}] of zoom.entries()) {
+      const color = k ? rust : teal;
+      const left = 454 + k*100;
+      plot += path([[left, 14], [left+36, 14]], color, k === 1) +
+        label(left+44, 18, k ? 'GPU' : 'CPU', 'start');
+      const steps = [[x(0), level(count[0])]];
+      for (let i = 1; i < count.length; i++) {
+        steps.push([x(i), level(count[i-1])], [x(i), level(count[i])]);
+      }
+      plot += path(power.map((v, i) => [x(i), y(v)]), color, k === 1) + path(steps, color, k === 1);
+    }
+    plot += path([[x(j), 30], [x(j), 145]], ink) + path([[x(j), 190], [x(j), 256]], ink);
+    el('drop-plot').innerHTML = plot;
+    el('drop-index').textContent = cursor.value + ' · T = ' + (Number(cursor.value)-1)/4;
+    el('drop-readout').innerHTML = zoom.map(({power, count}, k) =>
+      '<span>' + (k ? 'GPU' : 'CPU') + ' ' + power[j].toFixed(2) + ' W · ' + count[j] +
+      (en ? (count[j] === 1 ? ' region' : ' regions') : ' 个峰区') + '</span>').join('');
+  }
+  cursor.oninput = detail;
+  detail();
 })();

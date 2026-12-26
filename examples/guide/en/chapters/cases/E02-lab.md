@@ -1,6 +1,6 @@
 ## Test the prediction in pyCME
 
-> Select CPU as the computational backend before running this preset. E02 uses 101 modes and adaptive DOP853. Check the power steps independently if you change the integration method or mode window.
+> E02 has two 101-mode presets. The original adaptive DOP853 run uses the CPU. Fixed-step RK4 runs on CPU or GPU with h = 0.005. Both use the same device, initialization, sweep and output times. Keep the [101-mode window](#gpuWindows) when comparing solvers.
 
 [Integrated dispersion and sweeps](#model) · [ζ₀ and slow time](#units) · [Intracavity power and the through port](#observations)
 
@@ -28,9 +28,63 @@ The intracavity energy plot weights the photon count of each mode by $\hbar\omeg
 
 ### Follow one downward step in slow time
 
-1. Choose “Examples → E02 Power steps during a sweep” and run with seed 42. Number the sweep samples from j = 1, with $T=(j-1)/4$ and $\zeta_0=-10+45T/240$. Frame 721 corresponds to $T=180,\ \zeta_0=23.75$, or about 59.374 µs.
+1. Select CPU and choose the E02 DOP853 preset under Examples. Run with seed 42. Number the sweep samples from j = 1, with $T=(j-1)/4$ and $\zeta_0=-10+45T/240$. Frame 721 corresponds to $T=180,\ \zeta_0=23.75$, or about 59.374 µs.
 1. Drag the slow-time slider to frames 721, 769 and 817. Select “Compare readings” at each frame. The first two show five regions above half maximum as the mean intensity rises from 2.203 to 2.340. By frame 817 only four remain, and the intensity has dropped to 2.026. Switch the spectrum to dB and inspect how the modulation of the comb lines changes.
 1. Change only the seed to 43. Run again and switch the table to the new seed. Compare the counts at the same detuning and record which steps persist and which change position. Finally, restore the literature preset.
+
+### Do the steps persist when you change solvers at fixed initial field?
+
+Select E02 RK4 and keep seed 42. Run 50,000 steps to obtain 1,001 frames. If you have the GPU build, change only the backend and repeat. Inspect frames 865, 913 and 961. Read the cavity energy first, then count isolated pulses around the ring in the same frame. These dimensionless mean intensities come from the runs plotted above.
+
+| Solver | Frame 865 | Frame 913 | Frame 961 | Regions above half maximum |
+| --- | ---: | ---: | ---: | --- |
+| CPU RK4 | 2.143 | 1.716 | 0.628 | 4 → 3 → 1 |
+| GPU RK4 | 1.635 | 1.716 | 0.629 | 3 → 3 → 1 |
+
+<!-- lab:stepZoom -->
+
+In the first interval the CPU trajectory loses a peak. The GPU trajectory keeps three peaks as the combined contribution of background and pulses grows. In the second interval both lose two peaks and the mean circulating power falls from about 58.8 W to 21.5 W. The endpoints are 12 slow-time units apart. They cannot tell us whether two pulses disappeared simultaneously. Inspect frames 933 and 934. Both runs go from three regions to two. At frame 938 both still have two. The first frame showing one region is 942 on the CPU and 944 on the GPU. These are sample indices at a threshold crossing, with finite time resolution.
+
+A high background can merge regions above half maximum. A tall peak can hide weaker neighbors under the threshold. Check the shape and adjacent frames before interpreting a count. Counts alone cannot establish soliton stability. The question is whether downward steps tend to accompany a loss of localized pulses under similar background and pulse shapes.
+
+### How can we check the association between steps and pulse loss?
+
+Consider 32 sweeps with seeds 42 through 73. Before counting peaks, take five frames ending at each of T = 120, 132, …, 240. Compare two adjacent windows only if the range of mean intensity in each is at most 5% of its median. Flag a drop when the second median is at least 10% lower. Then count connected regions above half the highest intensity around the ring using 1,024 angular samples. A count is readable only when constant over all five frames within each window. The ten intervals of one trajectory are correlated.
+
+| Solver | Drops | Of these, count unresolved | Fewer regions / readable drops | Fewer regions / other readable intervals |
+| --- | ---: | ---: | ---: | ---: |
+| CPU DOP853 | 128 | 0 | 128/128 | 16/152 |
+| CPU RK4 | 130 | 2 | 128/128 | 17/152 |
+| GPU RK4 | 129 | 4 | 125/125 | 10/151 |
+
+For each solver, 32/32 trajectories had at least one flagged drop with fewer regions. A pulse can also disappear with a smaller change in mean intensity. The intervals are dependent and these fractions cannot estimate an experimental soliton capture probability. At the same step size, extending the window to 129 modes with the same initial field on common modes gave 51 flagged drops on GPU RK4, far fewer than at 101 modes. The numbers of steps and individual pulses remain unsuitable for quantitative prediction.
+
+<!-- open:Does the result persist for smaller steps or more physical modes? -->
+
+On the GPU at 101 modes, halve h from 0.01 to 0.000625. Of 32 trajectories per step, 32, 32, 32, 31 and 32 respectively showed at least one flagged drop with fewer regions. At h = 0.00125, the sole flagged drop for seed 65 was between T = 156 and 168. The count in the first window varied between 14 and 15, leaving the interval unresolved.
+
+Next fix h at 0.00125 and repeat the entire sweep. Preserve each seed's field on the common modes and initialize added modes at zero. Each group contains 32 GPU trajectories with 1,024 angular samples per round trip for counting.
+
+| Modes | 101 | 129 | 193 | 257 | 513 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Flagged intervals | 113 | 57 | 2 | 0 | 17 |
+| Trajectories with a drop and fewer regions | 31 | 27 | 2 | 0 | 12 |
+
+At 257 modes no drop met the criteria, so the conditional fraction cannot be estimated. The 513-mode window includes distant modes where the extrapolated quadratic and cubic terms in the preset's integrated dispersion cancel again near positive mode 231. This extrapolation needs independent device data. The comparison alone cannot isolate a single cause.
+
+A **restart experiment** helps separate capture history from later dynamics. Take the three-peak field at frame 913 for seed 42 from CPU RK4 at 101 modes and h = 0.005. Pad that field with zeros to each window and continue the same ramp and hold until T = 250. Both CPU DOP853 and GPU RK4 (h = 0.000625) gave 1, 2, 0, 0 and 0 final regions respectively. Suddenly allowing new modes to evolve changes the preparation history compared with a wider window from the outset. Both controls limit the qualitative association to the stated model and measurement protocol. The occurrence of individual steps has yet to converge with mode count.
+
+<!-- close -->
+
+<!-- open:Choosing a step size and backend -->
+
+Keep the initial field, output times and 101-mode window fixed. Time from prepared input to retrieval of all complex fields, excluding plotting and file output. On one i5-13600KF thread and an RTX 4070 Ti SUPER, warm medians for seed 42 were 4.21, 5.74 and 1.92 seconds for CPU DOP853, CPU RK4 and GPU RK4. For 32 seeds in the source benchmark, four CPU workers or one GPU batch took 35.24, 47.77 and 2.28 seconds respectively.
+
+For the first 41 frames (T ≤ 10), the reference was CPU DOP853 with relative tolerance 10⁻¹³ and absolute tolerance 10⁻¹⁵. Halving the normalized step from 0.01 down to 0.000625 reduced the early maximum relative field error by about a factor of 16 each time. At h = 0.005, the error was 3.04×10⁻⁷ for the whole field and 1.81×10⁻⁵ for the sidebands alone. For weak early sidebands, try h = 0.00125 and refine again. The sideband error there was 7.06×10⁻⁸.
+
+Over the full nonlinear sweep the maximum relative CPU–GPU field difference exceeded 10⁻⁶ at all five step sizes. At the default step 30/32 final counts agreed, yet every full-field comparison failed. The qualitative conclusion concerns the association between observables. See [numerical sensitivity](#sensitivity).
+
+<!-- close -->
 
 <!-- open:Convert normalized intensity to watts -->
 

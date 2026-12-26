@@ -17,7 +17,8 @@
 全书图形采用独立绘制的原理图、解析函数和实验数据。E03 的原图频数、E04 的工作区间示意和 E05 的缩放读数应回到各章所标出的论文版本核对。没有附带第三方论文 PDF、扫描页或私人批注。
 
 - [E01](../chapters/cases/E01.md) 用解析增长率和受控初始边带。改变色散后须重新寻找最大增益。`python -m examples.guide.data.sidebands` 重算两个预设的六幅谱，存储归一化模强度的十位有效数字。
-- [E02](../chapters/cases/E02.md) 用本地补齐的扫描时间表，CPU 自适应积分。图中轨迹有 1001 帧，逐帧保存平均强度和冷腔频率加权的能量（pJ），每个种子保存 7 帧归一化模场，按 $\mu=-50,\ldots,50$ 排列，实虚部分别保留 11 位小数。在 1024 个等距角度合成波形。由源码根目录运行 `python -m examples.guide.data.staircase` 会覆盖该图的教学数据。独立复算时先保留原表，逐帧比较。
+- [E02](../chapters/cases/E02.md) 使用本地补齐的扫描时间表。图中保存全部 1,001 帧的平均强度和冷腔频率加权能量（pJ）。DOP853 每个种子另存 7 帧归一化模场。CPU 和 GPU 的 RK4 用种子 42 和 h = 0.005，各存 13 帧，包含第 933 至 944 帧间的变化。按 $\mu=-50,\ldots,50$ 排列，实虚部分别保留 11 位小数，在 1,024 个等距角度合成波形。由源码根目录运行 `python -m examples.guide.data.staircase` 会覆盖 DOP853 表。加 `--rk4` 仅覆盖 RK4 表，需可用的 GPU。独立复算时请先保留原表供比较。
+- [GPU 窗口表](#gpuWindows) 记录 `python -m benchmarks.mode_cost --batches 1 8 32 64` 的耗时中位数（毫秒）。此命令逐个窗口输出原始样本，复测时请保持批量和步数相同。
 - [E03](../chapters/cases/E03.md) 和 [E04](../chapters/cases/E04.md) 共用[行波腔参数](#ringUnits)。请逐项核对制备历史、读图条件、未定点和识别规则。`python -m examples.guide.data.atlas` 在 GPU 环境重算 [E04 全图](#fig-atlas)，共 289 个格点和 51 个补点。每点保存候选、末帧峰区数、能量和尾窗相对变化量，不包含完整轨迹。
 - [E05](../chapters/cases/E05.md) 从预制脉冲出发，标度对照只针对所列的六个点。
 - [第 32 章](../chapters/32.md) 的小样本 CPU 对照附独立源码。历史 CPU/GPU 读数与本次 CPU 对照分列，不混合不同研究的样本。

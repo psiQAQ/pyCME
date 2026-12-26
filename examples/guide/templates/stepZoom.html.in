@@ -1,0 +1,8 @@
+<div class="box">
+<div class="line">
+<label for="drop-sample">RK4，种子 42 · 帧号 <output id="drop-index"></output></label>
+<output id="drop-readout" aria-live="polite"></output>
+</div>
+<input type="range" id="drop-sample" min="913" max="961" step="1" value="942">
+<svg id="drop-plot" viewBox="0 0 680 308" role="img" aria-label="循环平均功率和半高峰区数随帧号的变化。两后端在第 934 帧少一个峰区，CPU 在第 942 帧、GPU 在第 944 帧又少一个。"></svg>
+</div>

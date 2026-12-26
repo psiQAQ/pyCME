@@ -1,0 +1,8 @@
+<div class="box">
+<div class="line">
+<label for="drop-sample">RK4, seed 42 · Frame <output id="drop-index"></output></label>
+<output id="drop-readout" aria-live="polite"></output>
+</div>
+<input type="range" id="drop-sample" min="913" max="961" step="1" value="942">
+<svg id="drop-plot" viewBox="0 0 680 308" role="img" aria-label="Intracavity power and regions above half maximum versus frame. Both backends lose a region at frame 934. CPU loses another at 942 and GPU at 944."></svg>
+</div>

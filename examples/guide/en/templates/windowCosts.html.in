@@ -1,0 +1,12 @@
+<div class="box">
+<div class="line"><label for="windowModes">Physical modes N</label>
+<input type="number" min="1" step="2" id="windowModes" value="101" aria-describedby="windowCost"></div>
+<output id="windowCost" aria-live="polite"></output>
+<div class="table-wrap">
+<table>
+<caption>Time for 8,192 steps in ms. The number after each backend is the batch size. Select N to inspect the FFT.</caption>
+<thead><tr><th>N</th><th>M</th><th>CPU 1</th><th>GPU 1</th><th>GPU 8</th><th>GPU 32</th><th>GPU 64</th></tr></thead>
+<tbody id="windowRows"></tbody>
+</table>
+</div>
+</div>
