@@ -36,7 +36,7 @@ def package(tmp_path, monkeypatch):
         (app / "_internal" / "resource.txt").write_bytes(b"resource")
         (app / "pyCME.exe").write_bytes(content)
         (app / "binaries.json").write_bytes(b"{}")
-        info = {"version": "0.1.0.dev0"}
+        info = {"version": "0.1.0"}
         if target == "gpu":
             info["cuda"] = {"compute": "sm_89"}
         (app / "BUILD.json").write_text(json.dumps(info), encoding="utf-8")
@@ -64,7 +64,7 @@ def test_packages_land_in_repository_dist_across_build_directories(tmp_path, pac
     package("cpu", b"CPU")
     package("gpu", b"GPU")
     for target in ("cpu", "gpu"):
-        path = tmp_path / "repo" / "dist" / f"pyCME-0.1.0.dev0-windows-x64-{target}.zip"
+        path = tmp_path / "repo" / "dist" / f"pyCME-0.1.0-windows-x64-{target}.zip"
         with ZipFile(path) as archive:
             assert archive.read("pyCME/pyCME.exe") == target.upper().encode()
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
