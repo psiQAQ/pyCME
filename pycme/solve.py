@@ -73,13 +73,18 @@ def _check_step(model, times, step, detuning):
                          f"(gain {gain[index]:.6g}). Reduce the step.")
 
 
-def _rk4(f, state, times, step, record):
+def _rk4_intervals(times, step):
+    """Count steps between samples of one segment without allocating a step table."""
     for start, stop in zip(times[:-1], times[1:]):
-        duration = stop - start
-        ratio = duration / step
+        ratio = (stop - start) / step
         # Absorb grid rounding into the final step, never a substantial remainder.
         rounding = 2 * math.ulp(max(abs(start), abs(stop))) / step
-        n = max(1, math.ceil(ratio - min(rounding, 1e-10)))
+        yield start, stop, max(1, math.ceil(ratio - min(rounding, 1e-10)))
+
+
+def _rk4(f, state, times, step, record):
+    for start, stop, n in _rk4_intervals(times, step):
+        duration = stop - start
         for index in range(n):
             t = start + index * step
             # A sub-ulp remainder can vanish in stop - (start + index*step).

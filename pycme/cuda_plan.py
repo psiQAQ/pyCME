@@ -5,7 +5,7 @@ import math
 import numpy as np
 from scipy.constants import hbar
 
-from .solve import _segments
+from .solve import _rk4_intervals, _segments
 
 
 # Radix order must match the DIF transform compiled into cme.cu.
@@ -39,10 +39,7 @@ def schedule_layout(times, scan, step):
     intervals = []
     total = 0
     for grid in _segments(times, scan):
-        for start, stop in zip(grid[:-1], grid[1:]):
-            duration = stop - start
-            rounding = 2*math.ulp(max(abs(start), abs(stop)))/step
-            count = max(1, math.ceil(duration/step - min(rounding, 1e-10)))
+        for start, stop, count in _rk4_intervals(grid, step):
             total += count
             if total*width*8 > MAX_SCHEDULE:
                 raise MemoryError("CUDA step schedule exceeds 256 MiB. Use a shorter interval.")

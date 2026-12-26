@@ -19,8 +19,19 @@ from scipy.fft import fft, get_workers
 
 from benchmarks.cpu import synthetic
 from pycme import Project, cuda, kerr_fft, rhs, solve
+from pycme.batch_workers import SolverPool
 from pycme.fourier import fft_length
 from pycme.jaramillo import fixed_power
+from pycme.solve import _rk4_intervals, _segments
+
+
+def benchmark_environment(*, require_single_thread=True):
+    threads = {k: os.environ.get(k) for k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")}
+    if require_single_thread and (set(threads.values()) != {"1"} or get_workers() != 1):
+        raise SystemExit("Set OPENBLAS_NUM_THREADS, OMP_NUM_THREADS and MKL_NUM_THREADS to 1")
+    return dict(pid=os.getpid(), os=platform.platform(), processor=platform.processor(),
+                dtype="complex128", threads=threads, fft_workers=get_workers(),
+                logical_cpus=os.cpu_count())
 
 
 def process_memory(pid=None):
@@ -81,7 +92,7 @@ def timed(call, *, count=1, repeats=3, sync=None, validate=None):
 
 
 def check_run(result, project, steps):
-    if result.status != "completed" or result.steps != steps:
+    if result.status != "completed" or (steps is not None and result.steps != steps):
         raise AssertionError(f"Incomplete trajectory: {result.status}, {result.steps} steps")
     if result.amplitudes.shape != (len(project.time_s), len(project.initial)):
         raise AssertionError("Incomplete output grid")
@@ -89,6 +100,43 @@ def check_run(result, project, steps):
         raise AssertionError("Unexpected output times")
     if not np.array_equal(result.amplitudes[0], project.initial):
         raise AssertionError("Unexpected initial state")
+
+
+def run_set(projects, backend, workers=1, *, measure=True):
+    """Return full host fields in seed order. The optional CPU pool lives through all repeats."""
+    if not projects or backend not in ("cpu", "cuda") or workers not in (1, 2, 4):
+        raise ValueError("Expected projects, cpu or cuda, and 1, 2 or 4 workers")
+    if backend == "cuda" and workers != 1:
+        raise ValueError("CUDA uses one host process")
+    expected = []
+    for p in projects:
+        step = p.solver.get("step")
+        expected.append(None if step is None else sum(
+            n for grid in _segments(p.time_s, p.scan) for _, _, n in _rk4_intervals(grid, step)))
+    pool = SolverPool(workers, len(projects))
+
+    def solve():
+        if backend == "cuda":
+            return cuda.run_group(projects)
+        if workers == 1:
+            return [p.run() for p in projects]
+        return pool.run(list(enumerate(projects)), None, None)
+
+    def verify(results):
+        for p, r, steps in zip(projects, results, expected, strict=True):
+            check_run(r, p, steps)
+            if (r.steps <= 0 or r.runtime["backend"] != backend
+                    or r.amplitudes.dtype != np.complex128 or not np.isfinite(r.amplitudes).all()):
+                raise ValueError("Invalid run, backend or precision")
+
+    try:
+        if measure:
+            return timed(solve, validate=verify)
+        results = solve()
+        verify(results)
+        return results, None
+    finally:
+        pool.close()
 
 
 def trajectory_memory(projects, cp, steps):
@@ -327,14 +375,10 @@ if __name__ == "__main__":
     cases.add_argument("--batch", choices=(1, 4, 16, 64), type=int)
     cases.add_argument("--scan", choices=(1, 32), type=int)
     args = parser.parse_args()
-    threads = {k: os.environ.get(k) for k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")}
-    if set(threads.values()) != {"1"} or get_workers() != 1:
-        raise SystemExit("Set OPENBLAS_NUM_THREADS, OMP_NUM_THREADS and MKL_NUM_THREADS to 1")
+    environment = benchmark_environment()
     if args.modes:
         result = synthetic_trial(args.modes)
     else:
         result = batch_trial(args.batch or args.scan, scan=args.scan is not None)
-    result.update(pid=os.getpid(), os=platform.platform(), processor=platform.processor(),
-                  device=0, dtype="complex128", threads=threads, fft_workers=get_workers(),
-                  logical_cpus=os.cpu_count())
+    result.update(device=0, **environment)
     print(json.dumps(result, allow_nan=False), flush=True)

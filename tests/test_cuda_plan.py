@@ -43,6 +43,20 @@ def test_preflight_bounds_schedule_before_allocation():
     assert 0 < standard[:, 0].min() < 1e-21
     assert standard[-1, 1] == 800
 
+
+def test_cpu_benchmark_counts_steps_independently_of_cuda_table_budget(monkeypatch):
+    from benchmarks.cuda import run_set
+    from pycme.normalized import normalized_project
+
+    p = normalized_project(modes=7, samples=3, step=.006, stop=.013, finish=.02)
+    monkeypatch.setattr("pycme.cuda_plan.MAX_SCHEDULE", 1)
+    with pytest.raises(MemoryError, match="schedule"):
+        schedule(p)
+    results, _ = run_set([p], "cpu", measure=False)
+    # Two steps to T=.01, one to the scan corner at .013, then two more.
+    assert results[0].steps == 5
+
+
 def test_mode_window_convergence_series():
     from pycme.cuda_plan import RADICES
     from scipy.fft import next_fast_len
@@ -50,3 +64,21 @@ def test_mode_window_convergence_series():
 
     for n in (65, 97, 101, 129, 193, 257, 513, 769):
         assert math.prod(RADICES[n]) == next_fast_len(2*n-1)
+
+
+def test_mode_cost_comparison_changes_only_the_window():
+    from benchmarks.mode_cost import trial
+    from pycme.cuda import validate
+    from pycme.cuda_plan import RADICES
+
+    small = trial(7, 42)
+    assert small.time_s.size == 33
+    assert not np.array_equal(small.initial, trial(7, 43).initial)
+    for n in RADICES:
+        p = trial(n, 42)
+        validate(p)
+        assert p.scan == small.scan and p.solver == small.solver
+        np.testing.assert_array_equal(p.time_s, small.time_s)
+        np.testing.assert_array_equal(p.initial[abs(p.model.mu) <= 3], small.initial)
+        assert not np.any(p.initial[abs(p.model.mu) > 3])
+        assert schedule(p).shape == (8192, 11)
