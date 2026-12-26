@@ -31,7 +31,7 @@
 #mf-scales .mf-over strong{color:var(--orange)}
 .mf-over .mf-bar:before{background:var(--orange)}
 #mf-comparison{margin:10px 0;font-size:14px}
-.mf-linear{display:flex;gap:10px;justify-content:space-between;align-items:center;font-size:14px}
+.mf-linear{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;align-items:center;font-size:14px}
 @media screen and (max-width:760px){
   .rt-pair,.rt-sliders{grid-template-columns:1fr;gap:0}
   .rt-pair svg{max-height:250px}
