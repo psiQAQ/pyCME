@@ -7,6 +7,8 @@ from pathlib import Path
 import sys
 
 from .project import Project
+from .messages import diagnostic_text
+from .version import __version__
 from . import run_project
 
 
@@ -67,24 +69,55 @@ def replay_batch(args):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="python -m pycme")
+    probe = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    probe.add_argument("--lang", choices=("en", "zh-CN"))
+    options, arguments = probe.parse_known_args(argv)
+    language = options.lang or "en"
+
+    def text(en, zh):
+        return zh if language == "zh-CN" else en
+
+    class Parser(argparse.ArgumentParser):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, add_help=False, **kwargs)
+            self.add_argument("-h", "--help", action="help",
+                              help=text("show this help message and exit", "显示帮助并退出"))
+
+        def format_usage(self):
+            return super().format_usage().replace("usage: ", text("usage: ", "用法  "))
+
+        def format_help(self):
+            help_text = super().format_help()
+            if language == "zh-CN":
+                return (help_text.replace("usage: ", "用法  ").replace("positional arguments:", "位置参数")
+                        .replace("options:", "选项").replace("optional arguments:", "可选参数"))
+            return help_text
+
+        def error(self, message):
+            self.print_usage(sys.stderr)
+            self.exit(2, f"{self.prog} · {text('error', '错误')} · {diagnostic_text(message, language)}\\n")
+
+    parser = Parser(prog="python -m pycme")
+    parser.add_argument("--lang", choices=("en", "zh-CN"), help=text("display language", "显示语言"))
+    parser.add_argument("--version", action="version", version=f"pyCME {__version__}",
+                        help=text("show version and exit", "显示版本并退出"))
     sub = parser.add_subparsers(dest="action", required=True)
-    gui = sub.add_parser("gui", help="open the local desktop application")
+    gui = sub.add_parser("gui", help=text("open the local desktop application", "打开桌面程序"))
     gui.add_argument("project", nargs="?")
-    sub.add_parser("validate", help="check a project without integrating").add_argument("project")
-    run = sub.add_parser("run", help="solve and emit JSON or save HDF5")
-    sub.add_parser("cuda-info", help="probe the optional CUDA component and device")
+    sub.add_parser("validate", help=text("check a project without integrating", "检查工程，不执行积分")).add_argument("project")
+    run = sub.add_parser("run", help=text("solve and emit JSON or save HDF5", "运行仿真，输出 JSON 或保存 HDF5"))
+    sub.add_parser("cuda-info", help=text("probe the optional CUDA component and device", "检查可选 CUDA 组件和设备"))
     run.add_argument("project")
     run.add_argument("--backend", choices=("cpu", "cuda"), default="cpu")
-    run.add_argument("--output", type=Path, help="new HDF5 file")
-    run.add_argument("--csv", type=Path, help="new final spectrum CSV")
-    replay = sub.add_parser("replay", help="inspect or recompute a seed-only E03/E04 batch")
-    replay.add_argument("folder", type=Path, help="directory containing seeds.json")
+    run.add_argument("--output", type=Path, help=text("new HDF5 file", "新的 HDF5 文件"))
+    run.add_argument("--csv", type=Path, help=text("new final spectrum CSV", "新的末态频谱 CSV"))
+    replay = sub.add_parser("replay", help=text("inspect or recompute a seed-only E03/E04 batch", "查看或复算按种子保存的 E03/E04 批次"))
+    replay.add_argument("folder", type=Path, help=text("directory containing seeds.json", "含 seeds.json 的目录"))
     mode = replay.add_mutually_exclusive_group()
-    mode.add_argument("--task", type=int, help="compute one task, numbered from 1")
-    mode.add_argument("--all", action="store_true", help="compute the entire batch")
-    replay.add_argument("--csv", type=Path, help="explicitly save a new table of task results")
-    args = parser.parse_args(argv)
+    mode.add_argument("--task", type=int, help=text("compute one task, numbered from 1", "复算某项任务，编号从 1 开始"))
+    mode.add_argument("--all", action="store_true", help=text("compute the entire batch", "复算整批任务"))
+    replay.add_argument("--csv", type=Path, help=text("explicitly save a new table of task results", "将统计结果另存为新表"))
+    args = parser.parse_args(arguments)
     try:
         if args.action == "cuda-info":
             from . import cuda
@@ -96,10 +129,10 @@ def main(argv=None):
             if not all(importlib.util.find_spec(name) for name in ("PySide6", "pyqtgraph")):
                 raise ValueError("desktop dependencies missing. Install the gui extra.")
             from .desktop import launch
-            return launch(args.project)
+            return launch(args.project, language=options.lang)
         project = Project.load(args.project)
         if project.cost_notice:
-            print(project.cost_notice, file=sys.stderr)
+            print(diagnostic_text(project.cost_notice, language), file=sys.stderr)
         if args.action == "validate":
             print(json.dumps(dict(status="valid", modes=project.model.mu.size,
                                   samples=project.time_s.size, estimated_bytes=project.estimated_bytes)))
@@ -137,7 +170,7 @@ def main(argv=None):
         print(json.dumps(output, allow_nan=False))
         return 0 if result.status == "completed" else 1
     except (OSError, ValueError, ArithmeticError, RuntimeError, MemoryError) as error:
-        print(f"pycme: error: {error}", file=sys.stderr)
+        print("pycme", text("error", "错误"), diagnostic_text(error, language), sep=": ", file=sys.stderr)
         return 2
 
 

@@ -1,0 +1,89 @@
+"""Human-readable diagnostics. Stored solver messages and JSON remain unchanged."""
+
+import re
+
+from .english import EN
+
+
+language = "zh-CN"
+
+
+def tr(source, *values):
+    """Format the selected template. User input is never used as a format string."""
+    template = EN.get(source, source) if language == "en" else source
+    return template.format(*values) if values else template
+
+
+def translate_error(error):
+    return diagnostic_text(error, language)
+
+
+ZH_ERRORS = {
+    "use --task or --all to compute results for --csv": "导出 CSV 需要 --task 或 --all 进行复算",
+    "choose a task between 1 and {0}": "请选择 1 到 {0} 之间的任务编号",
+    "CSV already exists or its parent directory is missing": "CSV 已存在或其上级目录不存在",
+    "desktop dependencies missing. Install the gui extra.": "缺少桌面依赖，请安装 gui 可选组。",
+    "output paths must differ": "两个输出文件的路径不能相同",
+    "choose a new file in an existing folder: {0}": "请在已有目录内选择新文件，请检查路径 {0}",
+    "use --output for more than 100000 complex amplitudes": "复振幅超过 100000 个，请用 --output 保存",
+    "direct evaluates {0} triples per RHS. Use fft for large systems.":
+        "直接求和每次计算右端项需要枚举 {0} 个三元组，大规模问题建议使用 fft。",
+    "project JSON exceeds 16 MiB": "工程 JSON 超过 16 MiB",
+    "unsupported project version": "不支持此工程版本",
+    "seed must be a nonnegative integer": "种子必须为非负整数",
+    "perturbation range exceeds the retained modes": "微扰范围超出模式窗口",
+    "normalization requires positive pump linewidth and g0": "归一化要求泵浦模线宽和 g₀ 大于零",
+    "duplicate field: {0}": "字段重复 · {0}",
+    "missing {0} fields: {1}": "{0} 缺少字段 · {1}",
+    "unknown {0} fields: {1}": "{0} 含未知字段 · {1}",
+    "{0} must be positive": "{0} 必须大于零",
+    "{0} must be nonnegative": "{0} 不能为负",
+    "{0} must be finite": "{0} 必须是有限值",
+    "{0} must be an object": "{0} 必须是对象",
+    "the following arguments are required: {0}": "缺少必填参数 · {0}",
+    "unrecognized arguments: {0}": "无法识别的参数 · {0}",
+    "argument {0}: invalid choice: {1} (choose from {2})": "参数 {0} 的值 {1} 无效，可选值为 {2}",
+    "argument {0}: expected one argument": "参数 {0} 需要一个值",
+    "argument {0}: invalid int value: {1}": "参数 {0} 需要整数，当前值为 {1}",
+    "mode_table_csv line {0}: {1}": "模式表第 {0} 行 · {1}",
+    "mode_table_csv is empty": "模式表为空",
+    "dint_rad_s must be finite and exactly zero at mu=0": "积分色散须为有限值，零模处必须严格为零",
+    "d2, d1 and omega0 must give finite, positive, increasing cold-cavity frequencies":
+        "请检查参考频率 omega0、FSR d1 和色散 d2。冷腔频率须为有限正值且严格递增。",
+}
+
+EN_ERRORS = {
+    "只有未标定的归一化工程需要填写参考尺度": "Only uncalibrated normalized projects need reference scales.",
+    "模式表或逐模损耗需要逐模标定，不能用统一线宽替换":
+        "Calibrate each mode separately for a mode table or mode-dependent loss.",
+    "需要为每个模式提供一个损耗值": "Provide one loss rate per mode.",
+    "不能为负值": "A nonnegative value is required.",
+    "输出至少需要两个采样点": "Request at least two output samples.",
+    "{0} 需要有效数值": "Enter a valid number for {0}.",
+    "请将项目和结果保存到程序目录以外，以免清理便携版时丢失。":
+        "Save projects and results outside the portable application folder.",
+}
+
+
+def diagnostic_text(error, language):
+    """Translate known messages at the display boundary, preserving unknown details."""
+    message = str(error)
+    if language == "en":
+        if message in EN:
+            return EN[message]
+        for key in ("{0} 缺少换算尺度", "{0} 锁定的归一化量无法换算，请检查线宽、耦合与 g₀"):
+            if message.endswith(key[3:]):
+                return EN[key].format(message[:-len(key[3:])])
+        if message.startswith("复算环境不一致 · "):
+            return EN["复算环境不一致 · "] + message.partition(" · ")[2]
+    catalog = ZH_ERRORS if language == "zh-CN" else EN_ERRORS
+    if message in catalog:
+        return catalog[message]
+    for source, target in catalog.items():
+        if "{0}" not in source:
+            continue
+        parts = re.split(r"\{\d+\}", source)
+        match = re.fullmatch("(.+?)".join(map(re.escape, parts)), message)
+        if match:
+            return target.format(*match.groups())
+    return message

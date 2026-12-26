@@ -127,6 +127,12 @@ def test_window_handles_events_and_stops_a_real_job_at_a_controlled_point(window
         wait_until(handled.is_set)
         assert window.status == "running" and window.worker.isRunning()
         assert not window.run_button.isEnabled()
+        window.set_language("en")
+        assert "Running" in window.message.text()
+        assert window.worker.isRunning() and not window.run_button.isEnabled()
+        window.set_language("zh-CN")
+        assert "计算" in window.message.text()
+        assert window.cancel_button.isEnabled()
         if close:
             window.close()
         else:

@@ -6,6 +6,7 @@ import secrets
 import numpy as np
 from PySide6 import QtCore as Qt, QtWidgets as W
 
+from .messages import tr, translate_error
 from .project import MAX_JSON_BYTES, Perturbation, Project, check_budget
 from .solve import DEFAULT_ATOL, DEFAULT_RTOL
 from .units import change_parameter, engineering_input, engineering_text, normalized_factors, scalar
@@ -42,7 +43,7 @@ class Editor(W.QWidget):
         self.form.setVerticalSpacing(8)
         self.form.setFieldGrowthPolicy(W.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.edits, self.normal, self.locks, self.rows = {}, {}, {}, {}
-        self.values, self.invalid = {}, {}
+        self.values, self.invalid, self.captions = {}, {}, {}
         self.view = W.QComboBox()
         self.view.addItems(["双列联动", "工程单位", "归一化"])
         self.view.setAccessibleName("参数与图表视图")
@@ -101,6 +102,7 @@ class Editor(W.QWidget):
         return label
 
     def row(self, key, label):
+        self.captions[key] = label
         row = self.rows[key] = W.QWidget()
         layout = W.QHBoxLayout(row)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -117,7 +119,7 @@ class Editor(W.QWidget):
             lock.setToolTip("实 · 锁定工程值    归 · 锁定归一化值")
             lock.setAccessibleName(label + " 锁定侧")
             lock.setFixedSize(28, 26)
-            lock.toggled.connect(lambda state: lock.setText("归" if state else "实"))
+            lock.toggled.connect(lambda state: lock.setText(tr("归" if state else "实")))
             lock.setText("实")
             layout.addWidget(lock)
             if key == "power":
@@ -152,24 +154,43 @@ class Editor(W.QWidget):
             self.form.setRowVisible(self.rows[key], self.base.physical)
         for key, field in self.normal.items():
             label = self.form.labelForField(self.rows[key])
-            label.setText(field.accessibleName().split(" 归一化")[0] if not normalized else
-                          {"detuning": "起始失谐", "end_rad_s": "终点失谐", "power": "驱动强度",
-                           "start_s": "起扫时刻", "stop_s": "停扫时刻", "finish_s": "结束时刻",
-                           "step": "固定步长", "rms": "微扰 RMS", "d2": "色散",
-                           "kappa0": "内损耗", "kappa_ex": "耦合", "atol": "绝对容差"}[key])
+            label.setText(tr(self.captions[key]) if not normalized else
+                          {"detuning": tr("起始失谐"), "end_rad_s": tr("终点失谐"), "power": tr("驱动强度"),
+                           "start_s": tr("起扫时刻"), "stop_s": tr("停扫时刻"), "finish_s": tr("结束时刻"),
+                           "step": tr("固定步长"), "rms": tr("微扰 RMS"), "d2": tr("色散"),
+                           "kappa0": tr("内损耗"), "kappa_ex": tr("耦合"), "atol": tr("绝对容差")}[key])
         self.view_changed.emit()
 
     def show_controls(self, name):
         for key in ("step", "rtol", "atol"):
             self.form.setRowVisible(self.rows[key], (key == "step") == (name == "RK4"))
 
+    def translate_controls(self):
+        project = self.base
+        self.protocol.setText((tr("归一化工程 · 固定 X") if project.normalized else tr("器件工程 · 固定输入功率"))
+                              + (tr(" · 缺少实际器件尺度") if not project.physical else ""))
+        for key, lock in self.locks.items():
+            caption = tr(self.captions[key])
+            lock.setText(tr("归" if lock.isChecked() else "实"))
+            lock.setAccessibleName(caption + tr(" 锁定侧"))
+            self.normal[key].setAccessibleName(caption + tr(" 归一化 ") + NORMAL[key])
+        if self.invalid:
+            self.summary.setText(self.invalid_message(next(iter(self.invalid))))
+        if project.model.mode_table_csv is not None:
+            for key in ("d2", "kappa0", "kappa_ex"):
+                for field in (self.edits[key], self.normal[key]):
+                    with Qt.QSignalBlocker(field):
+                        field.setText(tr("由模式表提供"))
+        with Qt.QSignalBlocker(self):
+            self.change_view()
+
     def load(self, project):
         self.base = project
         self.invalid.clear()
-        self.method.setCurrentText(project.solver["method"])
+        with Qt.QSignalBlocker(self.method):
+            self.method.setCurrentText(project.solver["method"])
+        self.show_controls(self.method.currentText())
         self.reference_button.setVisible(not project.physical)
-        self.protocol.setText(("归一化工程 · 固定 X" if project.normalized else "器件工程 · 固定输入功率")
-                              + (" · 缺少实际器件尺度" if not project.physical else ""))
         with Qt.QSignalBlocker(self.view):
             self.view.setCurrentIndex(0 if project.physical else 2)
             self.view.setEnabled(project.physical)
@@ -194,8 +215,7 @@ class Editor(W.QWidget):
         for key, lock in self.locks.items():
             lock.setChecked(key in project.locks)
         self.render()
-        with Qt.QSignalBlocker(self):
-            self.change_view()
+        self.translate_controls()
 
     def locked(self):
         return [k for k, lock in self.locks.items() if lock.isChecked() and k in self.values]
@@ -221,11 +241,14 @@ class Editor(W.QWidget):
             self.values = change_parameter(self.values, self.base.model.pump_index,
                                            self.locked(), key, value, normalized)
         except (ValueError, ArithmeticError, RecursionError) as error:
-            self.invalid[key] = (field, f"{key} 输入无效 · {error}")
+            self.invalid[key] = (field, str(error))
         else:
             self.invalid.pop(key, None)
         self.render(field)
         self.edited.emit()
+
+    def invalid_message(self, key):
+        return tr("{0} 输入无效 · {1}", key, translate_error(self.invalid[key][1]))
 
     def render(self, current=None):
         m = self.base.model
@@ -245,7 +268,7 @@ class Editor(W.QWidget):
                 if invalid or field is current:
                     continue
                 if table:
-                    text = "由模式表提供"
+                    text = tr("由模式表提供")
                 elif value is None or missing:
                     text = ""
                 elif normalized:
@@ -255,14 +278,14 @@ class Editor(W.QWidget):
                     text = engineering_text("", number)
                 else:
                     text = engineering_text(key, value)
-                field.setPlaceholderText("缺少尺度" if missing else "")
-                field.setToolTip("需要正加载线宽，场与功率还需正 g₀，功率需外耦合。" if missing else text)
+                field.setPlaceholderText(tr("缺少尺度") if missing else "")
+                field.setToolTip(tr("需要正加载线宽，场与功率还需正 g₀，功率需外耦合。") if missing else text)
                 if field.text() != text:
                     with Qt.QSignalBlocker(field):
                         field.setText(text)
                         field.setCursorPosition(0)
         if self.invalid:
-            message = next(iter(self.invalid.values()))[1]
+            message = self.invalid_message(next(iter(self.invalid)))
         else:
             items = []
             if "d2" in factors and m.mode_table_csv is None:
@@ -272,16 +295,16 @@ class Editor(W.QWidget):
                 items.append(f"X = {x:.7g}" if self.drive.currentIndex() else f"|F| = {np.sqrt(x):.7g}")
             if self.base.physical and "detuning" in factors:
                 items.append(f"κ/2π = {1/(np.pi*1e6*factors['detuning']):.7g} MHz")
-            message = "   ·   ".join(items) or "归一化需要正的参考线宽"
+            message = "   ·   ".join(items) or tr("归一化需要正的参考线宽")
         self.summary.setText(message)
 
     def value(self, key):
         if key in self.invalid:
-            field, message = self.invalid[key]
+            field, _ = self.invalid[key]
             field.setFocus()
-            raise ValueError(message)
+            raise ValueError(self.invalid_message(key))
         if self.values[key] is None:
-            raise ValueError(f"{key} 需要有效数值")
+            raise ValueError(tr("{0} 需要有效数值", key))
         return self.values[key]
 
     def snapshot(self):
@@ -299,7 +322,7 @@ class Editor(W.QWidget):
         if samples != len(times):
             check_budget(self.base.model.mu.size, samples)
             if samples < 2:
-                raise ValueError("输出至少需要两个采样点")
+                raise ValueError(tr("输出至少需要两个采样点"))
             data["time_s"] = np.linspace(times[0], finish, samples).tolist()
         elif finish != times[-1]:
             if finish <= times[0]:

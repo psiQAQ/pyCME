@@ -8,11 +8,14 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 import pyqtgraph as pg
 
+from . import messages
+from .localization import default_config, install_language, system_language, translate_widgets
+from .messages import tr, translate_error
 from . import Project, run_project, spectrum
 from .archive import export_spectrum, load_result, save_result
 from .editor import Editor
 from .normalized import normalized_project, scales
-from .literature import TITLES, example, observation, reading, references
+from .literature import TITLES, example, observation, preset_title, reading, references
 from .observables import cavity_energy, hold_statistics, pulse_metrics
 
 
@@ -22,16 +25,16 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 def guide_build_reason(path):
     """Use file times only for local previews. Portable builds ship a verified book."""
     if not path.is_file():
-        return "尚未生成离线教材。"
+        return tr("尚未生成离线教材。")
     output_time = path.stat().st_mtime_ns
     tools = path.parents[2] / "tools" / "guide"
     for source in path.parent.rglob("*"):
         if (source.suffix in {".md", ".json", ".css", ".in", ".js", ".svg", ".txt"}
                 and source.stat().st_mtime_ns > output_time):
-            return "教材内容已更新。"
+            return tr("教材内容已更新。")
     for source in tools.glob("*"):
         if source.suffix in {".mjs", ".json"} and source.stat().st_mtime_ns > output_time:
-            return "教材构建工具已更新。"
+            return tr("教材构建工具已更新。")
     return ""
 
 
@@ -40,18 +43,18 @@ def diagnostic(error, project):
     # Solver messages may contain the equivalent cavity's internal seconds.
     if "is linearly unstable for mode " in text:
         detail = text.split("is linearly unstable for mode ")[-1].split(". Reduce")[0]
-        step = "步长（ps）" if project.physical else "归一化步长 ΔT"
-        return f"RK4 线性稳定性检查未通过，模式 {detail}。请减小{step}。"
+        step = tr("步长（ps）") if project.physical else tr("归一化步长 ΔT")
+        return tr("RK4 线性稳定性检查未通过，模式 {0}。请减小{1}。", detail, step)
     if not project.physical and "photon balance" in text.lower():
-        return "场强平衡或有限值检查失败。请减小归一化步长 ΔT。"
+        return tr("场强平衡或有限值检查失败。请减小归一化步长 ΔT。")
     return {
-        "power must be nonnegative": "驱动下限不能为负数。",
-        "duration_s must be positive": "时长须大于零。",
-        "step must be positive": "步长须大于零。",
-        "scan requires at least two detunings": "连续扫频至少需要两个失谐点。",
-        "at most 65536 points including both directions": "含往返在内，最多可计算 65536 点。",
-        "use positive pre_s only for a common preparation": "制备时长须大于零。",
-    }.get(text, text)
+        "power must be nonnegative": tr("驱动下限不能为负数。"),
+        "duration_s must be positive": tr("时长须大于零。"),
+        "step must be positive": tr("步长须大于零。"),
+        "scan requires at least two detunings": tr("连续扫频至少需要两个失谐点。"),
+        "at most 65536 points including both directions": tr("含往返在内，最多可计算 65536 点。"),
+        "use positive pre_s only for a common preparation": tr("制备时长须大于零。"),
+    }.get(text, translate_error(text))
 
 
 def width_text(seconds):
@@ -63,7 +66,7 @@ def width_text(seconds):
 def check_output_path(path):
     if getattr(sys, "frozen", False):
         if Path(path).resolve().is_relative_to(Path(sys.executable).resolve().parent):
-            raise ValueError("请将项目和结果保存到程序目录以外，以免清理便携版时丢失。")
+            raise ValueError(tr("请将项目和结果保存到程序目录以外，以免清理便携版时丢失。"))
 
 
 def changed_conditions(project, base):
@@ -171,8 +174,13 @@ class Worker(Qt.QThread):
 
 
 class Window(W.QMainWindow):
-    def __init__(self, path):
+    def __init__(self, path, *, config_path=None, language=None):
         super().__init__()
+        self.preferences = Qt.QSettings(str(config_path), Qt.QSettings.IniFormat) if config_path else None
+        preferred = self.preferences.value("language") if self.preferences else "zh-CN"
+        if preferred not in ("en", "zh-CN"):
+            preferred = system_language()
+        install_language(language or preferred)
         self.setWindowTitle("pyCME  |  微腔光频梳")
         self.setStyleSheet(STYLE)
         available = self.screen().availableGeometry()
@@ -208,8 +216,10 @@ class Window(W.QMainWindow):
         self.guide_closing = False
         if not getattr(sys, "frozen", False):
             menu.addAction("构建并打开离线教程", lambda: self.open_guide(section="model", rebuild=True))
+        self.presets = {}
         for key, title in TITLES.items():
             action = menu.addAction(title)
+            self.presets[key] = action
             action.triggered.connect(lambda checked=False, preset=key: self.load_example(preset))
         menu.addSeparator()
         menu.addAction("E03   多种子统计…", lambda: self.open_study(0))
@@ -323,6 +333,34 @@ class Window(W.QMainWindow):
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
         self.load_project(path)
+        translate_widgets(self)
+        for key, action in self.presets.items():
+            action.setText(preset_title(key))
+
+    def set_language(self, language):
+        install_language(language)
+        if self.preferences:
+            self.preferences.setValue("language", language)
+            self.preferences.sync()
+        translate_widgets(self)
+        for key, action in self.presets.items():
+            action.setText(preset_title(key))
+        self.editor.translate_controls()
+        self.change_units()
+        if self.project_title in TITLES:
+            self.display_title(preset_title(self.project_title))
+        if self.status == "running":
+            if self.cancel_button.isEnabled():
+                self.progress(*self.last_progress)
+        elif self.result is not None:
+            self.result_summary()
+        elif self.status == "ready":
+            self.ready_summary(self.editor.base)
+        elif self.editor.invalid:
+            self.message.setText(tr("请检查参数    {0}", self.editor.summary.text()))
+        for child in (getattr(self, "study", None), getattr(self, "grid", None)):
+            if child and child.isVisible():
+                child.translate_results()
 
     @staticmethod
     def chart(parent, title, x, y, info, control=None):
@@ -365,24 +403,28 @@ class Window(W.QMainWindow):
         self.display_mu, self.display_spectrum = model.mu, spec
         self.display_d1 = model.d1
         self.frequency.setEnabled(project.physical and not norm)
-        self.scale.setItemText(0, "|uμ|²" if norm else "光子数")
-        self.scale.setItemText(1, "dB · 参考 |uμ|² = 1" if norm else "dB · 参考 1 光子")
+        self.scale.setItemText(0, "|uμ|²" if norm else tr("光子数"))
+        self.scale.setItemText(1, tr("dB · 参考 |uμ|² = 1") if norm else tr("dB · 参考 1 光子"))
         self.refresh_spectrum()
-        self.pulse_plot.setLabel("bottom", "方位角 θ / rad" if norm else "快时间 τ / ps")
-        self.pulse_plot.setLabel("left", "|u(θ)|²" if norm else "包络强度 |A|²")
+        self.pulse_plot.setLabel("bottom", tr("方位角 θ / rad") if norm else tr("快时间 τ / ps"))
+        self.pulse_plot.setLabel("left", "|u(θ)|²" if norm else tr("包络强度 |A|²"))
         self.pulse_curve.setData(pulse.time_s*(model.d1 if norm else 1e12),
                                  pulse.intensity*self.field_factor)
         self.pulse_plot.enableAutoRange()
         if norm:
-            self.details.setText(f"{model.mu.size} 模 · Σ|uμ|² = {spec.photons.sum()*self.field_factor:.6g}")
+            self.details.setText(tr(
+                "{0} 模 · Σ|uμ|² = {1:.6g}",
+                model.mu.size, spec.photons.sum() * self.field_factor))
             width = "—" if pulse.fwhm_s is None else f"{model.d1*pulse.fwhm_s:.5g} rad"
-            self.sampling.setText(f"半高峰区 {pulse.count}  ·  宽度 {width}  ·  "
-                                  f"峰值 {pulse.intensity.max()*self.field_factor:.6g}")
+            self.sampling.setText(tr(
+                "半高峰区 {0}  ·  宽度 {1}  ·  峰值 {2:.6g}",
+                pulse.count, width, pulse.intensity.max() * self.field_factor))
             return
-        self.details.setText(f"{model.mu.size} 个模式    ·    总光子数 {spec.photons.sum():.6g}")
+        self.details.setText(tr("{0} 个模式    ·    总光子数 {1:.6g}", model.mu.size, spec.photons.sum()))
         width = "—" if pulse.fwhm_s is None else width_text(pulse.fwhm_s)
-        self.sampling.setText(f"半高峰区 {pulse.count}    ·    主峰宽度 {width}    ·    "
-                              f"等效峰值 ≈ {pulse.peak_w:.5g} W")
+        self.sampling.setText(tr(
+            "半高峰区 {0}    ·    主峰宽度 {1}    ·    等效峰值 ≈ {2:.5g} W",
+            pulse.count, width, pulse.peak_w))
 
     def refresh_spectrum(self):
         mu = self.display_mu
@@ -393,7 +435,7 @@ class Window(W.QMainWindow):
             mu = self.display_spectrum.reference_omega/(2*np.pi*1e12)
         elif index == 3:
             mu = self.display_mu*(self.display_d1/(2*np.pi*1e9))
-        names = ("模式编号 μ", "冷腔频率 / THz", "参考频率 / THz", "相对参考频率 / GHz")
+        names = (tr("模式编号 μ"), tr("冷腔频率 / THz"), tr("参考频率 / THz"), tr("相对参考频率 / GHz"))
         self.modes_plot.setLabel("bottom", names[index])
         values = self.display_spectrum.photons*self.field_factor
         floor = 0.
@@ -449,9 +491,9 @@ class Window(W.QMainWindow):
     def draw_energy(self):
         m, r = self.project.model, self.result
         norm = self.normalized_view(self.project)
-        self.energy_plot.heading.setText("归一化平均强度" if norm else "腔内能量")
-        self.energy_plot.setLabel("left", "Σ|uμ|²" if norm else "能量 / pJ")
-        self.energy_plot.setLabel("bottom", "慢时间 T" if norm else "慢时间 t / μs")
+        self.energy_plot.heading.setText(tr("归一化平均强度") if norm else tr("腔内能量"))
+        self.energy_plot.setLabel("left", "Σ|uμ|²" if norm else tr("能量 / pJ"))
+        self.energy_plot.setLabel("bottom", tr("慢时间 T") if norm else tr("慢时间 t / μs"))
         if norm:
             rate, factor = scales(m)
             self.energy_curve.setData(r.time*rate, np.sum(abs(r.amplitudes)**2, axis=1)*factor**2)
@@ -482,7 +524,7 @@ class Window(W.QMainWindow):
         if self.result is not None:
             self.mark_edited()
         else:
-            self.show_status("ready", f"下次运行使用 {self.backend.currentText()} · complex128")
+            self.show_status("ready", tr("下次运行使用 {0} · complex128", self.backend.currentText()))
 
     def load_project(self, path):
         if Path(path).suffix.lower() in (".h5", ".hdf5"):
@@ -500,7 +542,8 @@ class Window(W.QMainWindow):
             self.pending.show()
 
     def load_example(self, preset):
-        self.display_project(example(preset), TITLES[preset])
+        self.display_project(example(preset), preset_title(preset))
+        self.project_title = preset
 
     def open_grid(self):
         from .grid_ui import GridDialog
@@ -509,13 +552,13 @@ class Window(W.QMainWindow):
         if previous is not None and previous.isVisible():
             previous.raise_()
             previous.activateWindow()
-            self.message.setText("已打开的扫描使用创建窗口时的参数。更新输入后请重新打开扫描窗口。")
+            self.message.setText(tr("已打开的扫描使用创建窗口时的参数。更新输入后请重新打开扫描窗口。"))
             return
         try:
             project = self.editor.snapshot()
             self.grid = GridDialog(project, self.backend.currentData(), self)
         except (ValueError, ArithmeticError, RecursionError, OSError) as error:
-            self.message.setText(f"检查扫描输入 · {diagnostic(error, self.editor.base)}")
+            self.message.setText(tr("检查扫描输入 · {0}", diagnostic(error, self.editor.base)))
             return
         if previous is not None:
             previous.deleteLater()
@@ -529,30 +572,30 @@ class Window(W.QMainWindow):
         p = normalized_project(modes=modes, end_alpha=3.1 if sweep else None, step=step)
         if not normalized:
             p = Project(p.model, p.perturbation, p.time_s, scan=p.scan, **p.solver)
-        self.display_project(p, "新建归一化工程" if normalized else "新建器件工程")
+        self.display_project(p, tr("新建归一化工程") if normalized else tr("新建器件工程"))
 
     def create_dialog(self):
         panel = W.QDialog(self)
-        panel.setWindowTitle("新建工程")
+        panel.setWindowTitle(tr("新建工程"))
         layout = W.QFormLayout(panel)
         kind = W.QComboBox()
-        kind.addItems(["实际器件 · 固定输入功率", "独立归一化 · 固定 X"])
+        kind.addItems([tr("实际器件 · 固定输入功率"), tr("独立归一化 · 固定 X")])
         modes = W.QSpinBox()
         modes.setRange(1, 32768)
         modes.setSingleStep(2)
         modes.setValue(97)
         protocol = W.QComboBox()
-        protocol.addItems(["线性扫频与停扫", "固定工作点"])
-        layout.addRow("模型", kind)
-        layout.addRow("物理模式数", modes)
-        layout.addRow("演化", protocol)
-        layout.addRow(label("从示例参数开始。新建将替换当前面板，已有文件不受影响。"))
-        layout.addRow(button("新建", panel.accept))
+        protocol.addItems([tr("线性扫频与停扫"), tr("固定工作点")])
+        layout.addRow(tr("模型"), kind)
+        layout.addRow(tr("物理模式数"), modes)
+        layout.addRow(tr("演化"), protocol)
+        layout.addRow(label(tr("从示例参数开始。新建将替换当前面板，已有文件不受影响。")))
+        layout.addRow(button(tr("新建"), panel.accept))
         if panel.exec():
             try:
                 self.new_project(kind.currentIndex() == 1, modes.value(), protocol.currentIndex() == 0)
             except (ValueError, ArithmeticError) as error:
-                self.message.setText(f"新建失败 · {error}")
+                self.message.setText(tr("新建失败 · {0}", translate_error(error)))
 
     def apply_reference(self, omega0, d1, g0, kappa0, kappa_ex):
         from .device import calibrate
@@ -561,20 +604,20 @@ class Window(W.QMainWindow):
         names = ("omega0", "d1", "g0", "kappa0", "kappa_ex")
         inputs = zip(names, (omega0, d1, g0, kappa0, kappa_ex), strict=True)
         p = calibrate(self.editor.snapshot(), **{k: engineering_input(k, v) for k, v in inputs})
-        self.display_project(p, "已标定归一化工程")
+        self.display_project(p, tr("已标定归一化工程"))
 
     def reference_dialog(self):
         from .editor import FIELDS
 
         panel = W.QDialog(self)
-        panel.setWindowTitle("填写器件参考尺度")
+        panel.setWindowTitle(tr("填写器件参考尺度"))
         layout = W.QFormLayout(panel)
-        layout.addRow(label("保留归一化初态与固定 X 协议，按参考器件创建工程。"))
+        layout.addRow(label(tr("保留归一化初态与固定 X 协议，按参考器件创建工程。")))
         fields = []
         for key in ("omega0", "d1", "g0", "kappa0", "kappa_ex"):
             field = W.QLineEdit()
             fields.append(field)
-            layout.addRow(FIELDS[key], field)
+            layout.addRow(tr(FIELDS[key]), field)
         message = label("", "warning")
         message.setWordWrap(True)
         layout.addRow(message)
@@ -583,11 +626,11 @@ class Window(W.QMainWindow):
             try:
                 self.apply_reference(*(float(field.text()) for field in fields))
             except (ValueError, ArithmeticError) as error:
-                message.setText(f"请检查参考尺度 · {error}")
+                message.setText(tr("请检查参考尺度 · {0}", translate_error(error)))
             else:
                 panel.accept()
 
-        layout.addRow(button("按此尺度换算", submit))
+        layout.addRow(button(tr("按此尺度换算"), submit))
         panel.exec()
 
     def open_study(self, mode):
@@ -603,11 +646,11 @@ class Window(W.QMainWindow):
 
     def confirm_guide_build(self, reason):
         dialog = W.QMessageBox(self)
-        dialog.setWindowTitle("离线教程")
+        dialog.setWindowTitle(tr("离线教程"))
         dialog.setText(reason)
-        dialog.setInformativeText("使用本机 Node.js 和已安装的教材构建工具。不会自动下载依赖。")
-        build = dialog.addButton("构建并打开", W.QMessageBox.AcceptRole)
-        dialog.addButton("取消", W.QMessageBox.RejectRole)
+        dialog.setInformativeText(tr("使用本机 Node.js 和已安装的教材构建工具。不会自动下载依赖。"))
+        build = dialog.addButton(tr("构建并打开"), W.QMessageBox.AcceptRole)
+        dialog.addButton(tr("取消"), W.QMessageBox.RejectRole)
         dialog.exec()
         return dialog.clickedButton() == build
 
@@ -618,13 +661,13 @@ class Window(W.QMainWindow):
 
         def show_book():
             if not path.is_file() or not QtGui.QDesktopServices.openUrl(url):
-                self.statusBar().showMessage(f"请检查离线教程和系统浏览器    {path}")
+                self.statusBar().showMessage(tr("请检查离线教程和系统浏览器    {0}", path))
 
         if getattr(sys, "frozen", False):
             show_book()
             return
         if self.guide_job is not None:
-            self.statusBar().showMessage("正在构建离线教材，请稍候。")
+            self.statusBar().showMessage(tr("正在构建离线教材，请稍候。"))
             return
         if not rebuild:
             reason = guide_build_reason(path)
@@ -638,7 +681,7 @@ class Window(W.QMainWindow):
         job.setWorkingDirectory(str(EXAMPLES.parent))
         bar = self.statusBar()
         bar.setToolTip("")
-        bar.showMessage("正在构建离线教材…")
+        bar.showMessage(tr("正在构建离线教材…"))
 
         def finished(code, status):
             if self.guide_job is not job:
@@ -650,10 +693,10 @@ class Window(W.QMainWindow):
                 Qt.QTimer.singleShot(0, self.close)
                 return
             if code or status != Qt.QProcess.NormalExit or not path.is_file():
-                bar.showMessage("教材构建失败。请检查 Node.js 24 和构建依赖，见 examples/guide/README.md。")
+                bar.showMessage(tr("教材构建失败。请检查 Node.js 24 和构建依赖，见 examples/guide/README.md。"))
                 bar.setToolTip(error or job.errorString())
                 return
-            bar.showMessage("离线教材已更新。", 6000)
+            bar.showMessage(tr("离线教材已更新。"), 6000)
             show_book()
 
         def failed(error):
@@ -667,50 +710,50 @@ class Window(W.QMainWindow):
     def compare_example(self):
         preset = self.editor.base.preset
         published, analytic, benchmark = references(preset)
-        note = "前三栏对应原始预设。修改条件后需独立核对收敛。"
+        note = tr("前三栏对应原始预设。修改条件后需独立核对收敛。")
         benchmark = "CPU · complex128\n" + benchmark
         if self.status == "failed":
-            current = "本次运行失败，暂无可对照的结果。请查看主窗口的错误提示。"
+            current = tr("本次运行失败，暂无可对照的结果。请查看主窗口的错误提示。")
             if self.result is not None and self.pending.isVisible():
-                note = "参数检查失败，已有图表仍对应上次运行。"
+                note = tr("参数检查失败，已有图表仍对应上次运行。")
         elif self.result is None:
-            current = "尚未计算。"
+            current = tr("尚未计算。")
         elif self.result.status != "completed":
-            current = "运行已取消。未完成的轨迹不用于文献对照。"
+            current = tr("运行已取消。未完成的轨迹不用于文献对照。")
         else:
             index = self.sample_slider.value()
             try:
                 current = observation(self.project, self.result, index)
                 if preset == "E02-ramp-v1":
                     peaks = pulse_metrics(self.project.model, self.result.amplitudes[index]).count
-                    current = f"第 {index+1} 帧 · 半高峰区 {peaks}\n{current}"
+                    current = tr("第 {0} 帧 · 半高峰区 {1}\n{2}", index + 1, peaks, current)
             except (ValueError, ArithmeticError) as error:
-                current = f"读数不适用 · {error}"
+                current = tr("读数不适用 · {0}", translate_error(error))
             backend = self.result.runtime["backend"]
             current = f"{backend.upper()} · {self.result.runtime['dtype']}\n{current}"
             if self.changed:
-                current = "探索 · 已改变 " + "、".join(self.changed) + "\n" + current
+                current = tr("探索 · 已改变 ") + "、".join(self.changed) + "\n" + current
             if self.pending.isVisible():
                 try:
                     pending = changed_fields(self.editor.snapshot(), self.project)
                 except (ValueError, ArithmeticError, RecursionError, OSError):
-                    note = "当前输入未通过检查。读数仍对应上次运行。"
+                    note = tr("当前输入未通过检查。读数仍对应上次运行。")
                 else:
                     if self.backend.currentData() != backend:
-                        pending.append("计算后端")
+                        pending.append(tr("计算后端"))
                     if pending:
-                        note = "读数对应上次运行。面板已改动 " + "、".join(pending) + "，尚未重算。"
+                        note = tr("读数对应上次运行。面板已改动 ") + "、".join(pending) + tr("，尚未重算。")
 
         panel = W.QDialog(self)
         panel.setAttribute(Qt.Qt.WidgetAttribute.WA_DeleteOnClose)
-        panel.setWindowTitle("读数对照 · pyCME")
+        panel.setWindowTitle(tr("读数对照 · pyCME"))
         panel.resize(680, 380)
         layout = W.QGridLayout(panel)
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(12)
-        layout.addWidget(label(TITLES[preset] + "    ·    " + preset, "title"), 0, 0, 1, 2)
-        sections = [("文献目标", published), ("解析预期", analytic),
-                    ("本地基准", benchmark), ("本次输出", current)]
+        layout.addWidget(label(preset_title(preset) + "    ·    " + preset, "title"), 0, 0, 1, 2)
+        sections = [(tr("文献目标"), published), (tr("解析预期"), analytic),
+                    (tr("本地基准"), benchmark), (tr("本次输出"), current)]
         for i, (heading, text) in enumerate(sections):
             card = W.QFrame()
             card.setObjectName("panel")
@@ -731,8 +774,9 @@ class Window(W.QMainWindow):
         actions = W.QHBoxLayout()
         actions.addStretch()
         actions.addWidget(button("推导与操作", self.open_guide))
-        actions.addWidget(button("返回仿真", panel.accept))
+        actions.addWidget(button(tr("返回仿真"), panel.accept))
         layout.addLayout(actions, 4, 0, 1, 2)
+        translate_widgets(panel)
         panel.open()
 
     def update_guide(self, project, changed, result=None, index=-1):
@@ -740,49 +784,64 @@ class Window(W.QMainWindow):
         if project.preset in TITLES:
             text = f"{project.preset}  ·  "
             if changed:
-                text += "探索 · 已改变 " + "、".join(changed) + "\n"
+                text += tr("探索 · 已改变 ") + "、".join(changed) + "\n"
             try:
                 text += reading(project, result, index)
             except (ValueError, ArithmeticError) as error:
-                text += f"本次读数不适用 · {error}"
+                text += tr("本次读数不适用 · {0}", translate_error(error))
             self.guide_info.setText(text)
 
     def display_project(self, project, path):
         self.editor.load(project)
         self.draw(project, project.initial, project.time_s[0])
         self.pending.hide()
-        self.update_guide(project, changed_conditions(project, project))
         self.result = None
+        self.project_title = None
+        self.display_title(path)
+        self.ready_summary(project)
+
+    def display_title(self, path):
         self.filename.setText(self.fontMetrics().elidedText(
             Path(path).name, Qt.Qt.TextElideMode.ElideMiddle, 245))
         self.filename.setToolTip(str(path))
-        self.show_status("ready", f"显示初始复场    ·    {project.time_s.size} 个采样点    ·    "
-                         f"{self.backend.currentText()} / {project.solver['nonlinear']} / complex128    {project.cost_notice}")
+
+    def ready_summary(self, project):
+        self.update_guide(project, changed_conditions(project, project))
+        self.show_status("ready", tr(
+            "显示初始复场    ·    {0} 个采样点    ·    {1} / {2} / complex128    {3}",
+            project.time_s.size, self.backend.currentText(), project.solver['nonlinear'],
+            translate_error(project.cost_notice)))
 
     def start(self):
+        self.last_progress = (0, 0)
         try:
             self.worker.backend = self.backend.currentData()
             self.worker.project = self.editor.snapshot()
             self.changed = changed_conditions(self.worker.project, self.editor.base)
             self.update_guide(self.worker.project, self.changed)
         except (ValueError, ArithmeticError, RecursionError, OSError) as error:
-            self.show_status("failed", f"请检查参数    {diagnostic(error, self.editor.base)}")
+            self.show_status("failed", tr("请检查参数    {0}", diagnostic(error, self.editor.base)))
             return
         self.result = None
         self.pending.hide()
         self.hold_text.clear()
-        self.show_status("running", f"正在计算…   {self.backend.currentText()}   {self.worker.project.cost_notice}")
+        self.show_status("running", tr(
+            "正在计算…   {0}   {1}",
+            self.backend.currentText(), self.worker.project.cost_notice))
         self.worker.start()
 
     def stop(self):
         self.cancel_button.setEnabled(False)
-        self.message.setText("正在停止，等待当前计算返回…")
+        self.message.setText(tr("正在停止，等待当前计算返回…"))
         self.worker.requestInterruption()
 
     @Qt.Slot(int, int)
     def progress(self, done, total):
+        self.last_progress = (done, total)
         if self.cancel_button.isEnabled():
-            self.message.setText(f"正在计算    ·    {self.backend.currentText()}    ·    已采样 {done} / {total}")
+            self.message.setText(tr(
+                "正在计算    ·    {0}    ·    已采样 {1} / {2}",
+                self.backend.currentText(), done, total))
 
     def finish(self):
         self.worker.wait()
@@ -794,7 +853,7 @@ class Window(W.QMainWindow):
         self.project = self.worker.project
         self.result = self.worker.result
         if self.result is None:
-            self.show_status("failed", f"运行失败    {diagnostic(self.worker.error, self.project)}")
+            self.show_status("failed", tr("运行失败    {0}", diagnostic(self.worker.error, self.project)))
             return
         result = self.result
         try:
@@ -804,36 +863,41 @@ class Window(W.QMainWindow):
                 self.sample_slider.setValue(len(result.time)-1)
             self.select_sample(len(result.time)-1)
         except (ValueError, ArithmeticError) as error:
-            self.show_status("failed", f"绘图失败    {error}")
+            self.show_status("failed", tr("绘图失败    {0}", translate_error(error)))
             return
-        text = {"completed": "计算完成", "failed": "计算失败", "cancelled": "已取消"}[result.status]
+        self.result_summary()
+
+    def result_summary(self):
+        result = self.result
+        text = {"completed": tr("计算完成"), "failed": tr("计算失败"), "cancelled": tr("已取消")}[result.status]
         if self.changed:
-            source = "文献预设" if self.project.preset in TITLES else "载入项目"
-            text += f"（相对{source}变动 {', '.join(self.changed)}，请重新核对收敛）"
+            source = tr("文献预设") if self.project.preset in TITLES else tr("载入项目")
+            text += tr("（相对{0}变动 {1}，请重新核对收敛）", source, ', '.join(self.changed))
         if result.status == "completed":
-            self.update_guide(self.project, self.changed, result)
+            self.update_guide(self.project, self.changed, result, self.sample_slider.value())
         self.show_hold()
-        self.show_status(result.status, f"{text}    ·    {len(result.time)} 个样本    ·    "
-                         f"{result.steps} 步    ·    {result.runtime['backend'].upper()} / complex128    "
-                         f"{result.runtime['device']}    {diagnostic(result.message, self.project)}")
+        self.show_status(result.status, tr(
+            "{0}    ·    {1} 个样本    ·    {2} 步    ·    {3} / complex128    {4}    {5}",
+            text, len(result.time), result.steps, result.runtime['backend'].upper(), result.runtime['device'], diagnostic(result.message, self.project)))
 
     def show_hold(self):
         hold = self.worker.hold
         if hold is not None and self.normalized_view(self.project):
             energy = self.energy_curve.getData()[1]
-            self.hold_text.setText(f"停扫后 {hold.samples} 点 · 峰区 {hold.count_range[0]}–{hold.count_range[1]}"
-                                   f" · Σ|uμ|² 峰峰差 {np.ptp(energy[-hold.samples:]):.5g}")
+            self.hold_text.setText(tr(
+                "停扫后 {0} 点 · 峰区 {1}–{2} · Σ|uμ|² 峰峰差 {3:.5g}",
+                hold.samples, hold.count_range[0], hold.count_range[1], np.ptp(energy[-hold.samples:])))
         elif hold is not None:
-            width = "未定义" if hold.width_span_s is None else width_text(hold.width_span_s)
+            width = tr("未定义") if hold.width_span_s is None else width_text(hold.width_span_s)
             self.hold_text.setText(
-                f"停扫后 {hold.samples} 点   ·   峰区 {hold.count_range[0]}–{hold.count_range[1]}   ·   "
-                f"峰峰差    能量 {hold.energy_span_j*1e12:.4g} pJ    "
-                f"等效峰值 {hold.peak_span_w:.4g} W    半高宽 {width}")
+                tr(
+                    "停扫后 {0} 点   ·   峰区 {1}–{2}   ·   峰峰差    能量 {3:.4g} pJ    等效峰值 {4:.4g} W    半高宽 {5}",
+                    hold.samples, hold.count_range[0], hold.count_range[1], hold.energy_span_j * 1000000000000.0, hold.peak_span_w, width))
         elif self.worker.error:
-            self.hold_text.setText(f"统计失败    {self.worker.error}")
+            self.hold_text.setText(tr("统计失败    {0}", translate_error(self.worker.error)))
 
     def open_dialog(self):
-        path, _ = W.QFileDialog.getOpenFileName(self, "打开项目或单次结果", "", "pyCME (*.json *.h5 *.hdf5)")
+        path, _ = W.QFileDialog.getOpenFileName(self, tr("打开项目或单次结果"), "", "pyCME (*.json *.h5 *.hdf5)")
         if path:
             self.open_path(path)
 
@@ -841,20 +905,20 @@ class Window(W.QMainWindow):
         try:
             self.load_project(path)
         except (ValueError, ArithmeticError, OSError, RecursionError) as error:
-            self.message.setText(f"读取失败    {error}")
+            self.message.setText(tr("读取失败    {0}", translate_error(error)))
 
     def save_dialog(self, kind):
         documents = Qt.QStandardPaths.writableLocation(Qt.QStandardPaths.StandardLocation.DocumentsLocation)
         path, _ = W.QFileDialog.getSaveFileName(
-            self, "保存到新文件", documents, f"{kind.upper()} (*.{kind})",
+            self, tr("保存到新文件"), documents, f"{kind.upper()} (*.{kind})",
             options=W.QFileDialog.Option.DontConfirmOverwrite)
         if not path:
             return
         try:
             self.save_file(path, kind)
-            self.message.setText(f"已保存    {path}")
+            self.message.setText(tr("已保存    {0}", path))
         except (ValueError, ArithmeticError, OSError, RecursionError) as error:
-            self.message.setText(f"保存失败    {error}")
+            self.message.setText(tr("保存失败    {0}", translate_error(error)))
 
     def save_file(self, path, kind):
         check_output_path(path)
@@ -869,7 +933,7 @@ class Window(W.QMainWindow):
         job = self.guide_job
         if job is not None and not self.guide_closing:
             self.guide_closing = True
-            self.statusBar().showMessage("正在停止教材构建…")
+            self.statusBar().showMessage(tr("正在停止教材构建…"))
 
             def stop_builder():
                 # This QProcess owns the specific builder started by this window.
@@ -905,9 +969,10 @@ class Window(W.QMainWindow):
             event.accept()
 
 
-def launch(path=None):
+def launch(path=None, *, language=None):
     app = W.QApplication.instance() or W.QApplication(sys.argv)
+    app.setApplicationName("pyCME")
     example = EXAMPLES / "seven_modes.json"
-    win = Window(path or example)
+    win = Window(path or example, config_path=default_config(), language=language)
     win.show()
     return app.exec()

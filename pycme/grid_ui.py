@@ -8,6 +8,8 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtWidgets as W
 import pyqtgraph as pg
 
+from .localization import translate_widgets
+from .messages import tr
 from . import grid
 from .desktop import STYLE, diagnostic, backend_selector, button, check_output_path, label
 from .normalized import scales
@@ -75,25 +77,26 @@ def read_number(edit, name):
             return value
     except ValueError:
         pass
-    raise ValueError(f"{name}须为有限数值")
+    raise ValueError(tr("{0}须为有限数值", name))
 
 
 def estimates(info):
-    steps = "自适应步长" if info.steps is None else f"约 {info.steps} 步"
-    device = f"  ·  数组显存 {info.device_bytes/2**20:.3g} MiB" if info.device_bytes else ""
-    return (f"{info.points} 点  ·  {steps}  ·  预计工作内存 {info.working_bytes/2**20:.3g} MiB"
-            f"{device}  ·  输出 {info.output_bytes/2**20:.3g} MiB")
+    steps = tr("自适应步长") if info.steps is None else tr("约 {0} 步", info.steps)
+    device = tr("  ·  数组显存 {0:.3g} MiB", info.device_bytes / 2 ** 20) if info.device_bytes else ""
+    return (tr(
+        "{0} 点  ·  {1}  ·  预计工作内存 {2:.3g} MiB{3}  ·  输出 {4:.3g} MiB",
+        info.points, steps, info.working_bytes / 2 ** 20, device, info.output_bytes / 2 ** 20))
 
 
 def duration_text(seconds):
     if seconds < 60:
-        return f"{seconds:.3g} 秒"
-    return f"{seconds/60:.2f} 分钟"
+        return tr("{0:.3g} 秒", seconds)
+    return tr("{0:.2f} 分钟", seconds / 60)
 
 
 def coordinate_labels(plot, engineering):
-    plot.setLabel("bottom", "泵浦失谐 / MHz" if engineering else "归一化失谐 α")
-    plot.setLabel("left", "入射功率 / mW" if engineering else "归一化驱动强度 X")
+    plot.setLabel("bottom", tr("泵浦失谐 / MHz") if engineering else tr("归一化失谐 α"))
+    plot.setLabel("left", tr("入射功率 / mW") if engineering else tr("归一化驱动强度 X"))
 
 
 class GridWorker(Qt.QThread):
@@ -194,8 +197,8 @@ class GridDialog(W.QDialog):
         self.setup_axes()
 
         solver = project.solver
-        self.settings.addWidget(label(f"{project.model.mu.size} 模  ·  {solver['method']}  ·  "
-                                      f"{solver['nonlinear']}", "group"))
+        self.solver_caption = label("", "group")
+        self.settings.addWidget(self.solver_caption)
         self.times = self.form()
         length = (project.time_s[-1] - project.time_s[0]) * self.scale
         self.duration = W.QLineEdit(str(float(length)))
@@ -270,7 +273,40 @@ class GridDialog(W.QDialog):
             edit.textChanged.connect(self.preview)
         for box in (self.direction, self.storage):
             box.currentIndexChanged.connect(self.preview)
+        translate_widgets(self)
+        self.translate_results()
+
+    def translate_results(self):
+        solver = self.project.solver
+        self.solver_caption.setText(tr("{0} 模  ·  {1}  ·  {2}", self.project.model.mu.size,
+                                       solver["method"], solver["nonlinear"]))
+        self.times.labelForField(self.pre).setText(tr("制备时长 / {0}", self.time_unit))
         self.profile()
+        if self.busy:
+            self.status.setText(tr("正在{0}…", tr(self.action)) if self.stop_button.isEnabled()
+                                else tr("正在停止，等待当前计算返回…"))
+            return
+        if self.result is None:
+            return
+        with Qt.QSignalBlocker(self.dataset):
+            for i in range(self.dataset.count()):
+                kind = self.dataset.itemData(i)
+                caption = "停扫续算" if kind == "hold" else MODES[self.maps[kind].spec.mode]
+                self.dataset.setItemText(i, tr(caption))
+        self.describe_result()
+        self.result_caption()
+        if self.result.spec.mode == "scan":
+            self.hold_unit.setText(tr("停扫时长 / ") + slow_scale(self.result.project)[1])
+        for box, captions in ((self.display_units, UNITS), (self.display_direction, DIRECTIONS),
+                              (self.layer, {**{k: v[0] for k, v in METRICS.items()},
+                                            "label": "人工复核", "candidate": "自动候选"})):
+            with Qt.QSignalBlocker(box):
+                for i in range(box.count()):
+                    box.setItemText(i, tr(captions[box.itemData(i)]))
+        manual, sample = self.manual.currentIndex(), self.slider.value()
+        self.redraw()
+        self.manual.setCurrentIndex(manual)
+        self.slider.setValue(sample)
 
     def setup_map(self):
         self.proposal = chart("扫描预览", "", "")
@@ -453,8 +489,8 @@ class GridDialog(W.QDialog):
             self.limits[self.axis_units] = [edit.text() for edit in self.bounds]
         self.axis_units = self.units.currentData()
         engineering = self.axis_units == "engineering"
-        self.detuning_label.setText("失谐 MHz" if engineering else "失谐 α")
-        self.power_label.setText("功率 mW" if engineering else "强度 X")
+        self.detuning_label.setText(tr("失谐 MHz") if engineering else tr("失谐 α"))
+        self.power_label.setText(tr("功率 mW") if engineering else tr("强度 X"))
         for edit, value in zip(self.bounds, self.limits[self.axis_units], strict=True):
             with Qt.QSignalBlocker(edit):
                 edit.setText(value)
@@ -472,14 +508,14 @@ class GridDialog(W.QDialog):
         if scan:
             self.units.setCurrentIndex(int(self.normalized or not self.physical))
         self.times.setRowVisible(self.pre, mode == "branch")
-        self.duration_label.setText(("每行每程" if scan else "每点时长") + " / " + self.time_unit)
+        self.duration_label.setText((tr("每行每程") if scan else tr("每点时长")) + " / " + self.time_unit)
         self.tail.setEnabled(not scan)
-        fixed = "固定归一化强度 X" if self.normalized else "固定入射功率 P"
+        fixed = tr("固定归一化强度 X") if self.normalized else tr("固定入射功率 P")
         self.mode_hint.setText({
-            "independent": "每点从当前项目的同一初场独立演化。",
-            "branch": "按项目参数制备一次，再从同一复场分别跳到各点。",
-            "scan": f"每行{fixed}，连续改变失谐。动态样本须停扫续算后再判断稳定性。",
-            "dwell": "每行独立起算。每点保持指定时长，下一点继承前一点的末态。",
+            "independent": tr("每点从当前项目的同一初场独立演化。"),
+            "branch": tr("按项目参数制备一次，再从同一复场分别跳到各点。"),
+            "scan": tr("每行{0}，连续改变失谐。动态样本须停扫续算后再判断稳定性。", fixed),
+            "dwell": tr("每行独立起算。每点保持指定时长，下一点继承前一点的末态。"),
         }[mode])
         gpu = self.backend.currentData() == "cuda"
         self.compute.setRowVisible(self.workers, not gpu)
@@ -488,30 +524,30 @@ class GridDialog(W.QDialog):
 
     def request(self):
         def axis(low, high, size, name):
-            start = read_number(low, name + "下限")
+            start = read_number(low, name + tr("下限"))
             if size.value() == 1:
                 return (start,)
-            stop = read_number(high, name + "上限")
+            stop = read_number(high, name + tr("上限"))
             if start >= stop:
-                raise ValueError(name + "上限须大于下限，反向扫描请调整方向。")
+                raise ValueError(name + tr("上限须大于下限，反向扫描请调整方向。"))
             return np.linspace(start, stop, size.value())
 
         mode = self.mode.currentData()
         gpu = self.backend.currentData() == "cuda"
         spec = grid.GridSpec(
-            axis(self.detuning_min, self.detuning_max, self.columns, "失谐"),
-            axis(self.power_min, self.power_max, self.rows, "驱动"),
+            axis(self.detuning_min, self.detuning_max, self.columns, tr("失谐")),
+            axis(self.power_min, self.power_max, self.rows, tr("驱动")),
             units=self.units.currentData(), mode=mode,
             direction=self.direction.currentData() if mode in ("scan", "dwell") else "forward",
-            duration_s=read_number(self.duration, "时长") / self.scale,
-            pre_s=read_number(self.pre, "制备时长") / self.scale if mode == "branch" else 0.,
+            duration_s=read_number(self.duration, tr("时长")) / self.scale,
+            pre_s=read_number(self.pre, tr("制备时长")) / self.scale if mode == "branch" else 0.,
             samples=self.samples.value(), tail=self.tail.value()/100,
             storage=self.storage.currentData(), backend=self.backend.currentData(),
             workers=1 if gpu else self.workers.value(), batch=self.batch.value() if gpu else 1,
         )
         project = self.project
         if project.solver["method"] == "RK4":
-            step = read_number(self.step, "步长")
+            step = read_number(self.step, tr("步长"))
             if step != project.solver["step"] * self.step_scale:
                 data = project.to_dict()
                 data["solver"]["step"] = step / self.step_scale
@@ -527,25 +563,25 @@ class GridDialog(W.QDialog):
             text = estimates(info)
             if spec.mode != "scan":
                 tail = 1 + ceil(spec.tail * (spec.samples-1))
-                text += f"  ·  尾窗 {tail} 帧"
+                text += tr("  ·  尾窗 {0} 帧", tail)
                 if tail < 100:
-                    text += "，不足 100 帧，候选未定"
+                    text += tr("，不足 100 帧，候选未定")
             if spec.storage == "light":
-                text += "  ·  重开后无复场，无法直接续算"
+                text += tr("  ·  重开后无复场，无法直接续算")
             key = (spec, project.solver.get("step"))
             text += self.timing(key, self.last_run)
         except (ValueError, ArithmeticError, RuntimeError, MemoryError) as error:
-            self.estimate.setText(f"请检查扫描条件  ·  {diagnostic(error, self.project)}")
+            self.estimate.setText(tr("请检查扫描条件  ·  {0}", diagnostic(error, self.project)))
             self.run_button.setEnabled(False)
             self.proposal.clear()
-            self.proposal.setTitle("请先修正扫描条件", color="#a34b28", size="10pt")
+            self.proposal.setTitle(tr("请先修正扫描条件"), color="#a34b28", size="10pt")
             return
         if self.result is None:
             cols, rows = len(spec.detunings), len(spec.powers)
             coordinate_labels(self.proposal, spec.units == "engineering")
-            title = f"扫描预览  ·  {cols} × {rows} 个坐标"
+            title = tr("扫描预览  ·  {0} × {1} 个坐标", cols, rows)
             if spec.mode in ("scan", "dwell"):
-                title += "  ·  " + DIRECTIONS[spec.direction]
+                title += "  ·  " + tr(DIRECTIONS[spec.direction])
             self.proposal.setTitle(title, color="#28455c", size="10pt")
             self.proposal.plot(np.tile(spec.detunings, rows), np.repeat(spec.powers, cols),
                                clear=True, pen=None, symbol="o", symbolBrush="#087970",
@@ -557,14 +593,14 @@ class GridDialog(W.QDialog):
     @staticmethod
     def timing(key, last):
         if last is None or last[0] != key:
-            return "  ·  耗时未测"
-        return f"  ·  预计 {duration_text(last[1])}（相同条件上次实测）"
+            return tr("  ·  耗时未测")
+        return tr("  ·  预计 {0}（相同条件上次实测）", duration_text(last[1]))
 
     def start(self):
         self.launch(grid.run_grid, *self.request())
 
     def open_file(self):
-        path, _ = W.QFileDialog.getOpenFileName(self, "打开二维扫描或停扫结果", "", "HDF5 (*.h5 *.hdf5)")
+        path, _ = W.QFileDialog.getOpenFileName(self, tr("打开二维扫描或停扫结果"), "", "HDF5 (*.h5 *.hdf5)")
         if path:
             self.open_path(path)
 
@@ -572,7 +608,7 @@ class GridDialog(W.QDialog):
         self.launch(grid.load_grid, path)
 
     def save_file(self):
-        path, _ = W.QFileDialog.getSaveFileName(self, "另存当前结果", self.result.kind+".h5",
+        path, _ = W.QFileDialog.getSaveFileName(self, tr("另存当前结果"), self.result.kind+".h5",
                                                 "HDF5 (*.h5 *.hdf5)")
         if path:
             self.save_path(path)
@@ -581,13 +617,13 @@ class GridDialog(W.QDialog):
         try:
             check_output_path(path)
         except (ValueError, OSError) as error:
-            self.status.setText(str(error))
+            self.status.setText(translate_error(error))
             return
         self.launch(grid.save_grid, path, self.result)
 
     def hold_options(self):
         scale, _ = slow_scale(self.result.project)
-        return dict(duration_s=read_number(self.hold_duration, "停扫时长") / scale,
+        return dict(duration_s=read_number(self.hold_duration, tr("停扫时长")) / scale,
                     samples=self.hold_samples.value(), tail=self.hold_tail.value()/100)
 
     def preview_hold(self):
@@ -595,9 +631,9 @@ class GridDialog(W.QDialog):
             return
         try:
             if not self.selected:
-                raise ValueError("请先在图上选中要保持的工作点。")
+                raise ValueError(tr("请先在图上选中要保持的工作点。"))
             if any(self.result.points[i].field is None for i in self.selected):
-                raise ValueError("选区内缺少复场。请选择完成的点，轻量存档须先重算。")
+                raise ValueError(tr("选区内缺少复场。请选择完成的点，轻量存档须先重算。"))
             info = grid.estimate_hold(self.result, self.selected, **self.hold_options())
         except (ValueError, ArithmeticError, RuntimeError, MemoryError) as error:
             self.hold_button.setEnabled(False)
@@ -605,7 +641,7 @@ class GridDialog(W.QDialog):
             return
         self.hold_button.setEnabled(True)
         key = (tuple(self.selected), self.hold_options())
-        self.hold_estimate.setText("续算  ·  " + estimates(info) + self.timing(key, self.last_hold))
+        self.hold_estimate.setText(tr("续算  ·  ") + estimates(info) + self.timing(key, self.last_hold))
 
     def hold(self):
         self.launch(grid.hold_points, self.result, tuple(self.selected), **self.hold_options())
@@ -632,21 +668,21 @@ class GridDialog(W.QDialog):
         elif task is grid.hold_points:
             self.timing_key = (args[1], options)
         self.started = time.monotonic()
-        self.status.setText(f"正在{self.action}…")
+        self.status.setText(tr("正在{0}…", tr(self.action)))
         self.worker.start()
 
     def progress(self, done, total):
         if self.stop_button.isEnabled():
-            text = f"正在{self.action}  ·  {done}/{total} 点"
+            text = tr("正在{0}  ·  {1}/{2} 点", tr(self.action), done, total)
             if 0 < done < total:
                 remaining = (time.monotonic()-self.started) * (total-done)/done
-                text += f"  ·  按当前进度剩余约 {duration_text(remaining)}"
+                text += tr("  ·  按当前进度剩余约 {0}", duration_text(remaining))
             self.status.setText(text)
 
     def stop(self):
         self.stop_button.setEnabled(False)
         self.worker.requestInterruption()
-        self.status.setText("正在停止，等待当前计算返回…")
+        self.status.setText(tr("正在停止，等待当前计算返回…"))
 
     def reject(self):
         if self.busy:
@@ -654,7 +690,7 @@ class GridDialog(W.QDialog):
             if self.stop_button.isEnabled():
                 self.stop()
             else:
-                self.status.setText("等待当前操作结束后关闭…")
+                self.status.setText(tr("等待当前操作结束后关闭…"))
             return
         super().reject()
 
@@ -676,9 +712,9 @@ class GridDialog(W.QDialog):
             return
         if self.worker.error:
             project = self.result.project if self.worker.task in (grid.hold_points, grid.replay_grid) else self.project
-            self.status.setText(f"操作失败  ·  {diagnostic(self.worker.error, project)}")
+            self.status.setText(tr("操作失败  ·  {0}", diagnostic(self.worker.error, project)))
         elif self.worker.task is grid.save_grid:
-            self.status.setText(f"已保存  ·  {self.dataset.currentText()}及人工复核")
+            self.status.setText(tr("已保存  ·  {0}及人工复核", self.dataset.currentText()))
             self.unsaved.discard(self.result.kind)
             self.describe_result()
         else:
@@ -699,20 +735,20 @@ class GridDialog(W.QDialog):
             with Qt.QSignalBlocker(self.dataset):
                 self.dataset.clear()
                 for kind, item in self.maps.items():
-                    title = "停扫续算" if kind == "hold" else MODES[item.spec.mode]
+                    title = tr("停扫续算") if kind == "hold" else tr(MODES[item.spec.mode])
                     self.dataset.addItem(title, kind)
                 self.dataset.setCurrentIndex(self.dataset.findData(result.kind))
             if result.spec.mode == "scan":
                 scale, unit = slow_scale(result.project)
                 with Qt.QSignalBlocker(self.hold_duration):
                     self.hold_duration.setText(str(float(result.spec.duration_s*scale)))
-                self.hold_unit.setText("停扫时长 / " + unit)
+                self.hold_unit.setText(tr("停扫时长 / ") + unit)
             self.display()
             if self.worker.task is grid.replay_grid:
                 changed = result.differences
-                summary = f"  ·  复算差异 {len(changed)} 点"
+                summary = tr("  ·  复算差异 {0} 点", len(changed))
                 if changed:
-                    summary += f"，首处编号 {changed[0]+1}"
+                    summary += tr("，首处编号 {0}", changed[0] + 1)
                 self.status.setText(self.status.text() + summary)
         self.preview()
         self.panel.setEnabled(self.result is not None)
@@ -723,15 +759,22 @@ class GridDialog(W.QDialog):
         result = self.result
         spec = result.spec
         scale, unit = slow_scale(result.project)
-        per = "每程" if spec.mode == "scan" else "每点"
+        per = tr("每程") if spec.mode == "scan" else tr("每点")
         self.source.setText(
-            f"{self.dataset.currentText()}  ·  {len(result.project.initial)} 模 "
-            f"{result.project.solver['method']}  ·  {per} {spec.duration_s*scale:.7g} {unit}，"
-            f"采样 {spec.samples} 帧  ·  {STORAGE[spec.storage]}"
-            + ("  ·  未保存，替换或关闭前请另存" if result.kind in self.unsaved else ""))
+            tr(
+                "{0}  ·  {1} 模 {2}  ·  {3} {4:.7g} {5}，采样 {6} 帧  ·  {7}",
+                self.dataset.currentText(), len(result.project.initial), result.project.solver['method'], per, spec.duration_s * scale, unit, spec.samples, tr(STORAGE[spec.storage]))
+            + (tr("  ·  未保存，替换或关闭前请另存") if result.kind in self.unsaved else ""))
         for i in range(self.dataset.count()):
             pending = self.dataset.itemData(i) in self.unsaved
-            self.dataset.setItemData(i, "未保存" if pending else "已保存", Qt.Qt.ItemDataRole.ToolTipRole)
+            self.dataset.setItemData(i, tr("未保存") if pending else tr("已保存"), Qt.Qt.ItemDataRole.ToolTipRole)
+
+    def result_caption(self):
+        result, spec = self.result, self.result.spec
+        completed = sum(p.status == "completed" for p in result.points)
+        self.status.setText(tr(
+            "{0}  ·  {1}/{2} 点  ·  {3}  ·  {4}",
+            tr(STATUS[result.status]), completed, len(result.points), spec.backend.upper(), self.dataset.currentText()))
 
     def display(self):
         result = self.result = self.maps[self.dataset.currentData()]
@@ -740,9 +783,7 @@ class GridDialog(W.QDialog):
         self.describe_result()
         spec = result.spec
         self.selected = []
-        completed = sum(p.status == "completed" for p in result.points)
-        self.status.setText(f"{STATUS[result.status]}  ·  {completed}/{len(result.points)} 点"
-                            f"  ·  {spec.backend.upper()}  ·  {self.dataset.currentText()}")
+        self.result_caption()
         self.hold_panel.setVisible(spec.mode == "scan")
         self.replay_button.setVisible(spec.storage == "light" and any(
             p.field is None for p in result.points))
@@ -757,18 +798,18 @@ class GridDialog(W.QDialog):
                 if key == "engineering" and result.project.physical or (
                     key == "normalized" and all(p.alpha is not None and p.x is not None for p in result.points)
                 ):
-                    self.display_units.addItem(caption, key)
+                    self.display_units.addItem(tr(caption), key)
             self.display_units.setCurrentIndex(self.display_units.findData(spec.units))
             directions = dict.fromkeys(p.direction for p in result.points)
             for direction in directions:
-                self.display_direction.addItem(DIRECTIONS[direction], direction)
+                self.display_direction.addItem(tr(DIRECTIONS[direction]), direction)
             self.display_direction.setVisible(len(directions) > 1 or result.kind == "hold")
             for key, (caption, _) in METRICS.items():
                 if key == "peaks" or any(p.metrics.get(key) is not None for p in result.points):
-                    self.layer.addItem(caption, key)
+                    self.layer.addItem(tr(caption), key)
             if spec.mode != "scan":
-                self.layer.addItem("自动候选", "candidate")
-                self.layer.addItem("人工复核", "label")
+                self.layer.addItem(tr("自动候选"), "candidate")
+                self.layer.addItem(tr("人工复核"), "label")
         self.redraw()
 
     def redraw(self):
@@ -778,20 +819,20 @@ class GridDialog(W.QDialog):
         visible = [points[i] for i in self.visible_indices]
         engineering = self.display_units.currentData() == "engineering"
         coordinate_labels(self.overview, engineering)
-        self.overview.setTitle("点击单点或拖动框选", color="#28455c", size="10pt")
+        self.overview.setTitle(tr("点击单点或拖动框选"), color="#28455c", size="10pt")
         xy = [(p.detuning_mhz, p.power_mw) if engineering else (p.alpha, p.x) for p in visible]
         metric = self.layer.currentData()
         category = metric in ("candidate", "label")
         if category:
             values = [getattr(p, metric) or None for p in visible]
-            self.legend.setText("灰 ?  ·  蓝 CW  ·  绿 SMI  ·  橙 UMI  ·  红 UCS  ·  紫 SCS")
+            self.legend.setText(tr("灰 ?  ·  蓝 CW  ·  绿 SMI  ·  橙 UMI  ·  红 UCS  ·  紫 SCS"))
         else:
             scale = METRICS[metric][1]
             values = [p.metrics.get(metric) for p in visible]
             present = [v for v in values if v is not None]
             lo, hi = (min(present), max(present)) if present else (0, 0)
-            self.legend.setText(f"浅 → 深  ·  {lo*scale:.5g} 至 {hi*scale:.5g}     × 缺值"
-                                if present else "本程没有可显示的数值")
+            self.legend.setText(tr("浅 → 深  ·  {0:.5g} 至 {1:.5g}     × 缺值", lo * scale, hi * scale)
+                                if present else tr("本程没有可显示的数值"))
         spots = []
         for index, position, value in zip(self.visible_indices, xy, values, strict=True):
             if value is None:
@@ -840,7 +881,7 @@ class GridDialog(W.QDialog):
         visible = [i for i, index in enumerate(self.visible_indices) if index in chosen]
         self.markers.setData(x=x[visible], y=y[visible])
         self.preview_hold()
-        self.selection.setText(f"已选 {len(indices)} 点")
+        self.selection.setText(tr("已选 {0} 点", len(indices)))
         dynamic = self.result.spec.mode == "scan"
         self.manual.setVisible(not dynamic)
         self.review_button.setVisible(not dynamic)
@@ -848,7 +889,7 @@ class GridDialog(W.QDialog):
         self.manual.setEnabled(review)
         self.review_button.setEnabled(review)
         if not indices:
-            self.readout.setText("选区没有工作点。请点选图中的点或输入编号。")
+            self.readout.setText(tr("选区没有工作点。请点选图中的点或输入编号。"))
             self.metrics.setRowCount(0)
             self.views.setTabEnabled(1, False)
             self.views.setTabEnabled(2, False)
@@ -864,21 +905,21 @@ class GridDialog(W.QDialog):
         if point.alpha is not None and point.x is not None:
             coords.append(f"α = {point.alpha:.7g}，X = {point.x:.7g}")
         scale, unit = slow_scale(self.result.project)
-        coords.append(f"{DIRECTIONS[point.direction]} {point.time_s*scale:.6g} {unit}")
+        coords.append(f"{tr(DIRECTIONS[point.direction])} {point.time_s*scale:.6g} {unit}")
         if point.source_index is not None:
-            coords.append(f"源编号 {point.source_index+1}")
+            coords.append(tr("源编号 {0}", point.source_index + 1))
         metric = self.layer.currentData()
-        description = [STATUS[point.status]]
+        description = [tr(STATUS[point.status])]
         if point.message:
             description.append(diagnostic(point.message, self.result.project))
         if metric in METRICS:
             title, multiplier = METRICS[metric]
             value = point.metrics.get(metric)
-            description.append(f"{title}  {value*multiplier:.6g}" if value is not None else f"{title}  —")
+            description.append(f"{tr(title)}  {value*multiplier:.6g}" if value is not None else f"{tr(title)}  —")
         if dynamic:
-            description.append("动态样本，不判稳态")
+            description.append(tr("动态样本，不判稳态"))
         else:
-            description.append(f"自动候选 {point.candidate or '—'}，人工 {point.label or '未标注'}")
+            description.append(tr("自动候选 {0}，人工 {1}", point.candidate or '—', point.label or tr('未标注')))
         self.readout.setText("  ·  ".join(coords) + "\n" + "  ·  ".join(description))
         self.inspect_point(point)
 
@@ -887,7 +928,7 @@ class GridDialog(W.QDialog):
                 if point.metrics.get(key) is not None]
         self.metrics.setRowCount(len(rows))
         for row, (name, value) in enumerate(rows):
-            self.metrics.setItem(row, 0, W.QTableWidgetItem(name))
+            self.metrics.setItem(row, 0, W.QTableWidgetItem(tr(name)))
             self.metrics.setItem(row, 1, W.QTableWidgetItem(f"{value:.10g}"))
         self.views.setTabEnabled(2, bool(rows))
         self.views.setTabEnabled(1, point.field is not None)
@@ -916,19 +957,20 @@ class GridDialog(W.QDialog):
         pulse = pulse_metrics(model, state)
         normalized = self.display_units.currentData() == "normalized"
         scale, factor = scales(model) if normalized else (1e6, 1.)
-        self.spectrum.setLabel("left", "|uμ|²" if normalized else "光子数")
-        self.wave.setLabel("bottom", "方位角 θ / rad" if normalized else "快时间 τ / ps")
-        self.wave.setLabel("left", "|u(θ)|²" if normalized else "包络强度 |A|²")
+        self.spectrum.setLabel("left", "|uμ|²" if normalized else tr("光子数"))
+        self.wave.setLabel("bottom", tr("方位角 θ / rad") if normalized else tr("快时间 τ / ps"))
+        self.wave.setLabel("left", "|u(θ)|²" if normalized else tr("包络强度 |A|²"))
         self.spectrum.plot(model.mu, spectrum(model, state).photons*factor**2, clear=True,
                            pen="#3e609a", symbol="o", symbolSize=4)
         self.wave.plot(pulse.time_s*(model.d1 if normalized else 1e12), pulse.intensity*factor**2,
                        clear=True, pen=pg.mkPen("#087970", width=1.5))
         if run is None:
-            text = "仅保留工作点复场"
+            text = tr("仅保留工作点复场")
         else:
-            text = (f"本段第 {sample+1}/{len(run.time)} 帧  ·  "
-                    f"{run.time[sample]*scale:.7g} {'T' if normalized else 'µs'}")
-        self.frame.setText(text + f"  ·  本帧半高峰区 {pulse.count}  ·  下方为工作点读数")
+            text = (tr(
+                "本段第 {0}/{1} 帧  ·  {2:.7g} {3}",
+                sample + 1, len(run.time), run.time[sample] * scale, 'T' if normalized else 'µs'))
+        self.frame.setText(text + tr("  ·  本帧半高峰区 {0}  ·  下方为工作点读数", pulse.count))
 
     def review_point(self):
         point = self.result.points[self.current]
@@ -936,4 +978,4 @@ class GridDialog(W.QDialog):
         self.unsaved.add(self.result.kind)
         self.describe_result()
         self.redraw()
-        self.status.setText(f"编号 {self.current+1} 已记录  ·  未保存，请另存结果")
+        self.status.setText(tr("编号 {0} 已记录  ·  未保存，请另存结果", self.current + 1))

@@ -10,6 +10,8 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtWidgets as W
 import pyqtgraph as pg
 
+from .localization import translate_widgets
+from .messages import tr, translate_error
 from .cuda_replay import CudaBatch, GROUP_SIZE, export_tasks, open_seed_batch
 from .desktop import backend_selector, button, check_output_path, label
 from .ensemble import read_record
@@ -64,20 +66,20 @@ class StudyWorker(Qt.QThread):
                 return
             previous_group, last = group, now
             if i < 0:
-                stage = "制备"
+                stage = tr("制备")
             elif self.task is not None:
-                stage = f"单条复算 · 编号 {i+1}"
+                stage = tr("单条复算 · 编号 {0}", i + 1)
             else:
                 if started is None:
                     started = now
-                stage = f"第 {group}/{groups} 组 · 编号 {i+1}"
+                stage = tr("第 {0}/{1} 组 · 编号 {2}", group, groups, i + 1)
                 if gpu:
                     stage = f"CUDA · {stage}–{min(i+width, job.tasks)}"
-            message = f"{stage} · {n}/{total} 帧"
+            message = tr("{0} · {1}/{2} 帧", stage, n, total)
             if end_estimate is not None and not self.isInterruptionRequested():
                 minutes = ceil((end_estimate-now)/60)
                 if minutes > 0:
-                    message += f" · 预计剩余 {minutes} 分钟"
+                    message += tr(" · 预计剩余 {0} 分钟", minutes)
             self.update.emit(message)
 
         try:
@@ -89,7 +91,7 @@ class StudyWorker(Qt.QThread):
                 self.batch.run(self.task, **options)
             elif self.job:
                 if gpu:
-                    raise ValueError("CUDA 批次仅支持种子与环境清单")
+                    raise ValueError(tr("CUDA 批次仅支持种子与环境清单"))
                 self.job.run(self.path, **options)
             elif (self.path/"seeds.json").is_file():
                 self.batch = open_seed_batch(self.path)
@@ -98,7 +100,7 @@ class StudyWorker(Qt.QThread):
                 self.changed = self.batch.differences()
                 self.report = self.batch.report(recommend=self.suggest)
             elif not self.stopped:
-                self.update.emit("正在逐条核对输入、峰数与复场…")
+                self.update.emit(tr("正在逐条核对输入、峰数与复场…"))
                 self.report = summarize(self.path, recommend=self.suggest,
                                         cancelled=self.isInterruptionRequested)
         except InterruptedError:
@@ -109,7 +111,7 @@ class StudyWorker(Qt.QThread):
                 try:
                     self.changed = self.batch.differences()
                 except (RuntimeError, OSError, ValueError, MemoryError):
-                    self.changed = ["运行环境不可用"]
+                    self.changed = [tr("运行环境不可用")]
                 self.report = self.batch.report(recommend=self.suggest)
 
 
@@ -309,6 +311,16 @@ class StudyDialog(W.QDialog):
         self.layer.currentIndexChanged.connect(self.redraw)
         self.mode.setCurrentIndex(mode)
         self.profile()
+        translate_widgets(self)
+
+    def translate_results(self):
+        self.preview()
+        if self.report is None or self.worker.isRunning():
+            return
+        if self.batch is not None:
+            self.replay_caption()
+        self.show_status((tr("已取消 · ") if self.worker.stopped else tr("显示 · ")) + str(self.path))
+        self.display(self.table.currentRow(), translating=True)
 
     def profile(self):
         mode = self.mode.currentIndex()
@@ -356,29 +368,29 @@ class StudyDialog(W.QDialog):
             batch_type = CudaBatch if gpu else SeedBatch
             ram, disk = batch_type.estimate(job) if seed_only else job.estimate()
             if ram > 1024**3:
-                raise ValueError("批次超过 1 GiB 估算上限，请减少进程数或拆分网格")
+                raise ValueError(tr("批次超过 1 GiB 估算上限，请减少进程数或拆分网格"))
             retained = job.retained
-            names = "全部" if job.full else (", ".join(str(i+1) for i in retained) or "无")
+            names = tr("全部") if job.full else (", ".join(str(i+1) for i in retained) or tr("无"))
             if len(names) > 50:
-                names = f"{len(retained)} 条，含所选编号"
-            notes = ("先制备 200 ns，每点独立保持 1.8 µs。"
-                     if job.targets else "180 mW，Δ 终点 12.42。单条约数分钟，分布仅作描述。")
+                names = tr("{0} 条，含所选编号", len(retained))
+            notes = (tr("先制备 200 ns，每点独立保持 1.8 µs。")
+                     if job.targets else tr("180 mW，Δ 终点 12.42。单条约数分钟，分布仅作描述。"))
             if seed_only:
-                storage = f"清单预算 {disk/1024:.1f} KiB"
-                notes += " 只保存复算输入，关闭后需重算。"
+                storage = tr("清单预算 {0:.1f} KiB", disk / 1024)
+                notes += tr(" 只保存复算输入，关闭后需重算。")
             else:
-                storage = f"磁盘预算 {disk/2**20:.1f} MiB  ·  全存编号 {names}"
+                storage = tr("磁盘预算 {0:.1f} MiB  ·  全存编号 {1}", disk / 2 ** 20, names)
                 if not job.full:
-                    notes += " 其余保留末段复场、全程能量和峰数。"
+                    notes += tr(" 其余保留末段复场、全程能量和峰数。")
             if gpu:
-                notes += f" CUDA 每组最多 {width} 条，仅支持种子记录。"
+                notes += tr(" CUDA 每组最多 {0} 条，仅支持种子记录。", width)
             self.estimate.setText(
-                f"新建预览　{job.tasks} 条，{ceil(job.tasks/width)} 组  ·  "
-                f"513 模，RK4 2.5 ps  ·  内存估算 {ram/2**20:.0f} MiB"
-                f"  ·  {storage}\n{notes} 步长敏感，科研结论待验证。")
+                tr(
+                    "新建预览　{0} 条，{1} 组  ·  513 模，RK4 2.5 ps  ·  内存估算 {2:.0f} MiB  ·  {3}\n{4} 步长敏感，科研结论待验证。",
+                    job.tasks, ceil(job.tasks / width), ram / 2 ** 20, storage, notes))
             self.run_button.setEnabled(True)
         except (ValueError, ArithmeticError) as error:
-            self.estimate.setText(f"检查轴范围和任务编号（从 1 起）  ·  {error}")
+            self.estimate.setText(tr("检查轴范围和任务编号（从 1 起）  ·  {0}", translate_error(error)))
             self.run_button.setEnabled(False)
 
     def open_guide(self):
@@ -390,12 +402,12 @@ class StudyDialog(W.QDialog):
         self.status.setToolTip(text)
 
     def choose(self):
-        path, _ = W.QFileDialog.getSaveFileName(self, "输入新批次文件夹名称")
+        path, _ = W.QFileDialog.getSaveFileName(self, tr("输入新批次文件夹名称"))
         if path:
             self.start(Path(path))
 
     def browse(self):
-        folder = W.QFileDialog.getExistingDirectory(self, "选择含 seeds.json 或 batch.json 的目录")
+        folder = W.QFileDialog.getExistingDirectory(self, tr("选择含 seeds.json 或 batch.json 的目录"))
         if folder:
             self.reopen(Path(folder))
 
@@ -404,7 +416,7 @@ class StudyDialog(W.QDialog):
             check_output_path(path)
             self.launch(Path(path), self.settings())
         except (ValueError, OSError) as error:
-            self.show_status(str(error))
+            self.show_status(translate_error(error))
 
     def reopen(self, path):
         self.launch(Path(path), None)
@@ -438,7 +450,7 @@ class StudyDialog(W.QDialog):
         self.worker.seed_only = self.storage.currentIndex() == 0
         self.worker.suggest = self.suggest.isChecked()
         self.busy(True)
-        self.show_status("准备输入…" if job or batch else "核验归档…")
+        self.show_status(tr("准备输入…") if job or batch else tr("核验归档…"))
         self.worker.start()
 
     def finish(self):
@@ -452,24 +464,27 @@ class StudyDialog(W.QDialog):
             if self.batch is not None:
                 self.replay_one.setEnabled(not self.worker.changed)
                 self.replay_all.setEnabled(not self.worker.changed)
-                job = self.batch.study
-                note = "仅缓存最近 4 条，关闭或切换前可导出统计。"
-                if self.worker.changed:
-                    note = "无法原样复算，环境不同 · " + ", ".join(self.worker.changed)
-                gpu = isinstance(self.batch, CudaBatch)
-                width = GROUP_SIZE if gpu else job.workers
-                device = f"CUDA 每组最多 {width} 条" if gpu else f"CPU 最多 {width} 进程"
-                self.replay_info.setText(
-                    f"已载入　{job.tasks} 条，{ceil(job.tasks/width)} 组 · "
-                    f"{2*self.batch.radius+1} 模 · {self.batch.step*1e12:g} ps"
-                    f" · {device}　{note}")
-            self.show_status(("已取消 · " if self.worker.stopped else "显示 · ") + str(self.path))
+                self.replay_caption()
+            self.show_status((tr("已取消 · ") if self.worker.stopped else tr("显示 · ")) + str(self.path))
             self.display(self.worker.task)
         elif self.worker.stopped:
-            self.show_status(f"已取消，已写入的任务可重开 · {self.worker.path}")
+            self.show_status(tr("已取消，已写入的任务可重开 · {0}", self.worker.path))
         if self.worker.error:
-            self.show_status(f"操作失败 · {self.worker.error}")
+            self.show_status(tr("操作失败 · {0}", translate_error(self.worker.error)))
         self.busy(False)
+
+    def replay_caption(self):
+        job = self.batch.study
+        note = tr("仅缓存最近 4 条，关闭或切换前可导出统计。")
+        if self.worker.changed:
+            note = tr("无法原样复算，环境不同 · ") + ", ".join(self.worker.changed)
+        gpu = isinstance(self.batch, CudaBatch)
+        width = GROUP_SIZE if gpu else job.workers
+        device = tr("CUDA 每组最多 {0} 条", width) if gpu else tr("CPU 最多 {0} 进程", width)
+        self.replay_info.setText(
+            tr(
+                "已载入　{0} 条，{1} 组 · {2} 模 · {3:g} ps · {4}　{5}",
+                job.tasks, ceil(job.tasks / width), 2 * self.batch.radius + 1, self.batch.step * 1e12, device, note))
 
     def release_results(self):
         self.worker.batch = self.worker.report = None
@@ -481,51 +496,57 @@ class StudyDialog(W.QDialog):
         if self.worker.isRunning():
             self.closing = True
             self.worker.requestInterruption()
-            self.show_status("正在停止…")
+            self.show_status(tr("正在停止…"))
         else:
             super().reject()
 
-    def display(self, selected=None):
+    def display(self, selected=None, *, translating=False):
         report = self.report
         self.copy_counts.setVisible(report.distribution is not None)
+        layer = self.layer.currentData() if translating else None
         self.layer.blockSignals(True)
         self.layer.clear()
         if report.spatial:
-            self.layer.addItems([key for key in LAYERS if
-                                 self.suggest.isChecked() or key != "候选状态"])
+            for caption, metric in LAYERS.items():
+                if self.suggest.isChecked() or metric != "candidate":
+                    self.layer.addItem(tr(caption), metric)
         else:
-            self.layer.addItems(["频率", "累计比例"])
+            self.layer.addItem(tr("频率"), "frequency")
+            self.layer.addItem(tr("累计比例"), "cumulative")
+        if layer is not None:
+            self.layer.setCurrentIndex(self.layer.findData(layer))
         self.layer.blockSignals(False)
         self.review_panel.setVisible(report.spatial)
         totals = Counter(row.status for row in report.rows)
-        text = "已读 E04　" if report.spatial else "已读 E03　"
+        text = tr("已读 E04　") if report.spatial else tr("已读 E03　")
         text += "CUDA　" if isinstance(self.batch, CudaBatch) else "CPU　"
         if self.batch is not None:
-            text += "本次会话　"
-        text += "　".join(f"{STATUS[key]} {n}" for key, n in totals.items())
+            text += tr("本次会话　")
+        text += "　".join(f"{tr(STATUS[key])} {n}" for key, n in totals.items())
         if report.spatial:
             counts = audit(report)
-            text += (f"　未判定 {counts['undecided']} · 候选供探索，请结合时序复核" if self.suggest.isChecked()
-                     else "　盲审 · 已隐藏论文和程序建议")
+            text += (tr("　未判定 {0} · 候选供探索，请结合时序复核", counts['undecided']) if self.suggest.isChecked()
+                     else tr("　盲审 · 已隐藏论文和程序建议"))
         elif report.distribution:
             d = report.distribution
-            text += (f" / {len(report.rows)}　众数 {', '.join(map(str, d.mode))}"
-                     f"　单峰 {d.counts[1]}/{d.samples}，95% 区间 "
-                     f"{d.interval[0]:.1%}–{d.interval[1]:.1%}　与图估读 D = {d.distance:.3f}（描述）")
+            text += (tr(
+                " / {0}　众数 {1}　单峰 {2}/{3}，95% 区间 {4:.1%}–{5:.1%}　与图估读 D = {6:.3f}（描述）",
+                len(report.rows), ', '.join(map(str, d.mode)), d.counts[1], d.samples, d.interval[0], d.interval[1], d.distance))
         elif self.batch is not None:
-            text += "　完成复算后显示峰区分布"
+            text += tr("　完成复算后显示峰区分布")
         else:
-            text += "　无可统计样本，或含重复种子及其他输入"
+            text += tr("　无可统计样本，或含重复种子及其他输入")
         has_overview = report.spatial or report.distribution is not None
         for item in (self.overview, self.layer, self.legend):
             item.setVisible(has_overview)
         self.summary.setText(text)
         self.table.blockSignals(True)
-        self.table.clear()
-        self.table.setCurrentCell(-1, -1)
-        headings = ["编号", "种子", "状态", "峰区", "缓存/采样" if self.batch else "留存/采样"]
+        if not translating:
+            self.table.clear()
+            self.table.setCurrentCell(-1, -1)
+        headings = [tr("编号"), tr("种子"), tr("状态"), tr("峰区"), tr("缓存/采样") if self.batch else tr("留存/采样")]
         if report.spatial:
-            headings += ["Δ", "X", "候选", "论文", "人工"]
+            headings += ["Δ", "X", tr("候选"), tr("论文"), tr("人工")]
         self.table.setColumnCount(len(headings))
         self.table.setHorizontalHeaderLabels(headings)
         self.table.setRowCount(len(report.rows))
@@ -533,20 +554,28 @@ class StudyDialog(W.QDialog):
             frames = row.stored
             if self.batch and self.batch.record(row.index) is not None:
                 frames = row.samples
-            values = [row.index+1, row.seed, STATUS[row.status],
+            values = [row.index+1, row.seed, tr(STATUS[row.status]),
                       row.diagnosis.peaks if row.diagnosis else None, f"{frames}/{row.samples}"]
             if report.spatial:
                 values.extend([row.delta, row.x, row.diagnosis.candidate if row.diagnosis else None,
                                row.paper, row.human])
             for col, value in enumerate(values):
                 item = W.QTableWidgetItem("—" if value is None else str(value))
-                item.setToolTip(row.message)
+                item.setToolTip(translate_error(row.message))
                 self.table.setItem(row.index, col, item)
         self.table.resizeColumnsToContents()
         for col in range(len(headings)):
             self.table.setColumnWidth(col, self.table.columnWidth(col)+10)
         self.table.blockSignals(False)
         self.redraw()
+        if translating:
+            if self.record is not None:
+                self.show_frame(self.slider.value())
+            elif selected >= 0:
+                manual = self.manual.currentText()
+                self.select_row(selected)
+                self.manual.setCurrentText(manual)
+            return
         if selected is None:
             selected = next((r.index for r in report.rows if r.diagnosis and
                              (self.batch is None or self.batch.record(r.index) is not None)), 0)
@@ -559,8 +588,8 @@ class StudyDialog(W.QDialog):
         plot.clear()
         self.legend.clear()
         if not self.report.spatial:
-            plot.setTitle("末帧半高峰区 · 不判定孤子稳定性", color="#28455c")
-            plot.setLabel("bottom", "峰区数")
+            plot.setTitle(tr("末帧半高峰区 · 不判定孤子稳定性"), color="#28455c")
+            plot.setLabel("bottom", tr("峰区数"))
             plot.setLabel("left", self.layer.currentText())
             d = self.report.distribution
             if not d:
@@ -576,13 +605,13 @@ class StudyDialog(W.QDialog):
                 edges = np.repeat(np.arange(len(x)+1), 2)[1:-1]
                 for y, color in ((d.cdf, "#087970"), (np.cumsum(ref), "#ab7448")):
                     plot.plot(edges, np.repeat(y, 2), pen=pg.mkPen(color, width=2))
-            self.legend.setText("青色为本次，棕色为图 1(b) 估读")
+            self.legend.setText(tr("青色为本次，棕色为图 1(b) 估读"))
             plot.autoRange()
             return
-        plot.setTitle("相同制备态 · 点击工作点查看轨迹", color="#28455c")
-        plot.setLabel("bottom", "归一化失谐 Δ")
-        plot.setLabel("left", "归一化驱动强度 X")
-        key = LAYERS[self.layer.currentText()]
+        plot.setTitle(tr("相同制备态 · 点击工作点查看轨迹"), color="#28455c")
+        plot.setLabel("bottom", tr("归一化失谐 Δ"))
+        plot.setLabel("left", tr("归一化驱动强度 X"))
+        key = self.layer.currentData()
         points = []
         for row in self.report.rows:
             if row.delta is None:
@@ -594,10 +623,10 @@ class StudyDialog(W.QDialog):
         values = [v for r, v in points if v is not None]
         categories = key in ("candidate", "human")
         if categories:
-            self.legend.setText("灰 ?  ·  蓝 CW  ·  绿 SMI  ·  橙 UMI  ·  红 UCS  ·  紫 SCS")
+            self.legend.setText(tr("灰 ?  ·  蓝 CW  ·  绿 SMI  ·  橙 UMI  ·  红 UCS  ·  紫 SCS"))
         elif values:
             lo, hi = min(values), max(values)
-            self.legend.setText(f"浅 → 深　{lo:.4g} 至 {hi:.4g}　× 缺值")
+            self.legend.setText(tr("浅 → 深　{0:.4g} 至 {1:.4g}　× 缺值", lo, hi))
         spots = []
         for row, v in points:
             if v is None:
@@ -633,34 +662,33 @@ class StudyDialog(W.QDialog):
         if index < 0:
             return
         row = self.report.rows[index]
-        title = f"编号 {index+1}   ·   种子 {row.seed}"
+        title = tr("编号 {0}   ·   种子 {1}", index + 1, row.seed)
         if self.report.spatial and row.delta is not None:
             title += f"   ·   Δ = {row.delta:g}，X = {row.x:g}"
         self.empty_title.setText(title)
-        self.empty_detail.setText(STATUS[row.status]+"　"+row.message)
+        self.empty_detail.setText(tr(STATUS[row.status])+"　"+translate_error(row.message))
         self.manual.setCurrentText(row.human or "?")
         if self.batch is not None:
             r = self.batch.record(index)
             if r is None:
                 if self.worker.changed:
-                    self.empty_detail.setText("请核对清单中的运行环境，恢复原环境后重开。")
-                    self.frame.setText("环境有差异，已停用复算。")
+                    self.empty_detail.setText(tr("请核对清单中的运行环境，恢复原环境后重开。"))
+                    self.frame.setText(tr("环境有差异，已停用复算。"))
                     return
-                action = ("从同一初态制备 200 ns，再跳到选中的工作点。"
-                          if self.report.spatial else "从选中种子重新生成初态，执行扫频和停扫演化。")
+                action = (tr("从同一初态制备 200 ns，再跳到选中的工作点。")
+                          if self.report.spatial else tr("从选中种子重新生成初态，执行扫频和停扫演化。"))
                 self.empty_detail.setText(
-                    "清单只保存输入。上方新建选项不影响复算。\n\n"
-                    f"复算选中\n{action}\n\n整批复算\n清空本次会话的统计，按原顺序重算全部任务。")
-                self.frame.setText("点击“复算选中”重建该轨迹，已有统计不会重复计数。")
+                    tr("清单只保存输入。上方新建选项不影响复算。\n\n复算选中\n{0}\n\n整批复算\n清空本次会话的统计，按原顺序重算全部任务。", action))
+                self.frame.setText(tr("点击“复算选中”重建该轨迹，已有统计不会重复计数。"))
                 return
         elif not row.stored:
-            self.frame.setText(STATUS[row.status]+"　"+row.message)
+            self.frame.setText(tr(STATUS[row.status])+"　"+translate_error(row.message))
             return
         else:
             try:
                 r = read_record(self.path, index)
             except (ValueError, OSError, KeyError) as error:
-                self.frame.setText(str(error))
+                self.frame.setText(translate_error(error))
                 return
         self.record = r
         self.show_trajectory(True)
@@ -687,9 +715,10 @@ class StudyDialog(W.QDialog):
                        pen=pg.mkPen("#087970", width=1.5))
         self.spectrum.plot(m.mu, abs(a)**2, clear=True, pen="#3e609a")
         self.marker.setValue(r.time[i]*1e6)
-        width = "无" if pulse.fwhm_s is None else f"{pulse.fwhm_s*1e15:.3g} fs"
-        self.frame.setText(f"样本 {i+1}  ·  {r.time[i]*1e6:.5g} µs  ·  半高峰区 {pulse.count}"
-                           f"  ·  {pulse.peak_w:.4g} W  ·  半高宽 {width}")
+        width = tr("无") if pulse.fwhm_s is None else f"{pulse.fwhm_s*1e15:.3g} fs"
+        self.frame.setText(tr(
+            "样本 {0}  ·  {1:.5g} µs  ·  半高峰区 {2}  ·  {3:.4g} W  ·  半高宽 {4}",
+            i + 1, r.time[i] * 1000000.0, pulse.count, pulse.peak_w, width))
 
     def save_review(self):
         index = self.table.currentRow()
@@ -703,38 +732,41 @@ class StudyDialog(W.QDialog):
             self.report.rows[index] = replace(self.report.rows[index], human=value)
             self.table.item(index, self.table.columnCount()-1).setText(value)
             self.redraw()
-            self.show_status(f"已追加人工复核 · 编号 {index+1}，{value}")
+            self.show_status(tr("已追加人工复核 · 编号 {0}，{1}", index + 1, value))
         except (OSError, ValueError, KeyError, RuntimeError, MemoryError) as error:
-            self.show_status(str(error))
+            self.show_status(translate_error(error))
 
     def export_csv(self):
-        path, _ = W.QFileDialog.getSaveFileName(self, "逐条导出", "tasks.csv", "CSV (*.csv)")
+        path, _ = W.QFileDialog.getSaveFileName(self, tr("逐条导出"), "tasks.csv", "CSV (*.csv)")
         if path:
             try:
                 check_output_path(path)
                 export_tasks(path, self.report, self.batch)
-                self.show_status(f"已导出 · {path}")
+                self.show_status(tr("已导出 · {0}", path))
             except (OSError, ValueError) as error:
-                self.show_status(str(error))
+                self.show_status(translate_error(error))
 
     def copy_distribution(self):
         distribution = self.report.distribution
         W.QApplication.clipboard().setText(str(distribution.counts.tolist()))
-        self.show_status(f"已复制 {distribution.samples}/{len(self.report.rows)} 条的频数，可粘贴至 E03 离线教程。")
+        self.show_status(tr("已复制 {0}/{1} 条的频数，可粘贴至 E03 离线教程。", distribution.samples, len(self.report.rows)))
 
     def save_chart(self):
-        name, ok = W.QInputDialog.getText(self, "批次图表", "原批次内的新目录名")
+        name, ok = W.QInputDialog.getText(self, tr("批次图表"), tr("原批次内的新目录名"))
         if not ok:
             return
         try:
             if not name.strip() or Path(name).name != name:
-                raise ValueError("请输入单个新目录名")
+                raise ValueError(tr("请输入单个新目录名"))
             dest = self.path/name
             check_output_path(dest)
-            export_chart_data(self.path, dest, self.report, self.layer.currentText())
+            source = next((k for k, v in LAYERS.items() if v == self.layer.currentData()), None)
+            if source is None:
+                source = ("频率", "累计比例")[self.layer.currentIndex()]
+            export_chart_data(self.path, dest, self.report, source)
             with new_file(dest/"overview.png") as tmp:
                 if not self.overview.grab().save(str(tmp), "PNG"):
-                    raise OSError("写入图像失败")
-            self.show_status(f"已保存图表、统计与输入索引 · {dest}")
+                    raise OSError(tr("写入图像失败"))
+            self.show_status(tr("已保存图表、统计与输入索引 · {0}", dest))
         except (OSError, ValueError) as error:
-            self.show_status(str(error))
+            self.show_status(translate_error(error))
