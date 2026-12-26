@@ -6,10 +6,14 @@ import html
 from pathlib import Path
 import re
 import tarfile
-from urllib.request import urlopen
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 
 TEXTS = {
+    "CPython-3.12.13-license.rst": "https://raw.githubusercontent.com/python/cpython/v3.12.13/Doc/license.rst",
+    "liblzma-5.8.1.txt": ("https://raw.githubusercontent.com/astral-sh/python-build-standalone/"
+                          "20260602/LICENSE.liblzma.txt"),
     "LGPL-3.0.txt": "https://raw.githubusercontent.com/qt/qtbase/v6.12.1/LICENSES/LGPL-3.0-only.txt",
     "GPL-3.0.txt": "https://raw.githubusercontent.com/qt/qtbase/v6.12.1/LICENSES/GPL-3.0-only.txt",
     "OpenSSL-3.5.6.txt": "https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.6/LICENSE.txt",
@@ -24,6 +28,8 @@ TEXTS = {
     "HDF5-2.0.0.txt": "https://raw.githubusercontent.com/HDFGroup/hdf5/2.0.0/LICENSE",
 }
 REVIEWED = {
+    "CPython-3.12.13-license.rst": "341832873fd316a37927e79385093fbbfd40a467428480835fe435a80cadf4e5",
+    "liblzma-5.8.1.txt": "9a4062de0a2c388a98cf35a35d348b62fa97c838a71c3c28ee1a2d7d0a565b02",
     "OpenSSL-3.5.6.txt": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
     "zlib-1.3.2.txt": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2",
     "zlib-1.3.1.txt": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243",
@@ -78,6 +84,24 @@ def copy_binding_licenses(folder):
                     stream.write(data)
 
 
+def read_notice(url):
+    try:
+        with urlopen(url, timeout=30) as response:
+            return response.read(500_000)
+    except HTTPError as error:
+        # GitHub's raw file CDN sometimes responds with 503. Ask the contents
+        # API for exactly the same path and revision, still subject to REVIEWED.
+        prefix = "https://raw.githubusercontent.com/"
+        if error.code not in (502, 503, 504) or not url.startswith(prefix):
+            raise
+        error.close()
+        owner, repo, ref, path = url.removeprefix(prefix).split("/", 3)
+        api = f"https://api.github.com/repos/{owner}/{repo}/contents/{path}?ref={ref}"
+        request = Request(api, headers={"Accept": "application/vnd.github.raw+json"})
+        with urlopen(request, timeout=30) as response:
+            return response.read(500_000)
+
+
 def collect(folder):
     folder.mkdir(parents=True, exist_ok=True)
     copy_binding_licenses(folder)
@@ -86,10 +110,11 @@ def collect(folder):
         path = folder / name
         if path.exists():
             return
-        with urlopen(url, timeout=30) as response:
-            data = response.read(500_000)
+        data = read_notice(url)
         if not 600 < len(data) < 500_000 or not re.search(b"license|copyright", data, re.I):
             raise ValueError(f"Unexpected response for {name}")
+        if name in REVIEWED and hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest() != REVIEWED[name]:
+            raise ValueError(f"Unexpected notice from {url}")
         with path.open("xb") as stream:
             stream.write(data)
 

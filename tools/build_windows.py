@@ -161,7 +161,8 @@ def build(out=None, *, gpu=False):
                    env={**os.environ, "UV_PROJECT_ENVIRONMENT": sys.prefix})
     verify_sources()
     version = project_version()
-    from tools.windows_runtime import REDIST, application_icon, prepare_runtime, verify_libraries
+    from tools.windows_runtime import (REDIST, application_icon, embedded_packages,
+                                       prepare_runtime, verify_libraries)
 
     component_versions(gpu)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
@@ -210,7 +211,8 @@ def build(out=None, *, gpu=False):
     verify_libraries(app / "_internal")
     info = dict(version=version, application_revision=revision, python=platform.python_version(),
                 os=platform.platform(), architecture="Windows x64 CUDA" if gpu else "Windows x64 CPU",
-                format="onedir", environment=packages, msvc=REDIST, signed=False)
+                format="onedir", environment=packages, msvc=REDIST, signed=False,
+                embedded_packages=embedded_packages(app / "pyCME.exe", gpu=gpu))
     if image is not None:
         info["cuda"] = image_record(image)
     (app / "BUILD.json").write_text(json.dumps(info, indent=2, sort_keys=True) + "\n",

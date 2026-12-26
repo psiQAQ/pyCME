@@ -10,6 +10,35 @@ from zipfile import ZipFile
 import pytest
 
 
+def test_python_notices_cover_embedded_libraries_and_check_all_inputs():
+    from tools.windows_notices import REVIEWED, TEXTS
+
+    assert TEXTS.keys() == REVIEWED.keys()
+    assert {"CPython-3.12.13-license.rst", "liblzma-5.8.1.txt", "libffi-3.4.2.txt",
+            "OpenSSL-3.5.6.txt", "Expat-2.7.4.txt", "zlib-1.3.1.txt"} <= TEXTS.keys()
+
+
+def test_notice_download_keeps_the_pinned_reference_if_the_raw_host_is_down(monkeypatch):
+    from io import BytesIO
+    from urllib.error import HTTPError
+    from tools import windows_notices
+
+    requests = []
+
+    def get(request, timeout):
+        requests.append(request)
+        if len(requests) == 1:
+            raise HTTPError(request, 503, "Service unavailable", {}, None)
+        return BytesIO(b"same source")
+
+    monkeypatch.setattr(windows_notices, "urlopen", get)
+    url = "https://raw.githubusercontent.com/python/cpython/v3.12.13/Doc/license.rst"
+    assert windows_notices.read_notice(url) == b"same source"
+    assert requests[1].full_url == (
+        "https://api.github.com/repos/python/cpython/contents/Doc/license.rst?ref=v3.12.13")
+    assert requests[1].get_header("Accept") == "application/vnd.github.raw+json"
+
+
 def test_corresponding_sources_must_match_the_reviewed_release(tmp_path):
     from tools.windows_sources import ARCHIVES, verify_sources
 

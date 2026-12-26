@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import struct
 import subprocess
+import sys
 
 # Byte-for-byte originals from Microsoft's signed x64 v14 runtime. Upgrading
 # this set requires rechecking provenance, signatures and both extracted apps.
@@ -21,6 +22,26 @@ MICROSOFT = {
 NUMPY_ALIAS = "msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll"
 GPU_ALIAS = "msvcp140-19e7201c25bff372ad918022fb62814a.dll"
 GPU_DIGEST = "19e7201c25bff372ad918022fb62814a428554fd1e83f13fd0a727bec1264513"
+
+
+def reviewed_imports(modules, *, gpu):
+    """Cross-check the frozen Python archive separately from wheel and DLL inventories."""
+    reviewed = {"_pyi_rth_utils", "colorama", "h5py", "numpy", "pycme", "pyqtgraph", "scipy"}
+    if gpu:
+        reviewed.update({"cuda", "cupy", "cupy_backends", "cupyx"})
+    packages = {name.partition(".")[0] for name in modules} - sys.stdlib_module_names
+    extra = packages - reviewed
+    if extra:
+        raise ValueError(f"Unreviewed Python packages: {sorted(extra)}")
+    return sorted(packages)
+
+
+def embedded_packages(executable, *, gpu):
+    from PyInstaller.archive.readers import CArchiveReader
+
+    archive = CArchiveReader(executable)
+    modules = archive.open_embedded_archive("PYZ.pyz").toc
+    return reviewed_imports(modules, gpu=gpu)
 
 
 def application_icon(folder):

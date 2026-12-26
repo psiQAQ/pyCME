@@ -7,6 +7,20 @@ import pytest
 from tools.build_windows import check_inputs
 
 
+def test_embedded_python_inventory_rejects_undeclared_packages():
+    from tools.windows_runtime import reviewed_imports
+
+    cpu = ["os", "platform", "pycme.desktop", "_pyi_rth_utils", "numpy", "h5py", "scipy.fft"]
+    gpu = cpu + ["cupy", "cupy.testing", "cuda.bindings", "cupyx", "cupy_backends"]
+    assert reviewed_imports(cpu, gpu=False) == ["_pyi_rth_utils", "h5py", "numpy", "pycme", "scipy"]
+    assert "cuda" in reviewed_imports(gpu, gpu=True)
+    with pytest.raises(ValueError, match="cupy"):
+        reviewed_imports(gpu, gpu=False)
+    for unexpected in ("setuptools._vendor", "packaging.version", "_pytest.outcomes", "unreviewed"):
+        with pytest.raises(ValueError, match="Unreviewed Python"):
+            reviewed_imports(gpu + [unexpected], gpu=True)
+
+
 def test_windows_icon_contains_small_and_high_dpi_images(tmp_path):
     pytest.importorskip("PySide6.QtSvg")
     from PySide6.QtGui import QImageReader

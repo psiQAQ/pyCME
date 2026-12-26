@@ -17,7 +17,9 @@ for language in ("en", "zh"):
     datas.append((str(book), "examples/guide/" + language))
 binaries = []
 hidden = []
-exclude = ["pytest", "nvmath", "cuda.core"]
+# CuPy looks up its own testing submodule lazily during import, but this app
+# neither runs pytest nor invokes a compiler through setuptools at runtime.
+exclude = ["pytest", "_pytest", "setuptools", "_distutils_hack", "packaging", "nvmath", "cuda.core"]
 if "PYCME_BUILD_CUDA" in os.environ:
     site = Path(sys.prefix) / "Lib" / "site-packages"
     datas.append((os.environ["PYCME_BUILD_CUDA"], "."))

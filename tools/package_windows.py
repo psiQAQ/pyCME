@@ -17,7 +17,7 @@ from build_cuda import IMAGE_NAME
 from build_windows import (INPUTS, ROOT, component_versions, image_record, project_packages,
                            project_version, verify_guide, verify_sources, verify_target)
 from windows_notices import QT_BASE, QT_INDEX, TEXTS, license_blocks, qt_sources, verify_texts
-from windows_runtime import REDIST, verify_libraries
+from windows_runtime import REDIST, embedded_packages, verify_libraries
 from windows_sources import ARCHIVES, CHECKSUMS, checksums, origin, verify_sources as verify_qt_sources
 
 
@@ -40,6 +40,8 @@ def verify_build(app):
     image = app.parents[1] / "native" / IMAGE_NAME if gpu else None
     verify_target(internal, image)
     verify_libraries(internal)
+    if info["embedded_packages"] != embedded_packages(app / "pyCME.exe", gpu=gpu):
+        raise ValueError("Embedded Python inventory differs from the recorded build")
     if info["msvc"] != REDIST or info["signed"] is not False:
         raise ValueError("Build metadata and redistributable inputs differ")
     if gpu and info["cuda"] != image_record(image):

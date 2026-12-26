@@ -2,15 +2,24 @@ pyCME Windows x64 CPU | unsigned
 
 LICENSE covers the pyCME source under the MIT license. Read COMPONENTS.txt
 for third-party terms, redistribution and library replacement instructions.
-BUILD.json identifies the source revision, environment and target.
+BUILD.json identifies the source revision, environment and target. Its
+embedded_packages array lists the top-level non-standard packages in the
+embedded Python archive. It excludes the external PySide6 and Shiboken6
+files and native libraries.
 binaries.json records the original relative source of every native library.
 Some installed build tools and optional packages are absent from the runtime.
 See licenses/sources.json for the upstream texts and source archives.
 
 Python and numerical libraries
-CPython 3.12.13 includes its license in licenses/Python. NumPy and SciPy
-include OpenBLAS and other code covered by their wheel notices. The h5py
-wheel provides HDF5 2.0.0 and zlib. We include additional licenses for
+CPython 3.12.13 includes its license in licenses/Python. The accompanying
+licenses/CPython-3.12.13-license.rst includes the additional notices for
+incorporated software, including libmpdec 2.5.1, strtod and dtoa, sockets
+and asyncio. For the _lzma extension, see licenses/liblzma-5.8.1.txt.
+Unicode data copyright (C) 1991-2022 Unicode, Inc. See the entry for
+unicode-character-database in licenses/Qt-6.12.1-notices.txt.
+
+NumPy and SciPy include OpenBLAS and other code covered by their wheel
+notices. The h5py wheel provides HDF5 2.0.0 and zlib. Additional licenses cover
 OpenSSL 3.5.6, Expat 2.7.4, zlib and libffi 3.4.2. The latter follows the
 Windows python-build-standalone recipe for revision 20260602.
 https://github.com/astral-sh/python-build-standalone/blob/20260602/cpython-windows/build.py
