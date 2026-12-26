@@ -1,85 +1,173 @@
 # pyCME
 
-pyCME 在本机求解单模式族、单泵浦的 Kerr 耦合模方程。Python、命令行和桌面应用都能运行 CPU 双精度参考求解器。默认使用去混叠 FFT，小系统还可以用直接求和核对。可选的 Windows GPU 后端使用 NumPy、CuPy 和自定义 CUDA 核，适合把相同步序的多条轨迹放在一起计算。
+[简体中文](README_zh.md) · [Website](https://psiqaq.github.io/pyCME/) · [Download for Windows](https://github.com/psiQAQ/pyCME/releases/latest) · [Interactive textbook](https://psiqaq.github.io/pyCME/guide/en/) · [Release notes](CHANGELOG.md)
 
-- [固定功率扫频](docs/fixed-power.md)从一次性微弱初场出发，查看停扫后的脉冲形状和能量变化。
-- [离线教材《从光学微腔到耗散孤子》](examples/guide/README.md)涵盖边带增益、功率台阶、峰数统计、工作区间与单脉冲标度。便携包可从“示例”直接阅读。源码用户可按教材说明生成单文件 HTML，或在配置好构建工具后选择“构建并打开离线教程”。
-- [模型与单位](docs/theory.md)说明光子数、归一化、去混叠、快慢时间和直通端的定义。
-- [模式表与扫描项目](docs/projects.md)说明如何导入自己的数据和复查结果。
-- [Windows 便携测试版](docs/windows.md)说明如何选择 CPU 或 GPU 包、校验 ZIP、离线运行和复核导出结果。
-- [GPU 计算](docs/cuda.md)给出可用算法、硬件条件、源码构建、批量复算和误差检查。
-- [版本记录](CHANGELOG.md)列出已验证的构建、文件摘要以及科研记录中应注明的参数。
+**Simulate Kerr frequency combs in a microresonator, from the first pair of sidebands to a localized pulse.** Follow a frequency sweep in the desktop application, repeat it from Python, or compare many initial fields in a batch.
 
-## 从源码运行
+## From a continuous wave to a soliton
 
-在仓库根目录准备 Python 3.12 和 uv。以下命令适用于 PowerShell，依赖按 `uv.lock` 安装。桌面用户可直接执行下一节的安装命令。`--inexact` 会保留当前项目环境中已安装的其他可选组。需要 GPU 时，请按 [GPU 计算](docs/cuda.md#从源码运行)同时准备 `gui` 和 `gpu` 两组。
+Light circulating in a small optical resonator changes the refractive index through the Kerr effect. When four-wave mixing overcomes loss, sidebands can grow on both sides of the pump. As the field evolves, the resonator can support a comb of regularly spaced optical frequencies. A dissipative Kerr soliton is a localized pulse sustained by the drive in a lossy cavity, with dispersion and nonlinearity shaping the pulse. Its spectrum and waveform are two measurements of the same field.
+
+Microcombs have applications in coherent communications, optical frequency synthesis, metrology and spectroscopy. See [Kippenberg et al., Science (2018)](https://doi.org/10.1126/science.aan8083) for the underlying physics and experiments.
+
+## About pyCME
+
+pyCME solves the classical coupled-mode equations (CME) for one mode family and one coherent pump. The Python API, CLI and bilingual Qt desktop share the project format and the double-precision CPU reference. Use a measured mode table or a dispersion model, work in engineering or normalized units, and inspect what changes when you vary the sweep, the mode window or the initial perturbation.
+
+- Compare direct Kerr summation, de-aliased FFT and a pump-separated FFT. Choose fixed-step RK4 or adaptive DOP853 on CPU.
+- Map drive and detuning with independent starts, a common prepared state, continuous sweeps or point-to-point continuation. Stop the sweep at selected points and examine their subsequent evolution.
+- Study capture statistics across seeds. Save a replay manifest by default, or keep selected fields or full trajectories in a CPU batch. The optional GPU build uses NumPy, CuPy and specialized CUDA kernels.
+
+## Gallery
+
+![English desktop showing the final spectrum, one pulse per round trip and the energy staircase](docs/assets/desktop-en.png)
+
+![A CPU calculation of a fixed-power sweep. Left, fast-time intensity. Right, intracavity spectrum. Below, energy versus slow time.](docs/assets/sweep.svg)
+
+The [fixed-power experiment](docs/en/fixed-power.md) uses 97 modes, seed 42 and 32,000 RK4 steps. The animation shows every tenth stored sample, with spectrum clipped below −60 dB relative to one photon. The dashed marker is the end of the sweep. [Scrub all 641 frames](https://psiqaq.github.io/pyCME/#sweep) and watch the field reorganize during the hold.
+
+## Download
+
+Choose an asset actually listed under [Latest Release](https://github.com/psiQAQ/pyCME/releases/latest). The ZIP files are unsigned. Download the matching `.zip.sha256` file as well.
+
+| Windows x64 ZIP | When to choose it |
+|---|---|
+| `-cpu.zip` | Start here. Includes the desktop application, both books and all five studies. No system Python or CUDA installation required. |
+| `-gpu.zip` | Includes CPU plus the optional GPU backend. The tested target is an NVIDIA RTX 4070 Ti SUPER, device 0, compute capability 8.9. Use CPU for E02. |
+
+In PowerShell, run the following from the folder containing both files. Change the filename if needed. Stop if the checksum differs. SHA-256 checks file integrity. It does not establish the identity of the publisher.
 
 ```powershell
-uv sync --locked --inexact --python 3.12
-uv run --no-sync python -m pycme validate examples/seven_modes.json
-uv run --no-sync python -m pycme run examples/seven_modes.json --output run.h5 --csv spectrum.csv
+$zip = 'pyCME-0.1.0-windows-x64-cpu.zip'
+$expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 ```
 
-这是一个短时合成算例。7 个模式按 μ 从 −3 到 3 排列，初始复场显式给出。成功时状态为 `completed`，保存 81 个慢时间样本。输出路径需要尚不存在，重复运行请另选文件名。CSV 给出最后一个实际样本的频谱，HDF5 保留项目输入、复场、慢时间、模号、单位、实际步数和软件版本。
+## Quick start
 
-## 桌面应用
+1. Extract the entire ZIP into a new folder. Keep `pyCME.exe` and `_internal` together. Start `pyCME\pyCME.exe`. For English, choose **设置 → 语言 → English**.
+2. Choose **Examples → Seven-mode check** and press **F5**. Check for a completed run with 81 samples. Drag the bottom slider to inspect the spectrum and waveform at the same instant.
+3. Choose **Examples → Fixed-power sweep**. On CPU keep the supplied inputs. Run it, compare sample 241 with 641 and look for the corresponding energy changes.
+4. From **File**, export the selected spectrum as CSV or the computed trajectory as HDF5. Save the current project inputs separately with **Ctrl+Shift+S**. Choose new filenames outside the application folder.
+
+Press **F1** for the matching offline book. See the [Windows guide](docs/en/windows.md) for troubleshooting and [projects and scans](docs/en/projects.md) to use your own measurements.
+
+## Installation from source
+
+Use Git, [uv](https://docs.astral.sh/uv/) and Python 3.12. Run these commands from PowerShell. The optional reference submodules are unnecessary for running, testing and building pyCME.
+
+```powershell
+git clone https://github.com/psiQAQ/pyCME.git
+Set-Location pyCME
+uv sync --locked --inexact --python 3.12
+uv run --no-sync python -m pycme --lang en validate examples/seven_modes.json
+uv run --no-sync python -m pycme run examples/seven_modes.json --output seven.h5 --csv last.csv
+```
+
+A successful short run reports `completed` and 81 samples. Existing result files are protected. Pick new paths for another run. The `--inexact` option keeps other installed optional groups.
+
+**Desktop**
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui
-uv run --no-sync python -m pycme gui
+uv run --no-sync python -m pycme --lang en gui
 ```
 
-启动时显示七模项目的初始复场。也可以在“示例”菜单选择“固定功率扫频”。点击“运行仿真”，拖动下方滑块查看不同慢时间的腔内光子数和快时间波形。光谱可切换到以一个光子为参考的 dB 视图，零光子模式没有有限的 dB 值，在该视图隐藏。切换视图不影响导出的原始数据。
+To build the offline textbook or run the desktop tests, also prepare Node.js 24. The first command reinstalls the locked local builder dependencies. See the [book sources](examples/guide/README.md).
 
-“新建”可以从实际器件或[独立归一化工程](docs/projects.md#两种输入与同一个求解器)开始。器件扫频保持入射功率，独立归一化扫频保持驱动强度 X。默认双列面板可按行选择锁定侧，切换图表单位直接读取原复场。
+```powershell
+npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
+npm.cmd --prefix tools/guide run build
+uv run --no-sync python -m pytest -q -W error
+```
 
-“二维扫描”读取编辑中的器件与初态，提供独立起算、共用制备态、连续扫频与点间继承。默认保存各网格点的复场和统计量。在扫描窗口重开结果后，可以单击、框选或全选连续扫频工作点进行停扫续算。可按[短程练习](examples/guide/chapters/25.md)核对流程。
+**Optional GPU** · Use an x64 Visual Studio developer shell with MSVC 14.39, CUDA Toolkit 12.3, and a compatible NVIDIA driver. Set `CUDA_PATH` to the Toolkit 12.3 directory. Choose a new output directory for each device build.
 
-计算过程中可以取消。取消或失败时只保留已取得的样本，导出文件记录实际状态。修改参数后，“另存项目”保存当前输入，“导出 HDF5”和“导出频谱”保留上次计算使用的参数与结果。需要更新结果时请重新运行。
+```powershell
+uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
+if ($env:CUDA_PATH_V12_3) { $env:CUDA_PATH = $env:CUDA_PATH_V12_3 }
+.\.venv\Scripts\python.exe -I -B tools\build_cuda.py .venv\cme-device
+$env:PYCME_CUDA_IMAGE = (Resolve-Path .venv\cme-device\pycme_sm89.cubin).Path
+uv run --no-sync python -m pycme cuda-info
+uv run --no-sync python -m pycme run examples/seven_modes.json --backend cuda --output seven-gpu.h5
+```
 
-### 文献示例的适用范围
+Set `PYCME_CUDA_IMAGE` again in new terminals. Select **GPU · CUDA** explicitly in a source launch. Check the [GPU guide](docs/en/cuda.md) for supported mode windows, batch replay and diagnostic commands.
 
-从“示例 → 共用基础与离线教程”打开教材。32 章正文从第一次仿真讲到数值可信度，另有五组文献实验和十篇附录。每个案例另列研究背景、推导、读图练习和适用范围。先试 E01 的小信号增益，按“推导与操作”核对 ±8 模的场幅增长率，随后再更改色散。E02 用 101 模展示功率台阶，峰数依赖初始场和数值设置。E05 从制备好的单脉冲出发，只在尾窗检查通过后对照六个取样点的宽度和峰值。
-
-在“示例”菜单选择 E03 多种子统计或 E04 工作区间与复核。E03 快速教学和科研规模使用相同的数值设置，默认样本数分别为 2 和 1000。单条轨迹对步长敏感，当前分布仅作描述。E04 先制备一次，再分别跳到目标点。程序建议和论文标签默认隐藏。独立判读时，先保存自己的意见，再勾选“显示候选与论文标签”。
-
-**E03、E04 文献批次默认仅保存种子与环境。** 新目录里的 `seeds.json` 同时记录重建初态与演化所需的参数和计算协议。统计结果和最近四条完整轨迹留在内存中。关闭或切换批次前，请按需导出统计。重开目录只读输入，选“复算选中”或“整批复算”才开始计算。环境不一致时会列出差异。详见[复算步骤和适用条件](docs/projects.md#用一份种子清单复算-e03-和-e04)。
-
-| CPU 可选的保存方式 | 关闭后可直接查看的内容 |
-|---|---|
-| 分层保存 | 所有任务的时间、能量、峰数及末段复场。E03 第一条、E04 代表点及指定编号另存全程复场 |
-| 全部完整 | 所有任务实际计算到的每帧复场和观测量 |
-
-这两种方式请保留包含 `batch.json` 的整个目录，旧批次也能重开。CPU 批次默认用一个进程，可选 2 或 4 个进程。GPU 批次只用一个主机进程，每组最多同时计算 64 条，仅保存种子和环境。建议先跑一组估计成本。运行多组时，首组完成后按本次实测更新剩余时间估计。估算内存超过 1 GiB 或可用空间不足会拒绝启动。
-
-## 用 Python 复核
-
-在同一项目环境中读取上面生成的 `run.h5`。
+**Python**
 
 ```python
-import numpy as np
-from pycme.archive import load_result
+from pycme import Project
+from pycme.observables import pulse_metrics
 
-project, saved = load_result("run.h5")
-assert saved.status == "completed"
-replay = project.run()
-np.testing.assert_array_equal(saved.time, replay.time)
-np.testing.assert_allclose(saved.amplitudes, replay.amplitudes, rtol=1e-11, atol=1e-12)
-print(saved.amplitudes.shape)  # (81, 7)
+project = Project.load("examples/fixed_power.json")
+result = project.run()
+if result.status != "completed":
+    raise RuntimeError(result.message)
+pulse = pulse_metrics(project.model, result.amplitudes[-1])
+print(result.steps, len(result.time), pulse.count, pulse.fwhm_s)
 ```
 
-`model_si` 的角频率、失谐和色散使用 rad/s，损耗率使用 s⁻¹，泵浦功率使用 W。红失谐为正。复振幅的模方是模态光子数。频谱中的冷腔频率与泵浦参考频率分别列出。空相位表示该模振幅为零。
+## Interface
 
-`solver.method` 可取自适应 `DOP853` 或定步长 `RK4`。前者使用 `rtol` 和 `atol`，后者使用秒为单位的 `step`，在采样区间末端缩短最后一步。`solver.nonlinear` 默认使用 `fft`。观察强泵浦下的微弱边带时，可选[分离泵浦模的 `fft-split`](docs/theory.md)。小系统可用 `direct` 直接求和核对。如遇 RK4 线性失稳提示，请减小步长。科研计算还需分别减小步长或收紧容差、扩大物理模式窗，检查所关心的观测量是否收敛。
+| Task | Control |
+|---|---|
+| Load or create inputs | **File** opens a JSON project or single-run HDF5, and previews a measured CSV. **Edit** restores the loaded inputs. |
+| Relate units to the model | **View** selects linked columns, engineering units or normalized variables. A lock selects which quantity stays fixed as the device changes. |
+| Run and inspect | **Simulation** or **F5** runs the current inputs. **Shift+F5** requests cancellation. The spectrum, waveform and energy cursor share one timeline. Edited inputs leave the last result labeled as such. |
+| Compare many runs | Use **Two-dimensional scan** for your device. **Examples** includes the E03 and E04 literature protocols with their own review windows. |
+| Customize and learn | **Settings** stores language, display preferences and separate new-project defaults. **Help** opens the book, version and a manual update check. No automatic updates or telemetry. |
 
-当前项目按小结果内存预算运行。JSON 最多 16 MiB，最多 32768 个模式和 262144 个采样点，估算内存上限 256 MiB，超过任一限制会拒绝启动。本模型没有热效应。
+## Scientific examples
 
-## 使用 GPU
+Each case links to its derivation, controls and evidence. The stated scope applies only to the tested observable and protocol.
 
-在 Windows x64 的 GPU 测试包中，初始选择为“GPU · CUDA”。源码版默认 CPU。GPU 支持 `complex128`、居中模式窗和采用 `fft` 或 `fft-split` 的 RK4。E02 使用 DOP853，请手动切换到 CPU。GPU 不可用时会报告原因。换后端会改变浮点运算顺序，同种子的长时轨迹可能出现不同峰数。跨后端比较请另建批次，保留各自的清单。
+| Study | What the calculation tests | Evidence and limits |
+|---|---|---|
+| [E01 · Sideband gain](https://psiqaq.github.io/pyCME/guide/en/#E01) | Which pair grows first? | Quantitative small-signal check. The prepared ±8 mode pair grows at about 0.193985 per normalized time unit. |
+| [E02 · Energy steps](https://psiqaq.github.io/pyCME/guide/en/#E02) | How do steps relate to the waveform? | Qualitative reproduction on CPU. Between samples 769 and 817, the count above half maximum changes from five to four in the reference run. |
+| [E03 · Capture statistics](https://psiqaq.github.io/pyCME/guide/en/#E03) | How often does one peak remain at 2 µs? | Discrepancy study. In the GPU ensemble 11 of 1,000 runs had one peak. Step and window checks failed to establish trajectory convergence. |
+| [E04 · Operating map](https://psiqaq.github.io/pyCME/guide/en/#E04) | How does the prepared state evolve after the pump changes? | Partial reproduction and independent review. On the 17 × 17 GPU map, 67 of 272 driven points remained undetermined. |
+| [E05 · Pulse scaling](https://psiqaq.github.io/pyCME/guide/en/#E05) | How does detuning affect a prepared single pulse? | Quantitative comparison at six points. Width decreases with detuning. This protocol does not measure capture probability. |
 
-## 验证范围
+## Theory and tutorials
 
-已在 Windows 11 x64 的源码环境中运行 CPU 和 Qt 桌面测试。可在上述项目环境内运行 `uv run --no-sync python -m pytest -q -W error`。桌面测试需要 `gui` 依赖。运行含离线教材的桌面测试、教材构建测试或 Windows 打包前，还要准备 [Node.js 24 与教材构建依赖](examples/guide/README.md#从源码构建)。便携包的读者无需这些工具。
+In the frame rotating with the pump and reference mode spacing, the modal amplitudes obey
 
-此前的 Windows x64 CPU 便携测试版已在未安装 Python 和 CUDA 的 Windows 11 专业版 25H2 虚拟机中完成离线解压、启动、计算、取消、导出和退出验证。移除程序目录后，项目及结果仍可保留。该记录仅适用于此前的测试包，不覆盖新加入的文献示例。当前测试包未签名，尚未正式发布。GPU 源码路径已在 Windows 11 和 RTX 4070 Ti SUPER 上验证。其他设备、计算能力和操作系统尚未验收。
+$$
+\frac{da_\mu}{dt}=-\left(\frac{\kappa_\mu}{2}+i\Delta_\mu\right)a_\mu
++i g_0\sum_{j-k+l=\mu}a_j a_k^* a_l
++\delta_{\mu0}\sqrt{\frac{\kappa_{\mathrm{ex},0}P_{\mathrm{in}}}{\hbar\omega_p}}e^{i\phi}.
+$$
+
+Here $|a_\mu|^2$ is photon number and $\Delta_0=\omega_0-\omega_p$ is positive on the red side. Read [Model and units](docs/en/theory.md), then follow the [interactive textbook](https://psiqaq.github.io/pyCME/guide/en/) through 32 chapters, 5 experiments and 10 appendices. It derives the Lugiato–Lefever equation, projects it onto cavity modes and explains how to test FFT padding, step size and window convergence.
+
+## Repository structure
+
+```mermaid
+flowchart LR
+    root["pyCME"] --> py["pycme/ · model, solver, GUI, CLI"]
+    root --> native["native/ · CUDA kernels"]
+    root --> examples["examples/ · projects"]
+    examples --> book["guide/ · chapters, labs, teaching data"]
+    root --> docs["docs/ · technical guides and gallery"]
+    root --> site["site/ · bilingual static website"]
+    root --> tools["tools/ · builders and packaging"]
+    root --> qa["tests/ and benchmarks/"]
+    root --> ci[".github/workflows/ · testing and Pages"]
+    root --> refs[".submodules/ · optional references"]
+```
+
+## Limitations
+
+The model assumes one pumped mode family and a classical Kerr response. It omits thermal feedback, Raman response, mode crossings and continuously injected quantum noise. A single peak does not prove soliton stability. Check the measurement definition, preparation, observation interval, integration step and retained modes before drawing a conclusion.
+
+In the [32-seed comparison](docs/en/cuda.md), CPU and GPU agreed on all final peak counts. **None of the 32 runs met the full-trajectory complex-field tolerance of $10^{-6}$.** Use short controlled comparisons for numerical verification. For sensitive trajectories, report the measured observable and the variability across the ensemble. Hardware outside the tested GPU configuration remains unverified.
+
+## License and references
+
+pyCME is released under the [MIT License](LICENSE). Bundled third-party components retain their respective licenses. See [Windows distribution](docs/en/windows.md) and [CHANGELOG](CHANGELOG.md). To cite a simulation, include the version and commit, project or preset, initial field or replay manifest, backend and device, and the observable with its time window.
+
+- [Chembo & Yu (2010)](https://doi.org/10.1103/PhysRevA.82.033801) · Modal expansion for Kerr comb generation.
+- [Herr et al. (2014)](https://doi.org/10.1038/nphoton.2013.343) · Temporal solitons in microresonators.
+- [Coen & Erkintalo (2013)](https://doi.org/10.1364/OL.38.001790) · Scaling laws. See the [shared bibliography](examples/guide/references/bibliography.json) for further reading.

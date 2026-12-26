@@ -1,12 +1,14 @@
-# Windows x64 便携测试版
+# Windows x64 便携版 · v0.1.0 发布候选
 
-本指南适用于已获得本地测试 ZIP 的用户。测试版未签名，尚未正式发布。请使用可信来源的文件，保留系统的安全检查。
+[English](en/windows.md) · **简体中文**
+
+以下步骤适用于 v0.1.0 本地候选包。正式版及可用的 CPU、GPU 附件以 [GitHub 最新正式发布](https://github.com/psiQAQ/pyCME/releases/latest)页面实际列出的文件为准。候选包未签名。请从可信来源获取 ZIP 和校验文件，保留系统的安全检查。SHA-256 用于核对文件完整性，不能代替发布者签名。
 
 ## 在哪里找便携包
 
 本地打包完成后，打开仓库根目录下的 `dist\`。CPU 和 GPU 便携包都放在这里，每个 ZIP 旁边都有同名的 `.zip.sha256` 校验文件。按文件名末尾选择版本，手动解压到独立目录。重新打包不会更新已解压的程序。
 
-自行构建时，先按[教材构建说明](../examples/guide/README.md)准备 Node.js 和排版工具。`tools/build_windows.py` 默认在 `build\cpu\` 下按时间新建目录，加 `--gpu` 则使用 `build\gpu\`。要指定目录，请选择仓库 `build\` 下尚不存在的路径。每次在此目录重新生成并校验 `guide\index.html`。构建失败会停止，不会回退到源码预览。构建目录保留中间文件、教材的 `guide.log`、PyInstaller 的 `build.log` 和 GPU 版的 `nvcc.log`。将这次构建目录与审核过的许可目录传给 `tools/package_windows.py`，校验完成后才会更新根目录 `dist\` 中的成品。
+自行构建时，先按[教材构建说明](../examples/guide/README_zh.md)准备 Node.js 和排版工具。`tools/build_windows.py` 默认在 `build\cpu\` 下按时间新建目录，加 `--gpu` 则使用 `build\gpu\`。要指定目录，请选择仓库 `build\` 下尚不存在的路径。每次在此目录重新生成并校验 `guide\zh\index.html` 和 `guide\en\index.html`。构建失败会停止，不会回退到源码预览。构建目录保留中间文件、教材的 `guide.log`、PyInstaller 的 `build.log` 和 GPU 版的 `nvcc.log`。将这次构建目录与审核过的许可目录传给 `tools/package_windows.py`，校验完成后才会更新根目录 `dist\` 中的成品。
 
 ## 选择一个包
 
@@ -19,10 +21,10 @@ GPU 包含 CPU 路径和预编译的设备核。CPU 包不带 CuPy 运行库。�
 
 ## 解压与试算
 
-在 ZIP 和校验文件所在目录打开 PowerShell。下面以 CPU 包为例。核对 GPU 包时，把第一行末尾的文件名改为 `pyCME-0.1.0.dev0-windows-x64-gpu.zip`。若命令报错或两份摘要不符，请停止使用这份文件。
+在 ZIP 和校验文件所在目录打开 PowerShell。下面以 CPU 包为例。核对 GPU 包时，把第一行末尾的文件名改为 `pyCME-0.1.0-windows-x64-gpu.zip`。若命令报错或两份摘要不符，请停止使用这份文件。
 
 ```powershell
-$zip = '.\pyCME-0.1.0.dev0-windows-x64-cpu.zip'
+$zip = '.\pyCME-0.1.0-windows-x64-cpu.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
     throw 'ZIP 校验失败'
@@ -31,9 +33,15 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
 ```
 
 1. 右键 ZIP，选“全部解压”，目标选择一个新目录。保留 `pyCME.exe` 旁边的 `_internal` 子目录和其中的运行库。
-2. 双击 `pyCME.exe`，点击“运行仿真”。默认七模项目完成后应显示 81 个样本、80 步。选择“示例 → 固定功率扫频”可运行[完整案例](fixed-power.md)。
-3. 用“另存项目”保存当前参数，用“导出 HDF5”保存计算轨迹。拖动滑块后，“导出频谱”写出选定时刻的 CSV。文件名要新建，保存位置请选择程序目录以外的文件夹。取消后可以导出已算出的样本。
+2. 双击 `pyCME.exe`，选择“示例 → 七模短时验证”，再点“运行仿真”或按 F5。完成后应显示 81 个样本、80 步。选择“示例 → 固定功率扫频”可运行[完整案例](fixed-power.md)。
+3. 用“文件 → 另存项目”保存当前参数，用“文件 → 导出 HDF5”保存计算轨迹。拖动滑块后，“导出频谱”写出选定时刻的 CSV。文件名要新建，保存位置请选择程序目录以外的文件夹。取消后可以导出已算出的样本。
 4. 关闭程序后可移除解压出的 `pyCME` 文件夹。保留另存的项目和结果。
+
+## 语言、设置与更新
+
+首次运行时按系统语言选择界面。通过“设置 → 语言”切换简体中文或英语。“全局偏好”管理显示和计算选项。“将当前参数设为新建工程默认值”按实际器件和独立归一化项目分别保存。若有实测数据，从“文件 → 导入模式表 CSV”开始，见[项目与扫描指南](projects.md)。
+
+“帮助 → 关于 pyCME”显示当前版本和构建信息。只有点击“帮助 → 检查更新”才会查询 GitHub 正式版本，启动和仿真时不会自动检查。若有新版，请自行下载、核对校验值并解压到新目录。离线时仍可运行仿真和查阅教材。
 
 ## 复核程序运行
 
@@ -48,13 +56,13 @@ $p.ExitCode
 
 另请核对 `runtime.backend`，CPU 包应为 `cpu`，GPU 包应为 `cuda`。后者还会记录设备、CuPy 版本、驱动接口、运行时版本和内核标识。GPU 自检需要真实设备。没有兼容显卡时请用 CPU 包自检。
 
-将自检选项换成 `--self-test-panel` 并指定一个新的结果目录，可以检查双列联动、归一化工程、二维扫描和停扫续算。通过时 `report.json` 内的 `grid_points` 和 `hold_points` 均为 4。打开主窗口可重读单次 HDF5，在“二维扫描 → 打开结果”重读扫描或停扫文件。
+将自检选项换成 `--self-test-panel` 并指定一个新的结果目录，可以检查双列联动、归一化工程、二维扫描和停扫续算。通过时 `report.json` 内的 `grid_points` 和 `hold_points` 均为 4。主窗口中用“文件 → 打开项目”重读单次 HDF5，在“二维扫描”窗口用“文件 → 打开结果”重读扫描或停扫文件。
 
 退出码 1 时查看报告中的 `error`。退出码 2 时检查参数个数、路径、同名目录和写入权限。若程序未能启动，先核对 ZIP 校验值和解压目录是否完整。排查环境差异时，`BUILD.json` 记录了源码提交、Python 和构建环境，`binaries.json` 记录了本地运行库的相对来源。CPU 包的构建环境可能装有 GPU 依赖，实际解压目录不带 CuPy 和设备核。
 
 ## 使用文献示例与复算清单
 
-以下步骤适用于“示例”菜单含“共用基础与离线教程”的版本。先看模振幅、归一化、数值计算和观测量，再选 E01 至 E05。每例的“推导与操作”会打开对应章节。如果浏览器关联不可用，可在解压出的 `pyCME` 文件夹中打开 `_internal\examples\guide\index.html`。公式、练习和数据无需网络，论文原文链接需另行访问。点“目录与搜索”或按斜杠搜索术语、公式和作者。点“打印整书”可按 A4 打印，纸版会展开推导和书末选答。
+从“帮助 → 离线教程”或 F1 开始，先看模振幅、归一化、数值计算和观测量，再选 E01 至 E05。“帮助 → 当前案例推导”会打开对应章节。如果浏览器关联不可用，可在解压出的 `pyCME` 文件夹中打开 `_internal\examples\guide\zh\index.html` 或 `_internal\examples\guide\en\index.html`。两份 HTML 可各自离线阅读，公式、练习和数据无需网络，论文原文链接需另行访问。按斜杠搜索术语、公式和作者。打印整书时可按 A4 排版，纸版会展开推导和书末选答。在线入口为[中文版](https://psiqaq.github.io/pyCME/guide/zh/)和[英文版](https://psiqaq.github.io/pyCME/guide/en/)。
 
 只想读图时，可以在手册 E03 选择观察时刻，点“载入 1000 条频数”。再切换到“累计比例”，观察实测分布与论文估读的最大差。E04 在判读练习后提供四条截线，标注程序未定的区域。这两项都使用手册内已有的数据，打开页面不会启动仿真。
 
@@ -62,7 +70,7 @@ $p.ExitCode
 
 ### 可选的五例自检
 
-在解压出的 `pyCME` 目录执行。脚本只预览 1000 条科研任务，实际运行教学规模。CPU 包分别使用 2 和 4 个工作进程。GPU 包在同一主机进程中批量运行，E02 单独使用 CPU。两者均检查取消、复算、重开和轨迹一致性。需要数分钟或更久。输出目录必须尚不存在。
+在解压出的 `pyCME` 目录执行。脚本只预览 1000 条科研任务，实际运行教学规模。CPU 包为 E03 使用 2 个工作进程，为 E04 使用 4 个工作进程。GPU 包在同一主机进程中批量运行，E02 单独使用 CPU。两者均检查取消、复算、重开和轨迹一致性。需要数分钟或更久。输出目录必须尚不存在。
 
 ```powershell
 $p = Start-Process .\pyCME.exe -ArgumentList '--self-test-examples "..\示例 自检"' -WindowStyle Hidden -Wait -PassThru

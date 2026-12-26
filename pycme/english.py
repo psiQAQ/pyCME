@@ -176,7 +176,7 @@ EN = {
     "半高峰区 {0}  ·  宽度 {1}  ·  峰值 {2:.6g}": "Regions {0}  ·  Width {1}  ·  Peak {2:.6g}",
     "{0} 个模式    ·    总光子数 {1:.6g}": "{0} modes  ·  {1:.6g} photons",
     "半高峰区 {0}    ·    主峰宽度 {1}    ·    等效峰值 ≈ {2:.5g} W":
-        "{0} half-height regions  ·  FWHM {1}  ·  Equivalent peak ≈ {2:.5g} W",
+        "Half-height regions · {0}  ·  FWHM {1}  ·  Equivalent peak ≈ {2:.5g} W",
     "冷腔频率 / THz": "Cold-cavity frequency / THz",
     "参考频率 / THz": "Reference frequency / THz",
     "相对参考频率 / GHz": "Reference offset / GHz",
@@ -221,7 +221,7 @@ EN = {
     "参数检查失败，已有图表仍对应上次运行。": "Invalid parameters. The plots still show the last run.",
     "尚未计算。": "No run yet.",
     "运行已取消。未完成的轨迹不用于文献对照。": "Run stopped. An incomplete trajectory cannot be compared with the paper.",
-    "第 {0} 帧 · 半高峰区 {1}\n{2}": "Frame {0} · {1} half-height regions\n{2}",
+    "第 {0} 帧 · 半高峰区 {1}\n{2}": "Frame {0} · Half-height regions · {1}\n{2}",
     "读数不适用 · {0}": "Reading unavailable · {0}",
     "探索 · 已改变 ": "Exploration · Changed ",
     "当前输入未通过检查。读数仍对应上次运行。": "Invalid inputs. Readings still refer to the last run.",
@@ -571,7 +571,7 @@ EN = {
     "自动候选 {0}，人工 {1}": "Candidate {0}, manual {1}",
     "仅保留工作点复场": "Only the operating-point field was retained",
     "本段第 {0}/{1} 帧  ·  {2:.7g} {3}": "Frame {0}/{1}  ·  {2:.7g} {3}",
-    "  ·  本帧半高峰区 {0}  ·  下方为工作点读数": "  ·  {0} half-height regions  ·  Point readings below",
+    "  ·  本帧半高峰区 {0}  ·  下方为工作点读数": "  ·  Half-height regions · {0}  ·  Point readings below",
     "编号 {0} 已记录  ·  未保存，请另存结果": "Recorded point {0}  ·  Unsaved. Save results to retain it",
     # Seed batches
     "完成": "Complete",
@@ -705,7 +705,7 @@ EN = {
     "点击“复算选中”重建该轨迹，已有统计不会重复计数。":
         "Replay selected to recover this trajectory. Statistics will count it only once.",
     "样本 {0}  ·  {1:.5g} µs  ·  半高峰区 {2}  ·  {3:.4g} W  ·  半高宽 {4}":
-        "Sample {0}  ·  {1:.5g} µs  ·  {2} half-height regions  ·  {3:.4g} W  ·  FWHM {4}",
+        "Sample {0}  ·  {1:.5g} µs  ·  Half-height regions · {2}  ·  {3:.4g} W  ·  FWHM {4}",
     "已追加人工复核 · 编号 {0}，{1}": "Added review · Task {0}, {1}",
     "逐条导出": "Export tasks",
     "已导出 · {0}": "Exported · {0}",

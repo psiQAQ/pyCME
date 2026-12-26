@@ -1,0 +1,80 @@
+# Windows x64 portable builds · v0.1.0 release candidate
+
+[简体中文](../windows.md) · **English**
+
+These instructions apply to the local v0.1.0 candidate builds. Check [the latest GitHub release](https://github.com/psiQAQ/pyCME/releases/latest) for the actual public version and available CPU and GPU assets. The candidates are unsigned. Obtain both the ZIP and its checksum from a trusted source and keep system security checks enabled. SHA-256 verifies file integrity. It cannot authenticate the publisher.
+
+## Where to find the portable builds
+
+After a local build, open `dist\` at the repository root. Both CPU and GPU packages go there. Each ZIP has a matching `.zip.sha256` checksum file. Choose the package by the filename suffix and extract it manually into a separate folder. Rebuilding leaves previously extracted applications as they were.
+
+To build from source, first prepare Node.js and the typesetting tools using the [guide build instructions](../../examples/guide/README.md). By default, `tools/build_windows.py` creates a timestamped directory under `build\cpu\`. Adding `--gpu` selects `build\gpu\`. To specify a directory, choose a new path under `build\` in the repository. Each build regenerates and verifies `guide\zh\index.html` and `guide\en\index.html` there. A failure stops the build without falling back to a source preview. The build directory holds intermediate files, `guide.log` for the guide, `build.log` for PyInstaller and `nvcc.log` for the GPU build. Pass this build directory and the reviewed license directory to `tools/package_windows.py`. The files in `dist\` at the repository root are updated only after verification succeeds.
+
+## Choosing a package
+
+| Filename suffix | Requirements | On startup |
+|---|---|---|
+| `-cpu.zip` | Windows x64. No separate Python or CUDA installation required | CPU with direct summation, FFT, pump-split FFT and DOP853 available |
+| `-gpu.zip` | Windows x64, NVIDIA device 0 with compute capability 8.9 and a driver that can load the bundled kernels. The local acceptance target is an RTX 4070 Ti SUPER | GPU by default, with double-precision RK4 and both FFT methods. Switch to CPU manually for E02 |
+
+The GPU build includes the CPU implementation and precompiled device kernels. The CPU build omits the CuPy runtime. Both archives contain a folder named `pyCME`, so extract them into different new directories if you try both. For supported mode counts, algorithm constraints and troubleshooting, see [GPU computing](cuda.md).
+
+## Extract and run a first check
+
+Open PowerShell in the folder containing the ZIP and its checksum file. The example below checks the CPU package. For the GPU package, replace the filename on the first line with `pyCME-0.1.0-windows-x64-gpu.zip`. If the command fails or the hashes differ, stop using the file.
+
+```powershell
+$zip = '.\pyCME-0.1.0-windows-x64-cpu.zip'
+$expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
+    throw 'ZIP checksum mismatch'
+}
+'ZIP checksum verified'
+```
+
+1. Right-click the ZIP, select **Extract All** and choose a new destination. Keep `pyCME.exe` alongside its `_internal` subfolder and the runtime libraries inside it.
+2. Double-click `pyCME.exe`, choose **Examples → Seven-mode check**, then select **Run** or press F5. Expect 81 samples and 80 steps. Choose **Examples → Fixed-power sweep** to run the [full example](fixed-power.md).
+3. Use **File → Save project as** to save the current parameters and **File → Export HDF5** to save the computed trajectory. After you move the slider, **Export spectrum** writes a CSV file for the selected time. Use new filenames in a folder outside the application directory. If you stop a run, you can export samples already computed.
+4. After closing the application, you can remove the extracted `pyCME` folder. Keep the projects and results you saved separately.
+
+## Language, preferences and updates
+
+On the first launch, the application uses your system language to select the interface. Use **Settings → Language** to switch between Simplified Chinese and English. **Preferences** controls the display and computation options. **Use current parameters for new projects** saves separate defaults for physical devices and independent normalized models. For measured data, start with **File → Import mode table CSV** and see the [project and scan guide](projects.md).
+
+**Help → About pyCME** shows the version and build information. The application queries GitHub for a stable release only when you click **Help → Check for updates**. It skips automatic checks at startup and during simulations. If a newer version is available, download it manually, verify the checksum and extract it to a new directory. Simulations and the guide remain available offline.
+
+## Checking the application
+
+Open PowerShell in the extracted `pyCME` folder. The command below creates “Self-test results” next to the application folder. Choose a new directory name if that folder already exists.
+
+```powershell
+$p = Start-Process .\pyCME.exe -ArgumentList '--self-test "..\Self-test results"' -WindowStyle Hidden -Wait -PassThru
+$p.ExitCode
+```
+
+Exit code 0 and a `report.json` file with `status` set to `passed` mean the check compared the seven-mode trajectory with direct summation and tested cancellation, a fresh run and result readback for the fixed-power sweep. A complete sweep should have 641 samples and 32000 steps. The number of samples retained on cancellation depends on scheduling.
+
+Also check `runtime.backend`. Expect `cpu` in the CPU package and `cuda` in the GPU package. The latter also records the device, CuPy version, driver API, runtime version and kernel identifier. The GPU check needs real hardware. Without a compatible GPU, use the CPU package for the check.
+
+Replace the self-test option with `--self-test-panel` and specify a new output directory to check linked columns, normalized projects, two-dimensional scans and continuation at fixed detuning. On success, `report.json` should record both `grid_points` and `hold_points` as 4. Use **File → Open project** in the main window to reread a single-run HDF5 file and **File → Open results** in the **Two-dimensional scan** window for a scan or a hold.
+
+For exit code 1, inspect `error` in the report. For exit code 2, check the argument count, paths, existing directories with the same name and write permissions. If the application fails to start, first verify the ZIP checksum and the contents of the extracted directory. To investigate environment differences, consult `BUILD.json` for the source commit, Python and build environment, and `binaries.json` for the relative paths of the bundled libraries at build time. GPU dependencies may be present in the CPU build environment even though the extracted CPU package omits CuPy and device kernels.
+
+## Literature examples and replay manifests
+
+Open **Help → Offline guide** or press F1. Read about modal amplitudes, normalization, numerical methods and observables before choosing E01 through E05. **Help → Current case derivation** opens the relevant chapter. If the browser association fails, go to the extracted `pyCME` folder and open `_internal\examples\guide\zh\index.html` or `_internal\examples\guide\en\index.html`. Each HTML file works independently offline with equations, exercises and data included. Links to the papers require separate access. Press slash to search for terms, equations and authors. Printing the full guide on A4 expands the derivations and selected answers at the back. The online guide has [Chinese](https://psiqaq.github.io/pyCME/guide/zh/) and [English](https://psiqaq.github.io/pyCME/guide/en/) editions.
+
+To inspect the plots without computing a trajectory, choose an observation time in E03 and select **Load counts for 1000 runs**. Switch to **Cumulative fraction** to see the maximum difference between the measured distribution and estimates read from the paper. After the classification exercise, E04 shows four cross sections with markers for regions the program left undecided. Both activities use data embedded in the guide. Opening the page starts no simulations.
+
+To compute results yourself, try two seeds in **E03 Multi-seed statistics** or the four representative points in **E04 Operating map and review**. By default, the new folder contains only `seeds.json`. Closing the window leaves a manifest of the inputs and environment. On reopening, select **Replay selected** or **Replay all**. Export the statistics before closing if you want to inspect them later without rerunning. The manifest depends on the original environment, so keep that portable build’s ZIP and checksum together. Avoid overwriting it with a newer build of the same name.
+
+### Optional check of all five examples
+
+Run this from the extracted `pyCME` folder. The check previews the 1000 research tasks and executes only the teaching workloads. The CPU package uses 2 workers for E03 and 4 for E04. The GPU package runs batches in a single host process and uses the CPU for E02. Both check cancellation, replay, reopening and trajectory agreement. This can take several minutes or longer. Choose a directory that does not yet exist.
+
+```powershell
+$p = Start-Process .\pyCME.exe -ArgumentList '--self-test-examples "..\Example checks"' -WindowStyle Hidden -Wait -PassThru
+$p.ExitCode
+```
+
+Exit codes have the same meanings as above. On completion, open `report.json` in “Example checks” and inspect the manifests under E03 and E04. The fields `batch_cancelled`, `replay_equal` and `worker_stopped` should all be `true`. They indicate that cancellation took effect, the E03 complex field replayed from the manifest matched the parallel result element by element, and the worker thread stopped. The check cannot establish statistical convergence, soliton stability or the level of agreement with a paper.

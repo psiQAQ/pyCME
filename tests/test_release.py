@@ -7,6 +7,30 @@ from urllib.parse import urlsplit
 from pycme.version import __version__
 
 
+def test_web_sweep_uses_the_same_frames_and_units_as_the_solver():
+    from tools.sweep import sample
+    from pycme import Project
+    from pycme.observables import cavity_energy, pulse_metrics, spectrum
+    import numpy as np
+
+    project = Project.load(Path(__file__).resolve().parents[1] / "examples/fixed_power.json")
+    result = project.run()
+    data = sample(project, result)
+    assert data["stop"] == 240 and data["steps"] == 32000
+    assert len(data["energy"]) == len(data["pulse"]) == len(data["db"]) == 641
+    for i in (0, 217, 240, 438, 640):
+        field = result.amplitudes[i]
+        pulse = pulse_metrics(project.model, field)
+        assert data["regions"][i] == pulse.count
+        assert abs(data["time"][i] - result.time[i]*1e9) < 1e-5
+        assert abs(data["energy"][i] - cavity_energy(project.model, field)*1e12) < 1e-5
+        assert len(data["pulse"][i]) == 256
+        np.testing.assert_allclose(data["pulse"][i], pulse.intensity[::4]/1e6, atol=.00051, rtol=0)
+        db = spectrum(project.model, field).db
+        assert [x is None for x in data["db"][i]] == np.ma.getmaskarray(db).tolist()
+        np.testing.assert_allclose([x for x in data["db"][i] if x is not None], db.compressed(), atol=.0051, rtol=0)
+
+
 def test_public_lock_matches_build_version_and_pypi():
     root = Path(__file__).resolve().parents[1]
     project = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))["project"]

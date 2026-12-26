@@ -1,0 +1,173 @@
+# pyCME
+
+[English](README.md) · [中文官网](https://psiqaq.github.io/pyCME/zh/) · [下载 Windows 版](https://github.com/psiQAQ/pyCME/releases/latest) · [交互教材](https://psiqaq.github.io/pyCME/guide/zh/) · [版本记录](CHANGELOG.md)
+
+**从第一对边带的增长，到微腔里出现局域脉冲，跟踪 Kerr 光频梳的形成过程。** 你可以在桌面程序里拖动时间轴，回到 Python 重算同一工程，也可以批量改变初始微扰，比较不同轨迹的统计结果。
+
+## 从连续光到微腔孤子
+
+激光耦合进微腔后，沿腔反复循环。光强通过 Kerr 效应改变折射率。当四波混频提供的增益足以克服损耗时，泵浦两侧的边带开始增长，继而可能形成一组等间隔的光谱线。频域里的光梳与时域里的波形来自同一个复场。合适的条件下，驱动补偿损耗，色散和非线性共同维持局域脉冲，形成耗散 Kerr 孤子。
+
+微腔光梳可用于相干光通信、频率合成、精密测量和光谱学。相关原理与实验见 [Kippenberg 等的综述，Science，2018](https://doi.org/10.1126/science.aan8083)。
+
+## pyCME 能做什么
+
+pyCME 求解单模式族、单泵浦的经典 Kerr 耦合模方程（CME）。Python、命令行和双语 Qt 桌面程序共用工程格式与 CPU 双精度参考求解器。既可输入器件参数与实测模式表，也能仅用无量纲参数建模。改变扫频路径、模式窗口或初始微扰，观察哪些物理量随之变化。
+
+- 在 CPU 上对照直接求和、去混叠 FFT 和分离泵浦模的 FFT，选择定步长 RK4 或自适应 DOP853。
+- 在驱动与失谐平面上做二维扫描，支持独立起算、共用制备态、连续扫频和点间继承。选择一个或多个工作点停扫，观察固定参数后的演化。
+- 改变微扰种子，研究捕获统计。批次默认保存复算清单，CPU 可选分层或完整保存。可选 GPU 版采用 NumPy、CuPy 与专用 CUDA 核。
+
+## 界面与演化动画
+
+![中文版桌面程序在末帧显示频谱、单个局域脉冲和腔内能量台阶](docs/assets/desktop-zh.png)
+
+![固定功率扫频实算动画，左侧是快时间强度，右侧是腔内频谱，下方是随慢时间变化的腔内能量](docs/assets/sweep.svg)
+
+[固定功率扫频](docs/fixed-power.md)使用 97 个模式、种子 42，实际执行 32,000 步 RK4。动画每 10 个采样点显示一帧，频谱以一个光子为参考，显示下限为 −60 dB。下图虚线标出停扫时刻。[打开完整的 641 帧](https://psiqaq.github.io/pyCME/zh/#sweep)，观察停扫后脉冲如何继续重排。
+
+## 下载
+
+从 [GitHub 最新正式版](https://github.com/psiQAQ/pyCME/releases/latest)选择实际列出的附件，同时下载 ZIP 和对应的 `.zip.sha256`。便携程序未签名。
+
+| Windows x64 压缩包 | 适用场景 |
+|---|---|
+| `-cpu.zip` | 建议首次使用时选择。包含桌面程序、双语教材和全部五组研究，不需要系统 Python 或 CUDA。 |
+| `-gpu.zip` | 同时包含 CPU 和可选 GPU 后端。实测目标为第 0 号 NVIDIA RTX 4070 Ti SUPER，计算能力 8.9。E02 请选择 CPU。 |
+
+在下载目录打开 PowerShell，按实际文件名修改第一行。若校验不一致，请停止使用这份文件。SHA-256 用于检查文件完整性，无法证明发布者身份。
+
+```powershell
+$zip = 'pyCME-0.1.0-windows-x64-cpu.zip'
+$expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
+```
+
+## 快速开始
+
+1. 将整个 ZIP 解压到新目录，保留 `pyCME.exe` 和 `_internal` 的相对位置。启动 `pyCME\pyCME.exe`。英文界面可在 **Settings → Language → 简体中文** 切换语言。
+2. 选择 **示例 → 七模短时验证**，按 **F5**。确认已完成并得到 81 个采样点。拖动底部滑块，观察同一时刻的频谱和快时间波形。
+3. 选择 **示例 → 固定功率扫频**。在 CPU 上保留预设运行，对比第 241 帧和第 641 帧，看看腔内能量发生了怎样的变化。
+4. 在 **文件** 菜单把选中帧的频谱导出为 CSV，或把已计算的复场轨迹导出为 HDF5。按 **Ctrl+Shift+S** 单独保存当前工程输入。在程序目录外选择新文件名。
+
+按 **F1** 打开相应语言的离线教材。启动问题见 [Windows 使用说明](docs/windows.md)。准备导入自己的数据时，参阅[工程与二维扫描](docs/projects.md)。
+
+## 从源码安装和启动
+
+准备 Git、[uv](https://docs.astral.sh/uv/) 和 Python 3.12。在 PowerShell 中执行下列命令。运行、测试和构建 pyCME 都无需递归下载参考子模块。
+
+```powershell
+git clone https://github.com/psiQAQ/pyCME.git
+Set-Location pyCME
+uv sync --locked --inexact --python 3.12
+uv run --no-sync python -m pycme --lang zh-CN validate examples/seven_modes.json
+uv run --no-sync python -m pycme run examples/seven_modes.json --output seven.h5 --csv last.csv
+```
+
+成功的短程计算会返回 `completed` 和 81 个采样点。程序保护已有结果，重复运行时请改用新路径。`--inexact` 会保留项目中已安装的其他可选组。
+
+**桌面程序**
+
+```powershell
+uv sync --locked --inexact --python 3.12 --extra gui
+uv run --no-sync python -m pycme --lang zh-CN gui
+```
+
+要生成离线教材或运行桌面测试，还需准备 Node.js 24。第一条命令会按锁文件重装本地教材构建依赖。详见[教材源码说明](examples/guide/README_zh.md)。
+
+```powershell
+npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
+npm.cmd --prefix tools/guide run build
+uv run --no-sync python -m pytest -q -W error
+```
+
+**可选 GPU**　使用 x64 Visual Studio 开发者终端，准备 MSVC 14.39、CUDA Toolkit 12.3 和兼容的 NVIDIA 驱动。将 `CUDA_PATH` 指向 Toolkit 12.3 的安装目录。每次编译设备代码时都选用新目录。
+
+```powershell
+uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
+if ($env:CUDA_PATH_V12_3) { $env:CUDA_PATH = $env:CUDA_PATH_V12_3 }
+.\.venv\Scripts\python.exe -I -B tools\build_cuda.py .venv\cme-device
+$env:PYCME_CUDA_IMAGE = (Resolve-Path .venv\cme-device\pycme_sm89.cubin).Path
+uv run --no-sync python -m pycme cuda-info
+uv run --no-sync python -m pycme run examples/seven_modes.json --backend cuda --output seven-gpu.h5
+```
+
+新开终端后需要重新指定 `PYCME_CUDA_IMAGE`。启动源码版后，手动选择 **GPU · CUDA**。支持的模式窗口、批量复算和诊断命令见 [GPU 计算指南](docs/cuda.md)。
+
+**Python 示例**
+
+```python
+from pycme import Project
+from pycme.observables import pulse_metrics
+
+project = Project.load("examples/fixed_power.json")
+result = project.run()
+if result.status != "completed":
+    raise RuntimeError(result.message)
+pulse = pulse_metrics(project.model, result.amplitudes[-1])
+print(result.steps, len(result.time), pulse.count, pulse.fwhm_s)
+```
+
+## 界面操作
+
+| 任务 | 入口与操作 |
+|---|---|
+| 建模与读取 | **文件** 可打开工程 JSON、单次结果 HDF5 或预览实测模式表 CSV。**编辑** 可恢复最初载入的输入。 |
+| 对照物理量 | 在 **视图** 中选择双列联动、工程量或归一化参数。每行的锁定按钮决定器件变化时保持哪一个值。 |
+| 运行与读数 | 在 **仿真** 菜单或用 **F5** 运行，按 **Shift+F5** 请求取消。频谱、波形和能量光标共用时间轴。修改输入后仍显示上次结果并提示来源。 |
+| 多次计算 | 用 **二维扫描** 研究自定义器件。**示例** 中的 E03 和 E04 保留各自的文献协议、批次与复核界面。 |
+| 设置与帮助 | **设置** 记住语言、显示偏好和两套新建工程默认值。**帮助** 提供教材、版本和手动更新检查。不自动更新，不发送遥测。 |
+
+## 五组文献实验
+
+各案例均链接到推导、操作步骤和现有证据。验证范围只覆盖表中注明的观测量与操作协议。
+
+| 案例 | 研究问题 | 验证程度与限制 |
+|---|---|---|
+| [E01 · 边带增益](https://psiqaq.github.io/pyCME/guide/zh/#E01) | 哪一对边带最先增长？ | 小信号定量核对。预制 ±8 模对的场幅增长率约为每单位归一化时间 0.193985。 |
+| [E02 · 能量台阶](https://psiqaq.github.io/pyCME/guide/zh/#E02) | 台阶与波形变化怎样对应？ | CPU 定性复现。参考轨迹从第 769 帧到第 817 帧，半高峰区由 5 个减至 4 个。 |
+| [E03 · 捕获统计](https://psiqaq.github.io/pyCME/guide/zh/#E03) | 到 2 µs 时，出现单峰的频率是多少？ | 差异研究。GPU 的 1,000 条轨迹中 11 条为单峰。步长和模式窗口对照未能证明逐条轨迹收敛。 |
+| [E04 · 工作区间](https://psiqaq.github.io/pyCME/guide/zh/#E04) | 制备好的场在改变泵浦后如何演化？ | 局部复现与独立复核。GPU 的 17 × 17 网格中，272 个非零驱动点有 67 个未定。 |
+| [E05 · 脉宽标度](https://psiqaq.github.io/pyCME/guide/zh/#E05) | 预制单脉冲的宽度如何随失谐变化？ | 六个工作点定量对照。红失谐增大时脉宽减小。该协议无法测量从噪声起算的捕获概率。 |
+
+## 理论与教程
+
+在跟随泵浦频率和参考模式间隔旋转的坐标系中，模态振幅满足
+
+$$
+\frac{da_\mu}{dt}=-\left(\frac{\kappa_\mu}{2}+i\Delta_\mu\right)a_\mu
++i g_0\sum_{j-k+l=\mu}a_j a_k^* a_l
++\delta_{\mu0}\sqrt{\frac{\kappa_{\mathrm{ex},0}P_{\mathrm{in}}}{\hbar\omega_p}}e^{i\phi}.
+$$
+
+其中 $|a_\mu|^2$ 是模态光子数，$\Delta_0=\omega_0-\omega_p$ 在红失谐时取正。先读[模型与单位](docs/theory.md)，再按[交互教材](https://psiqaq.github.io/pyCME/guide/zh/)的 32 章、5 个案例与 10 个附录，学习 Lugiato–Lefever 方程的来源、向腔模投影的过程，以及怎样检查 FFT 补零、步长和模式窗口收敛性。
+
+## 仓库结构
+
+```mermaid
+flowchart LR
+    root["pyCME"] --> py["pycme/ · 模型、求解器、桌面与命令行"]
+    root --> native["native/ · CUDA 核"]
+    root --> examples["examples/ · 工程示例"]
+    examples --> book["guide/ · 教材、实验和教学数据"]
+    root --> docs["docs/ · 技术文档和图示"]
+    root --> site["site/ · 双语静态网站"]
+    root --> tools["tools/ · 构建和打包"]
+    root --> qa["tests/ 和 benchmarks/ · 测试与基准"]
+    root --> ci[".github/workflows/ · 验证与 Pages"]
+    root --> refs[".submodules/ · 可选参考仓库"]
+```
+
+## 使用边界
+
+模型假定单一受泵模式族和经典 Kerr 响应，未包含热反馈、拉曼响应、模式交叉与连续量子噪声注入。单峰本身不能证明孤子稳定。作出判断前，请核对测量定义、制备过程、观察时间、积分步长和模式窗口。
+
+在 [32 个种子的对照](docs/cuda.md)中，CPU 和 GPU 的末态峰数全部一致，**但没有一条轨迹通过全程复场 $10^{-6}$ 的检查**。可用短程受控对照检验算法。对于敏感轨迹，还应报告目标观测量及它在多次试验中的变化。实测配置以外的 GPU 硬件尚未验收。
+
+## 许可证与参考文献
+
+pyCME 采用 [MIT 许可证](LICENSE)。随包第三方组件沿用各自许可。参阅 [Windows 分发说明](docs/windows.md)和[版本记录](CHANGELOG.md)。引用一次模拟时，请记录软件版本与提交、工程或预设、初始复场或复算清单、后端与设备、观测量及时间窗口。
+
+- [Chembo 与 Yu，2010](https://doi.org/10.1103/PhysRevA.82.033801)　Kerr 光频梳的模态展开。
+- [Herr 等，2014](https://doi.org/10.1038/nphoton.2013.343)　光学微腔中的时间孤子。
+- [Coen 与 Erkintalo，2013](https://doi.org/10.1364/OL.38.001790)　标度规律。更多资料见[共用书目](examples/guide/references/bibliography.json)。
