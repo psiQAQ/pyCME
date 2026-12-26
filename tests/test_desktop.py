@@ -476,6 +476,7 @@ def test_guide_preserves_gpu_time_slices_and_unknown_grid_points(qt_app, guide_f
     initial = re.search(r'<input id="peakCounts"[^>]+value="([^"]+)"', guide)[1]
     fields = {key: {} for key in re.findall(r'\bid="([^"]+)"', guide)}
     fields["peakCounts"] = dict(value=initial, defaultValue=initial)
+    fields["data-histograms"] = dict(textContent=guide.split('id="data-histograms">')[1].split("</script>")[0])
     fields["cutDelta"] = dict(value=options("cutDelta")[0][0])
     evaluate("var controls = " + json.dumps(fields) + """
         controls.peakCounts.setAttribute = function(k,v) {this[k] = v}

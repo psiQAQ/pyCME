@@ -3,13 +3,7 @@ const put = (id, text) => { byId(id).textContent = text; };
 
 const countsInEnglish = document.documentElement && document.documentElement.lang === "en";
 // Observation times in µs on the same 1000 trajectories. Counts are compared to the last frame.
-const gpuHistograms = {
-  "1.30": {counts:[0,6,12,84,176,304,271,126,20,1], changed:208},
-  "1.475": {counts:[0,6,20,112,204,301,238,102,17], changed:122},
-  "1.65": {counts:[0,9,28,124,223,300,214,88,14], changed:56},
-  "1.825": {counts:[0,11,31,135,226,295,209,80,13], changed:25},
-  "2.00": {counts:[0,11,34,139,231,300,202,71,12], changed:0}
-};
+const gpuHistograms = JSON.parse(byId("data-histograms").textContent);
 // The sample interval is absent if the two states were not observed in order.
 const gridCuts = [
   {delta:"0.0", transition:"CW→SMI", center:2.21, reading:[1.96,2.32], sample:[1.96875,2.625], unknown:0},

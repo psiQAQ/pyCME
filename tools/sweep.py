@@ -8,7 +8,10 @@ from pathlib import Path
 import numpy as np
 
 from pycme import Project
+from pycme.literature import SCALED_CPU
 from pycme.observables import cavity_energy, pulse_metrics, spectrum
+from pycme.research import FIGURE_COUNTS
+from pycme.scaling import FIGURE
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "examples/fixed_power.json"
@@ -131,6 +134,11 @@ def main():
     output = ROOT / "build/sweep.json"
     output.parent.mkdir(exist_ok=True)
     output.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+    studies = {
+        "paperCounts": FIGURE_COUNTS,
+        "scaling": [[x, d, *observed, *SCALED_CPU[x, d]] for (x, d), observed in FIGURE.items()],
+    }
+    output.with_name("comparisons.json").write_text(json.dumps(studies), encoding="utf-8")
     if args.gallery:
         (ROOT / "docs/assets/sweep.svg").write_text(animation(data), encoding="utf-8", newline="\n")
     print("Sweep", result.steps, "steps,", len(data["energy"]), "samples. Final width", data["width"][-1], "fs")

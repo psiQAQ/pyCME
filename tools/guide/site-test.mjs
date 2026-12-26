@@ -1,0 +1,66 @@
+/** Run after the bilingual site build. No browser or network needed. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { Script } from 'node:vm';
+import { parse } from 'parse5';
+
+const output = fileURLToPath(new URL('../../build/site/', import.meta.url));
+const read = file => readFileSync(resolve(output, file), 'utf8');
+const solver = JSON.parse(read('../sweep.json'));
+
+for (const lang of ['en', 'zh']) {
+  test('complete offline home, data, case links and book · ' + lang, () => {
+    const file = lang === 'en' ? 'index.html' : 'zh/index.html';
+    const html = read(file);
+    const errors = [];
+    const page = parse(html, { onParseError: e => errors.push(e.code + ' at ' + e.startLine) });
+    assert.deepEqual(errors, []);
+    const ids = new Set(), hrefs = [], math = [], scripts = [];
+    function walk(node) {
+      const a = Object.fromEntries((node.attrs || []).map(p => [p.name, p.value]));
+      if (a.id) {
+        assert.ok(!ids.has(a.id), a.id);
+        ids.add(a.id);
+      }
+      if (node.tagName === 'html') assert.equal(a.lang, lang === 'en' ? 'en' : 'zh-CN');
+      if (node.tagName === 'math') math.push(node);
+      if (node.tagName === 'a') hrefs.push(a.href);
+      if (a.src) assert.ok(a.src.startsWith('data:'), a.src.slice(0, 58));
+      if (node.tagName === 'script') {
+        const val = node.childNodes.map(n => n.value).join('');
+        if (a.type === 'application/json') scripts.push(JSON.parse(val));
+        else new Script(val);
+      }
+      node.childNodes?.forEach(walk);
+    }
+    walk(page);
+    assert.ok(math.length >= 5);
+    assert.doesNotMatch(html, /(?:localhost|file:\/\/|\.scratch|[a-z]:[\\/]Users|@import|https:\/\/cdn\.)/i);
+    for (const id of ['physics', 'sweep', 'theory', 'applications', 'studies', 'download', 'language',
+                      'frame', 'play', 'hold', 'spectrum', 'waveform', 'energy']) assert.ok(ids.has(id), id);
+    for (const href of hrefs) {
+      assert.ok(href);
+      if (href.startsWith('https://')) continue;
+      const [dest, anchor] = href.split('#');
+      const target = dest ? read(resolve(output, file, '..', dest)) : html;
+      if (anchor) assert.ok(target.includes('id="' + anchor + '"'), href);
+    }
+    for (const id of ['E01', 'E02', 'E03', 'E04', 'E05'])
+      assert.ok(hrefs.some(h => h.endsWith('guide/' + lang + '/index.html#' + id)), id);
+    assert.ok(hrefs.includes('https://github.com/psiQAQ/pyCME/releases/latest'));
+    const data = scripts.find(value => value.sweep);
+    // The embedded JSON rounds signed zero to zero. Compare the exact wire values.
+    assert.deepEqual(data.sweep, JSON.parse(JSON.stringify(solver)));
+    assert.equal(data.sweep.steps, 32000);
+    assert.equal(data.sweep.time.length, 641);
+    assert.equal(data.sweep.stop, 240);
+    assert.equal(data.map.length, 289);
+    assert.equal(data.map.filter(p => p.x > 0 && p.candidate === '?').length, 67);
+    assert.equal(data.histograms['2.00'].counts.reduce((a,b)=>a+b), 1000);
+    assert.equal(data.histograms['2.00'].counts[1], 11);
+    assert.equal(data.scaling.length, 6);
+  });
+}

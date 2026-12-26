@@ -6,6 +6,8 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "site": "node build.mjs --out ../../build/site/guide && node site.mjs",
+    "test:site": "node --test site-test.mjs",
     "validate": "node validate.mjs ../../examples/guide",
     "test": "node --test test.mjs"
   },

@@ -1,0 +1,25 @@
+# Building the pyCME website
+
+Run the commands below from the repository root in PowerShell with Git, uv, Python 3.12 and Node.js 24. A checkout of the main repository is sufficient. The reference submodules, a GPU and Qt are optional for this build.
+
+```powershell
+uv sync --locked --python 3.12
+npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
+npm.cmd --prefix tools/guide test
+uv run --no-sync python -m tools.sweep
+npm.cmd --prefix tools/guide run site
+npm.cmd --prefix tools/guide run test:site
+```
+
+Open `build/site/index.html` or `build/site/zh/index.html` in a browser. Keep all four pages under the same root for relative links and language switching. The books at `guide/en/index.html` and `guide/zh/index.html` also work individually. Everything runs from local files, including equations, plots and fonts. Following external links to papers, source code or downloads requires internet access.
+
+## Where the figures come from
+
+- `illustrations.mjs` draws the original microring and four-wave mixing schematics. The split layout takes inspiration from [Story](https://html5up.net/story). The page uses its own source and styles.
+- `tools/sweep.py` runs the 97-mode, seed-42 example. It writes `build/sweep.json` and `build/comparisons.json`. It does not recalculate literature ensembles. Re-run it after changing the example or solver. The optional `--gallery` flag additionally requires the GUI extra and updates the tracked README images.
+- The E01–E04 controls read the same data as the textbooks. E03 compares the selected GPU observation time with the fixed paper histogram at 2 µs. E05 uses the desktop reference measurements and paper data. See [the textbook sources](../examples/guide/) for experimental limits.
+- `en.json` and `zh.json` hold the prose and labels. The renderer uses `plots.mjs` for the initial no-script view and all interactive redraws. The paired textbooks and both home pages share the locked KaTeX installation.
+
+## Deployment
+
+The [Pages workflow](../.github/workflows/pages.yml) checks the desktop build, books, solver data and site on Windows. Pushes and pull requests only run checks. A maintainer can choose GitHub Actions as the Pages source and manually run **Textbooks and website** from `main` with **Deploy** selected. Only `build/site` is uploaded. The deployment job depends on the build and requests the [Pages permissions](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) separately. Generated HTML stays outside Git.

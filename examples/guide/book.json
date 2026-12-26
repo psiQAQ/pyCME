@@ -278,6 +278,7 @@
   ],
   "datasets": [
     "atlas",
+    "histograms",
     "sidebands",
     "staircase"
   ],
