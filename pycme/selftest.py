@@ -228,9 +228,10 @@ class _GuideLink(QtCore.QObject):
 def _check_book(path):
     guide = path.read_text(encoding="utf-8")
     for section in ("E01", "E02", "E03", "E04", "E05", "model", "units",
-                    "panel", "drive", "noise", "grid", "hold", "storage",
+                    "panel", "drive", "noise", "grid", "hold", "storage", "gpuWindows",
                     "numerics", "observations", "replay", "evidence", "search", "printBook",
-                    "fig-causal", "fig-steps", "fig-waveform", "answers", "J"):
+                    "fig-causal", "fig-steps", "fig-waveform", "answers", "J",
+                    "windowModes", "data-staircase-rk4", "data-windows"):
         if f'id="{section}"' not in guide:
             raise ValueError(f"Missing offline chapter {section}")
     if "<math " not in guide or "data:font/woff2;base64," not in guide:
@@ -249,22 +250,25 @@ def _exercise_examples(window, app, folder, report):
     actions = {a.text(): a for a in window.examples_button.menu().actions()}
     if "共用基础与离线教程" not in actions or not actions["共用基础与离线教程"].isEnabled():
         raise ValueError("Missing shared tutorial menu entry")
-    required = {"E01-pair-v1", "E01-noise-v1", "E02-ramp-v1", "E03-ramp-v1", "E04-prep-v1",
+    required = {"E01-pair-v1", "E01-noise-v1", "E02-ramp-v1", "E02-rk4-v1",
+                "E03-ramp-v1", "E04-prep-v1",
                 "E05-x10d8-v1", "E05-x10d10-v1", "E05-x10d11-v1",
                 "E05-x30d24-v1", "E05-x30d30-v1", "E05-x30d33-v1"}
     if missing := required.difference(TITLES):
         raise ValueError(f"Missing presets: {sorted(missing)}")
     links = _GuideLink()
     links.check(actions["共用基础与离线教程"].trigger, path, "model")
+    links.check(window.gpu_guide_action.trigger, path, "gpuWindows")
     window.set_language("en")
     links.check(actions["共用基础与离线教程"].trigger, alternate, "model")
+    links.check(window.gpu_guide_action.trigger, alternate, "gpuWindows")
     window.set_language("zh-CN")
-    report["guide_links"] = ["model"]
+    report["guide_links"] = ["model", "gpuWindows"]
     report["guide_languages"] = ["zh-CN", "en"]
     report["presets"] = {}
     chosen = window.backend.currentData()
     for name, title in TITLES.items():
-        # E02 uses the adaptive CPU-only reference. Exercise this choice explicitly.
+        # Only the original adaptive ramp requires CPU. Exercise RK4 on the chosen device.
         backend = "cpu" if name == "E02-ramp-v1" else chosen
         window.backend.setCurrentIndex(window.backend.findData(backend))
         actions[title].trigger()
@@ -290,6 +294,12 @@ def _exercise_examples(window, app, folder, report):
             raise ValueError(f"Incomplete preset {name}")
         if result.runtime["backend"] != backend:
             raise ValueError(f"Wrong backend for {name}")
+        if name == "E02-rk4-v1":
+            if (len(result.time), result.steps) != (1001, 50000):
+                raise ValueError("Unexpected RK4 sweep grid")
+            window.sample_slider.setValue(912)
+            if "913" not in window.guide_info.text():
+                raise ValueError("E02 reading did not track the selected frame")
         report["presets"][name] = dict(samples=len(result.time), steps=result.steps, backend=backend)
         if name == "E04-prep-v1":
             preparation = result.amplitudes[-1].copy()

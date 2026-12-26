@@ -136,6 +136,8 @@ def main_menu(window, examples):
     help_menu = bar.addMenu("帮助")
     command(help_menu, "离线教程", lambda: window.open_guide(section="model"), "F1")
     window.case_action = command(help_menu, "当前案例推导", window.open_guide)
+    window.gpu_guide_action = command(
+        help_menu, "GPU 模式数与 FFT", lambda: window.open_guide(section="gpuWindows"))
     help_menu.addSeparator()
     command(help_menu, "项目官网", lambda: about.open_site(window))
     command(help_menu, "GitHub", lambda: QtGui.QDesktopServices.openUrl(

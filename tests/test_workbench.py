@@ -248,6 +248,30 @@ def test_invalid_settings_cannot_change_the_scientific_project(qt_app, tmp_path)
     win.close()
 
 
+def test_gpu_mode_guidance_is_reachable_in_both_languages(qt_app, tmp_path, monkeypatch):
+    from pycme import cuda
+    from pycme.desktop import diagnostic
+    from pycme.normalized import normalized_project
+
+    project = normalized_project(modes=99)
+    with pytest.raises(ValueError, match="centered modes") as rejected:
+        cuda.validate(project)
+    win = Window(EXAMPLE, config_path=tmp_path / "modes.ini", language="zh-CN")
+    opened = []
+    monkeypatch.setattr(win, "open_guide", lambda *, section: opened.append(section))
+    try:
+        for language, label in (("zh-CN", "GPU 模式数与 FFT"), ("en", "GPU mode counts and FFT")):
+            win.set_language(language)
+            actions = win.menuBar().actions()[-1].menu().actions()
+            action, = [item for item in actions if item.text() == label]
+            action.trigger()
+            message = diagnostic(rejected.value, project)
+            assert label in message and "CPU" in message and "101" in message
+        assert opened == ["gpuWindows", "gpuWindows"]
+    finally:
+        win.close()
+
+
 def test_unavailable_backend_and_empty_batch_never_offer_invalid_actions(qt_app, tmp_path):
     from pycme.preferences import backend_key
     path = tmp_path / "settings.ini"

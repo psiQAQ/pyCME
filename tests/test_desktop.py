@@ -622,6 +622,31 @@ def test_power_step_comparison_tracks_the_frame_not_the_last_sample(window):
         assert f"平均强度 {intensity}" in text and f"半高峰区 {peaks}" in text
 
 
+def test_rk4_steps_use_the_selected_frame_and_survive_archive_round_trip(window, tmp_path):
+    from pycme.archive import save_result
+    from pycme.observables import pulse_metrics
+
+    window.presets["E02-rk4-v1"].trigger()
+    assert window.editor.snapshot().preset == "E02-rk4-v1"
+    assert "RK4" in window.guide_info.text()
+    window.run_button.click()
+    assert window.worker.wait(60000)
+    wait_until(lambda: window.status == "completed")
+    assert not window.changed and window.result.steps == 50000
+    assert window.result.runtime["backend"] == "cpu"
+    path = tmp_path/"台阶 RK4.h5"
+    save_result(path, window.project, window.result)
+    window.load_example("E02-ramp-v1")
+    window.load_project(path)
+    for frame in (913, 961):
+        window.sample_slider.setValue(frame-1)
+        count = pulse_metrics(window.project.model, window.result.amplitudes[frame-1]).count
+        readout = comparison_fields(window)
+        assert "E02-rk4-v1" in readout["标题"]
+        assert f"第 {frame} 帧 · 半高峰区 {count}" in readout["本次输出"]
+        assert f"第 {frame} 帧" in window.guide_info.text()
+
+
 def test_incomplete_and_invalid_trajectories_have_no_final_measurement(window):
     window.load_example("E03-ramp-v1")
     window.run_button.click()

@@ -92,6 +92,9 @@ EN = {
     "将当前参数设为新建工程默认值…": "Use current parameters for new projects…",
     "恢复默认设置…": "Reset preferences…",
     "当前案例推导": "Current case derivation",
+    "GPU 模式数与 FFT": "GPU mode counts and FFT",
+    "{0}。如要保留当前窗口，请选 CPU。详见“帮助 → GPU 模式数与 FFT”。":
+        "{0}. Select CPU to keep this window. See Help → GPU mode counts and FFT.",
     "项目官网": "Project website",
     "检查更新…": "Check for updates…",
     "关于 pyCME": "About pyCME",
@@ -331,7 +334,8 @@ EN = {
     # Literature protocols
     "E01   小信号增益": "E01   Small-signal gain",
     "E01   小噪声起振": "E01   Growth from weak noise",
-    "E02   扫频中的功率台阶": "E02   Power steps during a sweep",
+    "E02   扫频中的功率台阶 · DOP853 (CPU)": "E02   Power steps during a sweep · DOP853 (CPU)",
+    "E02   扫频中的功率台阶 · RK4 (CPU 或 GPU)": "E02   Power steps during a sweep · RK4 (CPU or GPU)",
     "E03   固定功率扫频 · 单条": "E03   Fixed-power sweep · Single trajectory",
     "E04   跳变前的制备态": "E04   Preparation before the jump",
     "E05   单脉冲   X = {0}，Δ = {1}": "E05   Single pulse   X = {0}, Δ = {1}",
@@ -352,6 +356,8 @@ EN = {
         "Normalized mean intensity = (2g₀/κ) Σ|aμ|². The background and pulse shape also affect step height.",
     "种子 42，第 769 至 817 帧\n平均强度 2.340 → 2.026，半高峰区 5 → 4。":
         "Seed 42, frames 769 to 817\nMean intensity 2.340 → 2.026, half-height regions 5 → 4.",
+    "RK4，种子 42，第 913 至 961 帧\n平均强度 1.716 → 0.628，半高峰区 3 → 1。":
+        "RK4, seed 42, frames 913 to 961\nMean intensity 1.716 → 0.628, half-height regions 3 → 1.",
     "Jaramillo-Villegas 等，图 1(b)\n估读 1000 次，众数 5，单峰约 1.2%。":
         "Jaramillo-Villegas et al., Fig. 1(b)\nPlot estimate for 1,000 runs · mode 5, single region ≈ 1.2%.",
     "180 mW 扫至 Δ = 12.42。没有逐条峰数解析预测，单条轨迹不能给出成功率。":
@@ -387,6 +393,8 @@ EN = {
     "图 1 · 180 mW，约数分钟。单次不代表概率。":
         "Fig. 1 · 180 mW, several minutes. One run cannot estimate probability.",
     "图 2 · 目标 13 峰，最强边带 ±13": "Fig. 2 · Target 13 peaks, strongest sidebands ±13",
+    "图 3 蓝线 · RK4 可选 CPU 或 GPU。先看第 913、961 帧，再找本次台阶前后的强度和峰数。":
+        "Fig. 3, blue trace · RK4 on CPU or GPU. Start with frames 913 and 961, then compare intensity and peak counts across a step in your run.",
     "图 3 蓝线 · 预设采用 DOP853，请选 CPU。运行后拖动时间轴查看台阶。":
         "Fig. 3, blue trace · DOP853 requires CPU. Scrub the time axis after running.",
     "图 3 定性对照  ·  ": "Fig. 3, qualitative comparison · ",

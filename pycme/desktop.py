@@ -17,7 +17,7 @@ from . import Project, run_project, spectrum
 from .archive import export_spectrum, load_result, save_result
 from .editor import Editor
 from .normalized import normalized_project, scales
-from .literature import TITLES, example, observation, preset_title, reading, references
+from .literature import HERR_PRESETS, TITLES, example, observation, preset_title, reading, references
 from .observables import cavity_energy, hold_statistics, pulse_metrics
 from .version import __version__
 
@@ -43,6 +43,8 @@ def guide_build_reason(path):
 
 def diagnostic(error, project):
     text = str(error)
+    if text.startswith("CUDA requires centered modes, N in "):
+        return tr("{0}。如要保留当前窗口，请选 CPU。详见“帮助 → GPU 模式数与 FFT”。", translate_error(text))
     # Solver messages may contain the equivalent cavity's internal seconds.
     if "is linearly unstable for mode " in text:
         detail = text.split("is linearly unstable for mode ")[-1].split(". Reduce")[0]
@@ -474,7 +476,7 @@ class Window(W.QMainWindow):
             return
         t = result.time[index]
         self.draw(self.project, result.amplitudes[index], t)
-        if self.project.preset == "E02-ramp-v1" and result.status == "completed":
+        if self.project.preset in HERR_PRESETS and result.status == "completed":
             self.update_guide(self.project, self.changed, result, index)
         if self.normalized_view(self.project):
             rate, _ = scales(self.project.model)
@@ -857,9 +859,6 @@ class Window(W.QMainWindow):
             index = self.sample_slider.value()
             try:
                 current = observation(self.project, self.result, index)
-                if preset == "E02-ramp-v1":
-                    peaks = pulse_metrics(self.project.model, self.result.amplitudes[index]).count
-                    current = tr("第 {0} 帧 · 半高峰区 {1}\n{2}", index + 1, peaks, current)
             except (ValueError, ArithmeticError) as error:
                 current = tr("读数不适用 · {0}", translate_error(error))
             backend = self.result.runtime["backend"]

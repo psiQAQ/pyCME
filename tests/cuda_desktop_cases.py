@@ -67,6 +67,20 @@ def test_single_and_seed_replay(qt_app, tmp_path):
         qt_app.processEvents()
         assert w.status == "failed" and "CUDA" in w.message.text()
         assert w.result is None
+        w.presets["E02-rk4-v1"].trigger()
+        assert w.backend.currentData() == "cuda"
+        w.start()
+        assert w.worker.wait(30000)
+        qt_app.processEvents()
+        assert w.status == "completed" and w.result.runtime["backend"] == "cuda"
+        assert w.result.steps == 50000 and len(w.result.time) == 1001
+        w.sample_slider.setValue(912)
+        assert "第 913 帧" in w.guide_info.text()
+        w.set_language("en")
+        assert w.sample_slider.value() == 912 and "913" in w.guide_info.text()
+        assert "RK4" in w.presets["E02-rk4-v1"].text()
+        assert "DOP853" in w.presets["E02-ramp-v1"].text()
+        w.set_language("zh-CN")
     finally:
         w.close()
         qt_app.processEvents()

@@ -3,7 +3,7 @@
 import numpy as np
 
 from .messages import tr, translate_error
-from .herr import herr
+from .herr import herr, herr_rk4
 from .instability import dominant_pairs, first_sidebands, gain, godey, pair_slope
 from .jaramillo import fixed_power, prepare
 from .observables import pulse_metrics
@@ -11,6 +11,7 @@ from .scaling import FIGURE, coen, stationary_shape
 
 
 SCALING = {f"E05-x{x}d{d}-v1": (x, d) for x, d in FIGURE}
+HERR_PRESETS = {"E02-ramp-v1": herr, "E02-rk4-v1": herr_rk4}
 PAIR_GAIN = float(gain(8, alpha=1., beta=-.04, rho=1.2))
 # Independent runs with the six original presets, also tabulated in the offline guide.
 SCALED_CPU = {
@@ -21,7 +22,8 @@ SCALED_CPU = {
 TITLES = {
     "E01-pair-v1": "E01   小信号增益",
     "E01-noise-v1": "E01   小噪声起振",
-    "E02-ramp-v1": "E02   扫频中的功率台阶",
+    "E02-ramp-v1": "E02   扫频中的功率台阶 · DOP853 (CPU)",
+    "E02-rk4-v1": "E02   扫频中的功率台阶 · RK4 (CPU 或 GPU)",
     "E03-ramp-v1": "E03   固定功率扫频 · 单条",
     "E04-prep-v1": "E04   跳变前的制备态",
     **{key: f"E05   单脉冲   X = {x}，Δ = {d}" for key, (x, d) in SCALING.items()},
@@ -39,8 +41,8 @@ def example(preset):
         return fixed_power()
     if preset == "E04-prep-v1":
         return prepare()
-    if preset == "E02-ramp-v1":
-        return herr()
+    if preset in HERR_PRESETS:
+        return HERR_PRESETS[preset]()
     if preset in SCALING:
         return coen(*SCALING[preset])
     if preset in ("E01-pair-v1", "E01-noise-v1"):
@@ -58,10 +60,13 @@ def references(preset):
         return (tr("Godey 等，图 8(d)\n主梳线间距 8 FSR。"),
                 tr("μ² ≈ 2(α−2ρ)/β = 70。比较整数模，±8 模增益最大。末态形态另测。"),
                 tr("种子 42 在 T = 51 首次越过幅度阈值。末帧最强三对镜像模为 8、16、24。"))
-    if preset == "E02-ramp-v1":
+    if preset in HERR_PRESETS:
+        benchmark = (tr("RK4，种子 42，第 913 至 961 帧\n平均强度 1.716 → 0.628，半高峰区 3 → 1。")
+                     if preset == "E02-rk4-v1" else
+                     tr("种子 42，第 769 至 817 帧\n平均强度 2.340 → 2.026，半高峰区 5 → 4。"))
         return (tr("Herr 等，图 3(a–c) 蓝线\n定性核对功率台阶与同帧脉冲变化。"),
                 tr("归一化平均强度 = (2g₀/κ) Σ|aμ|²。台阶高度还受背景和脉冲形状影响。"),
-                tr("种子 42，第 769 至 817 帧\n平均强度 2.340 → 2.026，半高峰区 5 → 4。"))
+                benchmark)
     if preset == "E03-ramp-v1":
         return (tr("Jaramillo-Villegas 等，图 1(b)\n估读 1000 次，众数 5，单峰约 1.2%。"),
                 tr("180 mW 扫至 Δ = 12.42。没有逐条峰数解析预测，单条轨迹不能给出成功率。"),
@@ -95,7 +100,7 @@ def observation(project, result, index=-1):
             if power.max() > 0:
                 text += tr(" · 最强边带 μ = {0}", project.model.mu[power.argmax()])
         return text
-    if project.preset == "E02-ramp-v1":
+    if project.preset in HERR_PRESETS:
         m = project.model
         kappa = m.kappa[m.pump_index]
         state = result.amplitudes[index]
@@ -103,7 +108,10 @@ def observation(project, result, index=-1):
             raise ValueError(tr("需要正线宽和正 Kerr 系数"))
         mean = np.vdot(state, state).real*2*m.g0/kappa
         delta = 2*project.detuning_at(result.time[index])/kappa
-        return tr("ζ₀ = {0:.2f}\n本帧归一化平均强度 {1:.5g}", delta, mean)
+        count = pulse_metrics(m, state).count
+        frame = index if index >= 0 else len(result.time) + index
+        values = tr("ζ₀ = {0:.2f}\n本帧归一化平均强度 {1:.5g}", delta, mean)
+        return tr("第 {0} 帧 · 半高峰区 {1}\n{2}", frame + 1, count, values)
     if project.preset in SCALING:
         try:
             shape, scaled = stationary_shape(project, result)
@@ -130,8 +138,10 @@ def reading(project, result=None, index=-1):
         target = tr("图 1 · 180 mW，约数分钟。单次不代表概率。")
     elif preset == "E04-prep-v1":
         target = tr("图 2 · 目标 13 峰，最强边带 ±13")
-    elif preset == "E02-ramp-v1":
+    elif preset in HERR_PRESETS:
         if result is None:
+            if preset == "E02-rk4-v1":
+                return tr("图 3 蓝线 · RK4 可选 CPU 或 GPU。先看第 913、961 帧，再找本次台阶前后的强度和峰数。")
             return tr("图 3 蓝线 · 预设采用 DOP853，请选 CPU。运行后拖动时间轴查看台阶。")
         return tr("图 3 定性对照  ·  ") + observation(project, result, index)
     elif preset in SCALING:
