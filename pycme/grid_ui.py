@@ -290,6 +290,7 @@ class GridDialog(W.QDialog):
             (self.point_number, "point"), (self.select_all_button, "allPoints"),
             (self.slider, "gridFrame"), (self.frame, "gridFrame"), (self.selection, "point"),
             (self.hold_unit, "hold.duration"), (self.readout, "全部观测量"),
+            (self.review_button, "记录人工复核"),
             (self.columns, "点数"), (self.rows, "点数"), (self.solver_caption, "物理模式数"),
         ):
             bind(control, topic)

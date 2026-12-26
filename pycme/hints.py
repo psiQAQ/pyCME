@@ -13,9 +13,8 @@ _ALIASES = {
     "打开发布说明与下载": "检查更新…", "共用基础与离线教程": "离线教程",
     "构建并打开": "构建并打开离线教程", "推导与操作": "当前案例推导",
     "按此尺度换算": "填写器件参考尺度…", "新建": "新建工程", "参数与图表": "参数视图",
-    "一次性初始微扰": "rms", "连续波泵浦": "power", "微腔参数": "omega0",
     "起始种子": "seed", "输出采样数": "samples", "采样": "samples",
-    "求解器": "solver", "积分设置": "solver", "演化": "线性扫频与停扫", "模型": "新建工程",
+    "求解器": "solver", "积分设置": "solver", "模型": "新建工程",
     "扫描预览": "grid.layout", "演化方式": "grid.mode", "演化路径": "grid.mode",
     "计算网格": "grid.units", "保存内容": "grid.storage", "失谐方向": "grid.direction",
     "步长 / ps": "step", "步长 ΔT": "norm.step", "尾窗": "末段占比",
@@ -150,15 +149,18 @@ class HoverHelp(Qt.QObject):
         self.target = None
         self.tip.hide()
 
+    def position_tip(self):
+        screen = W.QApplication.screenAt(self.anchor) or self.target.screen()
+        bounds = screen.availableGeometry()
+        self.tip.setMaximumWidth(min(354, bounds.width()))
+        self.tip.adjustSize()
+        self.tip.move(placement(self.anchor, self.tip.size(), bounds))
+
     def display(self, widget, text, point):
         self.target = widget
         self.anchor = point
-        screen = W.QApplication.screenAt(point) or widget.screen()
-        bounds = screen.availableGeometry()
         self.tip.setText(text)
-        self.tip.setMaximumWidth(min(354, bounds.width()))
-        self.tip.adjustSize()
-        self.tip.move(placement(point, self.tip.size(), bounds))
+        self.position_tip()
         self.tip.show()
         self.timer.start(14000)
 
@@ -196,6 +198,9 @@ class HoverHelp(Qt.QObject):
                 if event.buttons() or (event.globalPosition().toPoint() - self.anchor).manhattanLength() > 8:
                     self.hide()
             elif kind in (Qt.QEvent.Resize, Qt.QEvent.Move, Qt.QEvent.ScreenChangeInternal):
-                if widget is not self.tip and (widget is self.window or widget is self.target):
-                    self.hide()
+                if widget is self.target or isinstance(widget, W.QWidget) and widget.isAncestorOf(self.target):
+                    if self.target.rect().contains(self.target.mapFromGlobal(self.anchor)):
+                        self.position_tip()
+                    else:
+                        self.hide()
         return False

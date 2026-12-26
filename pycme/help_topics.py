@@ -530,6 +530,10 @@ TOPICS = {
         "保留的物理腔模数量，含泵浦模。FFT 补零只用于去混叠，不会增加物理腔模。",
         "Number of retained physical modes including the pump. FFT padding prevents aliasing without adding physical modes.",
     ),
+    "new.protocol": (
+        "线性扫频时失谐随时间改变，到达终点后保持。固定工作点从开始就保持失谐不变。",
+        "A sweep ramps detuning and then holds it. A fixed operating point keeps detuning constant from the start.",
+    ),
     "线性扫频与停扫": (
         "先线性改变泵浦失谐，到终点后保持，观察暂态和稳定性。",
         "Ramp pump detuning linearly, then hold the endpoint to observe transients and stability.",

@@ -312,7 +312,8 @@ class StudyDialog(W.QDialog):
         self.frame = label("点选左侧任务，拖动此处查看留存帧。")
         for control, topic in ((self.seed, "seed"), (self.count, "样本"), (self.keep, "额外全存编号"),
                                (self.estimate, "study.estimate"), (self.slider, "gridFrame"),
-                               (self.frame, "gridFrame"), (self.manual, "human")):
+                               (self.frame, "gridFrame"), (self.manual, "human"),
+                               (self.review_button, "保存人工复核")):
             bind(control, topic)
         self.table.setProperty("helpHeaders", ["task", "seed", "jobStatus", "peaks", "retained",
                                                "delta", "norm.power", "candidate", "paper", "human"])

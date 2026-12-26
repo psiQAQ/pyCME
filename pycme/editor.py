@@ -78,9 +78,9 @@ class Editor(W.QWidget):
         self.form.addRow(self.seed_button)
         for key, label in FIELDS.items():
             if key == "power":
-                self.heading("连续波泵浦")
+                self.pump_label = self.heading("连续波泵浦")
             if key == "omega0":
-                self.heading("微腔参数")
+                self.device_label = self.heading("微腔参数")
             self.row(key, label)
         self.summary = W.QLabel()
         self.summary.setWordWrap(True)
@@ -158,6 +158,8 @@ class Editor(W.QWidget):
             self.rows[key].layout().itemAt(2).widget().setVisible(not engineering)
             field.setVisible(not engineering)
         self.hint.setVisible(dual)
+        bind(self.noise_label, "norm.rms" if normalized else "rms")
+        bind(self.device_label, "norm.d2" if normalized else "omega0")
         for key in ("omega0", "g0", "d1", "kappa0", "kappa_ex"):
             self.form.setRowVisible(self.rows[key], self.base.physical)
         for key, field in self.normal.items():
@@ -168,7 +170,15 @@ class Editor(W.QWidget):
                            "start_s": tr("起扫时刻"), "stop_s": tr("停扫时刻"), "finish_s": tr("结束时刻"),
                            "step": tr("固定步长"), "rms": tr("微扰 RMS"), "d2": tr("色散"),
                            "kappa0": tr("内损耗"), "kappa_ex": tr("耦合"), "atol": tr("绝对容差")}[key])
+        self.update_drive_help()
         self.view_changed.emit()
+
+    def update_drive_help(self):
+        drive = "norm.drive" if self.drive.currentIndex() else "norm.power"
+        bind(self.normal["power"], drive)
+        caption = drive if self.view.currentIndex() == 2 else "power"
+        bind(self.pump_label, caption)
+        bind(self.form.labelForField(self.rows["power"]), caption)
 
     def show_controls(self, name):
         for key in ("step", "rtol", "atol"):
@@ -274,7 +284,7 @@ class Editor(W.QWidget):
 
     def render(self, current=None):
         m = self.base.model
-        bind(self.normal["power"], "norm.drive" if self.drive.currentIndex() else "norm.power")
+        self.update_drive_help()
         factors = normalized_factors(self.values, m.pump_index)
         for key, value in self.values.items():
             table = m.mode_table_csv is not None and key in ("d2", "kappa0", "kappa_ex")

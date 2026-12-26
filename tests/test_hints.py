@@ -130,6 +130,79 @@ def test_physics_hints_follow_columns_options_spectrum_and_waveform(win, qt_app)
     assert "η" in hover(win, port.info)
 
 
+def test_heading_help_tracks_drive_representation_and_model_units(win, qt_app):
+    editor = win.editor
+    win.load_project("examples/fixed_power.json")
+
+    def headings():
+        return {label.text(): hover(win, label)
+                for label in editor.findChildren(W.QLabel, "group") if label.isVisible()}
+
+    hints = headings()
+    assert "mW" in hints["连续波泵浦"] and "THz" in hints["微腔参数"]
+    assert "√光子" in hints["一次性初始微扰"]
+    editor.view.setCurrentIndex(2)
+    qt_app.processEvents()
+    hints = headings()
+    assert "σᵤ" in hints["一次性初始微扰"] and "d₂" in hints["微腔参数"]
+    assert "X" in hints["连续波泵浦"] and "mW" not in hints["连续波泵浦"]
+    win.new_project(True, 7, True)
+    win.set_language("en")
+    editor.drive.setCurrentIndex(1)
+    qt_app.processEvents()
+    hints = headings()
+    assert "σᵤ" in hints["One-time initial perturbation"] and "d₂" in hints["Resonator"]
+    assert "amplitude" in hints["CW pump"]
+    assert "amplitude" in hover(win, editor.form.labelForField(editor.rows["power"]))
+
+
+def test_english_review_buttons_and_new_project_protocol_use_their_own_help(win, qt_app, monkeypatch):
+    win.set_language("en")
+
+    def inspect(dialog):
+        dialog.show()
+        qt_app.processEvents()
+        label = next(w for w in dialog.findChildren(W.QLabel) if w.text() == "Protocol")
+        text = hover(win, label)
+        dialog.reject()
+        assert "detuning" in text and "grid" not in text
+        return 0
+
+    monkeypatch.setattr(W.QDialog, "exec", inspect)
+    win.create_dialog()
+    win.open_grid()
+    assert "Save the corresponding result" in hover(win, win.grid.review_button)
+    win.grid.reject()
+    win.open_study(2)
+    assert "selected task" in hover(win, win.study.review_button)
+    win.study.reject()
+
+
+def test_help_repositions_inside_the_target_and_clears_when_a_child_dialog_moves(win, qt_app):
+    dialog = W.QDialog(win)
+    layout = W.QVBoxLayout(dialog)
+    target = W.QPushButton("复位")
+    layout.addWidget(target)
+    dialog.resize(180, 90)
+    dialog.show()
+    qt_app.processEvents()
+    try:
+        assert hover(win, target)
+        tip = win.hints.tip
+        original = tip.pos()
+        tip.move(0, 0)
+        win.hints.eventFilter(target, Qt.QEvent(Qt.QEvent.ScreenChangeInternal))
+        assert tip.isVisible() and tip.pos() == original
+        dialog.resize(210, 90)
+        qt_app.processEvents()
+        assert tip.isVisible()
+        dialog.move(dialog.pos() + Qt.QPoint(240, 0))
+        qt_app.processEvents()
+        assert not tip.isVisible()
+    finally:
+        dialog.close()
+
+
 def test_drop_down_rows_own_their_hints_and_menu_uses_the_same_units(win, qt_app):
     box = win.frequency
     box.showPopup()

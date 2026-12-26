@@ -777,6 +777,7 @@ class Window(W.QMainWindow):
         layout.addRow(tr("物理模式数"), modes)
         bind(modes, "物理模式数")
         layout.addRow(tr("演化"), protocol)
+        bind(layout.labelForField(protocol), "new.protocol")
         layout.addRow(label(tr("仅在新建工程时选用，已有工程和文献预设保持不变。")))
         layout.addRow(button(tr("新建"), panel.accept))
         if panel.exec() and self.confirm_changes():
