@@ -27,3 +27,13 @@ def herr(*, seed=42, radius=50, duration=240., rtol=1e-9):
     noise = Perturbation(seed=seed, rms=np.sqrt(.5), mu_min=-50, mu_max=50)
     return Project(model, noise, times*2/kappa, scan=scan, preset="E02-ramp-v1",
                    nonlinear="fft-split", rtol=rtol, atol=1e-10)
+
+
+def herr_rk4(*, seed=42, radius=50, duration=240., normalized_step=.005):
+    """Use the same physical ramp and noise band with fixed RK4 steps in T = κt/2."""
+    h = scalar(normalized_step, "normalized_step", positive=True)
+    reference = herr(seed=seed, radius=radius, duration=duration)
+    model = reference.model
+    return Project(model, reference.perturbation, reference.time_s, scan=reference.scan,
+                   preset="E02-rk4-v1", nonlinear="fft-split", method="RK4",
+                   step=2*h/model.kappa[model.pump_index])

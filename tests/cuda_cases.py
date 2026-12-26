@@ -103,6 +103,26 @@ def test_cuda_scaling_sweep_preserves_stationary_single_pulses():
         np.testing.assert_allclose(measured, target, rtol=0, atol=.02)
 
 
+def test_herr_short_sweep_matches_cpu_for_reordered_and_repeated_seeds():
+    from pycme.herr import herr_rk4
+    from pycme.model import Scan
+
+    def short(seed):
+        p = herr_rk4(seed=seed)
+        stop = p.time_s[40]
+        ramp = Scan(start_s=0., stop_s=stop, end_rad_s=p.detuning_at(stop))
+        return Project(p.model, p.initial, p.time_s[:41], scan=ramp, **p.solver)
+
+    a, b = short(42), short(43)
+    first, second, repeated = cuda.run_group([a, b, a])
+    reverse = cuda.run_group([b, a])
+    for p, actual, other in ((a, first, reverse[1]), (b, second, reverse[0])):
+        check_literature_trajectory(p, actual)
+        np.testing.assert_array_equal(actual.amplitudes, other.amplitudes)
+    np.testing.assert_array_equal(first.amplitudes, repeated.amplitudes)
+    assert not np.array_equal(first.amplitudes, second.amplitudes)
+
+
 @pytest.mark.parametrize("n", list(cuda.RADICES))
 def test_centered_windows(n):
     from pycme.fourier import kerr_fft
