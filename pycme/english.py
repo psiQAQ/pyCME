@@ -7,6 +7,7 @@ EN = {
     "移除图区": "Remove plot",
     "  ·  标定后可恢复物理单位": "  ·  Calibrate for physical units",
     "外耦合占比 η": "Coupling fraction η",
+    "显示悬停说明": "Show hover help",
     "选填 · 0 < η ≤ 1": "Optional · 0 < η ≤ 1",
     "分析条件 η 未保存。另存工程或导出结果即可保留。":
         "Unsaved η. Save the project or export the result to keep this assumption.",

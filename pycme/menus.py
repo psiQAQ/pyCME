@@ -136,6 +136,11 @@ def main_menu(window, examples):
     window.examples_button = bar.addMenu(examples)
     settings = bar.addMenu("设置")
     language_menu(settings, window)
+    window.hover_action = settings.addAction("显示悬停说明")
+    window.hover_action.setCheckable(True)
+    saved = window.preferences.value("help/hover", True) if window.preferences else True
+    window.hover_action.setChecked(str(saved).lower() != "false")
+    window.hover_action.toggled.connect(window.hints.toggle)
     command(settings, "全局偏好…", lambda: window.show_preferences(), "Ctrl+,")
     window.default_action = command(settings, "将当前参数设为新建工程默认值…", lambda: window.save_defaults())
     command(settings, "恢复默认设置…", lambda: window.reset_preferences())
@@ -178,6 +183,7 @@ def research_menu(dialog, *, scan):
     host = dialog.parentWidget()
     if hasattr(host, "set_language"):
         language_menu(bar, host)
+        bar.addMenu("设置").addAction(host.hover_action)
         help_menu = bar.addMenu("帮助")
         if scan:
             command(help_menu, "离线教程", lambda: host.open_guide(section="grid"), "F1")

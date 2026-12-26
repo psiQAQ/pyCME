@@ -4,6 +4,7 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtWidgets as W
 
 from .editor import FIELDS
+from .hints import bind
 from .messages import tr, translate_error
 from .model import CME, Scan
 from .project import MAX_JSON_BYTES, Perturbation, Project, check_budget
@@ -50,6 +51,7 @@ class ModeImport(W.QDialog):
         root = W.QVBoxLayout(self)
         intro = W.QLabel(tr("请用实测参考尺度替换示例值。四列依次为模式编号、积分色散、内损耗及外耦合，原始 SI 数据将随工程保存。"))
         intro.setWordWrap(True)
+        bind(intro, "fit")
         root.addWidget(intro)
         body = W.QHBoxLayout()
         root.addLayout(body, 1)
@@ -62,6 +64,8 @@ class ModeImport(W.QDialog):
         scroll.setMinimumWidth(335)
         body.addWidget(scroll, 2)
         self.table = W.QTableView()
+        self.table.setProperty("helpHeaders", ["模号 μ", "dint", "intrinsic", "external",
+                                               "dint.mhz", "kappa0", "kappa_ex"])
         self.table.setAlternatingRowColors(True)
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setDefaultSectionSize(115)
@@ -109,6 +113,8 @@ class ModeImport(W.QDialog):
     def field(self, key, title, value):
         edit = W.QLineEdit(engineering_text(key, value))
         self.form.addRow(tr(title), edit)
+        bind(edit, key)
+        bind(self.form.labelForField(edit), key)
         self.fields[key] = edit
 
     def changed(self):

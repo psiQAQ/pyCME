@@ -9,6 +9,7 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 
 from . import preferences, messages
+from .hints import HoverHelp, bind
 from .menus import main_menu
 from .plots import PlotPanel, SlowTraces, width_text
 from .localization import StatusLabel, default_config, install_language, system_language, translate_widgets
@@ -151,7 +152,6 @@ def backend_selector():
     frozen = getattr(sys, "frozen", False)
     if not frozen or (EXAMPLES.parent/"pycme_sm89.cubin").is_file():
         picker.addItem("GPU · CUDA", "cuda")
-        picker.setToolTip("双精度 RK4，支持居中模式窗和 FFT。DOP853 与直接求和请选择 CPU。")
         if frozen:
             picker.setCurrentIndex(1)
     else:
@@ -229,11 +229,12 @@ class Window(W.QMainWindow):
         self.presets = {}
         for key, title in TITLES.items():
             action = menu.addAction(title)
+            bind(action, key[:3])
             self.presets[key] = action
             action.triggered.connect(lambda checked=False, preset=key: self.load_example(preset))
         menu.addSeparator()
-        menu.addAction("E03   多种子统计…", lambda: self.open_study(0))
-        menu.addAction("E04   工作区间与复核…", lambda: self.open_study(2))
+        bind(menu.addAction("E03   多种子统计…", lambda: self.open_study(0)), "E03")
+        bind(menu.addAction("E04   工作区间与复核…", lambda: self.open_study(2)), "E04")
         help_button = button("离线教程", lambda: self.open_guide(section="model"))
         header.addWidget(help_button)
         layout.addLayout(header)
@@ -251,6 +252,8 @@ class Window(W.QMainWindow):
         self.eta_edit.setAccessibleName("外耦合占比 η")
         self.eta_edit.setPlaceholderText("选填 · 0 < η ≤ 1")
         self.editor.form.insertRow(3, "外耦合占比 η", self.eta_edit)
+        bind(self.eta_edit, "eta")
+        bind(self.editor.form.labelForField(self.eta_edit), "eta")
         self.eta_notice = label("", "warning")
         self.eta_notice.setWordWrap(True)
         self.editor.form.insertRow(4, self.eta_notice)
@@ -258,6 +261,7 @@ class Window(W.QMainWindow):
         self.editor.physical_view = preferences.index(self.preferences, "layout", 3)
         self.pending = label("输入已编辑。图表和结果导出仍对应上次运行。", "warning")
         self.pending.setWordWrap(True)
+        bind(self.pending, "source")
         self.pending.hide()
         left.addWidget(self.pending)
         self.editor.edited.connect(self.mark_edited)
@@ -321,14 +325,18 @@ class Window(W.QMainWindow):
         right.addLayout(footer)
         self.sample_slider = W.QSlider(Qt.Qt.Orientation.Horizontal)
         self.sample_slider.setAccessibleName("选择慢时间样本")
+        bind(self.sample_slider, "frame")
+        bind(self.sample_info, "frame")
         self.sample_slider.valueChanged.connect(self.select_sample)
         right.addWidget(self.sample_slider)
         self.hold_text = label("")
+        bind(self.hold_text, "hold")
         self.hold_text.setWordWrap(True)
         right.addWidget(self.hold_text)
         self.message = StatusLabel()
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
+        self.hints = HoverHelp(self)
         main_menu(self, menu)
         self.load_project(path)
         body.setSizes([505, max(self.width()-557, 400)])
@@ -337,7 +345,17 @@ class Window(W.QMainWindow):
         for key, action in self.presets.items():
             action.setText(preset_title(key))
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        W.QApplication.instance().installEventFilter(self.hints)
+
+    def hideEvent(self, event):
+        self.hints.hide()
+        W.QApplication.instance().removeEventFilter(self.hints)
+        super().hideEvent(event)
+
     def set_language(self, language, *, remember=True):
+        self.hints.hide()
         install_language(language)
         if self.preferences and remember:
             self.preferences.setValue("language", language)
@@ -615,6 +633,7 @@ class Window(W.QMainWindow):
             self.statusBar().showMessage(tr("设置未能写入，请检查配置目录。"), 6000)
             return
         self.set_language(system_language(), remember=False)
+        self.hover_action.setChecked(True)
         self.restore_layout()
         self.statusBar().showMessage(tr("已恢复默认设置。"), 5000)
 
@@ -718,6 +737,7 @@ class Window(W.QMainWindow):
         layout.addRow(tr("模型"), kind)
         layout.addRow(use_defaults)
         layout.addRow(tr("物理模式数"), modes)
+        bind(modes, "物理模式数")
         layout.addRow(tr("演化"), protocol)
         layout.addRow(label(tr("仅在新建工程时选用，已有工程和文献预设保持不变。")))
         layout.addRow(button(tr("新建"), panel.accept))
@@ -753,6 +773,8 @@ class Window(W.QMainWindow):
             field = W.QLineEdit()
             fields.append(field)
             layout.addRow(tr(FIELDS[key]), field)
+            bind(field, key)
+            bind(layout.labelForField(field), key)
         message = label("", "warning")
         message.setWordWrap(True)
         layout.addRow(message)
@@ -893,15 +915,16 @@ class Window(W.QMainWindow):
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(12)
         layout.addWidget(label(preset_title(preset) + "    ·    " + preset, "title"), 0, 0, 1, 2)
-        sections = [(tr("文献目标"), published), (tr("解析预期"), analytic),
-                    (tr("本地基准"), benchmark), (tr("本次输出"), current)]
+        sections = [("文献目标", published), ("解析预期", analytic),
+                    ("本地基准", benchmark), ("本次输出", current)]
         for i, (heading, text) in enumerate(sections):
             card = W.QFrame()
             card.setObjectName("panel")
             box = W.QVBoxLayout(card)
             box.setContentsMargins(14, 10, 14, 12)
-            box.addWidget(label(heading, "group"))
+            box.addWidget(label(tr(heading), "group"))
             value = label(text)
+            bind(value, heading)
             value.setWordWrap(True)
             value.setTextInteractionFlags(Qt.Qt.TextInteractionFlag.TextSelectableByMouse)
             box.addWidget(value)
@@ -924,6 +947,7 @@ class Window(W.QMainWindow):
         self.case_action.setEnabled(project.preset in TITLES)
         self.guide.setVisible(project.preset in TITLES)
         if project.preset in TITLES:
+            bind(self.guide_info, project.preset[:3])
             text = f"{project.preset}  ·  "
             if changed:
                 text += tr("探索 · 已改变 ") + changed_names(changed) + "\n"

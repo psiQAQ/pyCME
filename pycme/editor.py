@@ -7,6 +7,7 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtWidgets as W
 
 from .messages import tr, translate_error
+from .hints import bind
 from .project import MAX_JSON_BYTES, Perturbation, Project, check_budget
 from .solve import DEFAULT_ATOL, DEFAULT_RTOL
 from .units import change_parameter, engineering_input, engineering_text, normalized_factors, scalar
@@ -58,6 +59,7 @@ class Editor(W.QWidget):
         self.hint = W.QLabel("锁定侧随器件变化保持不变。点击「实 / 归」切换。")
         self.hint.setWordWrap(True)
         self.hint.setObjectName("muted")
+        bind(self.hint, "lock.summary")
         self.form.addRow(self.hint)
         self.reset_button = W.QPushButton("恢复载入的参数与初态")
         self.reset_button.clicked.connect(self.restore_loaded)
@@ -68,7 +70,6 @@ class Editor(W.QWidget):
         self.row("stop_s", "停扫时刻 · μs")
         self.row("finish_s", "结束时刻 · μs")
         self.row("samples", "输出点数")
-        self.edits["finish_s"].setToolTip("保持样本数，按总时长等比缩放慢时间轴")
         self.noise_label = self.heading("一次性初始微扰")
         self.row("seed", "PCG64 种子")
         self.row("rms", "振幅 RMS   ·   √光子")
@@ -109,7 +110,9 @@ class Editor(W.QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(4)
         self.form.addRow(label, row)
+        bind(self.form.labelForField(row), key)
         edit = self.edits[key] = W.QLineEdit()
+        bind(edit, key)
         edit.setAccessibleName(label)
         edit.setMinimumWidth(84)
         edit.textChanged.connect(lambda text: self.change(key, edit, text, False))
@@ -117,7 +120,7 @@ class Editor(W.QWidget):
         if key in NORMAL:
             lock = self.locks[key] = W.QToolButton()
             lock.setCheckable(True)
-            lock.setToolTip("实 · 锁定工程值    归 · 锁定归一化值")
+            bind(lock, "lock")
             lock.setAccessibleName(label + " 锁定侧")
             lock.setFixedSize(28, 26)
             lock.toggled.connect(lambda state: lock.setText(tr("归" if state else "实")))
@@ -126,15 +129,17 @@ class Editor(W.QWidget):
             if key == "power":
                 name = self.drive = W.QComboBox()
                 name.addItems(["X", "|F|"])
-                name.setToolTip("驱动强度 X = |F|²，泵浦相位单独填写")
+                name.setProperty("helpOptions", ["norm.power", "norm.drive"])
                 name.setAccessibleName("归一化驱动表示")
                 name.setStyleSheet("padding: 2px")
                 name.currentIndexChanged.connect(lambda: self.render())
             else:
                 name = W.QLabel(NORMAL[key])
+                bind(name, "norm." + key)
             name.setFixedWidth(47)
             layout.addWidget(name)
             second = self.normal[key] = W.QLineEdit()
+            bind(second, "norm." + key)
             second.setMinimumWidth(84)
             second.setAccessibleName(label + " 归一化 " + NORMAL[key])
             second.textChanged.connect(lambda text: self.change(key, second, text, True))
@@ -157,6 +162,7 @@ class Editor(W.QWidget):
             self.form.setRowVisible(self.rows[key], self.base.physical)
         for key, field in self.normal.items():
             label = self.form.labelForField(self.rows[key])
+            bind(label, "norm." + key if normalized else key)
             label.setText(tr(self.captions[key]) if not normalized else
                           {"detuning": tr("起始失谐"), "end_rad_s": tr("终点失谐"), "power": tr("驱动强度"),
                            "start_s": tr("起扫时刻"), "stop_s": tr("停扫时刻"), "finish_s": tr("结束时刻"),
@@ -172,6 +178,8 @@ class Editor(W.QWidget):
         project = self.base
         self.protocol.setText((tr("归一化工程 · 固定 X") if project.normalized else tr("器件工程 · 固定输入功率"))
                               + (tr(" · 缺少实际器件尺度") if not project.physical else ""))
+        bind(self.protocol, "独立归一化 · 固定 X" if project.normalized else "实际器件 · 固定输入功率")
+        bind(self.summary, "norm.power")
         for key, lock in self.locks.items():
             caption = tr(self.captions[key])
             lock.setText(tr("归" if lock.isChecked() else "实"))
@@ -179,6 +187,8 @@ class Editor(W.QWidget):
             self.normal[key].setAccessibleName(caption + tr(" 归一化 ") + NORMAL[key])
         if self.invalid:
             self.summary.setText(self.invalid_message(next(iter(self.invalid))))
+            for key, (field, _) in self.invalid.items():
+                field.setToolTip(self.invalid_message(key))
         if project.model.mode_table_csv is not None:
             for key in ("d2", "kappa0", "kappa_ex"):
                 for field in (self.edits[key], self.normal[key]):
@@ -264,6 +274,7 @@ class Editor(W.QWidget):
 
     def render(self, current=None):
         m = self.base.model
+        bind(self.normal["power"], "norm.drive" if self.drive.currentIndex() else "norm.power")
         factors = normalized_factors(self.values, m.pump_index)
         for key, value in self.values.items():
             table = m.mode_table_csv is not None and key in ("d2", "kappa0", "kappa_ex")
@@ -277,7 +288,11 @@ class Editor(W.QWidget):
                     self.locks[key].setEnabled(not table and not missing)
                 invalid = key in self.invalid and field is self.invalid[key][0]
                 field.setStyleSheet("border:1px solid #ba493e" if invalid else "")
-                if invalid or field is current:
+                if invalid:
+                    field.setToolTip(self.invalid_message(key))
+                    continue
+                if field is current:
+                    field.setToolTip(field.text())
                     continue
                 if table:
                     text = tr("由模式表提供")

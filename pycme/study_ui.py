@@ -12,6 +12,7 @@ from PySide6 import QtCore as Qt, QtWidgets as W
 import pyqtgraph as pg
 
 from .localization import StatusLabel, translate_widgets
+from .hints import bind, plot_topics
 from . import preferences
 from .menus import research_menu
 from .messages import tr, translate_error
@@ -176,7 +177,6 @@ class StudyDialog(W.QDialog):
         self.storage.addItems(["仅种子与环境", "分层保存", "全部完整"])
         self.keep_label = label("额外全存编号")
         self.suggest = W.QCheckBox("显示候选与论文标签")
-        self.suggest.setToolTip("独立复核前请保持关闭。完成判读后再勾选以对照三方意见。")
         self.help = button("离线教程", self.open_guide)
         top = W.QHBoxLayout()
         for item in (self.mode, label("起始种子"), self.seed, label("样本"), self.count,
@@ -194,6 +194,9 @@ class StudyDialog(W.QDialog):
             low_box = number(0, 100, 0)
             high_box = number(0, 100, high)
             count = number(2, 51, 3, True)
+            for control in (low_box, high_box):
+                bind(control, "delta" if not self.bounds else "norm.power")
+            bind(count, "点数")
             for item in (label(title), low_box, label("至"), high_box, label("点数"), count):
                 axis.addWidget(item)
             axis.addStretch()
@@ -222,7 +225,7 @@ class StudyDialog(W.QDialog):
         actions.addWidget(self.backend)
         self.workers = W.QComboBox()
         self.workers.addItems(["1", "2", "4"])
-        self.workers.setToolTip("同时运行的独立轨迹上限。新进程启动需要时间和内存。")
+        bind(self.workers, "CPU 并行数")
         actions.addWidget(label("CPU 进程"))
         actions.addWidget(self.workers)
         self.status = StatusLabel("选择新目录保存。已有记录原样保留。", width=440)
@@ -244,6 +247,7 @@ class StudyDialog(W.QDialog):
         self.replay_bar.hide()
         root.addWidget(self.replay_bar)
         self.summary = label("按末帧半高峰区统计。判读工作点时请先记录自己的判断，再查看候选。", "group")
+        bind(self.summary, "peaks")
         self.summary.setWordWrap(True)
         root.addWidget(self.summary)
         content = W.QHBoxLayout()
@@ -297,12 +301,21 @@ class StudyDialog(W.QDialog):
         intro.addStretch()
         right.addWidget(self.empty, 1)
         self.energy = chart("全程能量", "慢时间 / µs", "pJ")
-        self.wave = chart("周期波形", "快时间 / ps", "光子数")
+        self.wave = chart("周期波形", "快时间 / ps", "包络强度 |A|²")
         self.spectrum = chart("腔内光谱", "μ", "光子数")
+        plot_topics(self.energy, "study.time", "energy_j", "energy_j")
+        plot_topics(self.wave, "fast", "包络强度 |A|²", "快时间波形")
+        plot_topics(self.spectrum, "模号 μ", "光子数", "腔内频谱")
         for plot in (self.energy, self.wave, self.spectrum):
             right.addWidget(plot)
         self.slider = W.QSlider(Qt.Qt.Orientation.Horizontal)
         self.frame = label("点选左侧任务，拖动此处查看留存帧。")
+        for control, topic in ((self.seed, "seed"), (self.count, "样本"), (self.keep, "额外全存编号"),
+                               (self.estimate, "study.estimate"), (self.slider, "gridFrame"),
+                               (self.frame, "gridFrame"), (self.manual, "human")):
+            bind(control, topic)
+        self.table.setProperty("helpHeaders", ["task", "seed", "jobStatus", "peaks", "retained",
+                                               "delta", "norm.power", "candidate", "paper", "human"])
         self.frame.setWordWrap(True)
         right.addWidget(self.slider)
         right.addWidget(self.frame)
@@ -541,6 +554,8 @@ class StudyDialog(W.QDialog):
         if layer is not None:
             self.layer.setCurrentIndex(self.layer.findData(layer))
         self.layer.blockSignals(False)
+        self.layer.setProperty("helpOptions", [self.layer.itemData(i) for i in range(self.layer.count())])
+        bind(self.summary, "study.map" if report.spatial else "distribution")
         self.review_panel.setVisible(report.spatial)
         totals = Counter(row.status for row in report.rows)
         text = tr("已读 E04　") if report.spatial else tr("已读 E03　")
@@ -612,7 +627,10 @@ class StudyDialog(W.QDialog):
         plot = self.overview
         plot.clear()
         self.legend.clear()
+        bind(self.legend, self.layer.currentData())
+        self.legend.setProperty("helpLegend", self.report.spatial)
         if not self.report.spatial:
+            plot_topics(plot, "peaks", self.layer.currentData(), "distribution")
             plot.setTitle(tr("末帧半高峰区 · 不判定孤子稳定性"), color="#28455c")
             plot.setLabel("bottom", tr("峰区数"))
             plot.setLabel("left", self.layer.currentText())
@@ -634,6 +652,7 @@ class StudyDialog(W.QDialog):
             plot.autoRange()
             return
         plot.setTitle(tr("相同制备态 · 点击工作点查看轨迹"), color="#28455c")
+        plot_topics(plot, "delta", "norm.power", "study.map")
         plot.setLabel("bottom", tr("归一化失谐 Δ"))
         plot.setLabel("left", tr("归一化驱动强度 X"))
         key = self.layer.currentData()

@@ -56,6 +56,7 @@ def about(window):
         SITE, "https://github.com/psiQAQ/pyCME",
     ]
     box = W.QMessageBox(window)
+    box.setProperty("helpTopic", "关于 pyCME")
     box.setTextFormat(Qt.Qt.PlainText)
     box.setWindowTitle(tr("关于 pyCME"))
     box.setText(f"pyCME  {__version__}")
@@ -118,6 +119,7 @@ def show_release(window, state, version):
         "invalid": "未能识别正式版信息，请直接查看 GitHub。",
     }
     box = W.QMessageBox(window)
+    box.setProperty("helpTopic", "检查更新…")
     box.setWindowTitle("pyCME")
     box.setText(tr(details[state]))
     versions = f"{tr('当前版本')}   {__version__}"

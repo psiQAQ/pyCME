@@ -146,6 +146,8 @@ def edit_preferences(window):
     for name, caption in (("open", "打开目录"), ("export", "导出目录")):
         row = W.QHBoxLayout()
         field = W.QLineEdit(folder(settings, name))
+        field.setToolTip(field.text())
+        field.textChanged.connect(field.setToolTip)
         field.setReadOnly(True)
         choose = W.QPushButton(tr("选取…"))
 

@@ -5,6 +5,7 @@ import pyqtgraph as pg
 from PySide6 import QtCore as Qt, QtWidgets as W
 
 from .messages import tr, translate_error
+from .hints import bind, plot_topics, source
 from .localization import translate_widgets
 from .normalized import scales
 from .observables import (ModalTotals, circulating_power, mean_intensity, relative_output,
@@ -82,7 +83,6 @@ class PlotPanel(W.QFrame):
         self.content.setCurrentIndex(self.content.findData(kind))
         self.frequency = selector("光谱横轴", [
             ("mode", "模号 μ"), ("cold", "冷腔 THz"), ("reference", "参考 THz"), ("relative", "相对 GHz")])
-        self.frequency.setToolTip("参考频率为泵浦频率加 μ 倍 FSR，相对频率以泵浦为零点。")
         self.scale = selector("光谱纵轴", [("linear", "光子数"), ("db", "dB · 参考 1 光子")])
         self.wave_unit = selector("快时间纵轴", [
             ("normalized", "归一化强度 |u|²"), ("envelope", "包络强度 |A|²"),
@@ -128,6 +128,7 @@ class PlotPanel(W.QFrame):
         self.reset.clicked.connect(self.reset_zoom)
         self.remove = W.QPushButton("−")
         self.remove.setAccessibleName("移除图区")
+        bind(self.remove, "移除图区")
         self.remove.setCursor(Qt.Qt.PointingHandCursor)
         self.remove.clicked.connect(self.remove_panel)
         self.tools.addWidget(self.remove)
@@ -250,6 +251,8 @@ class PlotPanel(W.QFrame):
                 floor = np.min(values) - 3
         compact = "dB" if y == "dB" else ("|uμ|²" if normalized else "|aμ|²")
         self.axes((axis, normalized, self.scale.currentData()), title, y, compact)
+        plot_topics(self.plot, source(self.frequency.currentText()), source(self.scale.currentText()), "腔内频谱")
+        bind(self.info, source(self.scale.itemText(0)))
         self.curve.setData(mu, values, symbolSize=5 if len(mu) > 40 else 8)
         stems = np.column_stack((np.full_like(values, floor), values))
         self.stems.setData(np.repeat(mu, 2), stems.ravel())
@@ -274,6 +277,8 @@ class PlotPanel(W.QFrame):
         short = {"normalized": "|u|²", "envelope": "|A|²", "watts": "P / W"}
         self.axes((normalized, unit), tr("方位角 θ / rad") if normalized else tr("快时间 τ / ps"),
                   y_label, short[unit])
+        plot_topics(self.plot, "angle" if normalized else "fast", source(box.currentText()), "快时间波形")
+        bind(self.info, "peaks")
         width = "—"
         if pulse.fwhm_s is not None:
             width = f"{m.d1*pulse.fwhm_s:.5g} rad" if normalized else width_text(pulse.fwhm_s)
@@ -304,6 +309,9 @@ class PlotPanel(W.QFrame):
         x = tr("慢时间 T") if normalized else tr("慢时间 t / μs")
         compact = ("P/" + unit) if unit else ("R" if port else "Σ|uμ|²")
         self.axes((self.kind, normalized, unit, self.lines.currentData()), x, y, compact)
+        topic = source(self.content.currentText())
+        plot_topics(self.plot, "T" if normalized else "slow", topic, "plot")
+        bind(self.info, topic)
         self.unit = unit
         self.series = None
         self.cursor.hide()

@@ -15,6 +15,7 @@ from .messages import tr, translate_error
 from . import grid, preferences
 from .desktop import STYLE, diagnostic, backend_selector, button, check_output_path, label
 from .normalized import scales
+from .hints import bind, plot_topics
 from .observables import pulse_metrics, spectrum
 from .project import Project
 from .research import LABELS
@@ -97,6 +98,8 @@ def duration_text(seconds):
 
 
 def coordinate_labels(plot, engineering):
+    plot_topics(plot, "detuning" if engineering else "norm.detuning",
+                "power" if engineering else "norm.power", "工作点分布")
     plot.setLabel("bottom", tr("泵浦失谐 / MHz") if engineering else tr("归一化失谐 α"))
     plot.setLabel("left", tr("入射功率 / mW") if engineering else tr("归一化驱动强度 X"))
 
@@ -246,9 +249,6 @@ class GridDialog(W.QDialog):
         self.open_button = button("打开结果", self.open_file)
         self.save_button = button("另存结果", self.save_file)
         self.save_button.setEnabled(False)
-        self.save_button.setToolTip("单独保存当前扫描或停扫结果及人工复核。已有文件不会被覆盖。")
-        self.run_button.setToolTip("按左侧条件新建扫描，替换当前扫描和停扫结果。")
-        self.open_button.setToolTip("打开存档，替换当前结果。左侧新扫描的设置保持不变。")
         self.toolbar.addWidget(self.run_button)
         self.toolbar.addWidget(self.stop_button)
         self.toolbar.addWidget(self.open_button)
@@ -259,12 +259,12 @@ class GridDialog(W.QDialog):
         self.content.addLayout(self.toolbar)
         self.estimate = label("")
         self.estimate.setWordWrap(True)
-        self.estimate.setToolTip("显存为计算数组估算，不含驱动、运行库和额外缓存。输出为存档数据估算。")
         self.estimate.setMinimumHeight(40)
         self.content.addWidget(self.estimate)
         self.setup_map()
         self.setup_review()
         self.setup_hold()
+        self.setup_help()
         for item in self.findChildren(W.QPushButton):
             item.setAutoDefault(False)
         self.mode.currentIndexChanged.connect(self.profile)
@@ -279,6 +279,29 @@ class GridDialog(W.QDialog):
         research_menu(self, scan=True)
         translate_widgets(self)
         self.translate_results()
+
+    def setup_help(self):
+        for control, topic in (
+            (self.pre, "prepare"), (self.duration, "duration"), (self.samples, "samples"),
+            (self.tail, "末段占比"), (self.step, "step" if self.physical else "norm.step"),
+            (self.workers, "CPU 并行数"), (self.batch, "GPU 组宽"), (self.estimate, "estimate"),
+            (self.hold_duration, "hold.duration"), (self.hold_samples, "samples"),
+            (self.hold_tail, "末段占比"), (self.hold_estimate, "estimate"),
+            (self.point_number, "point"), (self.select_all_button, "allPoints"),
+            (self.slider, "gridFrame"), (self.frame, "gridFrame"), (self.selection, "point"),
+            (self.hold_unit, "hold.duration"), (self.readout, "全部观测量"),
+            (self.columns, "点数"), (self.rows, "点数"), (self.solver_caption, "物理模式数"),
+        ):
+            bind(control, topic)
+        self.metrics.setProperty("helpHeaders", ["全部观测量", "全部观测量"])
+        bind(self.display_units, "axis.label")
+        bind(self.source, "hold.result")
+        bind(self.dataset, "dataset")
+        self.legend.setProperty("helpLegend", True)
+        for control in (self.duration, self.samples, self.tail, self.pre, self.step):
+            caption = self.times.labelForField(control)
+            if caption is not None:
+                bind(caption, control.property("helpTopic"))
 
     def translate_results(self):
         solver = self.project.solver
@@ -356,11 +379,9 @@ class GridDialog(W.QDialog):
         bar = W.QHBoxLayout()
         bar.addWidget(self.legend, 1)
         self.replay_button = button("按存档复算", self.replay)
-        self.replay_button.setToolTip("使用存档内的项目、扫描参数和计算后端，复算后对比各点统计与候选。")
         self.replay_button.hide()
         bar.addWidget(self.replay_button)
         self.select_all_button = button("全选", self.select_all)
-        self.select_all_button.setToolTip("选中整个结果的全部方向。往返扫描中同一坐标会出现两次。")
         bar.addWidget(self.select_all_button)
         self.results.addLayout(bar)
         self.panel.hide()
@@ -399,7 +420,6 @@ class GridDialog(W.QDialog):
         self.manual = picker({"": "未标注", **{tag: tag for tag in LABELS}})
         self.manual.setAccessibleName("人工状态")
         self.review_button = button("记录人工复核", self.review_point)
-        self.review_button.setToolTip("将判断记在当前工作点。请另存结果，以便重开后继续查看。")
         controls.addWidget(self.point_number)
         controls.addWidget(self.selection, 1)
         controls.addWidget(self.manual)
@@ -422,7 +442,6 @@ class GridDialog(W.QDialog):
         self.hold_tail = count(25, 100)
         self.hold_tail.setSuffix(" %")
         self.hold_button = button("停扫续算", self.hold)
-        self.hold_button.setToolTip("按原扫描的求解器、后端和存档方式，从每个选中点的复场继续保持。")
         for col, widget in enumerate((self.hold_unit, self.hold_duration, label("采样"),
                                       self.hold_samples, label("尾窗"), self.hold_tail, self.hold_button)):
             layout.addWidget(widget, 0, col)
@@ -487,6 +506,10 @@ class GridDialog(W.QDialog):
 
     def axis_captions(self):
         engineering = self.axis_units == "engineering"
+        for control in (self.detuning_label, self.detuning_min, self.detuning_max):
+            bind(control, "detuning" if engineering else "norm.detuning")
+        for control in (self.power_label, self.power_min, self.power_max):
+            bind(control, "power" if engineering else "norm.power")
         self.detuning_label.setText(tr("失谐 MHz") if engineering else tr("失谐 α"))
         self.power_label.setText(tr("功率 mW") if engineering else tr("强度 X"))
 
@@ -836,6 +859,10 @@ class GridDialog(W.QDialog):
         self.overview.setTitle(tr("点击单点或拖动框选"), color="#28455c", size="10pt")
         xy = [(p.detuning_mhz, p.power_mw) if engineering else (p.alpha, p.x) for p in visible]
         metric = self.layer.currentData()
+        topics = ["human" if self.layer.itemData(i) == "label" else self.layer.itemData(i)
+                  for i in range(self.layer.count())]
+        self.layer.setProperty("helpOptions", topics)
+        bind(self.legend, "human" if metric == "label" else metric)
         category = metric in ("candidate", "label")
         if category:
             values = [getattr(p, metric) or None for p in visible]
@@ -938,6 +965,7 @@ class GridDialog(W.QDialog):
         self.inspect_point(point)
 
     def inspect_point(self, point):
+        self.metrics.setProperty("helpMetrics", [key for key in METRICS if point.metrics.get(key) is not None])
         rows = [(title, point.metrics[key]*scale) for key, (title, scale) in METRICS.items()
                 if point.metrics.get(key) is not None]
         self.metrics.setRowCount(len(rows))
@@ -971,6 +999,9 @@ class GridDialog(W.QDialog):
         pulse = pulse_metrics(model, state)
         normalized = self.display_units.currentData() == "normalized"
         scale, factor = scales(model) if normalized else (1e6, 1.)
+        plot_topics(self.spectrum, "模号 μ", "|uμ|²" if normalized else "光子数", "腔内频谱")
+        plot_topics(self.wave, "angle" if normalized else "fast",
+                    "归一化强度 |u|²" if normalized else "包络强度 |A|²", "快时间波形")
         self.spectrum.setLabel("left", "|uμ|²" if normalized else tr("光子数"))
         self.wave.setLabel("bottom", tr("方位角 θ / rad") if normalized else tr("快时间 τ / ps"))
         self.wave.setLabel("left", "|u(θ)|²" if normalized else tr("包络强度 |A|²"))
