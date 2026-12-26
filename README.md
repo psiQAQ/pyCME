@@ -20,6 +20,8 @@ pyCME solves the classical coupled-mode equations (CME) for one mode family and 
 
 ## Gallery
 
+The desktop screenshot and interface guide show the current source tree. For a downloaded build, use the offline guide shipped in that ZIP.
+
 ![English desktop showing the final spectrum, normalized waveform and mean circulating power with and without the pump](docs/assets/desktop-en.png)
 
 ![A CPU calculation of a fixed-power sweep. Left, fast-time intensity. Right, intracavity spectrum. Below, energy versus slow time.](docs/assets/sweep.svg)
@@ -47,7 +49,7 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { thr
 
 1. Extract the entire ZIP into a new folder. Keep `pyCME.exe` and `_internal` together. Start `pyCME\pyCME.exe`. For English, choose **设置 → 语言 → English**.
 2. Choose **Examples → Seven-mode check** and press **F5**. Check for a completed run with 81 samples. Drag the bottom slider to inspect the spectrum and waveform at the same instant.
-3. Choose **Examples → Fixed-power sweep**. On CPU keep the supplied inputs. Run it, compare sample 241 with 641 and compare total cavity power with the trace that excludes the pump.
+3. Choose **Examples → Fixed-power sweep**. Run the supplied inputs on CPU. Compare the pulse shape and spectrum at samples 241 and 641. The sweep has stopped, but the field is still evolving.
 4. From **File**, export the selected spectrum as CSV or the computed trajectory as HDF5. Save the current project inputs separately with **Ctrl+Shift+S**. Choose new filenames outside the application folder.
 
 Press **F1** for the matching offline book. See the [Windows guide](docs/en/windows.md) for troubleshooting and [projects and scans](docs/en/projects.md) to use your own measurements.
@@ -109,6 +111,8 @@ print(result.steps, len(result.time), pulse.count, pulse.fwhm_s)
 ```
 
 ## Interface
+
+In the [source build](#installation-from-source), use two power panels to compare the total and pump-filtered traces at each location. Older builds show the stored energy. Multiply that value in joules by the FSR in hertz to obtain mean circulating power in watts. The total energy alone cannot recover the comb or through-port traces.
 
 | Task | Control |
 |---|---|

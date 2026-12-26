@@ -60,7 +60,7 @@ print(len(loaded.points), len(held.points), held.status)
 
 **保留这次分析。** 仅接受 0 < η ≤ 1，留空会移除记录。另存工程 JSON 写入可选字段 `postprocess.eta`。导出单次 HDF5 在根属性 `postprocess_eta` 记录该结果的分析条件。工程使用当前输入，结果使用上一次计算的输入与复场。要把工程交给不识别该字段的旧程序，清空 η 后另存一个新文件。没有该字段的旧文件重开后，η 仍为空。
 
-Python 中用 `p.with_analysis_eta(0.5)` 得到带分析条件的工程副本，`p.save(path)` 保存当前副本。`p.to_json()` 仍返回计算快照，含分析条件的序列化使用 `p.to_json(include_analysis=True)`。`pycme.observables` 中的 `circulating_power(p.model, r.amplitudes)` 和 `through_power(p, r.time, r.amplitudes)` 对已标定结果均返回以 W 为单位的 `.total` 和 `.comb`。未标定时使用 `relative_output(p, r.amplitudes, p.postprocess_eta)` 读取光子流比。
+Python 中用 `p = p.with_analysis_eta(0.5)` 得到带分析条件的工程副本，`p.save(path)` 保存当前副本。`p.to_json()` 仍返回计算快照，含分析条件的序列化使用 `p.to_json(include_analysis=True)`。`pycme.observables` 中的 `circulating_power(p.model, r.amplitudes)` 和 `through_power(p, r.time, r.amplitudes)` 对已标定结果均返回以 W 为单位的 `.total` 和 `.comb`。未标定时使用 `relative_output(p, r.amplitudes, p.postprocess_eta)` 读取光子流比。
 
 ## 通用二维扫描
 
