@@ -64,6 +64,11 @@ def test_entry_points_preview_review_cancel_reopen(tmp_path, monkeypatch, qt_app
     dialog.manual.setCurrentText("UCS")
     dialog.save_review()
     assert dialog.report.rows[1].human == "UCS"
+    main.set_language("en")
+    assert "Added review" in dialog.status.text() and "UCS" in dialog.status.text()
+    assert dialog.table.currentRow() == 1
+    main.set_language("zh-CN")
+    assert "已追加人工复核" in dialog.status.text()
     dialog.suggest.setChecked(True)
     wait_idle(dialog)
     assert dialog.report.rows[1].human == "UCS"

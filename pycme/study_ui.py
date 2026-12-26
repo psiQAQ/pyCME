@@ -2,6 +2,7 @@
 
 from collections import Counter
 from dataclasses import replace
+from functools import partial
 from math import ceil
 from pathlib import Path
 import time
@@ -10,7 +11,7 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtWidgets as W
 import pyqtgraph as pg
 
-from .localization import translate_widgets
+from .localization import StatusLabel, translate_widgets
 from . import preferences
 from .menus import research_menu
 from .messages import tr, translate_error
@@ -36,6 +37,10 @@ COLORS = ("#a4acb2", "#486a9f", "#288e85", "#c97736", "#aa516b", "#675caa")
 class StudyWorker(Qt.QThread):
     backend = 'cpu'
     update = Qt.Signal(str)
+
+    def notify(self, caption):
+        self.progress_caption = caption
+        self.update.emit(caption())
 
     def run(self):
         self.error = ""
@@ -68,21 +73,28 @@ class StudyWorker(Qt.QThread):
                 return
             previous_group, last = group, now
             if i < 0:
-                stage = tr("制备")
+                stage = partial(tr, "制备")
             elif self.task is not None:
-                stage = tr("单条复算 · 编号 {0}", i + 1)
+                stage = partial(tr, "单条复算 · 编号 {0}", i + 1)
             else:
                 if started is None:
                     started = now
-                stage = tr("第 {0}/{1} 组 · 编号 {2}", group, groups, i + 1)
-                if gpu:
-                    stage = f"CUDA · {stage}–{min(i+width, job.tasks)}"
-            message = tr("{0} · {1}/{2} 帧", stage, n, total)
+                stage = partial(tr, "第 {0}/{1} 组 · 编号 {2}", group, groups, i + 1)
+            last_index = min(i + width, job.tasks) if gpu and i >= 0 and self.task is None else None
+            minutes = 0
             if end_estimate is not None and not self.isInterruptionRequested():
                 minutes = ceil((end_estimate-now)/60)
+
+            def caption():
+                title = stage()
+                if last_index is not None:
+                    title = f"CUDA · {title}–{last_index}"
+                message = tr("{0} · {1}/{2} 帧", title, n, total)
                 if minutes > 0:
                     message += tr(" · 预计剩余 {0} 分钟", minutes)
-            self.update.emit(message)
+                return message
+
+            self.notify(caption)
 
         try:
             options = dict(cancelled=self.isInterruptionRequested, progress=progress, completed=completed)
@@ -102,7 +114,7 @@ class StudyWorker(Qt.QThread):
                 self.changed = self.batch.differences()
                 self.report = self.batch.report(recommend=self.suggest)
             elif not self.stopped:
-                self.update.emit(tr("正在逐条核对输入、峰数与复场…"))
+                self.notify(partial(tr, "正在逐条核对输入、峰数与复场…"))
                 self.report = summarize(self.path, recommend=self.suggest,
                                         cancelled=self.isInterruptionRequested)
         except InterruptedError:
@@ -147,7 +159,7 @@ class StudyDialog(W.QDialog):
         self.setWindowTitle("pyCME  |  多种子与工作区间")
         self.resize(1140, 780)
         self.worker = StudyWorker(self)
-        self.worker.update.connect(self.show_status)
+        self.worker.update.connect(self.show_progress)
         self.worker.finished.connect(self.finish)
         self.finished.connect(self.release_results)
         self.closing = False
@@ -213,7 +225,7 @@ class StudyDialog(W.QDialog):
         self.workers.setToolTip("同时运行的独立轨迹上限。新进程启动需要时间和内存。")
         actions.addWidget(label("CPU 进程"))
         actions.addWidget(self.workers)
-        self.status = label("选择新目录保存。已有记录原样保留。")
+        self.status = StatusLabel("选择新目录保存。已有记录原样保留。", width=440)
         self.status.setWordWrap(True)
         for item in (self.run_button, self.stop_button, self.open_button, self.export_button):
             actions.addWidget(item)
@@ -323,7 +335,6 @@ class StudyDialog(W.QDialog):
             return
         if self.batch is not None:
             self.replay_caption()
-        self.show_status((tr("已取消 · ") if self.worker.stopped else tr("显示 · ")) + str(self.path))
         self.display(self.table.currentRow(), translating=True)
 
     def profile(self):
@@ -406,9 +417,9 @@ class StudyDialog(W.QDialog):
         spatial = self.report.spatial if self.report else self.mode.currentIndex() >= 2
         self.parent().open_guide(section="E04" if spatial else "E03")
 
-    def show_status(self, text):
-        self.status.setText(self.fontMetrics().elidedText(text, Qt.Qt.TextElideMode.ElideMiddle, 440))
-        self.status.setToolTip(text)
+    def show_progress(self):
+        if not self.closing:
+            self.status.report(self.worker.progress_caption)
 
     def choose(self):
         path, _ = W.QFileDialog.getSaveFileName(self, tr("输入新批次文件夹名称"),
@@ -429,7 +440,7 @@ class StudyDialog(W.QDialog):
             check_output_path(path)
             self.launch(Path(path), self.settings())
         except (ValueError, OSError) as error:
-            self.show_status(translate_error(error))
+            self.status.report(partial(translate_error, str(error)))
 
     def reopen(self, path):
         self.launch(Path(path), None)
@@ -463,7 +474,7 @@ class StudyDialog(W.QDialog):
         self.worker.seed_only = self.storage.currentIndex() == 0
         self.worker.suggest = self.suggest.isChecked()
         self.busy(True)
-        self.show_status(tr("准备输入…") if job or batch else tr("核验归档…"))
+        self.status.report("准备输入…" if job or batch else "核验归档…")
         self.worker.start()
 
     def finish(self):
@@ -478,12 +489,13 @@ class StudyDialog(W.QDialog):
                 self.replay_one.setEnabled(not self.worker.changed)
                 self.replay_all.setEnabled(not self.worker.changed)
                 self.replay_caption()
-            self.show_status((tr("已取消 · ") if self.worker.stopped else tr("显示 · ")) + str(self.path))
+            prefix = "已取消 · " if self.worker.stopped else "显示 · "
+            self.status.report(lambda: tr(prefix) + str(self.path))
             self.display(self.worker.task)
         elif self.worker.stopped:
-            self.show_status(tr("已取消，已写入的任务可重开 · {0}", self.worker.path))
+            self.status.report("已取消，已写入的任务可重开 · {0}", self.worker.path)
         if self.worker.error:
-            self.show_status(tr("操作失败 · {0}", translate_error(self.worker.error)))
+            self.status.report("操作失败 · {0}", partial(translate_error, self.worker.error))
         self.busy(False)
 
     def replay_caption(self):
@@ -509,7 +521,7 @@ class StudyDialog(W.QDialog):
         if self.worker.isRunning():
             self.closing = True
             self.worker.requestInterruption()
-            self.show_status(tr("正在停止…"))
+            self.status.report("正在停止…")
         else:
             super().reject()
 
@@ -745,9 +757,9 @@ class StudyDialog(W.QDialog):
             self.report.rows[index] = replace(self.report.rows[index], human=value)
             self.table.item(index, self.table.columnCount()-1).setText(value)
             self.redraw()
-            self.show_status(tr("已追加人工复核 · 编号 {0}，{1}", index + 1, value))
+            self.status.report("已追加人工复核 · 编号 {0}，{1}", index + 1, value)
         except (OSError, ValueError, KeyError, RuntimeError, MemoryError) as error:
-            self.show_status(translate_error(error))
+            self.status.report(partial(translate_error, str(error)))
 
     def export_csv(self):
         destination = Path(preferences.folder(self.preferences, "export")) / "tasks.csv"
@@ -757,14 +769,14 @@ class StudyDialog(W.QDialog):
                 check_output_path(path)
                 export_tasks(path, self.report, self.batch)
                 preferences.remember_folder(self.preferences, "export", path)
-                self.show_status(tr("已导出 · {0}", path))
+                self.status.report("已导出 · {0}", path)
             except (OSError, ValueError) as error:
-                self.show_status(translate_error(error))
+                self.status.report(partial(translate_error, str(error)))
 
     def copy_distribution(self):
         distribution = self.report.distribution
         W.QApplication.clipboard().setText(str(distribution.counts.tolist()))
-        self.show_status(tr("已复制 {0}/{1} 条的频数，可粘贴至 E03 离线教程。", distribution.samples, len(self.report.rows)))
+        self.status.report("已复制 {0}/{1} 条的频数，可粘贴至 E03 离线教程。", distribution.samples, len(self.report.rows))
 
     def save_chart(self):
         name, ok = W.QInputDialog.getText(self, tr("批次图表"), tr("原批次内的新目录名"))
@@ -782,6 +794,6 @@ class StudyDialog(W.QDialog):
             with new_file(dest/"overview.png") as tmp:
                 if not self.overview.grab().save(str(tmp), "PNG"):
                     raise OSError(tr("写入图像失败"))
-            self.show_status(tr("已保存图表、统计与输入索引 · {0}", dest))
+            self.status.report("已保存图表、统计与输入索引 · {0}", dest)
         except (OSError, ValueError) as error:
-            self.show_status(translate_error(error))
+            self.status.report(partial(translate_error, str(error)))

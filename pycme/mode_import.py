@@ -4,7 +4,7 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtWidgets as W
 
 from .editor import FIELDS
-from .messages import tr
+from .messages import tr, translate_error
 from .model import CME, Scan
 from .project import MAX_JSON_BYTES, Perturbation, Project, check_budget
 from .solve import DEFAULT_ATOL, DEFAULT_RTOL
@@ -141,7 +141,17 @@ class ModeImport(W.QDialog):
 
     def make_project(self):
         def number(key):
-            return engineering_input(key, float(self.fields[key].text()))
+            edit = self.fields[key]
+            integer = key in ("seed", "samples")
+            try:
+                return int(edit.text()) if integer else engineering_input(key, float(edit.text()))
+            except (ValueError, ArithmeticError) as error:
+                edit.setFocus()
+                edit.selectAll()
+                caption = self.form.labelForField(edit).text()
+                if integer:
+                    raise ValueError(tr("{0} 需要整数。", caption)) from error
+                raise ValueError(tr("{0} 输入无效 · {1}", caption, translate_error(error))) from error
 
         params = {k: number(k) for k in ("omega0", "d1", "g0", "power", "phase", "detuning")}
         if self.csv is None:
@@ -156,10 +166,7 @@ class ModeImport(W.QDialog):
         if previous is None:
             self.table.setModel(ModeTable(model, self.table))
             self.table.scrollTo(self.table.model().index(model.pump_index, 0))
-        try:
-            seed, samples = (int(self.fields[key].text()) for key in ("seed", "samples"))
-        except ValueError as error:
-            raise ValueError(tr("种子和输出点数须为整数。")) from error
+        seed, samples = number("seed"), number("samples")
         if samples < 2:
             raise ValueError(tr("输出至少需要两个采样点"))
         check_budget(len(mu), samples)

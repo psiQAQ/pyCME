@@ -95,7 +95,7 @@ def main(argv=None):
 
         def error(self, message):
             self.print_usage(sys.stderr)
-            self.exit(2, f"{self.prog} · {text('error', '错误')} · {diagnostic_text(message, language)}\\n")
+            self.exit(2, f"{self.prog} · {text('error', '错误')} · {diagnostic_text(message, language)}\n")
 
     parser = Parser(prog="python -m pycme")
     parser.add_argument("--lang", choices=("en", "zh-CN"), help=text("display language", "显示语言"))

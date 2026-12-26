@@ -1,5 +1,6 @@
 """A local Qt client for a single CPU or CUDA simulation."""
 
+from functools import partial
 from pathlib import Path
 import sys
 import time
@@ -10,7 +11,7 @@ import pyqtgraph as pg
 
 from . import preferences, messages
 from .menus import main_menu
-from .localization import default_config, install_language, system_language, translate_widgets
+from .localization import StatusLabel, default_config, install_language, system_language, translate_widgets
 from .messages import tr, translate_error
 from . import Project, run_project, spectrum
 from .archive import export_spectrum, load_result, save_result
@@ -90,6 +91,11 @@ def changed_fields(project, base):
     if a["initial"] != b["initial"]:
         changed.append("初态或微扰")
     return changed
+
+
+def changed_names(names):
+    separator = ", " if messages.language == "en" else "、"
+    return separator.join(tr(name) for name in names)
 
 
 STYLE = """
@@ -242,6 +248,7 @@ class Window(W.QMainWindow):
         left.setContentsMargins(0, 0, 0, 0)
         body.addWidget(pane)
         self.editor = Editor()
+        self.editor.physical_view = preferences.index(self.preferences, "layout", 3)
         self.pending = label("输入已编辑。图表和结果导出仍对应上次运行。", "warning")
         self.pending.setWordWrap(True)
         self.pending.hide()
@@ -331,7 +338,7 @@ class Window(W.QMainWindow):
         self.hold_text.setWordWrap(True)
         right.addWidget(self.hold_text)
         self.timeline = self.energy_plot.parentWidget()
-        self.message = label("")
+        self.message = StatusLabel()
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
         main_menu(self, menu)
@@ -353,17 +360,15 @@ class Window(W.QMainWindow):
         self.change_units()
         if self.project_title in TITLES:
             self.display_title(preset_title(self.project_title))
+        elif self.project_title:
+            self.display_title(tr(self.project_title))
         if self.status == "running":
-            if self.cancel_button.isEnabled():
-                self.progress(*self.last_progress)
+            self.update_guide(self.worker.project, self.changed)
         elif self.result is not None:
-            self.result_summary()
-        elif self.status == "ready":
-            self.ready_summary(self.editor.base)
-        elif self.editor.invalid:
-            self.message.setText(tr("请检查参数    {0}", self.editor.summary.text()))
-        if self.backend.currentIndex() < 0:
-            self.message.setText(tr("已保存的后端在此版本不可用，请重新选择。"))
+            self.update_guide(self.project, self.changed, self.result, self.sample_slider.value())
+        else:
+            self.update_guide(self.editor.base, changed_conditions(self.editor.base, self.editor.base))
+        self.message.refresh()
         for child in (getattr(self, "study", None), getattr(self, "grid", None)):
             if child and child.isVisible():
                 child.translate_results()
@@ -510,11 +515,11 @@ class Window(W.QMainWindow):
             self.energy_curve.setData(r.time*1e6, cavity_energy(m, r.amplitudes)*1e12)
         self.energy_plot.enableAutoRange()
 
-    def show_status(self, status, message):
+    def show_status(self, status, message, *values):
         self.status = status
         self.message.setObjectName("warning" if status == "failed" else "muted")
         self.message.style().polish(self.message)
-        self.message.setText(message)
+        self.message.report(message, *values)
         busy = status == "running"
         self.timeline.setVisible(self.result is not None)
         self.sample_slider.setVisible(self.result is not None)
@@ -535,7 +540,7 @@ class Window(W.QMainWindow):
         for command in (self.run_button, self.grid_button, self.hold_action):
             command.setEnabled(valid and self.status != "running")
         if not valid:
-            self.message.setText(tr("已保存的后端在此版本不可用，请重新选择。"))
+            self.message.report("已保存的后端在此版本不可用，请重新选择。")
 
     def backend_changed(self):
         self.update_run_actions()
@@ -543,9 +548,8 @@ class Window(W.QMainWindow):
             return
         if self.result is not None:
             self.pending.show()
-            self.result_summary()
-        else:
-            self.show_status("ready", tr("下次运行使用 {0} · complex128", self.backend.currentText()))
+        if self.status == "ready":
+            self.message.report("下次运行使用 {0} · complex128", self.backend.currentText)
 
     def load_project(self, path):
         if Path(path).suffix.lower() in (".h5", ".hdf5"):
@@ -574,12 +578,13 @@ class Window(W.QMainWindow):
         if getattr(self, "grid", None) and self.grid.isVisible():
             if self.grid.result is None and not self.grid.busy:
                 self.grid.mode.setCurrentIndex(self.grid.mode.findData("scan"))
-            self.grid.status.setText(tr("选择连续扫频，运行后在图上选择工作点，点击停扫续算。"))
+            self.grid.status.report("选择连续扫频，运行后在图上选择工作点，点击停扫续算。")
 
     def restore_layout(self):
         available = self.screen().availableGeometry()
         self.resize(min(1180, available.width() - 24), min(812, available.height() - 48))
         self.splitter.setSizes([505, 615])
+        self.editor.physical_view = 0
         self.editor.view.setCurrentIndex(0 if self.editor.base.physical else 2)
         self.frequency.setCurrentIndex(0)
         self.scale.setCurrentIndex(0)
@@ -596,6 +601,9 @@ class Window(W.QMainWindow):
             return
         self.preferences.clear()
         self.preferences.sync()
+        if self.preferences.status() != Qt.QSettings.NoError:
+            self.statusBar().showMessage(tr("设置未能写入，请检查配置目录。"), 6000)
+            return
         self.set_language(system_language(), remember=False)
         self.restore_layout()
         self.statusBar().showMessage(tr("已恢复默认设置。"), 5000)
@@ -624,7 +632,7 @@ class Window(W.QMainWindow):
             self.remember_project()
             self.statusBar().showMessage(tr("已保存新建工程默认值。"), 5000)
         except (OSError, ValueError, ArithmeticError, RecursionError) as error:
-            self.message.setText(tr("保存失败    {0}", diagnostic(error, self.editor.base)))
+            self.message.report("保存失败    {0}", partial(diagnostic, str(error), self.editor.base))
 
     def project_defaults(self, normalized):
         try:
@@ -640,13 +648,13 @@ class Window(W.QMainWindow):
         if previous is not None and previous.isVisible():
             previous.raise_()
             previous.activateWindow()
-            self.message.setText(tr("已打开的扫描使用创建窗口时的参数。更新输入后请重新打开扫描窗口。"))
+            self.message.report("已打开的扫描使用创建窗口时的参数。更新输入后请重新打开扫描窗口。")
             return
         try:
             project = self.editor.snapshot()
             self.grid = GridDialog(project, self.backend.currentData(), self)
         except (ValueError, ArithmeticError, RecursionError, OSError) as error:
-            self.message.setText(tr("检查扫描输入 · {0}", diagnostic(error, self.editor.base)))
+            self.message.report("检查扫描输入 · {0}", partial(diagnostic, str(error), self.editor.base))
             return
         if previous is not None:
             previous.deleteLater()
@@ -660,7 +668,7 @@ class Window(W.QMainWindow):
         p = normalized_project(modes=modes, end_alpha=3.1 if sweep else None, step=step)
         if not normalized:
             p = Project(p.model, p.perturbation, p.time_s, scan=p.scan, **p.solver)
-        self.display_project(p, tr("新建归一化工程") if normalized else tr("新建器件工程"))
+        self.display_project(p, title="新建归一化工程" if normalized else "新建器件工程")
 
     def create_dialog(self):
         panel = W.QDialog(self)
@@ -706,13 +714,13 @@ class Window(W.QMainWindow):
         if panel.exec() and self.confirm_changes():
             try:
                 if use_defaults.isChecked():
-                    self.display_project(defaults[kind.currentIndex()], tr("新建工程"))
+                    self.display_project(defaults[kind.currentIndex()], title="新建工程")
                 else:
                     self.new_project(kind.currentIndex() == 1, modes.value(), protocol.currentIndex() == 0)
                 self.saved_project = None
                 self.dirty = True
             except (ValueError, ArithmeticError) as error:
-                self.message.setText(tr("新建失败 · {0}", translate_error(error)))
+                self.message.report("新建失败 · {0}", partial(translate_error, str(error)))
 
     def apply_reference(self, omega0, d1, g0, kappa0, kappa_ex):
         from .device import calibrate
@@ -721,7 +729,7 @@ class Window(W.QMainWindow):
         names = ("omega0", "d1", "g0", "kappa0", "kappa_ex")
         inputs = zip(names, (omega0, d1, g0, kappa0, kappa_ex), strict=True)
         p = calibrate(self.editor.snapshot(), **{k: engineering_input(k, v) for k, v in inputs})
-        self.display_project(p, tr("已标定归一化工程"))
+        self.display_project(p, title="已标定归一化工程")
 
     def reference_dialog(self):
         from .editor import FIELDS
@@ -856,7 +864,7 @@ class Window(W.QMainWindow):
             backend = self.result.runtime["backend"]
             current = f"{backend.upper()} · {self.result.runtime['dtype']}\n{current}"
             if self.changed:
-                current = tr("探索 · 已改变 ") + "、".join(self.changed) + "\n" + current
+                current = tr("探索 · 已改变 ") + changed_names(self.changed) + "\n" + current
             if self.pending.isVisible():
                 try:
                     pending = changed_fields(self.editor.snapshot(), self.project)
@@ -866,7 +874,7 @@ class Window(W.QMainWindow):
                     if self.backend.currentData() != backend:
                         pending.append(tr("计算后端"))
                     if pending:
-                        note = tr("读数对应上次运行。面板已改动 ") + "、".join(pending) + tr("，尚未重算。")
+                        note = tr("读数对应上次运行。面板已改动 ") + changed_names(pending) + tr("，尚未重算。")
 
         panel = W.QDialog(self)
         panel.setAttribute(Qt.Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -909,24 +917,22 @@ class Window(W.QMainWindow):
         if project.preset in TITLES:
             text = f"{project.preset}  ·  "
             if changed:
-                text += tr("探索 · 已改变 ") + "、".join(changed) + "\n"
+                text += tr("探索 · 已改变 ") + changed_names(changed) + "\n"
             try:
                 text += reading(project, result, index)
             except (ValueError, ArithmeticError) as error:
                 text += tr("本次读数不适用 · {0}", translate_error(error))
             self.guide_info.setText(text)
 
-    def display_project(self, project, path):
+    def display_project(self, project, path=None, *, title=None):
         self.result = None
         self.editor.load(project)
-        if project.physical:
-            self.editor.view.setCurrentIndex(preferences.index(self.preferences, "layout", 3))
         self.saved_project = project
         self.dirty = False
         self.draw(project, project.initial, project.time_s[0])
         self.pending.hide()
-        self.project_title = None
-        self.display_title(path)
+        self.project_title = title
+        self.display_title(tr(title) if title else path)
         self.ready_summary(project)
 
     def display_title(self, path):
@@ -936,44 +942,43 @@ class Window(W.QMainWindow):
 
     def ready_summary(self, project):
         self.update_guide(project, changed_conditions(project, project))
-        self.show_status("ready", tr(
+        self.show_status("ready",
             "显示初始复场    ·    {0} 个采样点    ·    {1} / {2} / complex128    {3}",
-            project.time_s.size, self.backend.currentText(), project.solver['nonlinear'],
-            translate_error(project.cost_notice)))
+            project.time_s.size, self.backend.currentText, project.solver['nonlinear'],
+            partial(translate_error, project.cost_notice))
 
     def start(self):
         if self.backend.currentIndex() < 0:
-            self.message.setText(tr("请明确选择可用的计算后端。"))
+            self.message.report("请明确选择可用的计算后端。")
             return
-        self.last_progress = (0, 0)
         try:
             self.worker.backend = self.backend.currentData()
             self.worker.project = self.editor.snapshot()
             self.changed = changed_conditions(self.worker.project, self.editor.base)
             self.update_guide(self.worker.project, self.changed)
         except (ValueError, ArithmeticError, RecursionError, OSError) as error:
-            self.show_status("failed", tr("请检查参数    {0}", diagnostic(error, self.editor.base)))
+            detail = self.editor.invalid_detail() if self.editor.invalid else partial(
+                diagnostic, str(error), self.editor.base)
+            self.show_status("failed", "请检查参数    {0}", detail)
             return
         self.result = None
         self.pending.hide()
         self.hold_text.clear()
-        self.show_status("running", tr(
-            "正在计算…   {0}   {1}",
-            self.backend.currentText(), translate_error(self.worker.project.cost_notice)))
+        self.show_status("running", "正在计算…   {0}   {1}", self.backend.currentText,
+                         partial(translate_error, self.worker.project.cost_notice))
         self.worker.start()
 
     def stop(self):
         self.cancel_button.setEnabled(False)
-        self.message.setText(tr("正在停止，等待当前计算返回…"))
+        self.message.report("正在停止，等待当前计算返回…")
         self.worker.requestInterruption()
 
     @Qt.Slot(int, int)
     def progress(self, done, total):
-        self.last_progress = (done, total)
         if self.cancel_button.isEnabled():
-            self.message.setText(tr(
+            self.message.report(
                 "正在计算    ·    {0}    ·    已采样 {1} / {2}",
-                self.backend.currentText(), done, total))
+                self.backend.currentText, done, total)
 
     def finish(self):
         self.worker.wait()
@@ -985,7 +990,7 @@ class Window(W.QMainWindow):
         self.project = self.worker.project
         self.result = self.worker.result
         if self.result is None:
-            self.show_status("failed", tr("运行失败    {0}", diagnostic(self.worker.error, self.project)))
+            self.show_status("failed", "运行失败    {0}", partial(diagnostic, self.worker.error, self.project))
             return
         result = self.result
         try:
@@ -995,22 +1000,23 @@ class Window(W.QMainWindow):
                 self.sample_slider.setValue(len(result.time)-1)
             self.select_sample(len(result.time)-1)
         except (ValueError, ArithmeticError) as error:
-            self.show_status("failed", tr("绘图失败    {0}", translate_error(error)))
+            self.show_status("failed", "绘图失败    {0}", partial(translate_error, str(error)))
             return
-        self.result_summary()
+        if result.status == "completed":
+            self.update_guide(self.project, self.changed, result, self.sample_slider.value())
+        self.show_hold()
+        self.show_status(result.status, self.result_summary)
 
     def result_summary(self):
         result = self.result
         text = {"completed": tr("计算完成"), "failed": tr("计算失败"), "cancelled": tr("已取消")}[result.status]
         if self.changed:
             source = tr("文献预设") if self.project.preset in TITLES else tr("载入项目")
-            text += tr("（相对{0}变动 {1}，请重新核对收敛）", source, ', '.join(self.changed))
-        if result.status == "completed":
-            self.update_guide(self.project, self.changed, result, self.sample_slider.value())
-        self.show_hold()
-        self.show_status(result.status, tr(
+            fields = ", ".join(tr(key) for key in self.changed)
+            text += tr("（相对{0}变动 {1}，请重新核对收敛）", source, fields)
+        return tr(
             "{0}    ·    {1} 个样本    ·    {2} 步    ·    {3} / complex128    {4}    {5}",
-            text, len(result.time), result.steps, result.runtime['backend'].upper(), result.runtime['device'], diagnostic(result.message, self.project)))
+            text, len(result.time), result.steps, result.runtime['backend'].upper(), result.runtime['device'], diagnostic(result.message, self.project))
 
     def show_hold(self):
         hold = self.worker.hold
@@ -1057,7 +1063,7 @@ class Window(W.QMainWindow):
             self.load_project(path)
             return True
         except (ValueError, ArithmeticError, OSError, RecursionError) as error:
-            self.message.setText(tr("读取失败    {0}", translate_error(error)))
+            self.message.report("读取失败    {0}", partial(translate_error, str(error)))
 
     def save_dialog(self, kind):
         documents = preferences.folder(self.preferences, "export")
@@ -1069,10 +1075,10 @@ class Window(W.QMainWindow):
         try:
             self.save_file(path, kind)
             preferences.remember_folder(self.preferences, "export", path)
-            self.message.setText(tr("已保存    {0}", path))
+            self.message.report("已保存    {0}", path)
             return True
         except (ValueError, ArithmeticError, OSError, RecursionError) as error:
-            self.message.setText(tr("保存失败    {0}", translate_error(error)))
+            self.message.report("保存失败    {0}", partial(translate_error, str(error)))
             return False
 
     def save_file(self, path, kind):

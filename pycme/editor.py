@@ -44,6 +44,7 @@ class Editor(W.QWidget):
         self.form.setFieldGrowthPolicy(W.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
         self.edits, self.normal, self.locks, self.rows = {}, {}, {}, {}
         self.values, self.invalid, self.captions = {}, {}, {}
+        self.physical_view = 0
         self.view = W.QComboBox()
         self.view.addItems(["双列联动", "工程单位", "归一化"])
         self.view.setAccessibleName("参数与图表视图")
@@ -59,7 +60,7 @@ class Editor(W.QWidget):
         self.hint.setObjectName("muted")
         self.form.addRow(self.hint)
         self.reset_button = W.QPushButton("恢复载入的参数与初态")
-        self.reset_button.clicked.connect(lambda: self.load(self.base))
+        self.reset_button.clicked.connect(self.restore_loaded)
         self.form.addRow(self.reset_button)
         self.scan_label = self.heading("线性扫频与停扫")
         self.row("end_rad_s", "终点 Δ₁/2π · MHz")
@@ -143,6 +144,8 @@ class Editor(W.QWidget):
                 second.setMaxLength(MAX_JSON_BYTES)
 
     def change_view(self):
+        if self.base.physical:
+            self.physical_view = self.view.currentIndex()
         dual, engineering, normalized = (self.view.currentIndex() == i for i in range(3))
         for key, field in self.normal.items():
             self.edits[key].setVisible(not normalized and self.base.physical)
@@ -184,6 +187,10 @@ class Editor(W.QWidget):
         with Qt.QSignalBlocker(self):
             self.change_view()
 
+    def restore_loaded(self):
+        self.load(self.base)
+        self.edited.emit()
+
     def load(self, project):
         self.base = project
         self.invalid.clear()
@@ -192,7 +199,7 @@ class Editor(W.QWidget):
         self.show_controls(self.method.currentText())
         self.reference_button.setVisible(not project.physical)
         with Qt.QSignalBlocker(self.view):
-            self.view.setCurrentIndex(0 if project.physical else 2)
+            self.view.setCurrentIndex(self.physical_view if project.physical else 2)
             self.view.setEnabled(project.physical)
         self.values = dict(step=project.solver.get("step"), rtol=project.solver.get("rtol", DEFAULT_RTOL),
                            atol=project.solver.get("atol", DEFAULT_ATOL),
@@ -248,7 +255,12 @@ class Editor(W.QWidget):
         self.edited.emit()
 
     def invalid_message(self, key):
-        return tr("{0} 输入无效 · {1}", key, translate_error(self.invalid[key][1]))
+        return self.invalid_detail(key)()
+
+    def invalid_detail(self, key=None):
+        key = key or next(iter(self.invalid))
+        caption, reason = self.captions[key], self.invalid[key][1]
+        return lambda: tr("{0} 输入无效 · {1}", f"{tr(caption)} ({key})", translate_error(reason))
 
     def render(self, current=None):
         m = self.base.model

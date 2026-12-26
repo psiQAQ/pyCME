@@ -83,8 +83,8 @@ def persist(window):
     if enabled(settings, "view/geometry"):
         settings.setValue("view/size", window.size())
         settings.setValue("view/divider", window.splitter.saveState())
-    for key, control in (("frequency", window.frequency), ("scale", window.scale),
-                         ("layout", window.editor.view)):
+    settings.setValue("view/layout", window.editor.physical_view)
+    for key, control in (("frequency", window.frequency), ("scale", window.scale)):
         if control.isEnabled():
             settings.setValue("view/" + key, control.currentIndex())
     settings.sync()
@@ -93,7 +93,7 @@ def persist(window):
 def edit_preferences(window):
     settings = window.preferences
     if settings is None:
-        window.message.setText(tr("缺少有效的用户配置目录。"))
+        window.message.report("缺少有效的用户配置目录。")
         return
     dialog = W.QDialog(window)
     dialog.setWindowTitle(tr("全局偏好"))
@@ -160,4 +160,4 @@ def edit_preferences(window):
         settings.remove("language")
     settings.sync()
     if settings.status() != Qt.QSettings.NoError:
-        window.message.setText(tr("设置未能写入，请检查配置目录。"))
+        window.message.report("设置未能写入，请检查配置目录。")

@@ -14,7 +14,7 @@ EN = {
     "导入失败 · {0}": "Import failed · {0}",
     "来自模式表": "From mode table",
     "需要 UTF-8 编码的 CSV。": "Use a UTF-8 CSV file.",
-    "种子和输出点数须为整数。": "Seed and output count must be integers.",
+    "{0} 需要整数。": "Enter an integer for {0}.",
     "界面与文件": "Interface and files",
     "默认计算后端": "Default backend",
     "随发行包": "Package default",

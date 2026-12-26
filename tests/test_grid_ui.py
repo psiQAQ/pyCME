@@ -261,6 +261,10 @@ def test_review_survives_reopening_and_failed_replacement_preserves_result(dialo
     dialog.save_button.click()
     wait_idle(dialog)
     assert "失败" in dialog.status.text() and dialog.result is before
+    dialog.select([])
+    dialog.translate_results()
+    assert dialog.selected == [] and "失败" in dialog.status.text()
+    assert not dialog.review_button.isEnabled()
     monkeypatch.setattr(QtWidgets.QFileDialog, "getOpenFileName", lambda *args: (str(path), ""))
     dialog.open_button.click()
     wait_idle(dialog)

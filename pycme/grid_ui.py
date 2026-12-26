@@ -1,6 +1,7 @@
 """Interactive detuning and drive scans, separate from the E04 literature protocol."""
 
 import json
+from functools import partial
 from math import ceil
 import time
 
@@ -8,7 +9,7 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtWidgets as W
 import pyqtgraph as pg
 
-from .localization import translate_widgets
+from .localization import StatusLabel, translate_widgets
 from .menus import research_menu
 from .messages import tr, translate_error
 from . import grid, preferences
@@ -252,7 +253,7 @@ class GridDialog(W.QDialog):
         self.toolbar.addWidget(self.stop_button)
         self.toolbar.addWidget(self.open_button)
         self.toolbar.addWidget(self.save_button)
-        self.status = label("按左侧条件新建扫描。原项目的器件和初场保持不变。")
+        self.status = StatusLabel("按左侧条件新建扫描。原项目的器件和初场保持不变。")
         self.status.setWordWrap(True)
         self.toolbar.addWidget(self.status, 1)
         self.content.addLayout(self.toolbar)
@@ -284,12 +285,9 @@ class GridDialog(W.QDialog):
         self.solver_caption.setText(tr("{0} 模  ·  {1}  ·  {2}", self.project.model.mu.size,
                                        solver["method"], solver["nonlinear"]))
         self.times.labelForField(self.pre).setText(tr("制备时长 / {0}", self.time_unit))
+        self.axis_captions()
         self.profile()
-        if self.busy:
-            self.status.setText(tr("正在{0}…", tr(self.action)) if self.stop_button.isEnabled()
-                                else tr("正在停止，等待当前计算返回…"))
-            return
-        if self.result is None:
+        if self.busy or self.result is None:
             return
         with Qt.QSignalBlocker(self.dataset):
             for i in range(self.dataset.count()):
@@ -297,7 +295,7 @@ class GridDialog(W.QDialog):
                 caption = "停扫续算" if kind == "hold" else MODES[self.maps[kind].spec.mode]
                 self.dataset.setItemText(i, tr(caption))
         self.describe_result()
-        self.result_caption()
+        self.status.refresh()
         if self.result.spec.mode == "scan":
             self.hold_unit.setText(tr("停扫时长 / ") + slow_scale(self.result.project)[1])
         for box, captions in ((self.display_units, UNITS), (self.display_direction, DIRECTIONS),
@@ -307,7 +305,7 @@ class GridDialog(W.QDialog):
                 for i in range(box.count()):
                     box.setItemText(i, tr(captions[box.itemData(i)]))
         manual, sample = self.manual.currentIndex(), self.slider.value()
-        self.redraw()
+        self.redraw(preserve_selection=True)
         self.manual.setCurrentIndex(manual)
         self.slider.setValue(sample)
 
@@ -487,13 +485,16 @@ class GridDialog(W.QDialog):
         self.axis_units = None
         self.change_units()
 
+    def axis_captions(self):
+        engineering = self.axis_units == "engineering"
+        self.detuning_label.setText(tr("失谐 MHz") if engineering else tr("失谐 α"))
+        self.power_label.setText(tr("功率 mW") if engineering else tr("强度 X"))
+
     def change_units(self):
         if self.axis_units:
             self.limits[self.axis_units] = [edit.text() for edit in self.bounds]
         self.axis_units = self.units.currentData()
-        engineering = self.axis_units == "engineering"
-        self.detuning_label.setText(tr("失谐 MHz") if engineering else tr("失谐 α"))
-        self.power_label.setText(tr("功率 mW") if engineering else tr("强度 X"))
+        self.axis_captions()
         for edit, value in zip(self.bounds, self.limits[self.axis_units], strict=True):
             with Qt.QSignalBlocker(edit):
                 edit.setText(value)
@@ -624,7 +625,7 @@ class GridDialog(W.QDialog):
         try:
             check_output_path(path)
         except (ValueError, OSError) as error:
-            self.status.setText(translate_error(error))
+            self.status.report(partial(translate_error, str(error)))
             return
         self.launch(grid.save_grid, path, self.result)
 
@@ -675,21 +676,26 @@ class GridDialog(W.QDialog):
         elif task is grid.hold_points:
             self.timing_key = (args[1], options)
         self.started = time.monotonic()
-        self.status.setText(tr("正在{0}…", tr(self.action)))
+        self.status.report("正在{0}…", partial(tr, self.action))
         self.worker.start()
 
     def progress(self, done, total):
         if self.stop_button.isEnabled():
-            text = tr("正在{0}  ·  {1}/{2} 点", tr(self.action), done, total)
+            remaining = None
             if 0 < done < total:
                 remaining = (time.monotonic()-self.started) * (total-done)/done
-                text += tr("  ·  按当前进度剩余约 {0}", duration_text(remaining))
-            self.status.setText(text)
+            self.status.report(partial(self.progress_text, done, total, remaining))
+
+    def progress_text(self, done, total, remaining):
+        text = tr("正在{0}  ·  {1}/{2} 点", tr(self.action), done, total)
+        if remaining is not None:
+            text += tr("  ·  按当前进度剩余约 {0}", duration_text(remaining))
+        return text
 
     def stop(self):
         self.stop_button.setEnabled(False)
         self.worker.requestInterruption()
-        self.status.setText(tr("正在停止，等待当前计算返回…"))
+        self.status.report("正在停止，等待当前计算返回…")
 
     def reject(self):
         if self.busy:
@@ -697,7 +703,7 @@ class GridDialog(W.QDialog):
             if self.stop_button.isEnabled():
                 self.stop()
             else:
-                self.status.setText(tr("等待当前操作结束后关闭…"))
+                self.status.report("等待当前操作结束后关闭…")
             return
         super().reject()
 
@@ -719,9 +725,9 @@ class GridDialog(W.QDialog):
             return
         if self.worker.error:
             project = self.result.project if self.worker.task in (grid.hold_points, grid.replay_grid) else self.project
-            self.status.setText(tr("操作失败  ·  {0}", diagnostic(self.worker.error, project)))
+            self.status.report("操作失败  ·  {0}", partial(diagnostic, self.worker.error, project))
         elif self.worker.task is grid.save_grid:
-            self.status.setText(tr("已保存  ·  {0}及人工复核", self.dataset.currentText()))
+            self.status.report("已保存  ·  {0}及人工复核", self.dataset.currentText)
             self.unsaved.discard(self.result.kind)
             self.describe_result()
         else:
@@ -752,11 +758,7 @@ class GridDialog(W.QDialog):
                 self.hold_unit.setText(tr("停扫时长 / ") + unit)
             self.display()
             if self.worker.task is grid.replay_grid:
-                changed = result.differences
-                summary = tr("  ·  复算差异 {0} 点", len(changed))
-                if changed:
-                    summary += tr("，首处编号 {0}", changed[0] + 1)
-                self.status.setText(self.status.text() + summary)
+                self.status.report(partial(self.result_caption, result.differences))
         self.preview()
         self.panel.setEnabled(self.result is not None)
         self.save_button.setEnabled(self.result is not None)
@@ -776,12 +778,17 @@ class GridDialog(W.QDialog):
             pending = self.dataset.itemData(i) in self.unsaved
             self.dataset.setItemData(i, tr("未保存") if pending else tr("已保存"), Qt.Qt.ItemDataRole.ToolTipRole)
 
-    def result_caption(self):
+    def result_caption(self, differences=None):
         result, spec = self.result, self.result.spec
         completed = sum(p.status == "completed" for p in result.points)
-        self.status.setText(tr(
+        text = tr(
             "{0}  ·  {1}/{2} 点  ·  {3}  ·  {4}",
-            tr(STATUS[result.status]), completed, len(result.points), spec.backend.upper(), self.dataset.currentText()))
+            tr(STATUS[result.status]), completed, len(result.points), spec.backend.upper(), self.dataset.currentText())
+        if differences is not None:
+            text += tr("  ·  复算差异 {0} 点", len(differences))
+            if differences:
+                text += tr("，首处编号 {0}", differences[0] + 1)
+        return text
 
     def display(self):
         result = self.result = self.maps[self.dataset.currentData()]
@@ -790,7 +797,7 @@ class GridDialog(W.QDialog):
         self.describe_result()
         spec = result.spec
         self.selected = []
-        self.result_caption()
+        self.status.report(self.result_caption)
         self.hold_panel.setVisible(spec.mode == "scan")
         self.replay_button.setVisible(spec.storage == "light" and any(
             p.field is None for p in result.points))
@@ -819,7 +826,7 @@ class GridDialog(W.QDialog):
                 self.layer.addItem(tr("人工复核"), "label")
         self.redraw()
 
-    def redraw(self):
+    def redraw(self, *, preserve_selection=False):
         points = self.result.points
         direction = self.display_direction.currentData()
         self.visible_indices = [i for i, point in enumerate(points) if point.direction == direction]
@@ -859,8 +866,8 @@ class GridDialog(W.QDialog):
         self.markers = pg.ScatterPlotItem(size=21, pen=pg.mkPen("#162a4a", width=2), brush=None)
         self.overview.addItem(self.markers, ignoreBounds=True)
         self.overview.autoRange()
-        if not self.selected or (self.selected[0] not in self.visible_indices
-                                 and len(self.selected) != len(points)):
+        if not preserve_selection and (not self.selected or (
+                self.selected[0] not in self.visible_indices and len(self.selected) != len(points))):
             self.selected = self.visible_indices[:1]
         self.select(self.selected)
 
@@ -985,4 +992,4 @@ class GridDialog(W.QDialog):
         self.unsaved.add(self.result.kind)
         self.describe_result()
         self.redraw()
-        self.status.setText(tr("编号 {0} 已记录  ·  未保存，请另存结果", self.current + 1))
+        self.status.report("编号 {0} 已记录  ·  未保存，请另存结果", self.current + 1)

@@ -35,6 +35,33 @@ def install_language(language):
             app.installTranslator(translator)
 
 
+class StatusLabel(W.QLabel):
+    """Keep the last operation's message independent of any displayed result."""
+
+    def __init__(self, source="", *, width=None):
+        super().__init__()
+        self.setTextFormat(Qt.Qt.TextFormat.PlainText)
+        self.setObjectName("muted")
+        self.elide_width = width
+        self.report(source)
+
+    def report(self, source, *values):
+        self.source = source
+        self.values = values
+        self.refresh()
+
+    def refresh(self):
+        if callable(self.source):
+            text = self.source()
+        else:
+            args = (value() if callable(value) else value for value in self.values)
+            text = tr(self.source, *args)
+        if self.elide_width:
+            self.setToolTip(text)
+            text = self.fontMetrics().elidedText(text, Qt.Qt.TextElideMode.ElideMiddle, self.elide_width)
+        self.setText(text)
+
+
 def _caption(widget, name, current, setter):
     # Keep the source on the Qt object. A later dynamic caption takes precedence.
     key = "source_" + name
@@ -49,6 +76,9 @@ def _caption(widget, name, current, setter):
 def translate_widgets(window):
     """Static captions only. Never overwrite an edit, data cell or selection."""
     for control in [window, *window.findChildren(W.QWidget)]:
+        if isinstance(control, StatusLabel):
+            control.refresh()
+            continue
         if control.isWindow():
             _caption(control, "title", control.windowTitle(), control.setWindowTitle)
         _caption(control, "tip", control.toolTip(), control.setToolTip)

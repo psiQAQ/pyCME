@@ -21,3 +21,8 @@ def test_command_language_keeps_json_and_exit_codes(capsys):
     assert main(["--lang", "zh-CN", "run", "examples/seven_modes.json",
                  "--output", "same.h5", "--csv", "same.h5"]) == 2
     assert "路径" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        main(["--lang", "zh-CN", "replay", "abc", "--task", "2", "--all"])
+    error = capsys.readouterr().err
+    assert error.endswith("\n") and "--all" in error and "--task" in error
+    assert "not allowed" not in error

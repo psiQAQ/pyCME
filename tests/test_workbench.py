@@ -22,6 +22,16 @@ def wait_for(check):
         QtTest.QTest.qWait(10)
 
 
+@pytest.fixture(autouse=True)
+def restore_language(qt_app):
+    from pycme.localization import install_language
+    from pycme import messages
+
+    language = messages.language
+    yield
+    install_language(language)
+
+
 def test_language_changes_in_place_and_survives_relaunch(qt_app, tmp_path):
     config = tmp_path / "preferences.ini"
     win = Window(EXAMPLE, config_path=config, language="zh-CN")
@@ -53,6 +63,92 @@ def test_language_changes_in_place_and_survives_relaunch(qt_app, tmp_path):
         reopened.close()
 
 
+def test_restore_loaded_parameters_after_save_as_marks_old_output_and_protects_changes(
+        qt_app, tmp_path, monkeypatch):
+    win = Window(EXAMPLE, language="en")
+    win.show()
+    box = QtWidgets.QMessageBox
+    monkeypatch.setattr(box, "question", lambda *_: box.Cancel)
+    try:
+        win.editor.view.setCurrentIndex(1)
+        win.edits["phase"].setText("0.25")
+        win.run_button.click()
+        wait_for(lambda: win.status == "completed")
+        output = win.result
+        win.save_file(tmp_path / "adjusted.json", "json")
+        assert not win.dirty
+        win.editor.reset_button.click()
+        assert win.dirty and win.pending.isVisible() and win.result is output
+        assert not win.confirm_changes()
+        assert win.editor.view.currentIndex() == 1
+    finally:
+        win.dirty = False
+        win.close()
+
+
+def test_failed_input_is_not_replaced_by_previous_success_on_translation(qt_app):
+    win = Window(EXAMPLE, language="en")
+    win.show()
+    try:
+        win.run_button.click()
+        wait_for(lambda: win.status == "completed")
+        output = win.result
+        win.edits["phase"].setText("1e-")
+        win.run_button.click()
+        assert win.status == "failed"
+        win.set_language("zh-CN")
+        assert win.status == "failed" and "请检查参数" in win.message.text()
+        assert "泵浦相位" in win.message.text()
+        win.backend_changed()
+        assert win.status == "failed" and "请检查参数" in win.message.text()
+        win.set_language("en")
+        assert "Check inputs" in win.message.text()
+        assert win.result is output and win.edits["phase"].text() == "1e-"
+    finally:
+        win.dirty = False
+        win.close()
+
+
+def test_changed_noise_description_translates_both_ways(qt_app):
+    win = Window(EXAMPLE, language="en")
+    win.load_example("E01-noise-v1")
+    try:
+        win.edits["seed"].setText("321")
+        win.edits["finish_s"].setText("0.001")
+        win.run_button.click()
+        wait_for(lambda: win.status != "running")
+        assert "initial state or perturbation" in win.message.text()
+        win.set_language("zh-CN")
+        assert "初态或微扰" in win.message.text()
+    finally:
+        win.dirty = False
+        win.close()
+
+
+def test_current_layout_and_project_title_follow_the_selected_view(qt_app, tmp_path):
+    config = tmp_path / "settings.ini"
+    settings = QtCore.QSettings(str(config), QtCore.QSettings.IniFormat)
+    settings.setValue("view/layout", 1)
+    settings.sync()
+    win = Window(EXAMPLE, config_path=config, language="en")
+    try:
+        assert win.editor.view.currentIndex() == 1
+        win.editor.view.setCurrentIndex(2)
+        win.load_example("E01-pair-v1")
+        assert win.editor.view.currentIndex() == 2
+        win.new_project(False, 97, True)
+        win.set_language("zh-CN")
+        assert win.filename.text() == "新建器件工程"
+        win.editor.view.setCurrentIndex(1)
+        win.new_project(True, 97, True)
+        assert win.editor.view.currentIndex() == 2
+        win.load_project(EXAMPLE)
+        assert win.editor.view.currentIndex() == 1
+    finally:
+        win.dirty = False
+        win.close()
+
+
 def test_translating_open_scans_preserves_inputs_and_blind_review(qt_app):
     win = Window(EXAMPLE, language="zh-CN")
     win.show()
@@ -67,12 +163,14 @@ def test_translating_open_scans_preserves_inputs_and_blind_review(qt_app):
         win.set_language("en")
         assert grid.power_min.text() == "3e-"
         assert "scan" in grid.run_button.text().lower()
+        assert "Detuning" in grid.detuning_label.text()
         assert study.seed.value() == 43 and study.manual.currentText() == "SMI"
         assert not study.suggest.isChecked()
         assert "Replay" in study.replay_one.text()
         assert "513 modes" in study.estimate.text()
         win.set_language("zh-CN")
         assert grid.run_button.text() == "运行扫描"
+        assert "失谐" in grid.detuning_label.text()
     finally:
         study.close()
         grid.close()
@@ -199,7 +297,19 @@ def test_measured_csv_preview_and_preflight_use_the_original_rows(qt_app, tmp_pa
     assert dialog.project.perturbation.mu_min == -1
     assert dialog.project.perturbation.mu_max == 2
     assert Project.from_json(dialog.project.to_json()).model.mode_table_csv == text
+    for field in ("omega0", "seed", "samples", "phase"):
+        edit = dialog.fields[field]
+        old = edit.text()
+        edit.clear()
+        dialog.validate()
+        assert dialog.project is None and not dialog.confirm.isEnabled()
+        assert dialog.form.labelForField(edit).text() in dialog.notice.text()
+        edit.setText(old)
     path.write_bytes(text.replace("0,0,", "0,1,").encode())
     bad = ModeImport(window, path)
     assert bad.project is None and not bad.confirm.isEnabled()
+    window.set_language("zh-CN")
+    path.write_bytes(text.replace("0,0,300000000,200000000\n", "").encode())
+    gap = ModeImport(window, path)
+    assert not gap.confirm.isEnabled() and "零模" in gap.notice.text()
     window.close()
