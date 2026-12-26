@@ -89,6 +89,26 @@ def test_power_steps_do_not_select_for_peak_agreement():
     assert counts["drops"]["more"] == 1
 
 
+def test_power_drop_heights_separate_sweep_intervals_and_count_changes():
+    from benchmarks.herr_rk4 import drop_heights
+
+    def trace(middle, peaks):
+        return dict(windows=[
+            dict(T=192, intensity=3., power=90., span=.01, peaks=[4, 4]),
+            dict(T=204, intensity=2., power=middle, span=.01, peaks=peaks),
+            dict(T=216, intensity=1., power=30., span=.01, peaks=[2, 2]),
+        ])
+
+    rows = drop_heights([trace(70., [3, 3]), trace(60., [3, 3]),
+                         trace(50., [2, 2]), trace(55., [2, 3])])
+    assert rows == [
+        dict(start=192, end=204, lost=1, count=2, median_drop_w=25.),
+        dict(start=192, end=204, lost=2, count=1, median_drop_w=40.),
+        dict(start=204, end=216, lost=0, count=1, median_drop_w=20.),
+        dict(start=204, end=216, lost=1, count=2, median_drop_w=35.),
+    ]
+
+
 def test_rk4_steps_converge_before_the_nonlinear_sweep():
     from benchmarks.herr_rk4 import errors
     from pycme import Project, Scan

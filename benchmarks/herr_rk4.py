@@ -81,6 +81,19 @@ def summarize(runs, *, threshold=.10, flatness=.05):
                 trajectories_with_loss=with_loss)
 
 
+def drop_heights(runs):
+    """Group readable drops by sweep interval and signed decrease in half-height regions."""
+    groups = {}
+    for run in runs:
+        for event in intervals(run["windows"]):
+            if event["drop"] and event["lost"] is not None:
+                key = event["start"], event["end"], event["lost"]
+                groups.setdefault(key, []).append(-event["delta_w"])
+    return [dict(start=start, end=end, lost=lost, count=len(values),
+                 median_drop_w=float(np.median(values)))
+            for (start, end, lost), values in sorted(groups.items())]
+
+
 def errors(actual, reference):
     """Maximum per-sample relative L2 errors without fitting any phase or position."""
     _, rel = field_errors(actual, reference)
@@ -131,6 +144,7 @@ def main():
         row = dict(h=h, time_ms=timing, runtime=dict(results[0].runtime),
                    runs=[describe(p, r) for p, r in zip(projects, results, strict=True)])
         row["summary"] = summarize(row["runs"])
+        row["drop_heights"] = drop_heights(row["runs"])
         row["sensitivity"] = [summarize(row["runs"], threshold=x) for x in (.05, .15)]
         if args.compare_cpu:
             cpu, _ = run_set(projects, "cpu", args.workers, measure=False)

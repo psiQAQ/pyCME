@@ -59,6 +59,8 @@ Consider 32 sweeps with seeds 42 through 73. Before counting peaks, take five fr
 
 For each solver, 32/32 trajectories had at least one flagged drop with fewer regions. A pulse can also disappear with a smaller change in mean intensity. The intervals are dependent and these fractions cannot estimate an experimental soliton capture probability. At the same step size, extending the window to 129 modes with the same initial field on common modes gave 51 flagged drops on GPU RK4, far fewer than at 101 modes. The numbers of steps and individual pulses remain unsuitable for quantitative prediction.
 
+**How many watts does one region contribute?** Group the readable drops in the GPU RK4 runs by sweep interval and change in count. From T = 228 to 240, the median drop in circulating power was 18.1 W for one fewer region (7 events) and 37.2 W for two fewer regions (8 events). From T = 192 to 204, one fewer region corresponded to a median of only 11.2 W (7 events). Circulating power is the intracavity energy times the FSR. Distinguish it from the 100 mW incident power and the through-port reading. The pulse energy and continuous background both change with detuning. Read each step alongside the waveform and the sweep coordinate.
+
 <!-- open:Does the result persist for smaller steps or more physical modes? -->
 
 On the GPU at 101 modes, halve h from 0.01 to 0.000625. Of 32 trajectories per step, 32, 32, 32, 31 and 32 respectively showed at least one flagged drop with fewer regions. At h = 0.00125, the sole flagged drop for seed 65 was between T = 156 and 168. The count in the first window varied between 14 and 15, leaving the interval unresolved.
