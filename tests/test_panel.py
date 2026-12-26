@@ -91,7 +91,7 @@ def test_switching_axes_uses_the_completed_run_without_editing_or_solving(qt_app
         w.editor.view.setCurrentIndex(1)
         assert "MHz" in w.sample_info.text()
         w.frequency.setCurrentIndex(1)
-        np.testing.assert_allclose(w.modes_curve.getData()[0], w.project.model.omega/(2*np.pi*1e12))
+        np.testing.assert_allclose(w.panels[0].curve.getData()[0], w.project.model.omega/(2*np.pi*1e12))
         assert w.editor.snapshot().to_json() == w.project.to_json()
     finally:
         w.close()
@@ -126,7 +126,7 @@ def test_dimensionless_project_hides_internal_units_and_keeps_x_after_calibratio
         w.new_project(True, 97, True)
         e = w.editor
         assert not e.edits["omega0"].isVisible() and not e.edits["power"].isVisible()
-        assert "MHz" not in e.summary.text() and "光子" not in w.details.text()
+        assert "MHz" not in e.summary.text() and "光子" not in w.panels[0].info.text()
         assert e.normal["power"].isVisible()
         e.normal["step"].setText("1")
         w.run_button.click()

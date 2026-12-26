@@ -7,7 +7,6 @@ import time
 
 import numpy as np
 from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
-import pyqtgraph as pg
 
 from . import preferences, messages
 from .menus import main_menu
@@ -304,40 +303,22 @@ class Window(W.QMainWindow):
         right.setContentsMargins(0, 0, 0, 0)
         right.setSpacing(5)
         body.addWidget(plots)
-        body.setSizes([505, max(self.width()-557, 400)])
 
-        self.details = label("")
-        self.scale = W.QComboBox()
-        self.scale.setAccessibleName("光谱纵轴")
-        self.scale.addItems(["光子数", "dB · 参考 1 光子"])
-        self.scale.currentIndexChanged.connect(self.refresh_spectrum)
-        self.frequency = W.QComboBox()
-        self.frequency.setAccessibleName("光谱横轴")
-        self.frequency.addItems(["模号 μ", "冷腔 THz", "参考 THz", "相对 GHz"])
-        self.frequency.setToolTip("参考频率为泵浦频率加 μ 倍 FSR，相对频率以泵浦为零点。")
-        self.frequency.currentIndexChanged.connect(self.refresh_spectrum)
-        axes = W.QWidget()
-        axis_layout = W.QHBoxLayout(axes)
-        axis_layout.setContentsMargins(0, 0, 0, 0)
-        axis_layout.addWidget(self.frequency)
-        axis_layout.addWidget(self.scale)
-        self.modes_plot = self.chart(right, "腔内频谱", "模式编号 μ", "光子数", self.details, axes)
-        self.stems = self.modes_plot.plot(pen=pg.mkPen("#10857d", width=2), connect="pairs")
-        self.modes_curve = self.modes_plot.plot(pen=None, symbol="o", symbolSize=8,
-                                                symbolBrush="#10857d", symbolPen="w")
-        self.wave_panel = PlotPanel("快时间波形")
-        self.wave_panel.setup_wave()
-        self.pulse_plot = self.wave_panel.plot
-        self.wave_panel.wave_unit.currentIndexChanged.connect(self.change_units)
-        right.addWidget(self.wave_panel, 1)
-        self.power_panel = PlotPanel("")
-        self.power_panel.setup_power()
-        self.power_panel.content.currentIndexChanged.connect(self.draw_traces)
-        self.power_panel.lines.currentIndexChanged.connect(self.draw_traces)
-        right.addWidget(self.power_panel, 1)
-        self.panels = [self.modes_plot.parentWidget(), self.wave_panel, self.power_panel]
+        self.panels = []
+        self.layouts = {}
+        self.plot_protocol = None
+        self.plot_rows = W.QVBoxLayout()
+        self.plot_rows.setSpacing(5)
+        right.addLayout(self.plot_rows, 1)
+        self.active_spectrum = None
+        footer = W.QHBoxLayout()
         self.sample_info = label("")
-        right.addWidget(self.sample_info)
+        self.sample_info.setWordWrap(True)
+        footer.addWidget(self.sample_info, 1)
+        self.add_plot = button("＋ 添加图区", self.add_panel)
+        self.add_plot.setStyleSheet("padding: 2px 7px; font-size: 12px")
+        footer.addWidget(self.add_plot)
+        right.addLayout(footer)
         self.sample_slider = W.QSlider(Qt.Qt.Orientation.Horizontal)
         self.sample_slider.setAccessibleName("选择慢时间样本")
         self.sample_slider.valueChanged.connect(self.select_sample)
@@ -350,6 +331,7 @@ class Window(W.QMainWindow):
         layout.addWidget(self.message)
         main_menu(self, menu)
         self.load_project(path)
+        body.setSizes([505, max(self.width()-557, 400)])
         preferences.restore(self)
         translate_widgets(self)
         for key, action in self.presets.items():
@@ -380,92 +362,94 @@ class Window(W.QMainWindow):
             if child and child.isVisible():
                 child.translate_results()
 
-    @staticmethod
-    def chart(parent, title, x, y, info, control=None):
-        panel = W.QFrame()
-        panel.setObjectName("panel")
-        layout = W.QVBoxLayout(panel)
-        layout.setContentsMargins(14, 8, 14, 6)
-        row = W.QHBoxLayout()
-        heading = label(title, "title")
-        row.addWidget(heading)
-        if control is not None:
-            row.addSpacing(8)
-            row.addWidget(control)
-        row.addStretch()
-        info.setWordWrap(True)
-        if control is None:
-            row.addWidget(info, 1)
-        layout.addLayout(row)
-        if control is not None:
-            layout.addWidget(info)
-        plot = pg.PlotWidget(background="w")
-        reset = button("复位", lambda: plot.enableAutoRange())
-        reset.setObjectName("resetZoom")
-        row.addWidget(reset)
-        plot.heading = heading
-        plot.setMinimumSize(320, 102)
-        plot.setMenuEnabled(False)
-        plot.hideButtons()
-        plot.showGrid(x=False, y=True, alpha=0.16)
-        for axis in ("left", "bottom"):
-            plot.getAxis(axis).enableAutoSIPrefix(False)
-            plot.getAxis(axis).setTextPen("#456078")
-            plot.getAxis(axis).setPen("#cbd7df")
-        plot.setLabel("bottom", x, color="#395671")
-        plot.setLabel("left", y, color="#395671")
-        layout.addWidget(plot)
-        parent.addWidget(panel, 1)
-        return plot
+    @property
+    def frequency(self):
+        return self.active_spectrum.frequency if self.active_spectrum else None
 
-    def draw(self, project, state, t):
-        model = project.model
-        spec = spectrum(model, state, detuning=project.detuning_at(t))
-        pulse = pulse_metrics(model, state)
+    @property
+    def scale(self):
+        return self.active_spectrum.scale if self.active_spectrum else None
+
+    def remember_panels(self):
+        if self.plot_protocol is not None:
+            self.layouts[self.plot_protocol] = [panel.choices() for panel in self.panels]
+
+    def set_panels(self, layout):
+        for panel in self.panels:
+            self.plot_rows.removeWidget(panel)
+            panel.hide()
+            panel.deleteLater()
+        self.panels.clear()
+        self.active_spectrum = None
+        for saved in layout:
+            self.add_panel(saved["kind"], saved)
+
+    def add_panel(self, kind=None, saved=None):
+        if len(self.panels) >= 3:
+            return
+        if not kind:
+            used = {panel.kind for panel in self.panels}
+            kind = next(name for name in ("spectrum", "wave", "cavity") if name not in used)
+        panel = PlotPanel(kind, saved)
+        self.panels.append(panel)
+        self.plot_rows.addWidget(panel, 1)
+        panel.changed.connect(self.panel_changed)
+        panel.activated.connect(self.focus_panel)
+        panel.removed.connect(self.remove_panel)
+        self.update_panel_actions()
+        self.panel_changed(panel)
+
+    def remove_panel(self, panel):
+        if len(self.panels) <= 1:
+            return
+        self.panels.remove(panel)
+        self.plot_rows.removeWidget(panel)
+        panel.hide()
+        panel.deleteLater()
+        self.update_panel_actions()
+        self.focus_panel(None)
+
+    def update_panel_actions(self):
+        self.add_plot.setEnabled(len(self.panels) < 3)
+        for panel in self.panels:
+            panel.remove.setEnabled(len(self.panels) > 1)
+
+    def focus_panel(self, panel):
+        if panel in self.panels and panel.kind == "spectrum":
+            self.active_spectrum = panel
+        elif self.active_spectrum not in self.panels or self.active_spectrum.kind != "spectrum":
+            self.active_spectrum = next((p for p in self.panels if p.kind == "spectrum"), None)
+        self.frequency_menu.setEnabled(bool(self.frequency and self.frequency.isEnabled()))
+        self.scale_menu.setEnabled(self.scale is not None)
+
+    def panel_changed(self, panel):
+        project = self.project if self.result is not None else self.editor.base
         norm = self.normalized_view(project)
-        self.field_factor = scales(model)[1]**2 if norm else 1.
-        self.display_mu, self.display_spectrum = model.mu, spec
-        self.display_d1 = model.d1
-        self.frequency.setEnabled(project.physical and not norm)
-        self.scale.setItemText(0, "|uμ|²" if norm else tr("光子数"))
-        self.scale.setItemText(1, tr("dB · 参考 |uμ|² = 1") if norm else tr("dB · 参考 1 光子"))
-        self.refresh_spectrum()
-        self.wave_panel.draw_wave(project, pulse, norm)
-        if norm:
-            self.details.setText(tr(
-                "{0} 模 · Σ|uμ|² = {1:.6g}", model.mu.size, spec.photons.sum() * self.field_factor))
+        panel.update_titles(project, norm)
+        self.focus_panel(panel)
+        index = self.sample_slider.value()
+        if panel.kind in ("cavity", "port"):
+            panel.draw_power(project, self.traces, norm, index)
+        elif self.result is not None:
+            self.draw(project, self.result.amplitudes[index], self.result.time[index], [panel])
         else:
-            self.details.setText(tr("{0} 个模式    ·    总光子数 {1:.6g}", model.mu.size, spec.photons.sum()))
+            self.draw(project, project.initial, project.time_s[0], [panel])
 
-    def refresh_spectrum(self):
-        mu = self.display_mu
-        index = self.frequency.currentIndex() if self.frequency.isEnabled() else 0
-        if index == 1:
-            mu = self.display_spectrum.cold_omega/(2*np.pi*1e12)
-        elif index == 2:
-            mu = self.display_spectrum.reference_omega/(2*np.pi*1e12)
-        elif index == 3:
-            mu = self.display_mu*(self.display_d1/(2*np.pi*1e9))
-        names = (tr("模式编号 μ"), tr("冷腔频率 / THz"), tr("参考频率 / THz"), tr("相对参考频率 / GHz"))
-        self.modes_plot.setLabel("bottom", names[index])
-        values = self.display_spectrum.photons*self.field_factor
-        floor = 0.
-        axis = self.scale.itemText(0)
-        if self.scale.currentIndex() == 1:
-            db = self.display_spectrum.db + 10*np.log10(self.field_factor)
-            mu, values = mu[~db.mask], db.compressed()
-            # The selector above the plot states the one-photon reference.
-            axis = "dB"
-            if values.size:
-                floor = np.min(values) - 3
-        self.modes_plot.setLabel("left", axis, color="#395671")
-        self.modes_curve.setData(mu, values, symbolSize=5 if len(mu) > 40 else 8)
-        stems = np.column_stack((np.full_like(values, floor), values))
-        self.stems.setData(np.repeat(mu, 2), stems.ravel())
-        units = index, self.scale.currentIndex(), self.frequency.isEnabled()
-        if getattr(self, "spectrum_units", None) != units:
-            self.modes_plot.enableAutoRange()
-            self.spectrum_units = units
+    def draw(self, project, state, t, panels=None):
+        model = project.model
+        norm = self.normalized_view(project)
+        spec = pulse = None
+        for panel in self.panels if panels is None else panels:
+            if panel.kind == "spectrum":
+                if spec is None:
+                    spec = spectrum(model, state, detuning=project.detuning_at(t))
+                panel.draw_spectrum(model, spec, norm)
+            elif panel.kind == "wave":
+                if pulse is None:
+                    pulse = pulse_metrics(model, state)
+                panel.draw_wave(project, pulse, norm)
+            else:
+                panel.mark_sample(self.sample_slider.value())
 
     def select_sample(self, index):
         result = self.result
@@ -473,7 +457,6 @@ class Window(W.QMainWindow):
             return
         t = result.time[index]
         self.draw(self.project, result.amplitudes[index], t)
-        self.power_panel.mark_sample(index)
         if self.project.preset in HERR_PRESETS and result.status == "completed":
             self.update_guide(self.project, self.changed, result, index)
         if self.normalized_view(self.project):
@@ -503,8 +486,12 @@ class Window(W.QMainWindow):
 
     def draw_traces(self):
         project = self.editor.base if self.result is None else self.project
-        self.power_panel.draw_power(project, self.traces, self.normalized_view(project),
-                                    self.sample_slider.value())
+        norm = self.normalized_view(project)
+        for panel in self.panels:
+            panel.update_titles(project, norm)
+            if panel.kind in ("cavity", "port"):
+                panel.draw_power(project, self.traces, norm, self.sample_slider.value())
+        self.focus_panel(None)
 
     def eta_value(self):
         text = self.eta_edit.text().strip()
@@ -525,12 +512,14 @@ class Window(W.QMainWindow):
         self.editor.form.setRowVisible(self.eta_notice, bool(self.eta_notice.text()))
         if self.traces and not self.project.physical:
             self.traces.set_eta(eta)
-            if redraw and self.power_panel.content.currentData() == "port":
-                self.draw_traces()
+            if redraw:
+                for panel in self.panels:
+                    if panel.kind == "port":
+                        panel.draw_power(self.project, self.traces, True, self.sample_slider.value())
 
     def reset_plots(self):
-        for plot in self.modes_plot, self.pulse_plot, self.power_panel.plot:
-            plot.enableAutoRange()
+        for panel in self.panels:
+            panel.reset_zoom()
 
     def show_status(self, status, message, *values):
         self.status = status
@@ -603,8 +592,7 @@ class Window(W.QMainWindow):
         self.splitter.setSizes([505, 615])
         self.editor.physical_view = 0
         self.editor.view.setCurrentIndex(0 if self.editor.base.physical else 2)
-        self.frequency.setCurrentIndex(0)
-        self.scale.setCurrentIndex(0)
+        self.set_panels(preferences.plot_layout(None, self.plot_protocol))
 
     def show_preferences(self):
         preferences.edit_preferences(self)
@@ -617,6 +605,7 @@ class Window(W.QMainWindow):
         ) != box.Yes:
             return
         self.preferences.clear()
+        self.layouts.clear()
         self.preferences.sync()
         if self.preferences.status() != Qt.QSettings.NoError:
             self.statusBar().showMessage(tr("设置未能写入，请检查配置目录。"), 6000)
@@ -942,15 +931,23 @@ class Window(W.QMainWindow):
         self.result = None
         self.traces = None
         self.reset_plots()
-        self.editor.load(project)
+        with Qt.QSignalBlocker(self.editor):
+            self.editor.load(project)
+        if self.plot_protocol != project.normalized:
+            self.remember_panels()
+            self.plot_protocol = project.normalized
+            layout = self.layouts.get(self.plot_protocol)
+            if layout is None:
+                layout = preferences.plot_layout(self.preferences, self.plot_protocol)
+            self.set_panels(layout)
         self.editor.form.setRowVisible(self.eta_edit, not project.physical)
         with Qt.QSignalBlocker(self.eta_edit):
             self.eta_edit.clear()
         self.update_eta()
         self.saved_project = project
         self.dirty = False
-        self.draw(project, project.initial, project.time_s[0])
         self.draw_traces()
+        self.draw(project, project.initial, project.time_s[0])
         self.pending.hide()
         self.project_title = title
         self.display_title(tr(title) if title else path)

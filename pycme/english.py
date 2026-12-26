@@ -3,6 +3,9 @@
 EN = {
     "复位": "Reset zoom",
     "图表内容": "Plot content",
+    "＋ 添加图区": "+ Add plot",
+    "移除图区": "Remove plot",
+    "  ·  标定后可恢复物理单位": "  ·  Calibrate for physical units",
     "外耦合占比 η": "Coupling fraction η",
     "选填 · 0 < η ≤ 1": "Optional · 0 < η ≤ 1",
     "腔内循环功率": "Cavity power",
@@ -188,7 +191,7 @@ EN = {
     "相对 GHz": "Offset (GHz)",
     "参考频率为泵浦频率加 μ 倍 FSR，相对频率以泵浦为零点。":
         "Reference frequencies are the pump frequency plus μ times the FSR. Offsets are relative to the pump.",
-    "腔内频谱": "Cavity spectrum",
+    "腔内频谱": "Spectrum",
     "模式编号 μ": "Mode index μ",
     "快时间波形": "Fast-time waveform",
     "快时间 τ": "Fast time τ",

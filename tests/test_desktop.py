@@ -46,7 +46,7 @@ def test_small_desktop_keeps_the_decibel_label_inside_the_axis(window):
     wait_until(lambda: window.status == "completed")
     window.scale.setCurrentIndex(1)
     QtTest.QTest.qWait(80)
-    axis = window.modes_plot.getAxis("left")
+    axis = window.panels[0].plot.getAxis("left")
     assert axis.label.sceneBoundingRect().height() <= axis.geometry().height()
     assert "dB" in axis.labelText and "1 光子" in window.scale.currentText()
     assert window.width() <= 1000 and window.height() <= 680
@@ -55,7 +55,7 @@ def test_small_desktop_keeps_the_decibel_label_inside_the_axis(window):
 def test_each_plot_keeps_manual_zoom_until_its_own_reset(window):
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
-    plots = (window.modes_plot, window.pulse_plot, window.panels[2].plot)
+    plots = [panel.plot for panel in window.panels]
     for plot in plots:
         plot.setRange(xRange=(.1, .2), yRange=(.1, .2), padding=0)
     window.sample_slider.setValue(7)
@@ -98,7 +98,7 @@ def test_plots_follow_the_real_worker_and_invalid_input_is_localized(window):
     assert window.status == "completed", window.message.text()
     np.testing.assert_array_equal(window.result.amplitudes, actual.amplitudes)
     a = actual.amplitudes[-1]
-    x, y = window.modes_curve.getData()
+    x, y = window.panels[0].curve.getData()
     np.testing.assert_array_equal(x, p.model.mu)
     np.testing.assert_array_equal(y, spectrum(p.model, a).photons)
     wave = window.panels[1]
@@ -255,7 +255,7 @@ def test_selecting_a_sample_updates_power_fields_and_export(window, tmp_path):
     assert "μs" in panel.plot.getAxis("bottom").labelText
     assert "包络强度" in window.panels[1].wave_unit.currentText()
     window.sample_slider.setValue(1)
-    _, photons = window.modes_curve.getData()
+    _, photons = window.panels[0].curve.getData()
     np.testing.assert_allclose(photons, abs(p.run().amplitudes[1])**2)
     output = tmp_path / "一帧.csv"
     window.save_file(output, "csv")
@@ -327,7 +327,7 @@ def test_scan_editor_updates_and_restores_seed_ramp_and_observation_window(windo
 
 def test_log_spectrum_preserves_weak_modes_and_hides_only_zeros(window):
     window.scale.setCurrentIndex(1)
-    x, y = window.modes_curve.getData()
+    x, y = window.panels[0].curve.getData()
     p = Project.load(EXAMPLE)
     active = p.initial != 0
     np.testing.assert_array_equal(x, p.model.mu[active])
@@ -335,9 +335,9 @@ def test_log_spectrum_preserves_weak_modes_and_hides_only_zeros(window):
     window.run_button.click()
     wait_until(lambda: window.status != "running")
     window.sample_slider.setValue(0)
-    np.testing.assert_array_equal(window.modes_curve.getData()[0], p.model.mu[active])
+    np.testing.assert_array_equal(window.panels[0].curve.getData()[0], p.model.mu[active])
     window.scale.setCurrentIndex(0)
-    np.testing.assert_array_equal(window.modes_curve.getData()[0], p.model.mu)
+    np.testing.assert_array_equal(window.panels[0].curve.getData()[0], p.model.mu)
 
 
 def test_unlabelled_scan_reports_hold_without_assuming_a_literature_source(window, tmp_path):
@@ -829,3 +829,57 @@ def test_uncalibrated_output_uses_optional_eta_without_reintegrating(window):
     window.set_language("zh-CN")
     window.load_project(EXAMPLE)
     assert not window.eta_edit.isVisible()
+
+
+def test_replacing_or_removing_panels_does_not_own_the_timeline_or_hold(window):
+    from pycme.normalized import normalized_project
+
+    p = normalized_project(modes=7, stop=.02, finish=.05, samples=11)
+    window.display_project(p, title="新建归一化工程")
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    old_hold = window.hold_text.text()
+    assert "峰区" in old_hold
+    assert len(window.panels) == 3 and not window.add_plot.isEnabled()
+    window.panels[-1].remove.click()
+    window.panels[-1].remove.click()
+    assert len(window.panels) == 1 and not window.panels[0].remove.isEnabled()
+    window.sample_slider.setValue(3)
+    assert "4 / 11" in window.sample_info.text() and window.hold_text.text() == old_hold
+    window.set_language("en")
+    assert "Hold" in window.hold_text.text() and window.sample_slider.isVisible()
+    first = window.panels[0]
+    first.content.setCurrentIndex(first.content.findData("cavity"))
+    assert window.frequency is None and not window.frequency_menu.isEnabled()
+    window.add_plot.click()
+    window.add_plot.click()
+    assert len(window.panels) == 3
+    for panel in window.panels:
+        panel.content.setCurrentIndex(panel.content.findData("cavity"))
+    assert window.frequency is None
+    window.sample_slider.setValue(5)
+    assert all(panel.cursor.value() == pytest.approx(.025) for panel in window.panels)
+    assert all(len(panel.plot.listDataItems()) == 2 for panel in window.panels)
+    window.panels[1].content.setCurrentIndex(window.panels[1].content.findData("wave"))
+    assert len(window.panels[1].plot.listDataItems()) == 1
+    assert first.info.text() and window.sample_slider.value() == 5
+    window.set_language("zh-CN")
+
+
+def test_small_english_workspace_keeps_units_on_each_visible_axis(window):
+    window.resize(1000, 680)
+    window.set_language("en")
+    try:
+        window.run_button.click()
+        wait_until(lambda: window.status == "completed")
+        last = window.panels[-1]
+        last.content.setCurrentIndex(last.content.findData("port"))
+        QtTest.QTest.qWait(100)
+        for panel in window.panels:
+            axis = panel.plot.getAxis("left")
+            assert axis.label.sceneBoundingRect().height() <= axis.geometry().height(), axis.labelText
+        assert "mW" in last.plot.getAxis("left").labelText
+        assert "μs" in last.plot.getAxis("bottom").labelText
+        assert "ps" in window.panels[1].plot.getAxis("bottom").labelText
+    finally:
+        window.set_language("zh-CN")

@@ -337,3 +337,90 @@ def test_measured_csv_preview_and_preflight_use_the_original_rows(qt_app, tmp_pa
     gap = ModeImport(window, path)
     assert not gap.confirm.isEnabled() and "零模" in gap.notice.text()
     window.close()
+
+
+def test_remember_each_plot_layout_by_protocol_and_restore_only_one(qt_app, tmp_path):
+    path = tmp_path / "图表偏好.ini"
+    win = Window(EXAMPLE, config_path=path)
+    win.show()
+    try:
+        win.panels[0].remove.click()
+        win.panels[0].wave_unit.setCurrentIndex(2)
+        win.panels[1].content.setCurrentIndex(win.panels[1].content.findData("port"))
+        win.panels[1].lines.setCurrentIndex(2)
+        win.editor.view.setCurrentIndex(2)
+        assert [p.kind for p in win.panels] == ["wave", "port"]
+        win.new_project(True, 7, True)
+        assert [p.kind for p in win.panels] == ["spectrum", "wave", "cavity"]
+        win.panels[1].remove.click()
+        win.panels[0].remove.click()
+        assert win.panels[0].kind == "cavity" and win.frequency is None
+        win.apply_reference(193.5, 100., 2., 100., 300.)
+        assert [p.kind for p in win.panels] == ["cavity"]
+    finally:
+        win.dirty = False
+        win.close()
+    win = Window(EXAMPLE, config_path=path, language="en")
+    try:
+        assert [p.kind for p in win.panels] == ["wave", "port"]
+        assert win.panels[0].wave_unit.currentData() == "watts"
+        assert win.panels[1].lines.currentData() == "comb"
+        win.restore_layout()
+        assert [p.kind for p in win.panels] == ["spectrum", "wave", "cavity"]
+        win.new_project(True, 7, True)
+        assert [p.kind for p in win.panels] == ["cavity"]
+    finally:
+        win.dirty = False
+        win.close()
+
+
+def test_two_spectra_follow_focus_and_keep_independent_settings(qt_app):
+    w = Window(EXAMPLE, language="en")
+    w.show()
+    try:
+        first, second = w.panels[:2]
+        second.content.setCurrentIndex(second.content.findData("spectrum"))
+        assert w.frequency is second.frequency
+        w.frequency_menu.aboutToShow.emit()
+        w.frequency_menu.actions()[1].trigger()
+        assert first.frequency.currentIndex() == 0 and second.frequency.currentIndex() == 1
+        first.scale.setFocus()
+        qt_app.processEvents()
+        assert w.scale is first.scale
+        w.scale_menu.aboutToShow.emit()
+        w.scale_menu.actions()[1].trigger()
+        assert first.scale.currentIndex() == 1 and second.scale.currentIndex() == 0
+        first.remove.click()
+        assert w.scale is second.scale
+        second.remove.click()
+        assert not w.scale_menu.isEnabled() and w.scale is None
+        w.add_plot.click()
+        assert w.scale_menu.isEnabled() and w.scale is not None
+    finally:
+        w.close()
+
+
+def test_corrupted_plot_choice_is_local_and_does_not_override_legacy_units(qt_app, tmp_path):
+    path = tmp_path / "mixed.ini"
+    settings = QtCore.QSettings(str(path), QtCore.QSettings.IniFormat)
+    settings.setValue("view/frequency", 2)
+    settings.setValue("view/scale", 1)
+    settings.setValue("plots/normalized", '[{"kind":"port","lines":true}, {"kind":"unknown"}]')
+    settings.sync()
+    w = Window(EXAMPLE, config_path=path)
+    try:
+        assert w.frequency.currentData() == "reference" and w.scale.currentData() == "db"
+        w.editor.view.setCurrentIndex(2)
+        assert w.frequency.currentData() == "mode" and not w.frequency.isEnabled()
+        w.editor.view.setCurrentIndex(0)
+        assert w.frequency.currentData() == "reference"
+        w.new_project(True, 7, True)
+        assert [p.kind for p in w.panels] == ["port", "wave"]
+        assert w.panels[0].lines.currentData() == "both"
+        assert w.eta_edit.text() == ""
+        w.dirty = False
+        assert not w.open_path(tmp_path / "missing.h5")
+        assert [p.kind for p in w.panels] == ["port", "wave"]
+    finally:
+        w.dirty = False
+        w.close()

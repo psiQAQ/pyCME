@@ -1,5 +1,6 @@
 """User preferences live outside projects. Saved templates reuse the project reader."""
 
+import json
 from pathlib import Path
 
 from PySide6 import QtCore as Qt, QtWidgets as W
@@ -57,6 +58,30 @@ def backend_key():
     return "backend/" + build_type()
 
 
+def plot_layout(settings, normalized):
+    fallback = [{"kind": "spectrum"}, {"kind": "wave"}, {"kind": "cavity"}]
+    if settings is None:
+        return fallback
+    key = "plots/normalized" if normalized else "plots/device"
+    if not settings.contains(key):
+        fallback[0].update(frequency=("mode", "cold", "reference", "relative")[index(settings, "frequency", 4)],
+                           scale=("linear", "db")[index(settings, "scale", 2)])
+        return fallback
+    raw = settings.value(key)
+    if not isinstance(raw, str) or len(raw) > 4096:
+        return fallback
+    try:
+        panels = json.loads(raw)
+    except (ValueError, RecursionError):
+        return fallback
+    if not isinstance(panels, list) or not 1 <= len(panels) <= 3:
+        return fallback
+    for i, panel in enumerate(panels):
+        if not isinstance(panel, dict) or panel.get("kind") not in ("spectrum", "wave", "cavity", "port"):
+            panels[i] = fallback[i]
+    return panels
+
+
 def restore(window):
     settings = window.preferences
     if settings is None:
@@ -67,8 +92,6 @@ def restore(window):
             window.resize(size.boundedTo(window.screen().availableGeometry().size()))
         if isinstance(divider, Qt.QByteArray):
             window.splitter.restoreState(divider)
-    for key, control in (("frequency", window.frequency), ("scale", window.scale)):
-        control.setCurrentIndex(index(settings, key, control.count()))
     backend = settings.value(backend_key())
     if backend:
         window.backend.setCurrentIndex(window.backend.findData(backend))
@@ -84,9 +107,10 @@ def persist(window):
         settings.setValue("view/size", window.size())
         settings.setValue("view/divider", window.splitter.saveState())
     settings.setValue("view/layout", window.editor.physical_view)
-    for key, control in (("frequency", window.frequency), ("scale", window.scale)):
-        if control.isEnabled():
-            settings.setValue("view/" + key, control.currentIndex())
+    window.remember_panels()
+    for normalized, layout in window.layouts.items():
+        key = "plots/normalized" if normalized else "plots/device"
+        settings.setValue(key, json.dumps(layout))
     settings.sync()
 
 

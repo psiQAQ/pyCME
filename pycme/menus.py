@@ -40,12 +40,18 @@ def command(menu, text, execute, shortcut=""):
 def choices(menu, title, box):
     options = menu.addMenu(title)
     group = QtGui.QActionGroup(options)
-    for index in range(box.count()):
-        action = command(options, box.itemText(index), lambda i=index: box.setCurrentIndex(i))
-        action.setCheckable(True)
-        group.addAction(action)
+    # A plot menu follows the selected spectrum, even after the original plot is removed.
+    current = box if callable(box) else lambda: box
 
     def refresh():
+        box = current()
+        if box is None:
+            return
+        if not group.actions():
+            for index in range(box.count()):
+                action = command(options, box.itemText(index), lambda i=index: current().setCurrentIndex(i))
+                action.setCheckable(True)
+                group.addAction(action)
         for i, action in enumerate(group.actions()):
             action.setChecked(i == box.currentIndex())
             action.setText(box.itemText(i))
@@ -117,8 +123,8 @@ def main_menu(window, examples):
     edit_menu(bar.addMenu("编辑"), window)
     view = bar.addMenu("视图")
     choices(view, "参数视图", window.editor.view)
-    choices(view, "光谱横轴", window.frequency)
-    choices(view, "光谱纵轴", window.scale)
+    window.frequency_menu = choices(view, "光谱横轴", lambda: window.frequency)
+    window.scale_menu = choices(view, "光谱纵轴", lambda: window.scale)
     command(view, "恢复布局", window.restore_layout)
     simulation = bar.addMenu("仿真")
     ButtonAction(simulation, "运行仿真", window.run_button, "F5")
