@@ -28,22 +28,28 @@ def check_operator(actual, reference):
 
 
 @pytest.mark.parametrize("method", ["fft", "fft-split"])
-def test_direct_sum_fourier_and_trajectory(method):
-    p = fixture_b(nonlinear=method)
+@pytest.mark.parametrize("n, size", [(7, 14), (101, 210)])
+def test_direct_sum_and_fourier(method, n, size):
+    p = fixture_b(n, nonlinear=method, step=1e-5)
     m = p.model
     rng = np.random.default_rng(1729)
-    a = rng.uniform(-.5, .5, 7) + 1j*rng.uniform(-.5, .5, 7)
+    a = rng.uniform(-.5, .5, n) + 1j*rng.uniform(-.5, .5, n)
     q = Project(m, a, p.time_s, **p.solver)
-    grid = np.arange(14)*2*np.pi/14
+    grid = np.arange(size)*2*np.pi/size
     check_operator(cuda.evaluate(q, "field"), np.exp(1j*np.outer(grid, m.mu)) @ a)
     check_operator(cuda.evaluate(q, "kerr"), kerr_direct(m.mu, a))
     check_operator(cuda.evaluate(q, "rhs"), rhs(0, a, m, nonlinear="direct"))
+
+
+@pytest.mark.parametrize("method", ["fft", "fft-split"])
+def test_seven_mode_trajectory(method):
+    p = fixture_b(nonlinear=method)
     result = cuda.run(p)
     assert result.status == "completed" and result.steps == 80
     assert result.runtime["backend"] == "cuda"
     assert result.amplitudes.dtype == np.complex128
     np.testing.assert_array_equal(result.time, p.time_s)
-    for ref in (p.run(), Project(m, p.initial, p.time_s, method="DOP853", nonlinear="direct",
+    for ref in (p.run(), Project(p.model, p.initial, p.time_s, method="DOP853", nonlinear="direct",
                                 rtol=1e-12, atol=1e-13).run()):
         assert np.max(np.linalg.norm(result.amplitudes-ref.amplitudes, axis=1)) <= 1e-8
 

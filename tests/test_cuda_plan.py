@@ -48,5 +48,5 @@ def test_mode_window_convergence_series():
     from scipy.fft import next_fast_len
     import math
 
-    for n in (65, 97, 129, 193, 257, 513, 769):
+    for n in (65, 97, 101, 129, 193, 257, 513, 769):
         assert math.prod(RADICES[n]) == next_fast_len(2*n-1)
