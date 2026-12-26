@@ -346,6 +346,7 @@ class Window(W.QMainWindow):
         for key, action in self.presets.items():
             action.setText(preset_title(key))
         self.editor.translate_controls()
+        self.update_eta(redraw=False)
         self.change_units()
         if self.project_title in TITLES:
             self.display_title(preset_title(self.project_title))
@@ -505,9 +506,12 @@ class Window(W.QMainWindow):
     def update_eta(self, *, redraw=True):
         try:
             eta = self.eta_value()
-            self.eta_notice.clear()
+            self.eta_changed = eta != self.saved_eta
+            self.eta_notice.setText(tr("分析条件 η 未保存。另存工程或导出结果即可保留。")
+                                    if self.eta_changed else "")
         except ValueError as error:
             eta = None
+            self.eta_changed = True
             self.eta_notice.setText(str(error))
         self.editor.form.setRowVisible(self.eta_notice, bool(self.eta_notice.text()))
         if self.traces and not self.project.physical:
@@ -755,6 +759,8 @@ class Window(W.QMainWindow):
 
         def submit():
             try:
+                if self.eta_changed and not self.confirm_changes():
+                    return
                 self.apply_reference(*(float(field.text()) for field in fields))
             except (ValueError, ArithmeticError) as error:
                 message.setText(tr("请检查参考尺度 · {0}", translate_error(error)))
@@ -930,6 +936,7 @@ class Window(W.QMainWindow):
     def display_project(self, project, path=None, *, title=None):
         self.result = None
         self.traces = None
+        self.hold_text.clear()
         self.reset_plots()
         with Qt.QSignalBlocker(self.editor):
             self.editor.load(project)
@@ -941,8 +948,9 @@ class Window(W.QMainWindow):
                 layout = preferences.plot_layout(self.preferences, self.plot_protocol)
             self.set_panels(layout)
         self.editor.form.setRowVisible(self.eta_edit, not project.physical)
+        self.saved_eta = project.postprocess_eta
         with Qt.QSignalBlocker(self.eta_edit):
-            self.eta_edit.clear()
+            self.eta_edit.setText("" if self.saved_eta is None else str(self.saved_eta))
         self.update_eta()
         self.saved_project = project
         self.dirty = False
@@ -1108,27 +1116,36 @@ class Window(W.QMainWindow):
     def save_file(self, path, kind):
         check_output_path(path)
         if kind == "json":
-            project = self.editor.snapshot()
+            project = self.editor.snapshot().with_analysis_eta(self.eta_value())
             project.save(path)
             self.saved_project = project
             self.dirty = False
             self.project_title = None
             self.display_title(path)
         elif kind == "h5":
-            save_result(path, self.project, self.result)
+            project = self.project.with_analysis_eta(self.eta_value())
+            save_result(path, project, self.result)
         elif kind == "csv":
             export_spectrum(path, self.project, self.result, self.sample_slider.value())
+            return
+        else:
+            raise ValueError(f"unknown export type: {kind}")
+        self.saved_eta = project.postprocess_eta
+        self.update_eta(redraw=False)
 
     def confirm_changes(self):
-        if not self.dirty:
-            return True
-        try:
-            if self.saved_project and self.editor.snapshot().to_json() == self.saved_project.to_json():
+        if not self.eta_changed:
+            if not self.dirty:
                 return True
-        except (ValueError, ArithmeticError, RecursionError):
-            pass
+            try:
+                if self.saved_project and self.editor.snapshot().to_json() == self.saved_project.to_json():
+                    return True
+            except (ValueError, ArithmeticError, RecursionError):
+                pass
         box = W.QMessageBox
-        choice = box.question(self, tr("保存修改"), tr("工程输入已修改。要先另存为新工程吗？"),
+        prompt = (tr("分析条件 η 有未保存的修改。要先将当前输入和 η 另存为新工程吗？")
+                  if self.eta_changed else tr("工程输入已修改。要先另存为新工程吗？"))
+        choice = box.question(self, tr("保存修改"), prompt,
                               box.Save | box.Discard | box.Cancel, box.Cancel)
         if choice == box.Save:
             return self.save_dialog("json")
@@ -1139,6 +1156,7 @@ class Window(W.QMainWindow):
             event.ignore()
             return
         self.dirty = False
+        self.eta_changed = False
         job = self.guide_job
         if job is not None and not self.guide_closing:
             self.guide_closing = True

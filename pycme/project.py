@@ -1,5 +1,6 @@
 """Small, self-contained single-family simulation projects in SI units."""
 
+from copy import copy
 from dataclasses import asdict, dataclass, fields, replace
 import json
 import re
@@ -11,7 +12,7 @@ import numpy as np
 from .model import CME, Scan, complex_state
 from .output import new_file
 from .solve import sample_times, solve, solver_options
-from .units import numeric_array, scalar
+from .units import analysis_eta, numeric_array, scalar
 from .version import runtime_info
 
 
@@ -97,6 +98,7 @@ class Project:
         if normalized and (model.kappa[model.pump_index] <= 0 or model.g0 <= 0):
             raise ValueError("normalization requires positive pump linewidth and g0")
         self.calibrated = calibrated
+        self._postprocess_eta = None
         self.locks = tuple(sorted(locks))
         if model.fixed_x != normalized:
             # A mode table supplies these fields itself during construction.
@@ -135,6 +137,19 @@ class Project:
     def physical(self):
         """True when the SI scales describe a physical device."""
         return not self.normalized or self.calibrated
+
+    @property
+    def postprocess_eta(self):
+        """Assumed external coupling for interpreting an uncalibrated field only."""
+        return self._postprocess_eta
+
+    def with_analysis_eta(self, eta):
+        """Return the same simulation inputs with a new interpretation of the output."""
+        if eta is not None and self.physical:
+            raise ValueError("analysis eta requires an uncalibrated project")
+        project = copy(self)
+        project._postprocess_eta = None if eta is None else analysis_eta(eta)
+        return project
 
     @property
     def cost_notice(self):
@@ -178,14 +193,19 @@ class Project:
             data["initial"]["perturbation"] = asdict(self.perturbation)
         return data
 
-    def to_json(self):
-        return json.dumps(self.to_dict(), ensure_ascii=False, allow_nan=False, indent=2)
+    def to_json(self, *, include_analysis=False):
+        """Canonical solver snapshot by default. Project files also carry optional analysis."""
+        data = self.to_dict()
+        if include_analysis and self.postprocess_eta is not None:
+            data["postprocess"] = {"eta": self.postprocess_eta}
+        return json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2)
 
     def save(self, path):
         """Validate a closed, same-directory file before publishing it."""
         with new_file(path) as temp:
-            temp.write_text(self.to_json(), encoding="utf-8", newline="\n")
-            if Project.load(temp).to_dict() != self.to_dict():
+            temp.write_text(self.to_json(include_analysis=True), encoding="utf-8", newline="\n")
+            saved = Project.load(temp)
+            if saved.to_dict() != self.to_dict() or saved.postprocess_eta != self.postprocess_eta:
                 raise ValueError("project verification failed")
 
     @classmethod
@@ -197,9 +217,10 @@ class Project:
                 or data["version"] not in (1, 2)):
             raise ValueError("unsupported project version")
         flags = ("normalized", "calibrated", "locks") if data["version"] == 2 else ()
+        optional = ("scan", "preset", "postprocess") if flags else ("scan", "preset")
         _check_keys(data, f"project version {data['version']}",
                     ("version", "model_si", "initial", "time_s", "solver", *flags),
-                    ("scan", "preset"))
+                    optional)
         if "preset" in data and data["preset"] is None:
             raise ValueError("preset cannot be null")
         _check_keys(data["initial"], "initial", ("real", "imag"), ("perturbation",))
@@ -242,6 +263,12 @@ class Project:
             if source.numpy_version == np.__version__ and not np.array_equal(source.field(model.mu), state):
                 raise ValueError("seeded perturbation does not match initial amplitudes")
             project.perturbation = source
+        if "postprocess" in data:
+            _check_keys(data["postprocess"], "postprocess", ("eta",))
+            eta = data["postprocess"]["eta"]
+            if eta is None:
+                raise ValueError("postprocess.eta cannot be null")
+            project = project.with_analysis_eta(eta)
         return project
 
     @classmethod

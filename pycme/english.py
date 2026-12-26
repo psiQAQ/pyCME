@@ -8,6 +8,10 @@ EN = {
     "  ·  标定后可恢复物理单位": "  ·  Calibrate for physical units",
     "外耦合占比 η": "Coupling fraction η",
     "选填 · 0 < η ≤ 1": "Optional · 0 < η ≤ 1",
+    "分析条件 η 未保存。另存工程或导出结果即可保留。":
+        "Unsaved η. Save the project or export the result to keep this assumption.",
+    "分析条件 η 有未保存的修改。要先将当前输入和 η 另存为新工程吗？":
+        "Unsaved changes to η. Save the current inputs and η to a new project first?",
     "腔内循环功率": "Cavity power",
     "波导输出功率": "Through power",
     "功率曲线": "Power traces",

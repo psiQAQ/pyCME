@@ -64,6 +64,8 @@ def save_result(path, project, result):
             units = UNITS if project.physical else NORMALIZED_UNITS
             f.attrs.update(_metadata(project))
             f.attrs.update(result.runtime)
+            if project.postprocess_eta is not None:
+                f.attrs["postprocess_eta"] = project.postprocess_eta
             f.attrs.update(dict(status=result.status, message=result.message,
                                 samples=len(result.time), steps=result.steps,
                                 h5py=h5py.__version__))
@@ -78,6 +80,7 @@ def save_result(path, project, result):
                 ds.attrs["units"] = units[key]
         saved, replay = load_result(temp)
         if (saved.to_dict() != project.to_dict()
+                or saved.postprocess_eta != project.postprocess_eta
                 or not np.array_equal(replay.amplitudes, result.amplitudes)):
             raise ValueError("result verification failed")
 
@@ -134,6 +137,10 @@ def load_result(path):
             raise ValueError("invalid step statistics")
         text = _read(f, "project_json", None, "u1").tobytes().decode()
         project = Project.from_json(text)
+        if project.postprocess_eta is not None:
+            raise ValueError("postprocess does not belong in the solver snapshot")
+        if "postprocess_eta" in meta:
+            project = project.with_analysis_eta(meta["postprocess_eta"])
         if not project.normalized and "pump_control" in meta:
             raise ValueError("pump_control conflicts with the physical project")
         if meta["backend"] == "cuda":

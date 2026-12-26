@@ -163,3 +163,79 @@ def test_impossible_step_history_and_unrecognized_state_are_rejected(tmp_path):
         f["thermal"] = np.zeros(81)
     with pytest.raises(ValueError, match="dataset"):
         load_result(path)
+
+
+def test_analysis_eta_survives_cli_and_reexport_without_changing_the_origin(tmp_path):
+    from pycme.normalized import normalized_project
+    from pycme.observables import hold_statistics
+
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    source, output = tmp_path / "假设 η.json", tmp_path / "复场 数据.h5"
+    p.with_analysis_eta(.25).save(source)
+    cmd = [sys.executable, "-m", "pycme", "run", source, "--output", output]
+    cli = subprocess.run(cmd, capture_output=True)
+    assert cli.returncode == 0, cli.stderr
+    q, result = load_result(output)
+    assert q.postprocess_eta == .25
+    assert hold_statistics(q, result).samples == 3
+    original = p.run()
+    assert result.project_json == p.to_json() == original.project_json
+    for value in (.5, None):
+        path = tmp_path / f"再次导出 {value}.h5"
+        save_result(path, q.with_analysis_eta(value), result)
+        with h5py.File(path) as f:
+            assert ("postprocess_eta" in f.attrs) == (value is not None)
+            assert f["project_json"][()].tobytes().decode() == original.project_json
+        restored, r = load_result(path)
+        assert restored.postprocess_eta == value
+        np.testing.assert_array_equal(r.amplitudes, original.amplitudes)
+        np.testing.assert_array_equal(r.time, original.time)
+        assert r.runtime == result.runtime and r.steps == original.steps
+    with pytest.raises(FileExistsError):
+        save_result(output, q.with_analysis_eta(.5), result)
+
+
+def test_analysis_attributes_reject_malformed_and_conflicting_data(tmp_path):
+    from pycme.normalized import normalized_project
+
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    path = tmp_path / "missing.h5"
+    save_result(path, p, p.run())
+    for invalid in (0, True, -1., 1.01, np.nan, np.inf, "0.5", np.array([.5])):
+        with h5py.File(path, "r+") as f:
+            f.attrs["postprocess_eta"] = invalid
+        with pytest.raises(ValueError, match="eta"):
+            load_result(path)
+    with h5py.File(path, "r+") as f:
+        del f.attrs["postprocess_eta"]
+        del f["project_json"]
+        text = p.with_analysis_eta(.5).to_json(include_analysis=True)
+        f.create_dataset("project_json", data=np.frombuffer(text.encode(), dtype="u1"))
+        f["project_json"].attrs["units"] = "UTF-8"
+    with pytest.raises(ValueError, match="postprocess"):
+        load_result(path)
+    physical = Project.load(EXAMPLE)
+    device = tmp_path / "device.h5"
+    save_result(device, physical, physical.run())
+    with h5py.File(device, "r+") as f:
+        f.attrs["postprocess_eta"] = .5
+    with pytest.raises(ValueError, match="uncalibrated"):
+        load_result(device)
+
+
+def test_valid_prefix_keeps_analysis_metadata_and_status(tmp_path):
+    from dataclasses import replace
+    from pycme.normalized import normalized_project
+
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    cancelled = p.run(cancelled=lambda: True)
+    assert cancelled.status == "cancelled" and len(cancelled.time) == 1
+    for prefix in (cancelled, replace(cancelled, status="failed", message="test failure")):
+        path = tmp_path / f"{prefix.status}.h5"
+        save_result(path, p.with_analysis_eta(1.), prefix)
+        q, result = load_result(path)
+        assert q.postprocess_eta == 1.
+        assert result.status == prefix.status and result.message == prefix.message
+        assert result.steps == prefix.steps and result.project_json == prefix.project_json
+        np.testing.assert_array_equal(result.amplitudes, prefix.amplitudes)
+        np.testing.assert_array_equal(result.time, prefix.time)

@@ -90,3 +90,42 @@ def test_large_direct_project_discloses_cubic_work_without_switching_methods():
     assert str(129**3) in p.cost_notice
     assert p.solver["nonlinear"] == "direct"
     assert not Project(m, np.zeros(129), [0, 1]).cost_notice
+
+
+def test_optional_eta_is_file_metadata_and_never_part_of_the_integration_snapshot(tmp_path):
+    from pycme.normalized import normalized_project
+
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    original = p.to_json()
+    for eta in (.25, .5, 1., None):
+        q = p.with_analysis_eta(eta)
+        path = tmp_path / f"工程 η {eta}.json"
+        q.save(path)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if eta is None:
+            assert "postprocess" not in data
+            assert path.read_text(encoding="utf-8") == original
+        else:
+            assert data["postprocess"] == {"eta": eta}
+        loaded = Project.load(path)
+        assert loaded.postprocess_eta == eta
+        assert loaded.to_json() == loaded.run().project_json == original
+        assert p.postprocess_eta is None
+    with pytest.raises(ValueError, match="uncalibrated"):
+        Project.load(EXAMPLE).with_analysis_eta(.25)
+
+
+def test_invalid_or_conflicting_analysis_metadata_is_rejected():
+    from pycme.normalized import normalized_project
+
+    data = normalized_project(modes=7).to_dict()
+    for extra in (None, {"eta": None}, {}, [0.5], {"eta": False}, {"eta": 0}, {"eta": -.01},
+                  {"eta": 1.1}, {"eta": "0.5"}, {"eta": np.nan}, {"eta": .1, "other": 1}):
+        with pytest.raises(ValueError, match="eta|postprocess"):
+            Project.from_json(json.dumps(dict(data, postprocess=extra)))
+    raw = json.dumps(dict(data, postprocess={"eta": .25}))
+    with pytest.raises(ValueError, match="duplicate"):
+        Project.from_json(raw.replace('"eta": 0.25', '"eta": 0.25, "eta": 0.5'))
+    for conflict in (dict(data, calibrated=True), dict(data, normalized=False)):
+        with pytest.raises(ValueError, match="uncalibrated"):
+            Project.from_json(json.dumps(dict(conflict, postprocess={"eta": .25})))

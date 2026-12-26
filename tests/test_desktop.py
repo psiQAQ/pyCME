@@ -883,3 +883,62 @@ def test_small_english_workspace_keeps_units_on_each_visible_axis(window):
         assert "ps" in window.panels[1].plot.getAxis("bottom").labelText
     finally:
         window.set_language("zh-CN")
+
+
+def test_analysis_changes_are_saved_independently_of_unsolved_edits(window, tmp_path, monkeypatch):
+    from pycme.archive import load_result
+    from pycme.normalized import normalized_project
+
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    window.display_project(p, title="新建归一化工程")
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    result = window.result
+    window.eta_edit.setText(".25")
+    assert "未保存" in window.eta_notice.text()
+    assert not window.dirty and not window.pending.isVisible()
+    assert not window.worker.isRunning()
+    box = QtWidgets.QMessageBox
+    with monkeypatch.context() as patch:
+        patch.setattr(box, "question", lambda *args: box.Cancel)
+        assert not window.open_path(EXAMPLE)
+        assert window.result is result and window.eta_edit.text() == ".25"
+    project_file = tmp_path / "独立 工程.json"
+    window.save_file(project_file, "json")
+    assert Project.load(project_file).postprocess_eta == .25 and not window.eta_notice.text()
+    window.eta_edit.setText(".5")
+    window.set_language("en")
+    assert "unsaved" in window.eta_notice.text().lower()
+    window.editor.normal["power"].setText("4")
+    assert window.dirty and window.pending.isVisible()
+    archive = tmp_path / "上次 结果.h5"
+    window.save_file(archive, "h5")
+    q, reloaded = load_result(archive)
+    assert window.dirty and window.pending.isVisible() and not window.eta_notice.text()
+    assert q.postprocess_eta == .5 and reloaded.project_json == result.project_json == p.to_json()
+    np.testing.assert_array_equal(reloaded.amplitudes, result.amplitudes)
+    changed = tmp_path / "新工程.json"
+    window.save_file(changed, "json")
+    assert Project.load(changed).to_json() != p.to_json()
+    assert Project.load(changed).postprocess_eta == .5
+    assert not window.dirty and window.result is result and window.pending.isVisible()
+    window.load_project(project_file)
+    assert window.eta_value() == .25 and not window.eta_notice.text()
+    window.load_project(archive)
+    assert window.eta_value() == .5 and not window.eta_notice.text()
+    panel = window.panels[2]
+    panel.content.setCurrentIndex(panel.content.findData("port"))
+    assert panel.lines.isEnabled()
+    window.eta_edit.setText("1e-")
+    for kind in ("h5", "json"):
+        with pytest.raises(ValueError, match="η"):
+            window.save_file(tmp_path / f"invalid.{kind}", kind)
+    assert window.result.project_json == result.project_json
+    window.eta_edit.clear()
+    assert "unsaved" in window.eta_notice.text().lower() and not panel.lines.isEnabled()
+    missing = tmp_path / "无假定.h5"
+    window.save_file(missing, "h5")
+    window.eta_edit.setText("0.25")
+    window.load_project(missing)
+    assert window.eta_edit.text() == "" and not panel.lines.isEnabled()
+    window.set_language("zh-CN")
