@@ -186,6 +186,22 @@ class Worker(Qt.QThread):
             self.error = str(error) or type(error).__name__
 
 
+class ArchivedHold(Qt.QThread):
+    """Summarize the stored samples while the user can already inspect the result."""
+
+    def __init__(self, project, result, parent):
+        super().__init__(parent)
+        self.project, self.result = project, result
+        self.hold = None
+        self.error = ""
+
+    def run(self):
+        try:
+            self.hold = hold_statistics(self.project, self.result, cancelled=self.isInterruptionRequested)
+        except Exception as error:
+            self.error = str(error) or type(error).__name__
+
+
 class Window(W.QMainWindow):
     def __init__(self, path, *, config_path=None, language=None):
         super().__init__()
@@ -199,6 +215,7 @@ class Window(W.QMainWindow):
         available = self.screen().availableGeometry()
         self.resize(min(1180, available.width() - 24), min(812, available.height() - 48))
         self.worker = Worker(self)
+        self.hold_reader = None
         self.closing = False
         self.worker.progress.connect(self.progress)
         self.worker.finished.connect(self.finish)
@@ -442,7 +459,7 @@ class Window(W.QMainWindow):
         self.scale_menu.setEnabled(self.scale is not None)
 
     def panel_changed(self, panel):
-        project = self.project if self.result is not None else self.editor.base
+        project = self.project
         norm = self.normalized_view(project)
         panel.update_titles(project, norm)
         self.focus_panel(panel)
@@ -497,14 +514,14 @@ class Window(W.QMainWindow):
             return
         self.draw_traces()
         if self.result is None:
-            p = self.editor.base
+            p = self.project
             self.draw(p, p.initial, p.time_s[0])
         else:
             self.select_sample(self.sample_slider.value())
             self.show_hold()
 
     def draw_traces(self):
-        project = self.editor.base if self.result is None else self.project
+        project = self.project
         norm = self.normalized_view(project)
         for panel in self.panels:
             panel.update_titles(project, norm)
@@ -583,12 +600,33 @@ class Window(W.QMainWindow):
         if Path(path).suffix.lower() in (".h5", ".hdf5"):
             project, result = load_result(path)
             self.display_project(project, path)
-            self.worker.project, self.worker.result = project, result
-            self.worker.hold, self.worker.error = None, ""
+            self.worker.result = result
             self.changed = changed_conditions(project, project)
+            if (result.status == "completed" and project.scan is not None
+                    and result.time[-2] >= project.scan.stop_s):
+                reader = self.hold_reader = ArchivedHold(project, result, self)
+                reader.finished.connect(self.restore_hold)
+                reader.finished.connect(reader.deleteLater)
+                reader.start()
             self.show_result()
         else:
             self.display_project(Project.load(path), path)
+
+    @Qt.Slot()
+    def restore_hold(self):
+        reader = self.sender()
+        if reader is None or reader is not self.hold_reader:
+            return
+        self.hold_reader = None
+        self.worker.hold, self.worker.error = reader.hold, reader.error
+        self.show_hold()
+        self.hold_text.setVisible(bool(self.hold_text.text()))
+
+    def cancel_hold_reader(self):
+        if self.hold_reader is not None:
+            self.hold_reader.requestInterruption()
+            self.hold_reader.wait()
+            self.hold_reader = None
 
     def mark_edited(self):
         self.dirty = True
@@ -957,11 +995,18 @@ class Window(W.QMainWindow):
                 text += tr("本次读数不适用 · {0}", translate_error(error))
             self.guide_info.setText(text)
 
-    def display_project(self, project, path=None, *, title=None):
-        self.result = None
+    def reset_result(self, project):
+        self.cancel_hold_reader()
+        self.project = self.worker.project = project
+        self.result = self.worker.result = None
+        self.worker.hold, self.worker.error = None, ""
         self.traces = None
         self.hold_text.clear()
         self.reset_plots()
+        self.pending.hide()
+
+    def display_project(self, project, path=None, *, title=None):
+        self.reset_result(project)
         with Qt.QSignalBlocker(self.editor):
             self.editor.load(project)
         if self.plot_protocol != project.normalized:
@@ -978,9 +1023,7 @@ class Window(W.QMainWindow):
         self.update_eta()
         self.saved_project = project
         self.dirty = False
-        self.draw_traces()
-        self.draw(project, project.initial, project.time_s[0])
-        self.pending.hide()
+        self.change_units()
         self.project_title = title
         self.display_title(tr(title) if title else path)
         self.ready_summary(project)
@@ -1003,21 +1046,18 @@ class Window(W.QMainWindow):
             return
         try:
             self.worker.backend = self.backend.currentData()
-            self.worker.project = self.editor.snapshot()
-            self.changed = changed_conditions(self.worker.project, self.editor.base)
-            self.update_guide(self.worker.project, self.changed)
+            project = self.editor.snapshot()
+            self.changed = changed_conditions(project, self.editor.base)
+            self.update_guide(project, self.changed)
         except (ValueError, ArithmeticError, RecursionError, OSError) as error:
             detail = self.editor.invalid_detail() if self.editor.invalid else partial(
                 diagnostic, str(error), self.editor.base)
             self.show_status("failed", "请检查参数    {0}", detail)
             return
-        self.result = None
-        self.traces = None
-        self.draw_traces()
-        self.pending.hide()
-        self.hold_text.clear()
+        self.reset_result(project)
+        self.change_units()
         self.show_status("running", "正在计算…   {0}   {1}", self.backend.currentText,
-                         partial(translate_error, self.worker.project.cost_notice))
+                         partial(translate_error, project.cost_notice))
         self.worker.start()
 
     def stop(self):
@@ -1075,7 +1115,9 @@ class Window(W.QMainWindow):
 
     def show_hold(self):
         hold = self.worker.hold
-        if hold is not None and self.normalized_view(self.project):
+        if self.hold_reader is not None:
+            self.hold_text.setText(tr("正在从存档复场计算停扫统计…"))
+        elif hold is not None and self.normalized_view(self.project):
             intensity = self.traces.get("cavity", True).total
             self.hold_text.setText(tr(
                 "停扫后 {0} 点 · 峰区 {1}–{2} · Σ|uμ|² 峰峰差 {3:.5g}",
@@ -1089,6 +1131,8 @@ class Window(W.QMainWindow):
                     hold.peak_span_w, width))
         elif self.worker.error:
             self.hold_text.setText(tr("统计失败    {0}", translate_error(self.worker.error)))
+        else:
+            self.hold_text.clear()
 
     def import_modes(self):
         from .mode_import import ModeImport
@@ -1176,9 +1220,10 @@ class Window(W.QMainWindow):
         return choice == box.Discard
 
     def closeEvent(self, event):
-        if not self.confirm_changes():
+        if not self.closing and not self.confirm_changes():
             event.ignore()
             return
+        self.cancel_hold_reader()
         self.dirty = False
         self.eta_changed = False
         job = self.guide_job

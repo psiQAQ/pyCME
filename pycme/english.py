@@ -294,6 +294,7 @@ EN = {
     "停扫后 {0} 点   ·   峰区 {1}–{2}   ·   峰峰差    能量 {3:.4g} pJ    等效峰值 {4:.4g} W    半高宽 {5}":
         "Hold · {0} samples · {1}–{2} regions · peak-to-peak variation in energy {3:.4g} pJ, equivalent peak {4:.4g} W, FWHM {5}",
     "统计失败    {0}": "Statistics failed · {0}",
+    "正在从存档复场计算停扫统计…": "Computing hold statistics from the archived field…",
     "打开项目或单次结果": "Open a project or single-run result",
     "读取失败    {0}": "Could not open · {0}",
     "保存到新文件": "Save to a new file",

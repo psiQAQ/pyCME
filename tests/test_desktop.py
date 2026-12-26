@@ -831,6 +831,156 @@ def test_uncalibrated_output_uses_optional_eta_without_reintegrating(window):
     assert not window.eta_edit.isVisible()
 
 
+def test_rerun_shows_one_new_initial_field_even_if_backend_rejects_it(window, monkeypatch):
+    from threading import Event
+    from pycme.normalized import normalized_project, scales
+
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    window.display_project(p, title="test")
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    window.edits["seed"].setText("43")
+    snapshot = window.editor.snapshot()
+    assert not np.array_equal(snapshot.initial, p.initial)
+    expected = abs(snapshot.initial)**2 * scales(snapshot.model)[1]**2
+    release = Event()
+
+    def unavailable(*args, **kwargs):
+        release.wait(5)
+        raise ValueError("no device")
+
+    monkeypatch.setattr("pycme.desktop.run_project", unavailable)
+    first, second, slow = window.panels
+    window.run_button.click()
+    try:
+        assert window.status == "running" and not window.sample_slider.isVisible()
+        second.content.setCurrentIndex(second.content.findData("spectrum"))
+        for panel in (first, second):
+            np.testing.assert_allclose(panel.curve.getData()[1], expected, rtol=1e-13)
+        window.set_language("en")
+        np.testing.assert_allclose(first.curve.getData()[1], expected, rtol=1e-13)
+        assert slow.times is None and slow.series is None
+    finally:
+        release.set()
+        wait_until(lambda: window.status != "running")
+        window.set_language("zh-CN")
+    assert window.result is None and window.status == "failed"
+    assert not window.h5_action.isEnabled()
+    np.testing.assert_allclose(second.curve.getData()[1], expected, rtol=1e-13)
+
+
+def test_port_uses_one_series_for_both_time_axes_and_releases_it_on_load(window):
+    panel = window.panels[-1]
+    panel.content.setCurrentIndex(panel.content.findData("port"))
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    series, times = panel.series, panel.times
+    window.editor.view.setCurrentIndex(2)
+    assert panel.series is series and not np.array_equal(panel.times, times)
+    window.load_project(EXAMPLE)
+    assert window.result is None and window.worker.result is None and window.traces is None
+    assert panel.series is None and panel.times is None
+
+
+def test_one_sample_prefix_has_power_markers_and_no_stale_hold(window, tmp_path):
+    from pycme.archive import save_result
+    from pycme.normalized import normalized_project
+
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    path = tmp_path / "单帧.h5"
+    save_result(path, p, p.run(cancelled=lambda: True))
+    window.load_project(path)
+    power = window.panels[-1]
+    assert window.status == "cancelled" and not window.hold_text.text()
+    for line in (power.curve, power.comb):
+        assert line.scatter.isVisible() and len(line.scatter.points()) == 1
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    assert "峰区" in window.hold_text.text()
+    assert not power.curve.scatter.isVisible() and not power.comb.scatter.isVisible()
+    window.load_project(path)
+    assert not window.hold_text.text() and power.comb.scatter.isVisible()
+
+
+def test_reopened_scan_recovers_hold_without_reintegrating_or_changing_frame(window, tmp_path, monkeypatch):
+    from pycme.normalized import normalized_project
+
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=11)
+    window.display_project(p, title="test")
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    expected = window.hold_text.text()
+    assert "峰区" in expected
+    window.panels[-1].remove.click()
+    window.panels[-1].remove.click()
+    path = tmp_path / "扫频.h5"
+    window.save_file(path, "h5")
+    monkeypatch.setattr("pycme.desktop.run_project", lambda *a, **k: pytest.fail("reran solver"))
+    window.load_project(path)
+    window.sample_slider.setValue(3)
+    wait_until(lambda: window.hold_text.isVisible() and window.hold_text.text() == expected, 2000)
+    assert window.sample_slider.value() == 3 and len(window.panels) == 1
+    window.set_language("en")
+    assert "Hold" in window.hold_text.text()
+    window.set_language("zh-CN")
+
+
+def test_switching_project_abandons_old_hold_summary(window, tmp_path, monkeypatch, qt_app):
+    from threading import Event
+    from pycme.archive import save_result
+    from pycme.normalized import normalized_project
+
+    p = normalized_project(modes=7, stop=.02, finish=.05, samples=11)
+    path = tmp_path / "重新载入.h5"
+    save_result(path, p, p.run())
+    started, stopped = Event(), Event()
+
+    def read_saved_field(project, result, *, cancelled):
+        started.set()
+        for _ in range(200):
+            if cancelled():
+                stopped.set()
+                return
+            stopped.wait(.005)
+        raise TimeoutError("abandoned hold summary kept running")
+
+    monkeypatch.setattr("pycme.desktop.hold_statistics", read_saved_field)
+    window.load_project(path)
+    wait_until(started.is_set)
+    window.sample_slider.setValue(2)
+    assert "3 / 11" in window.sample_info.text()
+    window.load_project(EXAMPLE)
+    qt_app.processEvents()
+    assert stopped.is_set() and window.status == "ready"
+    assert window.result is None and not window.hold_text.text()
+
+
+def test_discard_eta_while_stopping_does_not_prompt_again_on_prefix(window, monkeypatch):
+    from threading import Event
+    from pycme.normalized import normalized_project
+
+    window.display_project(normalized_project(modes=7, stop=.02, finish=.05, samples=11), title="test")
+    window.eta_edit.setText("0.4")
+    box = QtWidgets.QMessageBox
+    prompts = []
+    monkeypatch.setattr(box, "question", lambda *args: prompts.append(args[2]) or box.Discard)
+    entered, release = Event(), Event()
+
+    def checkpoint(*args):
+        entered.set()
+        release.wait(5)
+
+    window.worker.progress.connect(checkpoint, QtCore.Qt.ConnectionType.DirectConnection)
+    window.run_button.click()
+    try:
+        wait_until(entered.is_set)
+        window.close()
+    finally:
+        release.set()
+    wait_until(lambda: not window.isVisible())
+    assert len(prompts) == 1 and "η" in prompts[0]
+
+
 def test_replacing_or_removing_panels_does_not_own_the_timeline_or_hold(window):
     from pycme.normalized import normalized_project
 

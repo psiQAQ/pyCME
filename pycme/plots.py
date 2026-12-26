@@ -38,7 +38,8 @@ class SlowTraces:
 
     def get(self, kind, normalized):
         p, r = self.project, self.result
-        key = (kind, normalized)
+        # A time-axis switch does not change the through-port observable.
+        key = (kind, normalized) if kind == "cavity" else "port"
         if key not in self._traces:
             if kind == "cavity":
                 measure = mean_intensity if normalized else circulating_power
@@ -53,7 +54,7 @@ class SlowTraces:
 
     def set_eta(self, eta):
         if eta != self.eta:
-            self._traces.pop(("port", True), None)
+            self._traces.pop("port", None)
             self.eta = eta
 
 
@@ -291,10 +292,13 @@ class PlotPanel(W.QFrame):
         self.info.setText(text)
 
     def setup_power(self):
-        self.curve = self.plot.plot(pen=pg.mkPen("#a25612", width=2), antialias=True)
+        self.curve = self.plot.plot(pen=pg.mkPen("#a25612", width=2), antialias=True,
+                                    symbol=None, symbolBrush="#a25612", symbolPen="w", symbolSize=10)
         dashed = pg.mkPen("#00776c", width=2, style=Qt.Qt.DashLine)
-        self.comb = self.plot.plot(pen=dashed, antialias=True)
+        self.comb = self.plot.plot(pen=dashed, antialias=True,
+                                   symbol=None, symbolBrush="#00776c", symbolPen="w", symbolSize=7)
         self.cursor = pg.InfiniteLine(angle=90, pen=pg.mkPen("#233850", width=1.5))
+        self.cursor.setZValue(-1)
         self.plot.addItem(self.cursor, ignoreBounds=True)
         self.series = None
 
@@ -313,7 +317,7 @@ class PlotPanel(W.QFrame):
         plot_topics(self.plot, "T" if normalized else "slow", topic, "plot")
         bind(self.info, topic)
         self.unit = unit
-        self.series = None
+        self.series = self.times = None
         self.cursor.hide()
         unavailable = ""
         if traces is None:
@@ -334,8 +338,9 @@ class PlotPanel(W.QFrame):
             return
         self.info.setTextFormat(Qt.Qt.RichText)
         self.times = traces.result.time * (scales(project.model)[0] if normalized else 1e6)
-        self.curve.setData(self.times, self.series.total)
-        self.comb.setData(self.times, self.series.comb)
+        single = len(self.times) == 1
+        self.curve.setData(self.times, self.series.total, symbol="o" if single else None)
+        self.comb.setData(self.times, self.series.comb, symbol="d" if single else None)
         self.curve.setVisible(self.lines.currentData() != "comb")
         self.comb.setVisible(self.lines.currentData() != "total")
         self.cursor.show()
