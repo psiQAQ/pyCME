@@ -47,6 +47,12 @@ ZH_ERRORS = {
     "argument {0}: invalid int value: {1}": "参数 {0} 需要整数，当前值为 {1}",
     "mode_table_csv line {0}: {1}": "模式表第 {0} 行 · {1}",
     "mode_table_csv is empty": "模式表为空",
+    "expected CSV header {0}": "CSV 需要以下表头 · {0}",
+    "expected four columns at row {0}": "第 {0} 行应有四列",
+    "mu must be contiguous increasing integers containing 0": "模号 μ 必须连续递增且包含零模",
+    "scan start_s and stop_s must be within time_s": "扫频起止时刻须在输出时间范围内且严格递增",
+    "times must be finite and strictly increasing": "时间须为有限值且严格递增",
+    "{0} must be finite and nonnegative": "{0} 必须是非负有限值",
     "dint_rad_s must be finite and exactly zero at mu=0": "积分色散须为有限值，零模处必须严格为零",
     "d2, d1 and omega0 must give finite, positive, increasing cold-cavity frequencies":
         "请检查参考频率 omega0、FSR d1 和色散 d2。冷腔频率须为有限正值且严格递增。",
@@ -85,5 +91,8 @@ def diagnostic_text(error, language):
         parts = re.split(r"\{\d+\}", source)
         match = re.fullmatch("(.+?)".join(map(re.escape, parts)), message)
         if match:
-            return target.format(*match.groups())
+            values = match.groups()
+            if source.startswith("mode_table_csv line "):
+                values = (values[0], diagnostic_text(values[1], language))
+            return target.format(*values)
     return message

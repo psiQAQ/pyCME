@@ -1,0 +1,177 @@
+"""Review measured device data and create a fixed-power project from the exact CSV."""
+
+import numpy as np
+from PySide6 import QtCore as Qt, QtWidgets as W
+
+from .editor import FIELDS
+from .messages import tr
+from .model import CME, Scan
+from .project import MAX_JSON_BYTES, Perturbation, Project, check_budget
+from .solve import DEFAULT_ATOL, DEFAULT_RTOL
+from .units import engineering_input, engineering_text
+
+
+class ModeTable(Qt.QAbstractTableModel):
+    columns = ("μ", "Dint · rad/s", "κ₀ · s⁻¹", "κₑₓ · s⁻¹",
+               "Dint/2π · MHz", "κ₀/2π · MHz", "κₑₓ/2π · MHz")
+
+    def __init__(self, model, parent):
+        super().__init__(parent)
+        self.raw = (model.mu, model.dint, model.kappa0, model.kappa_ex)
+
+    def rowCount(self, parent=Qt.QModelIndex()):
+        return 0 if parent.isValid() else len(self.raw[0])
+
+    def columnCount(self, parent=Qt.QModelIndex()):
+        return 0 if parent.isValid() else len(self.columns)
+
+    def headerData(self, section, orientation, role=Qt.Qt.DisplayRole):
+        if role == Qt.Qt.DisplayRole and orientation == Qt.Qt.Horizontal:
+            return self.columns[section]
+        return super().headerData(section, orientation, role)
+
+    def data(self, index, role=Qt.Qt.DisplayRole):
+        if not index.isValid() or role != Qt.Qt.DisplayRole:
+            return None
+        row, col = index.row(), index.column()
+        if col < 4:
+            return format(self.raw[col][row], ".15g")
+        return engineering_text(("d2", "kappa0", "kappa_ex")[col-4], self.raw[col-3][row])
+
+
+class ModeImport(W.QDialog):
+    def __init__(self, parent, path):
+        super().__init__(parent)
+        from .desktop import EXAMPLES
+
+        self.path, self.csv, self.project = path, None, None
+        self.setWindowTitle(tr("模式表与工程设置"))
+        self.resize(1050, 710)
+        root = W.QVBoxLayout(self)
+        intro = W.QLabel(tr("请用实测参考尺度替换示例值。四列依次为模式编号、积分色散、内损耗及外耦合，原始 SI 数据将随工程保存。"))
+        intro.setWordWrap(True)
+        root.addWidget(intro)
+        body = W.QHBoxLayout()
+        root.addLayout(body, 1)
+        form_widget = W.QWidget()
+        self.form = W.QFormLayout(form_widget)
+        self.form.setFieldGrowthPolicy(W.QFormLayout.AllNonFixedFieldsGrow)
+        scroll = W.QScrollArea()
+        scroll.setWidget(form_widget)
+        scroll.setWidgetResizable(True)
+        scroll.setMinimumWidth(335)
+        body.addWidget(scroll, 2)
+        self.table = W.QTableView()
+        self.table.setAlternatingRowColors(True)
+        self.table.verticalHeader().hide()
+        self.table.horizontalHeader().setDefaultSectionSize(115)
+        body.addWidget(self.table, 4)
+
+        source = self.defaults = Project.load(EXAMPLES / "fixed_power.json")
+        self.fields = {}
+        for key in ("omega0", "d1", "g0", "power", "phase", "detuning"):
+            self.field(key, FIELDS[key], getattr(source.model, key))
+        self.sweep = W.QCheckBox(tr("线性扫频与停扫"))
+        self.sweep.setChecked(True)
+        self.form.addRow(self.sweep)
+        self.field("end_rad_s", "终点 Δ₁/2π · MHz", source.scan.end_rad_s)
+        self.field("start_s", "起扫时刻 · μs", source.scan.start_s)
+        self.field("stop_s", "停扫时刻 · μs", source.scan.stop_s)
+        self.field("finish_s", "结束时刻 · μs", source.time_s[-1])
+        self.field("seed", "PCG64 种子", source.perturbation.seed)
+        self.field("rms", "振幅 RMS   ·   √光子", source.perturbation.rms)
+        self.field("samples", "输出点数", len(source.time_s))
+        self.method = W.QComboBox()
+        self.method.addItems(["RK4", "DOP853"])
+        self.form.addRow(tr("求解器"), self.method)
+        self.field("step", "固定步长 · ps", source.solver["step"])
+        self.field("rtol", "相对容差", DEFAULT_RTOL)
+        self.field("atol", "绝对容差", DEFAULT_ATOL)
+        self.notice = W.QLabel()
+        self.notice.setTextFormat(Qt.Qt.PlainText)
+        self.notice.setWordWrap(True)
+        root.addWidget(self.notice)
+        actions = W.QDialogButtonBox(W.QDialogButtonBox.Cancel)
+        check = actions.addButton(tr("重新检查并预览"), W.QDialogButtonBox.ActionRole)
+        self.confirm = actions.addButton(tr("确认并新建工程"), W.QDialogButtonBox.AcceptRole)
+        self.confirm.setObjectName("primary")
+        check.clicked.connect(self.validate)
+        actions.accepted.connect(self.accept)
+        actions.rejected.connect(self.reject)
+        root.addWidget(actions)
+        for field in self.fields.values():
+            field.textChanged.connect(self.changed)
+        self.sweep.toggled.connect(self.changed)
+        self.method.currentIndexChanged.connect(self.changed)
+        self.changed()
+        self.validate()
+
+    def field(self, key, title, value):
+        edit = W.QLineEdit(engineering_text(key, value))
+        self.form.addRow(tr(title), edit)
+        self.fields[key] = edit
+
+    def changed(self):
+        self.project = None
+        self.confirm.setEnabled(False)
+        self.notice.setText(tr("参数已修改，请重新预览。"))
+        for key in ("start_s", "stop_s", "end_rad_s"):
+            self.fields[key].setEnabled(self.sweep.isChecked())
+        for key in ("step", "rtol", "atol"):
+            self.fields[key].setEnabled((key == "step") == (self.method.currentText() == "RK4"))
+
+    def validate(self):
+        from .desktop import diagnostic
+
+        self.changed()
+        try:
+            project = self.make_project()
+        except UnicodeDecodeError:
+            self.notice.setText(tr("需要 UTF-8 编码的 CSV。"))
+            return
+        except (ValueError, ArithmeticError, OSError) as error:
+            detail = diagnostic(error, self.defaults)
+            self.notice.setText(tr("导入失败 · {0}", detail))
+            return
+        self.project = project
+        self.confirm.setEnabled(True)
+        mu, noise = project.model.mu, project.perturbation
+        self.notice.setText(tr("已读取 {0} 模，μ = {1}…{2}。PCG64 微扰覆盖 {3}…{4}。请确认器件、泵浦、初场与积分设置。",
+                               len(mu), mu[0], mu[-1], noise.mu_min, noise.mu_max))
+
+    def make_project(self):
+        def number(key):
+            return engineering_input(key, float(self.fields[key].text()))
+
+        params = {k: number(k) for k in ("omega0", "d1", "g0", "power", "phase", "detuning")}
+        if self.csv is None:
+            if self.path.stat().st_size > MAX_JSON_BYTES:
+                raise ValueError(tr("模式表过大。请使用不超过 16 MiB 且不超过 32768 模的 CSV。"))
+            model = CME.from_csv(self.path, **params)
+            self.csv = model.mode_table_csv
+        else:
+            model = CME(mode_table_csv=self.csv, **params)
+        mu = model.mu
+        previous = self.table.model()
+        if previous is None:
+            self.table.setModel(ModeTable(model, self.table))
+            self.table.scrollTo(self.table.model().index(model.pump_index, 0))
+        try:
+            seed, samples = (int(self.fields[key].text()) for key in ("seed", "samples"))
+        except ValueError as error:
+            raise ValueError(tr("种子和输出点数须为整数。")) from error
+        if samples < 2:
+            raise ValueError(tr("输出至少需要两个采样点"))
+        check_budget(len(mu), samples)
+        noise = Perturbation(seed=seed, rms=number("rms"), mu_min=max(-32, int(mu[0])),
+                             mu_max=min(32, int(mu[-1])))
+        scan = None
+        if self.sweep.isChecked():
+            scan = Scan(start_s=number("start_s"), stop_s=number("stop_s"), end_rad_s=number("end_rad_s"))
+        method = self.method.currentText()
+        solver = {"step": number("step")} if method == "RK4" else {k: number(k) for k in ("rtol", "atol")}
+        project = Project(model, noise, np.linspace(0., number("finish_s"), samples),
+                          scan=scan, method=method, nonlinear="fft-split", **solver)
+        if len(project.to_json().encode("utf-8")) > MAX_JSON_BYTES:
+            raise ValueError(tr("模式表过大。请使用不超过 16 MiB 且不超过 32768 模的 CSV。"))
+        return project

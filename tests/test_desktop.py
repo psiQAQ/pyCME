@@ -19,7 +19,10 @@ EXAMPLE = Path("examples/seven_modes.json")
 
 
 @pytest.fixture
-def window(qt_app):
+def window(qt_app, monkeypatch):
+    # These scenarios deliberately discard unsaved edits between examples.
+    box = QtWidgets.QMessageBox
+    monkeypatch.setattr(box, "question", lambda *args: box.Discard)
     print("Qt", qt_app.platformName(), "PID", os.getpid())
     win = Window(EXAMPLE)
     win.show()

@@ -1,0 +1,177 @@
+"""Native desktop commands. Shortcuts and buttons follow the same enabled state."""
+
+from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
+
+from . import about, messages
+
+
+class ButtonAction(QtGui.QAction):
+    """An alternate route to an existing operation, including its busy guard."""
+
+    def __init__(self, menu, caption, button, shortcut=""):
+        super().__init__(caption, menu)
+        self.follow(button)
+        if button.menu():
+            self.setMenu(button.menu())
+        else:
+            self.triggered.connect(button.click)
+        if shortcut:
+            self.setShortcut(shortcut)
+        button.installEventFilter(self)
+        menu.addAction(self)
+
+    def follow(self, button):
+        self.setEnabled(button.isEnabled() and button.isVisibleTo(button.window()))
+
+    def eventFilter(self, button, event):
+        if event.type() in (Qt.QEvent.EnabledChange, Qt.QEvent.Show, Qt.QEvent.Hide):
+            self.follow(button)
+        return False
+
+
+def command(menu, text, execute, shortcut=""):
+    action = menu.addAction(text)
+    if shortcut:
+        action.setShortcut(shortcut)
+    action.triggered.connect(lambda: execute())
+    return action
+
+
+def choices(menu, title, box):
+    options = menu.addMenu(title)
+    group = QtGui.QActionGroup(options)
+    for index in range(box.count()):
+        action = command(options, box.itemText(index), lambda i=index: box.setCurrentIndex(i))
+        action.setCheckable(True)
+        group.addAction(action)
+
+    def refresh():
+        for i, action in enumerate(group.actions()):
+            action.setChecked(i == box.currentIndex())
+            action.setText(box.itemText(i))
+            action.setEnabled(box.isEnabled() and box.model().index(i, 0).flags() & Qt.Qt.ItemIsEnabled
+                              == Qt.Qt.ItemIsEnabled)
+
+    options.aboutToShow.connect(refresh)
+    refresh()
+    return options
+
+
+def language_menu(menu, window):
+    submenu = menu.addMenu("语言")
+    for code, title in (("en", "English"), ("zh-CN", "简体中文")):
+        action = command(submenu, title, lambda value=code: window.set_language(value))
+        action.setCheckable(True)
+        action.setData(code)
+
+    def refresh():
+        for item in submenu.actions():
+            item.setChecked(item.data() == messages.language)
+
+    submenu.aboutToShow.connect(refresh)
+    refresh()
+
+
+def edit_menu(menu, window):
+    items = []
+
+    def execute(name):
+        field = window.focusWidget()
+        if isinstance(field, W.QLineEdit) and field.isEnabled():
+            getattr(field, name)()
+
+    for caption, name, key in (("撤销", "undo", "Ctrl+Z"), ("重做", "redo", "Ctrl+Y"),
+                               ("剪切", "cut", "Ctrl+X"), ("复制", "copy", "Ctrl+C"),
+                               ("粘贴", "paste", "Ctrl+V"), ("全选", "selectAll", "Ctrl+A")):
+        # The focused editor processes its native shortcuts, including decimal input.
+        item = command(menu, caption, lambda n=name: execute(n), key)
+        items.append(item)
+
+    def refresh():
+        field = window.focusWidget()
+        valid = isinstance(field, W.QLineEdit) and field.isEnabled()
+        editable = valid and not field.isReadOnly()
+        states = (editable and field.isUndoAvailable(), editable and field.isRedoAvailable(),
+                  editable and field.hasSelectedText(), valid and field.hasSelectedText(),
+                  editable and bool(W.QApplication.clipboard().text()), valid)
+        for action, enabled in zip(items, states, strict=True):
+            action.setEnabled(enabled)
+
+    menu.aboutToShow.connect(refresh)
+    menu.addSeparator()
+    ButtonAction(menu, "恢复载入的参数与初态", window.editor.reset_button)
+
+
+def main_menu(window, examples):
+    bar = window.menuBar()
+    file = bar.addMenu("文件")
+    window.new_action = command(file, "新建工程", window.create_dialog, "Ctrl+N")
+    window.open_action = command(file, "打开项目", window.open_dialog, "Ctrl+O")
+    window.save_action = command(file, "另存项目", lambda: window.save_dialog("json"), "Ctrl+Shift+S")
+    file.addSeparator()
+    window.import_action = command(file, "导入模式表 CSV…", lambda: window.import_modes())
+    window.h5_action = command(file, "导出 HDF5", lambda: window.save_dialog("h5"))
+    window.csv_action = command(file, "导出频谱", lambda: window.save_dialog("csv"))
+    file.addSeparator()
+    command(file, "退出", window.close, "Ctrl+Q")
+    edit_menu(bar.addMenu("编辑"), window)
+    view = bar.addMenu("视图")
+    choices(view, "参数视图", window.editor.view)
+    choices(view, "光谱横轴", window.frequency)
+    choices(view, "光谱纵轴", window.scale)
+    command(view, "恢复布局", window.restore_layout)
+    simulation = bar.addMenu("仿真")
+    ButtonAction(simulation, "运行仿真", window.run_button, "F5")
+    ButtonAction(simulation, "取消", window.cancel_button, "Shift+F5")
+    choices(simulation, "计算后端", window.backend)
+    ButtonAction(simulation, "二维扫描", window.grid_button)
+    window.hold_action = command(simulation, "固定失谐续算…", window.open_hold)
+    examples.setTitle("示例")
+    window.examples_button = bar.addMenu(examples)
+    settings = bar.addMenu("设置")
+    language_menu(settings, window)
+    command(settings, "全局偏好…", lambda: window.show_preferences(), "Ctrl+,")
+    window.default_action = command(settings, "将当前参数设为新建工程默认值…", lambda: window.save_defaults())
+    command(settings, "恢复默认设置…", lambda: window.reset_preferences())
+    help_menu = bar.addMenu("帮助")
+    command(help_menu, "离线教程", lambda: window.open_guide(section="model"), "F1")
+    window.case_action = command(help_menu, "当前案例推导", window.open_guide)
+    help_menu.addSeparator()
+    command(help_menu, "项目官网", lambda: about.open_site(window))
+    command(help_menu, "GitHub", lambda: QtGui.QDesktopServices.openUrl(
+        Qt.QUrl("https://github.com/psiQAQ/pyCME")))
+    window.update_action = command(help_menu, "检查更新…", lambda: about.check_update(window))
+    command(help_menu, "关于 pyCME", lambda: about.about(window))
+
+
+def research_menu(dialog, *, scan):
+    """Keep the archive operations in the window that owns their data."""
+    bar = W.QMenuBar(dialog)
+    dialog.layout().setMenuBar(bar)
+    file = bar.addMenu("文件")
+    ButtonAction(file, "打开结果" if scan else "重开批次", dialog.open_button, "Ctrl+O")
+    if scan:
+        ButtonAction(file, "另存结果", dialog.save_button, "Ctrl+Shift+S")
+    else:
+        ButtonAction(file, "导出", dialog.export_button)
+    file.addSeparator()
+    command(file, "关闭窗口", dialog.close, "Ctrl+W")
+    run = bar.addMenu("仿真")
+    ButtonAction(run, "运行扫描" if scan else "新建批次并运行", dialog.run_button, "F5")
+    ButtonAction(run, "取消", dialog.stop_button, "Shift+F5")
+    if scan:
+        ButtonAction(run, "停扫续算", dialog.hold_button)
+        ButtonAction(run, "按存档复算", dialog.replay_button)
+        ButtonAction(run, "记录人工复核", dialog.review_button)
+    else:
+        ButtonAction(run, "复算选中", dialog.replay_one)
+        ButtonAction(run, "整批复算", dialog.replay_all)
+        ButtonAction(run, "保存人工复核", dialog.review_button)
+    host = dialog.parentWidget()
+    if hasattr(host, "set_language"):
+        language_menu(bar, host)
+        help_menu = bar.addMenu("帮助")
+        if scan:
+            command(help_menu, "离线教程", lambda: host.open_guide(section="grid"), "F1")
+        else:
+            command(help_menu, "离线教程", dialog.open_guide, "F1")

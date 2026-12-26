@@ -77,3 +77,129 @@ def test_translating_open_scans_preserves_inputs_and_blind_review(qt_app):
         study.close()
         grid.close()
         win.close()
+
+
+def test_menus_shortcuts_and_unsaved_project_guard(qt_app, tmp_path, monkeypatch):
+    win = Window(EXAMPLE, config_path=tmp_path / "ui.ini", language="en")
+    win.show()
+    qt_app.processEvents()
+    menus = win.menuBar().actions()
+    assert [a.text() for a in menus] == ["File", "Edit", "View", "Simulation",
+                                         "Examples", "Settings", "Help"]
+    file = menus[0].menu()
+    assert {"Ctrl+N", "Ctrl+O", "Ctrl+Shift+S"} <= {a.shortcut().toString() for a in file.actions()}
+    simulate = menus[3].menu()
+    run = next(a for a in simulate.actions() if a.shortcut().toString() == "F5")
+    stop = next(a for a in simulate.actions() if a.shortcut().toString() == "Shift+F5")
+    run.trigger()
+    assert not run.isEnabled() and stop.isEnabled()
+    wait_for(lambda: win.status == "completed")
+    assert run.isEnabled() and not stop.isEnabled()
+    win.edits["phase"].setText("0.25")
+    box = QtWidgets.QMessageBox
+    choices = iter((box.Cancel, box.Save, box.Save))
+    monkeypatch.setattr(box, "question", lambda *_: next(choices))
+    win.open_path("examples/fixed_power.json")
+    assert win.edits["phase"].text() == "0.25"
+    saved = tmp_path / "new.json"
+    paths = iter(("", str(saved)))
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a, **kw: (next(paths), ""))
+    assert not win.close()
+    win.open_path("examples/fixed_power.json")
+    assert win.editor.base.model.mu.size == 97
+    from pycme import Project
+    assert Project.load(saved).model.phase == pytest.approx(1.57079632679)
+    assert win.close()
+
+
+def test_preferences_create_independent_templates_and_preserve_loaded_inputs(qt_app, tmp_path):
+    path = tmp_path / "defaults.ini"
+    win = Window(EXAMPLE, config_path=path, language="en")
+    win.new_project(True, 17, False)
+    win.edits["seed"].setText("51")
+    win.remember_project()
+    win.new_project(False, 33, True)
+    win.edits["seed"].setText("52")
+    win.remember_project()
+    win.save_file(tmp_path / "template.json", "json")
+    win.editor.view.setCurrentIndex(1)
+    win.frequency.setCurrentIndex(2)
+    win.scale.setCurrentIndex(1)
+    win.close()
+    other = Window(EXAMPLE, config_path=path, language="en")
+    assert other.editor.snapshot().model.mu.size == 7
+    assert other.editor.view.currentIndex() == 1
+    assert other.frequency.currentIndex() == 2 and other.scale.currentIndex() == 1
+    for normalized, seed, size in ((True, 51, 17), (False, 52, 33)):
+        saved = other.project_defaults(normalized)
+        assert saved.normalized == normalized and saved.model.mu.size == size
+        assert saved.perturbation.seed == seed and saved.preset is None
+    other.load_example("E01-pair-v1")
+    assert other.editor.base.preset == "E01-pair-v1"
+    assert other.editor.base.model.mu.size == 97
+    other.close()
+
+
+def test_invalid_settings_cannot_change_the_scientific_project(qt_app, tmp_path):
+    path = tmp_path / "broken.ini"
+    path.write_text("[General]\nlanguage=unknown\n[view]\nfrequency=bad\n[defaults]\nphysical={oops", "utf-8")
+    win = Window(EXAMPLE, config_path=path)
+    assert win.project_defaults(False) is None
+    assert win.editor.snapshot().model.mu.size == 7
+    assert win.frequency.currentIndex() == 0
+    win.close()
+
+
+def test_unavailable_backend_and_empty_batch_never_offer_invalid_actions(qt_app, tmp_path):
+    from pycme.preferences import backend_key
+    path = tmp_path / "settings.ini"
+    settings = QtCore.QSettings(str(path), QtCore.QSettings.IniFormat)
+    settings.setValue(backend_key(), "removed-device")
+    settings.sync()
+    win = Window(EXAMPLE, config_path=path, language="en")
+    win.show()
+    win.set_language("zh-CN")
+    win.load_example("E02-ramp-v1")
+    assert win.backend.currentIndex() == -1
+    assert not win.run_button.isEnabled() and not win.hold_action.isEnabled()
+    assert "后端" in win.message.text()
+    win.backend.setCurrentIndex(0)
+    assert win.run_button.isEnabled() and win.hold_action.isEnabled()
+    win.open_study(0)
+    qt_app.processEvents()
+    bar = win.study.layout().menuBar()
+    file, simulate = [a.menu() for a in bar.actions()[:2]]
+    assert not file.actions()[1].isEnabled()
+    assert all(not item.isEnabled() for item in simulate.actions()[2:])
+    win.study.close()
+    win.close()
+
+
+def test_measured_csv_preview_and_preflight_use_the_original_rows(qt_app, tmp_path):
+    from pycme.mode_import import ModeImport
+    from pycme import Project
+    path = tmp_path / "扫描 表.csv"
+    text = ("mu,dint_rad_s,kappa0_s_inv,kappa_ex_s_inv\n"
+            "-1,1.5,200000000,300000000\n0,0,300000000,200000000\n"
+            "1,2,410000000,100000000\n2,100000000000,510000000,210000000\n")
+    path.write_bytes(text.encode())
+    window = Window(EXAMPLE, language="en")
+    dialog = ModeImport(window, path)
+    assert dialog.table.model().rowCount() == 4
+    assert dialog.table.model().index(2, 1).data() == "2"
+    assert dialog.table.model().headerData(4, QtCore.Qt.Horizontal).endswith("MHz")
+    assert window.editor.base.model.mu.size == 7
+    dialog.fields["step"].setText("100000")
+    dialog.validate()
+    assert dialog.project is None and "unstable" in dialog.notice.text()
+    dialog.fields["step"].setText("1")
+    dialog.validate()
+    assert dialog.project.model.mu.tolist() == [-1, 0, 1, 2]
+    assert dialog.project.model.mode_table_csv == text
+    assert dialog.project.perturbation.mu_min == -1
+    assert dialog.project.perturbation.mu_max == 2
+    assert Project.from_json(dialog.project.to_json()).model.mode_table_csv == text
+    path.write_bytes(text.replace("0,0,", "0,1,").encode())
+    bad = ModeImport(window, path)
+    assert bad.project is None and not bad.confirm.isEnabled()
+    window.close()

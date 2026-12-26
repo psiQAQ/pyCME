@@ -1,0 +1,163 @@
+"""User preferences live outside projects. Saved templates reuse the project reader."""
+
+from pathlib import Path
+
+from PySide6 import QtCore as Qt, QtWidgets as W
+
+from .about import build_type
+from .localization import system_language
+from .messages import tr
+from .project import Project
+
+
+def index(settings, name, count, default=0):
+    if settings is None:
+        return default
+    try:
+        value = int(settings.value("view/" + name, default))
+    except (TypeError, ValueError, OverflowError):
+        return default
+    return value if 0 <= value < count else default
+
+
+def enabled(settings, key):
+    return settings is not None and str(settings.value(key, "true")).lower() == "true"
+
+
+def folder(settings, purpose):
+    if enabled(settings, "files/remember"):
+        value = settings.value("files/" + purpose)
+        if isinstance(value, str) and value and Path(value).is_dir():
+            return value
+    return Qt.QStandardPaths.writableLocation(Qt.QStandardPaths.DocumentsLocation)
+
+
+def remember_folder(settings, purpose, file):
+    if enabled(settings, "files/remember"):
+        settings.setValue("files/" + purpose, str(Path(file).resolve().parent))
+
+
+def template_key(normalized):
+    return "defaults/normalized" if normalized else "defaults/physical"
+
+
+def load_template(settings, normalized):
+    if settings is None or not settings.contains(template_key(normalized)):
+        return None
+    data = settings.value(template_key(normalized))
+    if not isinstance(data, str):
+        raise ValueError("Invalid template")
+    project = Project.from_json(data)
+    if project.normalized != normalized or project.preset is not None:
+        raise ValueError("Incompatible template")
+    return project
+
+
+def backend_key():
+    return "backend/" + build_type()
+
+
+def restore(window):
+    settings = window.preferences
+    if settings is None:
+        return
+    if enabled(settings, "view/geometry"):
+        size, divider = settings.value("view/size"), settings.value("view/divider")
+        if isinstance(size, Qt.QSize) and size.width() >= 640 and size.height() >= 400:
+            window.resize(size.boundedTo(window.screen().availableGeometry().size()))
+        if isinstance(divider, Qt.QByteArray):
+            window.splitter.restoreState(divider)
+    for key, control in (("frequency", window.frequency), ("scale", window.scale)):
+        control.setCurrentIndex(index(settings, key, control.count()))
+    backend = settings.value(backend_key())
+    if backend:
+        window.backend.setCurrentIndex(window.backend.findData(backend))
+        if window.backend.currentIndex() < 0:
+            window.backend.show()
+
+
+def persist(window):
+    settings = window.preferences
+    if settings is None:
+        return
+    if enabled(settings, "view/geometry"):
+        settings.setValue("view/size", window.size())
+        settings.setValue("view/divider", window.splitter.saveState())
+    for key, control in (("frequency", window.frequency), ("scale", window.scale),
+                         ("layout", window.editor.view)):
+        if control.isEnabled():
+            settings.setValue("view/" + key, control.currentIndex())
+    settings.sync()
+
+
+def edit_preferences(window):
+    settings = window.preferences
+    if settings is None:
+        window.message.setText(tr("缺少有效的用户配置目录。"))
+        return
+    dialog = W.QDialog(window)
+    dialog.setWindowTitle(tr("全局偏好"))
+    dialog.setMinimumWidth(490)
+    form = W.QFormLayout(dialog)
+    language = W.QComboBox()
+    for key, title in (("", tr("跟随系统")), ("en", "English"), ("zh-CN", "简体中文")):
+        language.addItem(title, key)
+    language.setCurrentIndex(max(0, language.findData(settings.value("language", ""))))
+    form.addRow(tr("语言"), language)
+    backend = W.QComboBox()
+    backend.addItem(tr("随发行包"), "")
+    for i in range(window.backend.count()):
+        backend.addItem(window.backend.itemText(i), window.backend.itemData(i))
+    backend.setCurrentIndex(max(0, backend.findData(settings.value(backend_key(), ""))))
+    form.addRow(tr("默认计算后端"), backend)
+    form.addRow(W.QLabel(tr("重启时使用所选后端，不会改变当前任务。")))
+    form.addRow(W.QLabel(tr("按屏幕 DPI 自动缩放")))
+    geometry = W.QCheckBox(tr("记住窗口尺寸和面板位置"))
+    geometry.setChecked(enabled(settings, "view/geometry"))
+    form.addRow(geometry)
+    remember = W.QCheckBox(tr("记住打开和导出目录"))
+    remember.setChecked(enabled(settings, "files/remember"))
+    form.addRow(remember)
+    folders = {}
+    for name, caption in (("open", "打开目录"), ("export", "导出目录")):
+        row = W.QHBoxLayout()
+        field = W.QLineEdit(folder(settings, name))
+        field.setReadOnly(True)
+        choose = W.QPushButton(tr("选取…"))
+
+        def select(checked=False, line=field):
+            chosen = W.QFileDialog.getExistingDirectory(dialog, tr("工作目录"), line.text())
+            if chosen:
+                line.setText(chosen)
+
+        choose.clicked.connect(select)
+        for control in (field, choose):
+            control.setEnabled(remember.isChecked())
+            remember.toggled.connect(control.setEnabled)
+            row.addWidget(control)
+        form.addRow(tr(caption), row)
+        folders[name] = field
+    buttons = W.QDialogButtonBox(W.QDialogButtonBox.Ok | W.QDialogButtonBox.Cancel)
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    form.addRow(buttons)
+    if not dialog.exec():
+        return
+    settings.setValue(backend_key(), backend.currentData())
+    settings.setValue("files/remember", remember.isChecked())
+    settings.setValue("view/geometry", geometry.isChecked())
+    if not geometry.isChecked():
+        settings.remove("view/size")
+        settings.remove("view/divider")
+    for name, field in folders.items():
+        if remember.isChecked():
+            settings.setValue("files/" + name, field.text())
+        else:
+            settings.remove("files/" + name)
+    code = language.currentData()
+    window.set_language(code or system_language(), remember=bool(code))
+    if not code:
+        settings.remove("language")
+    settings.sync()
+    if settings.status() != Qt.QSettings.NoError:
+        window.message.setText(tr("设置未能写入，请检查配置目录。"))

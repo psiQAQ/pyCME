@@ -11,6 +11,8 @@ from PySide6 import QtCore as Qt, QtWidgets as W
 import pyqtgraph as pg
 
 from .localization import translate_widgets
+from . import preferences
+from .menus import research_menu
 from .messages import tr, translate_error
 from .cuda_replay import CudaBatch, GROUP_SIZE, export_tasks, open_seed_batch
 from .desktop import backend_selector, button, check_output_path, label
@@ -141,6 +143,7 @@ def number(low, high, value, integer=False):
 class StudyDialog(W.QDialog):
     def __init__(self, parent, mode=0):
         super().__init__(parent)
+        self.preferences = getattr(parent, "preferences", None)
         self.setWindowTitle("pyCME  |  多种子与工作区间")
         self.resize(1140, 780)
         self.worker = StudyWorker(self)
@@ -311,6 +314,7 @@ class StudyDialog(W.QDialog):
         self.layer.currentIndexChanged.connect(self.redraw)
         self.mode.setCurrentIndex(mode)
         self.profile()
+        research_menu(self, scan=False)
         translate_widgets(self)
 
     def translate_results(self):
@@ -342,6 +346,11 @@ class StudyDialog(W.QDialog):
 
     def preview(self):
         if self.worker.isRunning():
+            return
+        if self.backend.currentIndex() < 0:
+            self.backend.show()
+            self.estimate.setText(tr("请明确选择可用的计算后端。"))
+            self.run_button.setEnabled(False)
             return
         gpu = self.backend.currentData() == "cuda"
         self.workers.setEnabled(not gpu)
@@ -402,13 +411,17 @@ class StudyDialog(W.QDialog):
         self.status.setToolTip(text)
 
     def choose(self):
-        path, _ = W.QFileDialog.getSaveFileName(self, tr("输入新批次文件夹名称"))
+        path, _ = W.QFileDialog.getSaveFileName(self, tr("输入新批次文件夹名称"),
+                                               preferences.folder(self.preferences, "export"))
         if path:
+            preferences.remember_folder(self.preferences, "export", path)
             self.start(Path(path))
 
     def browse(self):
-        folder = W.QFileDialog.getExistingDirectory(self, tr("选择含 seeds.json 或 batch.json 的目录"))
+        folder = W.QFileDialog.getExistingDirectory(self, tr("选择含 seeds.json 或 batch.json 的目录"),
+                                                    preferences.folder(self.preferences, "open"))
         if folder:
+            preferences.remember_folder(self.preferences, "open", folder)
             self.reopen(Path(folder))
 
     def start(self, path):
@@ -737,11 +750,13 @@ class StudyDialog(W.QDialog):
             self.show_status(translate_error(error))
 
     def export_csv(self):
-        path, _ = W.QFileDialog.getSaveFileName(self, tr("逐条导出"), "tasks.csv", "CSV (*.csv)")
+        destination = Path(preferences.folder(self.preferences, "export")) / "tasks.csv"
+        path, _ = W.QFileDialog.getSaveFileName(self, tr("逐条导出"), str(destination), "CSV (*.csv)")
         if path:
             try:
                 check_output_path(path)
                 export_tasks(path, self.report, self.batch)
+                preferences.remember_folder(self.preferences, "export", path)
                 self.show_status(tr("已导出 · {0}", path))
             except (OSError, ValueError) as error:
                 self.show_status(translate_error(error))

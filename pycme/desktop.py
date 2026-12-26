@@ -8,7 +8,8 @@ import numpy as np
 from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 import pyqtgraph as pg
 
-from . import messages
+from . import preferences, messages
+from .menus import main_menu
 from .localization import default_config, install_language, system_language, translate_widgets
 from .messages import tr, translate_error
 from . import Project, run_project, spectrum
@@ -94,6 +95,13 @@ def changed_fields(project, base):
 STYLE = """
 QWidget {font: 13px "Microsoft YaHei UI"; color: #24394c}
 QMainWindow, QWidget#canvas {background: #eff3f7}
+QMenuBar {background: #ffffff; padding: 3px 8px; border-bottom: 1px solid #dbe4ed}
+QMenuBar::item {padding: 4px 10px; border-radius: 4px}
+QMenu {background: white; border: 1px solid #cbd8e4; padding: 5px}
+QMenu::item {padding: 6px 24px}
+QMenu::separator {height: 1px; background: #e2e9ef; margin: 4px 9px}
+QMenu::item:disabled {color: #92a2b3}
+QMenu::item:selected, QMenuBar::item:selected {background: #d9f3ee; color: #075d56}
 QFrame#panel, QWidget#editor {background: white; border-radius: 9px}
 QLabel {background: transparent}
 QLabel#brand {color: #113959; font: bold 24px "Segoe UI"}
@@ -201,12 +209,9 @@ class Window(W.QMainWindow):
         header.addWidget(label("pyCME", "brand"))
         self.filename = label("")
         header.addWidget(self.filename, 1)
-        self.new_button = button("新建", self.create_dialog)
-        header.addWidget(self.new_button)
         self.grid_button = button("二维扫描", self.open_grid)
         header.addWidget(self.grid_button)
-        self.examples_button = W.QPushButton("示例")
-        menu = W.QMenu(self.examples_button)
+        menu = W.QMenu(self)
         for name, source in (("七模短时验证", "seven_modes.json"), ("固定功率扫频", "fixed_power.json")):
             action = menu.addAction(name)
             action.triggered.connect(lambda checked=False, file=source: self.open_path(EXAMPLES / file))
@@ -224,17 +229,11 @@ class Window(W.QMainWindow):
         menu.addSeparator()
         menu.addAction("E03   多种子统计…", lambda: self.open_study(0))
         menu.addAction("E04   工作区间与复核…", lambda: self.open_study(2))
-        self.examples_button.setMenu(menu)
-        header.addWidget(self.examples_button)
-        self.open_button = button("打开项目", self.open_dialog)
-        self.save_button = button("另存项目", lambda: self.save_dialog("json"))
-        self.h5_button = button("导出 HDF5", lambda: self.save_dialog("h5"))
-        self.csv_button = button("导出频谱", lambda: self.save_dialog("csv"))
-        for item in (self.open_button, self.save_button, self.h5_button, self.csv_button):
-            header.addWidget(item)
+        help_button = button("离线教程", lambda: self.open_guide(section="model"))
+        header.addWidget(help_button)
         layout.addLayout(header)
 
-        body = W.QSplitter()
+        body = self.splitter = W.QSplitter()
         body.setChildrenCollapsible(False)
         body.setHandleWidth(12)
         layout.addWidget(body, 1)
@@ -248,6 +247,8 @@ class Window(W.QMainWindow):
         self.pending.hide()
         left.addWidget(self.pending)
         self.editor.edited.connect(self.mark_edited)
+        for lock in self.editor.locks.values():
+            lock.toggled.connect(self.mark_edited)
         self.editor.reference_button.clicked.connect(self.reference_dialog)
         self.editor.view_changed.connect(self.change_units)
         self.guide = W.QWidget()
@@ -260,6 +261,7 @@ class Window(W.QMainWindow):
         self.guide_button = button("推导与操作", self.open_guide)
         self.compare_button = button("读数对照", self.compare_example)
         self.restore_button = button("恢复文献预设", lambda: self.load_example(self.editor.base.preset))
+        self.guide.setStyleSheet("QPushButton {padding: 6px 7px; font-size: 12px}")
         controls.addWidget(self.guide_button)
         controls.addWidget(self.compare_button)
         controls.addWidget(self.restore_button)
@@ -332,14 +334,16 @@ class Window(W.QMainWindow):
         self.message = label("")
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
+        main_menu(self, menu)
         self.load_project(path)
+        preferences.restore(self)
         translate_widgets(self)
         for key, action in self.presets.items():
             action.setText(preset_title(key))
 
-    def set_language(self, language):
+    def set_language(self, language, *, remember=True):
         install_language(language)
-        if self.preferences:
+        if self.preferences and remember:
             self.preferences.setValue("language", language)
             self.preferences.sync()
         translate_widgets(self)
@@ -358,6 +362,8 @@ class Window(W.QMainWindow):
             self.ready_summary(self.editor.base)
         elif self.editor.invalid:
             self.message.setText(tr("请检查参数    {0}", self.editor.summary.text()))
+        if self.backend.currentIndex() < 0:
+            self.message.setText(tr("已保存的后端在此版本不可用，请重新选择。"))
         for child in (getattr(self, "study", None), getattr(self, "grid", None)):
             if child and child.isVisible():
                 child.translate_results()
@@ -376,8 +382,11 @@ class Window(W.QMainWindow):
             row.addWidget(control)
         row.addStretch()
         info.setWordWrap(True)
-        row.addWidget(info, 1)
+        if control is None:
+            row.addWidget(info, 1)
         layout.addLayout(row)
+        if control is not None:
+            layout.addWidget(info)
         plot = pg.PlotWidget(background="w")
         plot.heading = heading
         plot.setMinimumSize(320, 110)
@@ -513,16 +522,28 @@ class Window(W.QMainWindow):
         self.cancel_button.setEnabled(busy)
         self.restore_button.setEnabled(not busy)
         self.compare_button.setEnabled(not busy)
-        for item in (self.backend, self.run_button, self.grid_button, self.examples_button,
-                     self.new_button, self.open_button,
-                     self.save_button, self.editor):
+        for item in (self.backend, self.examples_button,
+                     self.new_action, self.open_action, self.import_action,
+                     self.default_action, self.save_action, self.editor):
             item.setEnabled(not busy)
-        for item in (self.h5_button, self.csv_button):
+        self.update_run_actions()
+        for item in (self.h5_action, self.csv_action):
             item.setEnabled(not busy and self.result is not None)
 
+    def update_run_actions(self):
+        valid = self.backend.currentIndex() >= 0
+        for command in (self.run_button, self.grid_button, self.hold_action):
+            command.setEnabled(valid and self.status != "running")
+        if not valid:
+            self.message.setText(tr("已保存的后端在此版本不可用，请重新选择。"))
+
     def backend_changed(self):
+        self.update_run_actions()
+        if self.backend.currentIndex() < 0:
+            return
         if self.result is not None:
-            self.mark_edited()
+            self.pending.show()
+            self.result_summary()
         else:
             self.show_status("ready", tr("下次运行使用 {0} · complex128", self.backend.currentText()))
 
@@ -538,12 +559,79 @@ class Window(W.QMainWindow):
             self.display_project(Project.load(path), path)
 
     def mark_edited(self):
+        self.dirty = True
         if getattr(self, "result", None) is not None:
             self.pending.show()
 
     def load_example(self, preset):
+        if not self.confirm_changes():
+            return
         self.display_project(example(preset), preset_title(preset))
         self.project_title = preset
+
+    def open_hold(self):
+        self.open_grid()
+        if getattr(self, "grid", None) and self.grid.isVisible():
+            if self.grid.result is None and not self.grid.busy:
+                self.grid.mode.setCurrentIndex(self.grid.mode.findData("scan"))
+            self.grid.status.setText(tr("选择连续扫频，运行后在图上选择工作点，点击停扫续算。"))
+
+    def restore_layout(self):
+        available = self.screen().availableGeometry()
+        self.resize(min(1180, available.width() - 24), min(812, available.height() - 48))
+        self.splitter.setSizes([505, 615])
+        self.editor.view.setCurrentIndex(0 if self.editor.base.physical else 2)
+        self.frequency.setCurrentIndex(0)
+        self.scale.setCurrentIndex(0)
+
+    def show_preferences(self):
+        preferences.edit_preferences(self)
+
+    def reset_preferences(self):
+        box = W.QMessageBox
+        if not self.preferences or box.question(
+            self, tr("全局偏好"), tr("清除偏好与两套新建工程默认值？当前输入和已有文件不变。"),
+            box.Yes | box.Cancel, box.Cancel
+        ) != box.Yes:
+            return
+        self.preferences.clear()
+        self.preferences.sync()
+        self.set_language(system_language(), remember=False)
+        self.restore_layout()
+        self.statusBar().showMessage(tr("已恢复默认设置。"), 5000)
+
+    def remember_project(self):
+        if self.preferences is None:
+            raise ValueError(tr("缺少有效的用户配置目录。"))
+        project = self.editor.snapshot()
+        # A template retains the actual field but makes no literature claim.
+        data = project.to_dict()
+        data.pop("preset", None)
+        import json
+        template = Project.from_json(json.dumps(data))
+        self.preferences.setValue(preferences.template_key(project.normalized), template.to_json())
+        self.preferences.sync()
+        if self.preferences.status() != Qt.QSettings.NoError:
+            raise OSError(tr("设置未能写入，请检查配置目录。"))
+
+    def save_defaults(self):
+        box = W.QMessageBox
+        if box.question(self, tr("新建工程默认值"),
+                        tr("保存当前参数、初态、采样及积分配置，替换相同建模方式的默认值？"),
+                        box.Save | box.Cancel, box.Cancel) != box.Save:
+            return
+        try:
+            self.remember_project()
+            self.statusBar().showMessage(tr("已保存新建工程默认值。"), 5000)
+        except (OSError, ValueError, ArithmeticError, RecursionError) as error:
+            self.message.setText(tr("保存失败    {0}", diagnostic(error, self.editor.base)))
+
+    def project_defaults(self, normalized):
+        try:
+            return preferences.load_template(self.preferences, normalized)
+        except (ValueError, TypeError, ArithmeticError, RecursionError):
+            self.statusBar().showMessage(tr("该默认工程已损坏，请重新保存。"), 6000)
+            return None
 
     def open_grid(self):
         from .grid_ui import GridDialog
@@ -586,14 +674,43 @@ class Window(W.QMainWindow):
         modes.setValue(97)
         protocol = W.QComboBox()
         protocol.addItems([tr("线性扫频与停扫"), tr("固定工作点")])
+        use_defaults = W.QCheckBox(tr("使用已保存的默认参数"))
+        defaults = [self.project_defaults(False), self.project_defaults(True)]
+
+        def show_defaults():
+            template = defaults[kind.currentIndex()]
+            active = template is not None and use_defaults.isChecked()
+            modes.setEnabled(not active)
+            protocol.setEnabled(not active)
+            if active:
+                modes.setValue(template.model.mu.size)
+                protocol.setCurrentIndex(int(template.scan is None))
+
+        def change_model():
+            available = defaults[kind.currentIndex()] is not None
+            use_defaults.setEnabled(available)
+            use_defaults.setChecked(available)
+            modes.setValue(97)
+            protocol.setCurrentIndex(0)
+            show_defaults()
+
+        kind.currentIndexChanged.connect(change_model)
+        use_defaults.toggled.connect(show_defaults)
+        change_model()
         layout.addRow(tr("模型"), kind)
+        layout.addRow(use_defaults)
         layout.addRow(tr("物理模式数"), modes)
         layout.addRow(tr("演化"), protocol)
-        layout.addRow(label(tr("从示例参数开始。新建将替换当前面板，已有文件不受影响。")))
+        layout.addRow(label(tr("仅在新建工程时选用，已有工程和文献预设保持不变。")))
         layout.addRow(button(tr("新建"), panel.accept))
-        if panel.exec():
+        if panel.exec() and self.confirm_changes():
             try:
-                self.new_project(kind.currentIndex() == 1, modes.value(), protocol.currentIndex() == 0)
+                if use_defaults.isChecked():
+                    self.display_project(defaults[kind.currentIndex()], tr("新建工程"))
+                else:
+                    self.new_project(kind.currentIndex() == 1, modes.value(), protocol.currentIndex() == 0)
+                self.saved_project = None
+                self.dirty = True
             except (ValueError, ArithmeticError) as error:
                 self.message.setText(tr("新建失败 · {0}", translate_error(error)))
 
@@ -628,6 +745,8 @@ class Window(W.QMainWindow):
             except (ValueError, ArithmeticError) as error:
                 message.setText(tr("请检查参考尺度 · {0}", translate_error(error)))
             else:
+                self.saved_project = None
+                self.dirty = True
                 panel.accept()
 
         layout.addRow(button(tr("按此尺度换算"), submit))
@@ -780,6 +899,7 @@ class Window(W.QMainWindow):
         panel.open()
 
     def update_guide(self, project, changed, result=None, index=-1):
+        self.case_action.setEnabled(project.preset in TITLES)
         self.guide.setVisible(project.preset in TITLES)
         if project.preset in TITLES:
             text = f"{project.preset}  ·  "
@@ -792,10 +912,14 @@ class Window(W.QMainWindow):
             self.guide_info.setText(text)
 
     def display_project(self, project, path):
+        self.result = None
         self.editor.load(project)
+        if project.physical:
+            self.editor.view.setCurrentIndex(preferences.index(self.preferences, "layout", 3))
+        self.saved_project = project
+        self.dirty = False
         self.draw(project, project.initial, project.time_s[0])
         self.pending.hide()
-        self.result = None
         self.project_title = None
         self.display_title(path)
         self.ready_summary(project)
@@ -813,6 +937,9 @@ class Window(W.QMainWindow):
             translate_error(project.cost_notice)))
 
     def start(self):
+        if self.backend.currentIndex() < 0:
+            self.message.setText(tr("请明确选择可用的计算后端。"))
+            return
         self.last_progress = (0, 0)
         try:
             self.worker.backend = self.backend.currentData()
@@ -827,7 +954,7 @@ class Window(W.QMainWindow):
         self.hold_text.clear()
         self.show_status("running", tr(
             "正在计算…   {0}   {1}",
-            self.backend.currentText(), self.worker.project.cost_notice))
+            self.backend.currentText(), translate_error(self.worker.project.cost_notice)))
         self.worker.start()
 
     def stop(self):
@@ -896,40 +1023,87 @@ class Window(W.QMainWindow):
         elif self.worker.error:
             self.hold_text.setText(tr("统计失败    {0}", translate_error(self.worker.error)))
 
+    def import_modes(self):
+        from .mode_import import ModeImport
+
+        path, _ = W.QFileDialog.getOpenFileName(self, tr("导入模式表 CSV…"),
+                                               preferences.folder(self.preferences, "open"), "CSV (*.csv)")
+        if not path:
+            return
+        dialog = ModeImport(self, Path(path))
+        if dialog.exec() and dialog.project is not None and self.confirm_changes():
+            self.display_project(dialog.project, path)
+            self.saved_project = None
+            self.dirty = True
+            preferences.remember_folder(self.preferences, "open", path)
+
     def open_dialog(self):
-        path, _ = W.QFileDialog.getOpenFileName(self, tr("打开项目或单次结果"), "", "pyCME (*.json *.h5 *.hdf5)")
+        path, _ = W.QFileDialog.getOpenFileName(self, tr("打开项目或单次结果"),
+                                               preferences.folder(self.preferences, "open"),
+                                               "pyCME (*.json *.h5 *.hdf5)")
         if path:
-            self.open_path(path)
+            if self.open_path(path):
+                preferences.remember_folder(self.preferences, "open", path)
 
     def open_path(self, path):
+        if not self.confirm_changes():
+            return
         try:
             self.load_project(path)
+            return True
         except (ValueError, ArithmeticError, OSError, RecursionError) as error:
             self.message.setText(tr("读取失败    {0}", translate_error(error)))
 
     def save_dialog(self, kind):
-        documents = Qt.QStandardPaths.writableLocation(Qt.QStandardPaths.StandardLocation.DocumentsLocation)
+        documents = preferences.folder(self.preferences, "export")
         path, _ = W.QFileDialog.getSaveFileName(
             self, tr("保存到新文件"), documents, f"{kind.upper()} (*.{kind})",
             options=W.QFileDialog.Option.DontConfirmOverwrite)
         if not path:
-            return
+            return False
         try:
             self.save_file(path, kind)
+            preferences.remember_folder(self.preferences, "export", path)
             self.message.setText(tr("已保存    {0}", path))
+            return True
         except (ValueError, ArithmeticError, OSError, RecursionError) as error:
             self.message.setText(tr("保存失败    {0}", translate_error(error)))
+            return False
 
     def save_file(self, path, kind):
         check_output_path(path)
         if kind == "json":
-            self.editor.snapshot().save(path)
+            project = self.editor.snapshot()
+            project.save(path)
+            self.saved_project = project
+            self.dirty = False
+            self.project_title = None
+            self.display_title(path)
         elif kind == "h5":
             save_result(path, self.project, self.result)
         elif kind == "csv":
             export_spectrum(path, self.project, self.result, self.sample_slider.value())
 
+    def confirm_changes(self):
+        if not self.dirty:
+            return True
+        try:
+            if self.saved_project and self.editor.snapshot().to_json() == self.saved_project.to_json():
+                return True
+        except (ValueError, ArithmeticError, RecursionError):
+            pass
+        box = W.QMessageBox
+        choice = box.question(self, tr("保存修改"), tr("工程输入已修改。要先另存为新工程吗？"),
+                              box.Save | box.Discard | box.Cancel, box.Cancel)
+        if choice == box.Save:
+            return self.save_dialog("json")
+        return choice == box.Discard
+
     def closeEvent(self, event):
+        if not self.confirm_changes():
+            event.ignore()
+            return
+        self.dirty = False
         job = self.guide_job
         if job is not None and not self.guide_closing:
             self.guide_closing = True
@@ -966,6 +1140,7 @@ class Window(W.QMainWindow):
         elif self.guide_job is not None:
             event.ignore()
         else:
+            preferences.persist(self)
             event.accept()
 
 

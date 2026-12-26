@@ -9,8 +9,9 @@ from PySide6 import QtCore as Qt, QtWidgets as W
 import pyqtgraph as pg
 
 from .localization import translate_widgets
-from .messages import tr
-from . import grid
+from .menus import research_menu
+from .messages import tr, translate_error
+from . import grid, preferences
 from .desktop import STYLE, diagnostic, backend_selector, button, check_output_path, label
 from .normalized import scales
 from .observables import pulse_metrics, spectrum
@@ -147,6 +148,7 @@ class GridView(pg.ViewBox):
 class GridDialog(W.QDialog):
     def __init__(self, project, backend="cpu", parent=None):
         super().__init__(parent)
+        self.preferences = getattr(parent, "preferences", None)
         self.setWindowTitle("pyCME  |  失谐与驱动二维扫描")
         self.setObjectName("canvas")
         self.setStyleSheet(STYLE)
@@ -273,6 +275,7 @@ class GridDialog(W.QDialog):
             edit.textChanged.connect(self.preview)
         for box in (self.direction, self.storage):
             box.currentIndexChanged.connect(self.preview)
+        research_menu(self, scan=True)
         translate_widgets(self)
         self.translate_results()
 
@@ -600,17 +603,21 @@ class GridDialog(W.QDialog):
         self.launch(grid.run_grid, *self.request())
 
     def open_file(self):
-        path, _ = W.QFileDialog.getOpenFileName(self, tr("打开二维扫描或停扫结果"), "", "HDF5 (*.h5 *.hdf5)")
+        path, _ = W.QFileDialog.getOpenFileName(self, tr("打开二维扫描或停扫结果"),
+                                               preferences.folder(self.preferences, "open"), "HDF5 (*.h5 *.hdf5)")
         if path:
+            preferences.remember_folder(self.preferences, "open", path)
             self.open_path(path)
 
     def open_path(self, path):
         self.launch(grid.load_grid, path)
 
     def save_file(self):
-        path, _ = W.QFileDialog.getSaveFileName(self, tr("另存当前结果"), self.result.kind+".h5",
+        destination = Qt.QDir(preferences.folder(self.preferences, "export")).filePath(self.result.kind+".h5")
+        path, _ = W.QFileDialog.getSaveFileName(self, tr("另存当前结果"), destination,
                                                 "HDF5 (*.h5 *.hdf5)")
         if path:
+            preferences.remember_folder(self.preferences, "export", path)
             self.save_path(path)
 
     def save_path(self, path):
