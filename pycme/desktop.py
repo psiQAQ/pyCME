@@ -1285,7 +1285,8 @@ class Window(DesktopHost):
         preset = self.editor.base.preset
         published, analytic, benchmark = references(preset)
         note = tr("前三栏对应原始预设。修改条件后需独立核对收敛。")
-        benchmark = "CPU · complex128\n" + benchmark
+        devices = "CPU / GPU" if preset in ("E02-rk4-v1", "E03-ramp-v1") else "CPU"
+        benchmark = f"{devices} · complex128\n{benchmark}"
         if self.status == "failed":
             current = tr("本次运行失败，暂无可对照的结果。请查看主窗口的错误提示。")
             if self.result is not None and self.pending.isVisible():

@@ -337,7 +337,7 @@ class PlotPanel(W.QFrame):
         if not valid:
             text += tr("  ·  归一化需要正的 g₀ 和线宽")
         elif unit != self.preferred_wave:
-            text += tr("  ·  标定后可恢复物理单位")
+            text += tr("  ·  缺少器件尺度，仅显示无量纲强度")
         self.info.setText(text)
 
     def setup_power(self):

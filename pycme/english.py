@@ -104,7 +104,7 @@ EN = {
     "图表内容": "Plot content",
     "＋ 添加图区": "+ Add plot",
     "移除图区": "Remove plot",
-    "  ·  标定后可恢复物理单位": "  ·  Calibrate for physical units",
+    "  ·  缺少器件尺度，仅显示无量纲强度": "  ·  No device scale. Showing dimensionless intensity.",
     "外耦合占比 η": "Coupling fraction η",
     "显示悬停说明": "Show hover help",
     "选填 · 0 < η ≤ 1": "Optional · 0 < η ≤ 1",
@@ -499,8 +499,8 @@ EN = {
         "Jaramillo-Villegas et al., Fig. 1(b)\nPlot estimate for 1,000 runs · mode 5, single region ≈ 1.2%.",
     "180 mW 扫至 Δ = 12.42。没有逐条峰数解析预测，单条轨迹不能给出成功率。":
         "Sweep at 180 mW to Δ = 12.42. No analytic count for each run. One trajectory cannot estimate success probability.",
-    "种子 42，513 模，2 µs 计数。步长从 2.5 ps 减半后，峰区从 5 变为 6。逐条未收敛。":
-        "Seed 42, 513 modes at 2 µs. Halving the 2.5 ps step changes the count from 5 to 6. This trajectory has not converged.",
+    "种子 42，513 模，2 µs 计数。步长从 2.5 ps 减半，CPU 峰区 4 → 5，GPU 6 → 7。逐条未收敛。":
+        "Seed 42, 513 modes at 2 µs. Halving the 2.5 ps step gives 4 → 5 regions on CPU and 6 → 7 on GPU. The trajectories have not converged.",
     "Jaramillo-Villegas 等，图 2(c)\n核对跳变前的 13 峰制备态。":
         "Jaramillo-Villegas et al., Fig. 2(c)\nCheck the 13-peak state before the jump.",
     "Δ = 0 时 ρ(1+ρ²) = 6.3。ρ ≈ 1.667。13 与 14 模线性增益接近，需看末帧。":

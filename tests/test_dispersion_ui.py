@@ -92,6 +92,21 @@ def test_dispersion_uses_current_input_not_a_stale_result(page):
     assert page.result is not None and page.sample_slider.value() == 2
 
 
+def test_normalized_waveform_explains_a_saved_physical_unit_without_back_conversion(page):
+    page.switch_system(True)
+    wave = page.panels[1]
+    wave.preferred_wave = "watts"
+    page.change_units()
+    assert wave.wave_unit.currentData() == "normalized"
+    assert "无量纲" in wave.info.text()
+    page.set_language("en")
+    assert "dimensionless" in wave.info.text()
+    assert page.switch_system(False)
+    assert page.switch_system(True, choice="keep")
+    assert page.panels[1].preferred_wave == "watts"
+    assert page.panels[1].wave_unit.currentData() == "normalized"
+
+
 def test_manual_e02_and_preserving_file_after_selecting_builtin(page, tmp_path):
     from pycme import Dispersion, Project, dispersion_curve
 
