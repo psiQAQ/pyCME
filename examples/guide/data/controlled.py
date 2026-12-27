@@ -1,5 +1,6 @@
 """Reproduce chapter 32 from the checkout root. Does not write or replace data."""
 
+import argparse
 from dataclasses import replace
 import json
 import platform
@@ -9,6 +10,7 @@ import scipy
 
 from pycme import Project, kerr_direct, kerr_fft
 from pycme.observables import cavity_energy, pulse_metrics
+from pycme.project import LEGACY_NOISE
 
 
 def trial(model, initial, sample_times, scan, solver):
@@ -25,11 +27,14 @@ def relative(actual, reference):
     return np.linalg.norm(actual - reference, axis=-1) / norm
 
 
-def measure(seed):
+def measure(seed, *, legacy=False):
     base = Project.load("examples/fixed_power.json")
     model, solver = base.model, dict(base.solver)
-    initial = replace(base.perturbation, seed=seed).field(model.mu)
-    if seed == 42:
+    noise = replace(base.perturbation, seed=seed)
+    if legacy:
+        noise = replace(noise, algorithm=LEGACY_NOISE)
+    initial = noise.field(model.mu)
+    if seed == 42 and not legacy:
         np.testing.assert_array_equal(initial, base.initial)
     reference = trial(model, initial, base.time_s, base.scan, solver)
     fields = reference.amplitudes
@@ -58,12 +63,15 @@ def measure(seed):
             "peaks": [m.count for m in metrics],
             "width_fs": [None if m.fwhm_s is None else m.fwhm_s * 1e15 for m in metrics],
         })
-    return {"seed": seed, "padding_l2": padding, "runs": records}
+    return {"seed": seed, "algorithm": noise.algorithm, "padding_l2": padding, "runs": records}
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--legacy", action="store_true", help="Repeat the earlier negative-to-positive assignment")
+    args = parser.parse_args()
     print(json.dumps({
         "python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__,
         "platform": platform.system(), "backend": "CPU complex128",
-        "data": [measure(seed) for seed in (42, 64)],
+        "data": [measure(seed, legacy=args.legacy) for seed in (42, 64)],
     }, indent=2, allow_nan=False))
