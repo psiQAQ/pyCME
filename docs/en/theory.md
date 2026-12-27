@@ -15,7 +15,18 @@ D_\mathrm{int}(\mu)=\omega_\mu-\omega_0-\mu D_1,\qquad
 \Delta_\mu(t)=\underbrace{\omega_0-\omega_p(t)}_{\Delta_0(t)}+D_\mathrm{int}(\mu).
 $$
 
-Positive $\Delta_0$ denotes red detuning. The model uses either $D_2\mu^2/2$ or a complete table of measured $D_\mathrm{int}$ values. The reference phase $\int_0^t\omega_p(s)\,ds+\mu D_1t$ already follows the pump through a sweep, so applying a second sweep phase to the drive would count it twice.
+Positive $\Delta_0$ denotes red detuning. The reference phase $\int_0^t\omega_p(s)\,ds+\mu D_1t$ already follows the pump through a sweep, so applying a second sweep phase to the drive would count it twice.
+
+Supply integrated dispersion mode by mode or as a polynomial. The device editor displays $D_j/(2\pi)$. Normalized inputs refer to the loaded linewidth $\kappa_r$ of the pumped mode.
+
+$$
+D_\mathrm{int}(\mu)=\sum_{j=2}^{5}\frac{D_j\mu^j}{j!},
+\qquad d_j=\frac{D_j}{\kappa_r},\qquad
+q_\mu=\frac{2D_\mathrm{int}(\mu)}{\kappa_r}
+    =2\sum_{j=2}^{5}\frac{d_j\mu^j}{j!}.
+$$
+
+Even orders contribute equally at opposite mode indices. Odd orders change sign. With quadratic dispersion alone, $q_\mu=d_2\mu^2$. A tabulated curve supplies its values directly, with no extrapolation beyond the endpoints.
 
 $$
 \frac{d a_\mu}{dt} =
@@ -41,6 +52,8 @@ T=\kappa_r t/2,\quad \zeta_\mu=2\Delta_\mu/\kappa_r,\quad
 $$
 
 The SI detuning field of a physical device project takes $\Delta_0$. Entering $\zeta_0$ directly would change the physical input. The [fixed-power example](fixed-power.md) uses these relations to set the sweep range and solves in SI units. See the [project guide](projects.md) for the input convention of an independent normalized project.
+
+When converting device inputs, compute $X=|f|^2$ at the initial pump frequency $\omega_p(0)$ and hold X fixed in the normalized project. Detuning still follows the original ramp. With $P_\mathrm{in}$ fixed on the device side, $X(t)/X(0)=\omega_p(0)/\omega_p(t)$. The two drives differ by about 2.636 ppm at the end of this sweep. To compare them, hold the normalized initial field and detuning history fixed and measure the target observable. A small drive difference does not guarantee the same final capture state.
 
 ## Why retain direct summation?
 

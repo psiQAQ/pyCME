@@ -15,7 +15,18 @@ D_\mathrm{int}(\mu)=\omega_\mu-\omega_0-\mu D_1,\qquad
 \Delta_\mu(t)=\underbrace{\omega_0-\omega_p(t)}_{\Delta_0(t)}+D_\mathrm{int}(\mu).
 $$
 
-正的 $\Delta_0$ 表示红失谐。模型使用 $D_2\mu^2/2$ 或完整的实测 $D_\mathrm{int}$ 表。参考相位取 $\int_0^t\omega_p(s)\,ds+\mu D_1t$，因此扫频时泵浦项无需再乘一次扫频相位。
+正的 $\Delta_0$ 表示红失谐。参考相位取 $\int_0^t\omega_p(s)\,ds+\mu D_1t$，因此扫频时泵浦项无需再乘一次扫频相位。
+
+可以逐模提供积分色散，也可以使用多项式。器件侧显示 $D_j/(2\pi)$，归一化侧以泵浦模的加载线宽 $\kappa_r$ 为参考。
+
+$$
+D_\mathrm{int}(\mu)=\sum_{j=2}^{5}\frac{D_j\mu^j}{j!},
+\qquad d_j=\frac{D_j}{\kappa_r},\qquad
+q_\mu=\frac{2D_\mathrm{int}(\mu)}{\kappa_r}
+    =2\sum_{j=2}^{5}\frac{d_j\mu^j}{j!}.
+$$
+
+偶数阶对两侧给出相同的贡献，奇数阶对两侧的贡献符号相反。单独保留二阶项时，$q_\mu=d_2\mu^2$。导入逐模表时直接使用表值，端点外不作外推。
 
 $$
 \frac{d a_\mu}{dt} =
@@ -41,6 +52,8 @@ T=\kappa_r t/2,\quad \zeta_\mu=2\Delta_\mu/\kappa_r,\quad
 $$
 
 实际器件项目的 SI 失谐字段需要填 $\Delta_0$，直接填 $\zeta_0$ 会改变物理输入。[固定功率示例](fixed-power.md)用这套关系设定扫描区间，并按 SI 单位求解。独立归一化项目的输入约定见[项目指南](projects.md)。
+
+从工程参数转换时，先取起扫频率 $\omega_p(0)$ 计算 $X=|f|^2$，然后在归一化项目里保持 X 不变。失谐仍按原时序扫描。若让器件端的 $P_\mathrm{in}$ 恒定，则 $X(t)/X(0)=\omega_p(0)/\omega_p(t)$。本例扫末两者相差约 2.636 ppm。比较这两种驱动约定时，固定归一化初场和失谐曲线，再检查目标观测量。小的驱动差不足以保证最终捕获状态相同。
 
 ## 为什么保留直接求和
 
