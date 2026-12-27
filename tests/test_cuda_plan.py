@@ -87,3 +87,26 @@ def test_mode_cost_comparison_changes_only_the_window():
         np.testing.assert_array_equal(p.initial[abs(p.model.mu) <= 3], small.initial)
         assert not np.any(p.initial[abs(p.model.mu) > 3])
         assert schedule(p).shape == (8192, 11)
+
+
+@pytest.mark.parametrize("operation", ["run", "field", "rhs"])
+@pytest.mark.parametrize("scan", [False, True])
+def test_preflight_counts_the_exact_buffers_used_by_each_cuda_call(operation, scan):
+    from math import prod
+    from pycme.cuda_plan import RADICES, device_bytes, inputs_for_device
+    from pycme.normalized import normalized_project
+
+    p = normalized_project(modes=7, samples=3, step=.006, stop=.013, finish=.02)
+    if not scan:
+        p = Project(p.model, p.initial, p.time_s, normalized=True, **p.solver)
+    n = len(p.initial)
+    m = prod(RADICES[n])
+    batch = 3 if operation == "run" else 1
+    rows = schedule(p, initial_only=operation != "run")
+    frames = len(p.time_s)-1 if operation == "run" else 1
+    samples = m if operation == "field" else n
+    arrays = inputs_for_device([p]*batch, m, rows)
+    history = np.empty((batch, frames, samples), np.complex128)
+    failed = np.empty(batch, np.int32)
+    assert device_bytes(batch, n, frames, samples, rows.shape) == sum(
+        a.nbytes for a in (*arrays, history, failed))

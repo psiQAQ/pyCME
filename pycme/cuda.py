@@ -15,7 +15,7 @@ from scipy.linalg import norm
 
 from .fourier import FFT_METHODS, fft_length
 from .project import Project
-from .cuda_plan import RADICES, field_order, inputs_for_device, schedule, schedule_layout
+from .cuda_plan import RADICES, device_bytes, field_order, inputs_for_device, schedule, schedule_layout
 from .segments import run_segment_group, segment_project
 from .solve import Trajectory
 from .version import runtime_info
@@ -179,15 +179,15 @@ def _compute(projects, op, cancelled, progress, budget, expected=None):
     rows = schedule(p, initial_only=bool(op))
     frames = 1 if op else len(p.time_s)-1
     samples = m if op == Operation.FIELD else n
-    inputs = inputs_for_device(projects, m, rows)
-    failed = np.full(batch, len(rows), np.int32)
-    required = 16*batch*frames*samples + sum(a.nbytes for a in inputs) + failed.nbytes
+    required = device_bytes(batch, n, frames, samples, rows.shape)
     with _session(expected) as (cp, module, stream, details):
         available = min(budget, cp.cuda.runtime.memGetInfo()[0])
         if required > available:
             raise MemoryError(f"CUDA buffers require {required} bytes, only {available} allowed. "
                               "Reduce batch size or output count.")
         # Private pool lifetime is one group. Do not flush an embedding application's pool.
+        inputs = inputs_for_device(projects, m, rows)
+        failed = np.full(batch, len(rows), np.int32)
         pool = cp.cuda.MemoryPool()
         with cp.cuda.using_allocator(pool.malloc):
             buffers = tuple(cp.asarray(a, blocking=True) for a in inputs)
@@ -262,9 +262,8 @@ def run_group(projects, *, cancelled=None, progress=None, memory_bytes=MAX_STORA
         raise MemoryError("segmented CUDA batch exceeds 1 GiB of host fields")
     # Preflight *every* table and the largest device allocation before segment one.
     for start, end, _ in first.parts:
-        _, (steps, columns) = schedule_layout(first.time_s[start:end+1], None, first.solver["step"])
-        required = (16*batch*(end-start)*n + batch*(32*n+28)
-                    + math.prod(RADICES[n])*16 + steps*columns*8)
+        _, shape = schedule_layout(first.time_s[start:end+1], None, first.solver["step"])
+        required = device_bytes(batch, n, end-start, n, shape)
         if required > memory_bytes:
             raise MemoryError(f"CUDA segment requires {required} bytes, only {memory_bytes} allowed.")
 

@@ -77,6 +77,15 @@ def schedule(p, *, initial_only=False):
     return rows
 
 
+def device_bytes(batch, n, frames, samples, schedule_shape):
+    """Device arrays for one launch group, excluding CUDA context and allocator overhead."""
+    # Two complex modal arrays, one complex drive, one real g0 and a failure index.
+    inputs = batch*(2*n*16 + 16 + 8 + 4)
+    roots = math.prod(RADICES[n])*16
+    history = batch*frames*samples*16
+    return inputs + roots + history + math.prod(schedule_shape)*8
+
+
 def inputs_for_device(projects, m, schedule):
     first = projects[0]
     models = [p.model for p in projects]
