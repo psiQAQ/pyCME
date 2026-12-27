@@ -5,6 +5,7 @@ from .dispersion import Dispersion, configure_modes, dispersion_curve
 from .fourier import kerr_fft, reconstruct
 from .model import CME, Scan
 from .observables import spectrum, through_port
+from .parameters import load_parameters, save_parameters
 from .project import Perturbation, Project
 from .solve import Trajectory, solve
 

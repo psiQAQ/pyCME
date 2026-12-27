@@ -101,6 +101,7 @@ class Project:
         self.model = model
         self.modal_data = None
         self.perturbation = None
+        self.scaled_noise = False
         if isinstance(initial, Perturbation):
             self.perturbation = replace(initial, numpy_version=np.__version__)
             initial = self.perturbation.field(model.mu)
@@ -127,6 +128,7 @@ class Project:
                          normalized=self.normalized, calibrated=self.calibrated,
                          locks=self.locks, preset=self.preset, **self.solver)
         result.perturbation = self.perturbation
+        result.scaled_noise = self.scaled_noise
         result.initial_mu, result.initial_full = mu, values
         result._postprocess_eta = self.postprocess_eta
         return result
@@ -146,6 +148,7 @@ class Project:
             values = noise.field(self.initial_mu)
         result = copy(self)
         result.perturbation = noise
+        result.scaled_noise = noise.numpy_version != np.__version__ and self.scaled_noise
         result.initial_full = complex_state(values, self.initial_mu.size)
         result.initial_full.flags.writeable = False
         result.initial = _band(self.initial_mu, result.initial_full, self.model.mu)
@@ -233,7 +236,7 @@ class Project:
         cropped = self.initial_mu.size != self.model.mu.size
         if self.modal_data is not None:
             data["modal_data"] = self.modal_data.to_dict()
-        extended = (cropped or self.modal_data is not None
+        extended = (cropped or self.scaled_noise or self.modal_data is not None
                     or any(key in params for key in ("d3", "d4", "d5", "dint_rad_s")))
         if self.normalized or self.calibrated or self.locks or extended:
             data.update(version=3 if extended else 2, normalized=self.normalized, calibrated=self.calibrated,
@@ -246,6 +249,8 @@ class Project:
             data["scan"] = asdict(self.scan)
         if self.perturbation is not None:
             data["initial"]["perturbation"] = asdict(self.perturbation)
+            if self.scaled_noise:
+                data["initial"]["origin"] = "scaled-field"
         return data
 
     def to_json(self, *, include_analysis=False):
@@ -270,6 +275,8 @@ class Project:
         data = json.loads(text, object_pairs_hook=_unique_fields)
         if isinstance(data, dict) and data.get("format") == "pycme-dispersion":
             raise ValueError("open this file with Import dispersion, not Open project")
+        if isinstance(data, dict) and data.get("format") == "pycme-parameters":
+            raise ValueError("open this file with Import parameters")
         if (not isinstance(data, dict) or type(data.get("version")) is not int
                 or data["version"] not in (1, 2, 3)):
             raise ValueError("unsupported project version")
@@ -282,8 +289,11 @@ class Project:
                     optional)
         if "preset" in data and data["preset"] is None:
             raise ValueError("preset cannot be null")
-        initial_keys = ("perturbation", "mu") if data["version"] == 3 else ("perturbation",)
+        initial_keys = ("perturbation", "mu", "origin") if data["version"] == 3 else ("perturbation",)
         _check_keys(data["initial"], "initial", ("real", "imag"), initial_keys)
+        if "origin" in data["initial"] and (data["initial"]["origin"] != "scaled-field"
+                or "perturbation" not in data["initial"] or not data["normalized"]):
+            raise ValueError("invalid scaled perturbation origin")
         params = data["model_si"]
         table = isinstance(params, dict) and "mode_table_csv" in params
         required = ("mode_table_csv",) if table else ("mu", "kappa0", "kappa_ex")
@@ -329,8 +339,16 @@ class Project:
             if np.any(state[outside]) or (source.rms == 0 and np.any(state)):
                 raise ValueError("initial amplitudes contradict perturbation support or RMS")
             # The recorded complex vector is authoritative across NumPy versions.
-            if source.numpy_version == np.__version__ and not np.array_equal(source.field(mu), state):
-                raise ValueError("seeded perturbation does not match initial amplitudes")
+            project.scaled_noise = "origin" in data["initial"]
+            if source.numpy_version == np.__version__:
+                drawn = source.field(mu)
+                matches = np.array_equal(drawn, state)
+                if project.scaled_noise:
+                    # An exported u is scale * (rms * z / √2), not (scale * rms) * z / √2.
+                    # Only explicitly converted fields can differ by arithmetic roundoff.
+                    matches = np.allclose(drawn, state, rtol=4*np.finfo(float).eps, atol=0.)
+                if not matches:
+                    raise ValueError("seeded perturbation does not match initial amplitudes")
             project.perturbation = source
         if "modal_data" in data:
             project.modal_data = ModalData.from_dict(data["modal_data"], project)

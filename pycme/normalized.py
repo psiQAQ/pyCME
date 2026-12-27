@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import numpy as np
 
+from .dispersion import Dispersion, SOURCE_FIELDS
 from .instability import equivalent_cavity
 from .model import Scan
 from .project import Perturbation, Project, check_budget
@@ -19,6 +20,35 @@ def scales(model):
     if not 0 < factor < np.inf:
         raise ValueError("amplitude normalization exceeds the numeric range")
     return rate, factor
+
+
+def from_device(project):
+    """Make an uncalibrated, fixed-X copy using the initial pump photon energy.
+
+    Retaining the internal SI coordinates avoids both resampling noise and a
+    normalize/denormalize round trip. Only the new drive law changes on a ramp.
+    """
+    if project.normalized:
+        raise ValueError("conversion requires a fixed-power device project")
+    m = project.model
+    rate, _ = scales(m)
+    result = Project(m, project.initial, project.time_s, normalized=True, scan=project.scan,
+                     preset=project.preset, **project.solver)
+    result.initial_mu, result.initial_full = project.initial_mu, project.initial_full
+    result.perturbation = project.perturbation
+    data = project.modal_data
+    if data is not None:
+        if data.curve is not None:
+            c = data.curve
+            meta = {k: v for k, v in c.metadata.items() if k in SOURCE_FIELDS}
+            meta["source"] = "converted"
+            curve = Dispersion(c.mu, c.values*(2*np.pi/rate), True, c.active_window, meta)
+            data = replace(data, curve=curve)
+        data.validate(result)
+        result.modal_data = data
+    if m.kappa_ex[0] > 0 and np.all(m.kappa == m.kappa[0]) and np.all(m.kappa_ex == m.kappa_ex[0]):
+        result = result.with_analysis_eta(m.kappa_ex[0]/m.kappa[0])
+    return result
 
 
 def normalized_project(*, modes=97, x=3., alpha=-2., d2=.12, end_alpha=3.1,
