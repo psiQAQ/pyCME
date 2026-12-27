@@ -426,6 +426,13 @@ class DesktopHost(W.QMainWindow):
         bind(layout.labelForField(protocol), "new.protocol")
         layout.addRow(label(tr("仅在新建工程时选用，已有工程和文献预设保持不变。")))
         layout.addRow(button(tr("新建"), panel.accept))
+        # Reserve the checked (bold) width before either model is selected.
+        panel.ensurePolished()
+        font = kind.font()
+        font.setBold(True)
+        metrics = QtGui.QFontMetrics(font)
+        for choice in kind.buttons.values():
+            choice.setMinimumWidth(metrics.horizontalAdvance(choice.text()) + 12)
         change_model()
         if panel.exec():
             try:

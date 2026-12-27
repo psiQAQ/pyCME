@@ -168,6 +168,11 @@ def test_english_review_buttons_and_new_project_protocol_use_their_own_help(win,
         text = hover(win, label)
         dialog.reject()
         assert "detuning" in text and "grid" not in text
+        for button in dialog.findChildren(W.QPushButton):
+            if button.isCheckable():
+                font = button.font()
+                font.setBold(True)
+                assert QtGui.QFontMetrics(font).horizontalAdvance(button.text()) + 8 <= button.width()
         return 0
 
     monkeypatch.setattr(W.QDialog, "exec", inspect)
