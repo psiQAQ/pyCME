@@ -6,6 +6,8 @@
 
 Choose **File → New project** (Ctrl+N) to start with a device or an independent normalized model. Set the mode count and select a sweep or a fixed operating point. During a sweep the device holds incident power P constant. The normalized model holds X = |F|² constant. Detuning still changes in both.
 
+The new project dialog uses the default backend in global preferences. Enter a CPU mode count or choose a GPU window from the list. With saved defaults selected, the template fixes the mode count and protocol. If the GPU cannot use that window, the project keeps its input. Select CPU or explicitly choose a compatible window after opening it.
+
 | Panel quantity | Input convention |
 |---|---|
 | Center frequency, FSR, second-order dispersion | THz, GHz and MHz, respectively, each after division by 2π |
@@ -18,7 +20,7 @@ The **Device** and **Normalized** buttons at the top left select independent set
 
 For example, both versions of the fixed-power sweep go from α = −2 to 3.1. With fixed P, X changes by about 2.636 ppm as the photon energy changes. See the [fixed-power example](fixed-power.md) for the constant-X approximation and the differences between the trajectories. For a normalized intensity plot alone, change the fast-time ordinate in the current device. Switching input systems selects a separate calculation.
 
-Use **File → Save project as** (Ctrl+Shift+S) to write the active side's inputs to a new JSON file. After an edit, the plots and result exports still refer to the last run. Press F5 to run the new inputs before exporting their results. To use these parameters in new projects, choose **Settings → Use current parameters for new projects**. Open projects, literature presets and past results retain their original parameters. Save each side separately to keep both. Closing or replacing an edited draft prompts you to handle its changes.
+Use **File → Save project as** (Ctrl+Shift+S) to write the active side's inputs to a new JSON file. After an edit, the dispersion preview shows the current input. Other result plots, HDF5 exports and spectrum CSV files still refer to the last run. Press F5 to run the new inputs before exporting their results. To use these parameters in new projects, choose **Settings → Use current parameters for new projects**. Open projects, literature presets and past results retain their original parameters. Save each side separately to keep both. Closing or replacing an edited draft prompts you to handle its changes.
 
 In an uncalibrated model, the internal scales serve only to reuse the same CME integrator. Run this example in an environment containing pyCME to reconstruct dimensionless time and the complex modal field.
 

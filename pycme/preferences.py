@@ -67,6 +67,11 @@ def backend_key():
     return "backend/" + build_type()
 
 
+def preferred_backend(settings):
+    saved = settings.value(backend_key()) if settings else None
+    return saved or ("cuda" if build_type() == "gpu" else "cpu")
+
+
 def plot_layout(settings, normalized):
     fallback = [{"kind": "spectrum"}, {"kind": "wave"}, {"kind": "cavity"}]
     if settings is None:
@@ -106,11 +111,9 @@ def restore(window):
             window.resize(size.boundedTo(window.screen().availableGeometry().size()))
         if isinstance(divider, Qt.QByteArray):
             window.splitter.restoreState(divider)
-    backend = settings.value(backend_key())
-    if backend:
-        window.backend.setCurrentIndex(window.backend.findData(backend))
-        if window.backend.currentIndex() < 0:
-            window.backend.show()
+    window.backend.setCurrentIndex(window.backend.findData(preferred_backend(settings)))
+    if window.backend.currentIndex() < 0:
+        window.backend.show()
 
 
 def persist(window):

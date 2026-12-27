@@ -17,7 +17,8 @@ from .localization import StatusLabel, default_config, install_language, system_
 from .messages import tr, translate_error
 from . import Project, run_project, spectrum
 from .archive import export_spectrum, load_result, save_result
-from .controls import Segments
+from .controls import Segments, Selector
+from .cuda_plan import RADICES
 from .dispersion import Dispersion, dispersion_curve
 from .editor import Editor, preset_for
 from .normalized import from_device, normalized_project, scales
@@ -370,21 +371,33 @@ class DesktopHost(W.QMainWindow):
         panel = W.QDialog(self)
         panel.setWindowTitle(tr("新建工程"))
         layout = W.QFormLayout(panel)
-        kind = W.QComboBox()
-        kind.addItems([tr("实际器件 · 固定输入功率"), tr("独立归一化 · 固定 X")])
+        kind = Segments([(False, tr("实际器件 · 固定输入功率")),
+                         (True, tr("独立归一化 · 固定 X"))], "systems")
+        for button_widget, topic in zip(kind.buttons.values(), ("实际器件 · 固定输入功率", "独立归一化 · 固定 X")):
+            bind(button_widget, topic)
+        backend = (self.backend.currentData() if isinstance(self, Window)
+                   else preferences.preferred_backend(self.preferences))
+        gpu_modes = Selector()
+        gpu_modes.setAccessibleName("GPU 模式数")
+        bind(gpu_modes, "modes.gpu")
+        for n in RADICES:
+            gpu_modes.addItem(str(n), n)
         modes = W.QSpinBox()
         modes.setRange(1, 32767)
         modes.editingFinished.connect(lambda: modes.setValue(modes.value() | 1))
         modes.setSingleStep(2)
         modes.setValue(97)
-        protocol = W.QComboBox()
-        protocol.addItems([tr("线性扫频与停扫"), tr("固定工作点")])
+        protocol = Segments([(True, tr("线性扫频与停扫")),
+                             (False, tr("固定工作点"))], "new.protocol")
         use_defaults = W.QCheckBox(tr("使用已保存的默认参数"))
         defaults = [self.project_defaults(False), self.project_defaults(True)]
 
         def show_defaults():
             template = defaults[kind.currentIndex()]
             active = template is not None and use_defaults.isChecked()
+            use_picker = backend == "cuda" and not active
+            layout.setRowVisible(gpu_modes, use_picker)
+            layout.setRowVisible(modes, not use_picker)
             modes.setEnabled(not active)
             protocol.setEnabled(not active)
             if active:
@@ -396,27 +409,31 @@ class DesktopHost(W.QMainWindow):
             use_defaults.setEnabled(available)
             use_defaults.setChecked(available)
             modes.setValue(97)
+            gpu_modes.setCurrentIndex(gpu_modes.findData(97))
             protocol.setCurrentIndex(0)
             show_defaults()
 
-        kind.currentIndexChanged.connect(change_model)
+        kind.changed.connect(change_model)
         use_defaults.toggled.connect(show_defaults)
-        change_model()
         layout.addRow(tr("模型"), kind)
         layout.addRow(use_defaults)
         layout.addRow(tr("物理模式数"), modes)
-        bind(modes, "物理模式数")
+        bind(modes, "modes")
+        bind(layout.labelForField(modes), "物理模式数")
+        layout.addRow(tr("GPU 模式数"), gpu_modes)
+        bind(layout.labelForField(gpu_modes), "modes.gpu")
         layout.addRow(tr("演化"), protocol)
         bind(layout.labelForField(protocol), "new.protocol")
         layout.addRow(label(tr("仅在新建工程时选用，已有工程和文献预设保持不变。")))
         layout.addRow(button(tr("新建"), panel.accept))
+        change_model()
         if panel.exec():
             try:
                 if use_defaults.isChecked():
                     self.receive_project(defaults[kind.currentIndex()], title="新建工程")
                 else:
-                    project, title = self.initial_project(kind.currentIndex() == 1, modes.value(),
-                                                          protocol.currentIndex() == 0)
+                    count = gpu_modes.currentData() if backend == "cuda" else modes.value()
+                    project, title = self.initial_project(kind.currentData(), count, protocol.currentData())
                     self.receive_project(project, title=title)
             except (ValueError, ArithmeticError) as error:
                 self.statusBar().showMessage(tr("新建失败 · {0}", translate_error(str(error))), 8000)

@@ -612,3 +612,61 @@ def test_system_menu_follows_the_active_draft_and_its_lock(desk, qt_app, monkeyp
     finally:
         desk.queue.paused = False
         desk.queue.dispatch()
+
+
+def test_new_tab_mode_control_tracks_its_backend_and_preserves_templates(desk, qt_app, monkeypatch):
+    from pycme import configure_modes, Project
+    from pycme.controls import Segments
+    from pycme.cuda_plan import RADICES
+    from pycme.preferences import backend_key, template_key
+
+    settings = desk.preferences
+    original = configure_modes(Project.load(EXAMPLES/"fixed_power.json"), modes=95)
+    settings.setValue(template_key(False), original.to_json())
+    settings.setValue(backend_key(), "cuda")
+
+    def inspect(dialog):
+        dialog.show()
+        qt_app.processEvents()
+        manual = dialog.findChild(W.QSpinBox)
+        default = dialog.findChild(W.QCheckBox)
+        assert default.isChecked() and not manual.isEnabled() and manual.value() == 95
+        default.click()
+        picker = next(box for box in dialog.findChildren(W.QComboBox)
+                      if box.accessibleName() == "GPU 模式数")
+        assert picker.isVisible() and not manual.isVisible()
+        assert [picker.itemData(i) for i in range(picker.count())] == list(RADICES)
+        assert picker.currentData() == 97
+        kind, protocol = dialog.findChildren(Segments)
+        kind.buttons[True].click()
+        assert not default.isEnabled()
+        picker.setCurrentIndex(picker.findData(101))
+        protocol.setCurrentIndex(1)
+        dialog.accept()
+        return dialog.result()
+
+    monkeypatch.setattr(W.QDialog, "exec", inspect)
+    desk.create_dialog()
+    p = desk.current.editor.snapshot()
+    assert desk.current.backend.currentData() == "cuda"
+    assert p.normalized and p.model.mu.size == 101 and p.scan is None
+    assert settings.value(template_key(False)) == original.to_json()
+
+    def select_cpu(dialog):
+        dialog.show()
+        qt_app.processEvents()
+        dialog.findChild(W.QCheckBox).click()
+        manual = dialog.findChild(W.QSpinBox)
+        assert manual.isVisible() and manual.isEnabled()
+        manual.setValue(100)
+        manual.editingFinished.emit()
+        assert manual.value() == 101
+        dialog.accept()
+        return dialog.result()
+
+    settings.setValue(backend_key(), "cpu")
+    monkeypatch.setattr(W.QDialog, "exec", select_cpu)
+    desk.create_dialog()
+    q = desk.current.editor.snapshot()
+    assert desk.current.backend.currentData() == "cpu"
+    assert not q.normalized and q.model.mu.size == 101
