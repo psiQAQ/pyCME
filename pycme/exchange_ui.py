@@ -40,11 +40,12 @@ def preview(window, path, curve):
                 row.setObjectName("warning")
                 row.setText(row.text() + "\n" + tr("参考频率不同。确认后按原值载入，不重定参考网格。"))
     selection = Selector()
-    options = [(tr("当前窗口"), e.bounds()), (tr("文件选用窗口"), curve.active_window),
-               (tr("完整色散表"), (lo, hi))]
-    for title, (left, right) in options:
-        if selection.findData((left, right)) < 0:
-            selection.addItem(f"{title}    μ = {left} … {right}", (left, right))
+    options = {e.bounds(): tr("当前窗口")}
+    if curve.active_window != (lo, hi):
+        options.setdefault(curve.active_window, tr("文件选用窗口"))
+    options.setdefault((lo, hi), tr("完整色散表"))
+    for (left, right), title in options.items():
+        selection.addItem(f"{title}    μ = {left} … {right}", (left, right))
     selection.setEnabled(e.preset is None)
     form.addRow(tr("计算窗口"), selection)
     table = W.QTableWidget(0, 2)

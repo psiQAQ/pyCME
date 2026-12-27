@@ -433,3 +433,67 @@ def test_both_textbooks_exchange_the_five_mode_curve_in_the_correct_units(page, 
     p = page.editor.snapshot()
     np.testing.assert_array_equal(p.model.kappa, losses)
     np.testing.assert_allclose(p.model.dint/(2*np.pi), [48e6, 12e6, 0., 12e6, 48e6], rtol=2e-15)
+
+
+def test_curve_preview_offers_each_window_once(page, monkeypatch):
+    from pycme import Dispersion, Project
+    from pycme.controls import Selector
+    from pycme.exchange_ui import preview
+
+    page.display_project(Project.load("examples/fixed_power.json"), "fixed")
+    mu = np.arange(-50, 51)
+    windows = []
+
+    def inspect(dialog):
+        picker = dialog.findChild(Selector)
+        windows.append([picker.itemData(i) for i in range(picker.count())])
+        picker.setCurrentIndex(picker.count()-1)
+        return W.QDialog.Accepted
+
+    monkeypatch.setattr(W.QDialog, "exec", inspect)
+    for active in ((-50, 50), (-48, 48), (-32, 32)):
+        curve = Dispersion(mu, 12e6*mu**2, active_window=active)
+        assert preview(page, "101.dispersion.json", curve) == (-50, 50)
+    assert windows == [[(-48, 48), (-50, 50)], [(-48, 48), (-50, 50)],
+                       [(-48, 48), (-32, 32), (-50, 50)]]
+
+
+def test_real_draft_and_export_prompts_keep_cancel_and_replace(page, monkeypatch, tmp_path):
+    from PySide6 import QtCore
+    from pycme import Project, Dispersion, configure_modes, dispersion_curve
+
+    original = configure_modes(Project.load("examples/fixed_power.json"), modes=101)
+    cropped = configure_modes(original, curve=dispersion_curve(original), modes=97)
+    page.display_project(cropped, "scan")
+    choices = iter(["继续使用已有参数", "取消", "从工程重新转换", "使用归一化默认值",
+                    "取消", "完整色散表", "当前窗口"])
+    execute = W.QMessageBox.exec
+
+    def pick(box):
+        name = next(choices)
+        button = next(b for b in box.buttons() if b.text() == name)
+        QtCore.QTimer.singleShot(0, button.click)
+        return execute(box)
+
+    monkeypatch.setattr(W.QMessageBox, "exec", pick)
+    assert page.switch_system(True)
+    page.edits["power"].setText("2.8")
+    edited = page.editor.snapshot()
+    assert page.switch_system(False) and page.switch_system(True)
+    assert page.editor.snapshot().same_calculation(edited)
+    assert page.switch_system(False)
+    assert not page.switch_system(True)
+    assert page.editor.snapshot().same_calculation(cropped)
+    assert page.switch_system(True)
+    assert not page.editor.snapshot().same_calculation(edited)
+    assert page.switch_system(False) and page.switch_system(True)
+    assert page.editor.snapshot().normalized and page.editor.snapshot().modal_data is None
+    assert page.switch_system(False)
+    monkeypatch.setattr(page, "export_destination", lambda kind: str(tmp_path / (kind+".json")))
+    assert not page.export_curve() and not list(tmp_path.iterdir())
+    for name, size in (("dispersion", 101), ("active", 97)):
+        assert page.export_curve()
+        curve = Dispersion.load(tmp_path / (name+".json"), normalized=False)
+        assert len(curve.mu) == size and curve.active_window == (-48, 48)
+    assert page.editor.snapshot().to_json() == cropped.to_json()
+    assert next(choices, None) is None
