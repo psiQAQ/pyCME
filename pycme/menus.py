@@ -131,8 +131,14 @@ def main_menu(window, examples):
     command(file, "退出", host.close, "Ctrl+Q")
     edit_menu(bar.addMenu("编辑"), window)
     view = bar.addMenu("视图")
-    command(view, "工程参数", lambda: window.system.buttons[False].click())
-    command(view, "归一化参数", lambda: window.system.buttons[True].click())
+    systems = QtGui.QActionGroup(view)
+    for normalized, caption in ((False, "工程参数"), (True, "归一化参数")):
+        button = window.system.buttons[normalized]
+        action = ButtonAction(view, caption, button)
+        action.setCheckable(True)
+        systems.addAction(action)
+        action.setChecked(button.isChecked())
+        button.toggled.connect(action.setChecked)
     window.frequency_menu = choices(view, "光谱横轴", lambda: window.frequency)
     window.scale_menu = choices(view, "光谱纵轴", lambda: window.scale)
     command(view, "恢复布局", window.restore_layout)

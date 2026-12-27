@@ -585,3 +585,30 @@ def test_heading_fits_the_editor_and_preserves_the_case_after_conversion(desk, q
     assert "E02" in desk.tabs.tabText(desk.tabs.indexOf(page))
     desk.set_language("zh-CN")
     assert "E02" in heading.text() and "X" in heading.text()
+
+
+def test_system_menu_follows_the_active_draft_and_its_lock(desk, qt_app, monkeypatch):
+    page = desk.add_document(EXAMPLES/"fixed_power.json")
+    view = next(a.menu() for a in desk.menuBar().actions() if a.text() == "视图")
+    physical, normalized = view.actions()[:2]
+    assert physical.isChecked() and not normalized.isChecked()
+    normalized.trigger()
+    assert page.editor.snapshot().normalized
+    assert normalized.isChecked() and not physical.isChecked()
+    page.system.buttons[False].click()
+    assert physical.isChecked() and not normalized.isChecked()
+    monkeypatch.setattr(page, "ask_conversion", lambda: "cancel")
+    normalized.trigger()
+    assert physical.isChecked() and not normalized.isChecked()
+
+    desk.queue.paused = True
+    try:
+        page.start()
+        qt_app.processEvents()
+        assert page.status == "queued"
+        assert not normalized.isEnabled() and not physical.isEnabled()
+        page.stop()
+        assert physical.isEnabled() and normalized.isEnabled()
+    finally:
+        desk.queue.paused = False
+        desk.queue.dispatch()
