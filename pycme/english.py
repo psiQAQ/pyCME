@@ -1,6 +1,11 @@
 """English equivalents of the desktop source strings. Values are formatted after lookup."""
 
 EN = {
+    "目标已存在，请另选新目录。": "That folder exists. Choose a new name.",
+    "排队期间批次清单已更改，请重新打开。": "The batch manifest changed while queued. Reopen the batch.",
+    "批次与本页不符，请在对应的 E03 或 E04 页重开。": "This batch belongs in the other study tab. Open it in E03 or E04 as appropriate.",
+    "排队中 · 第 {0} 项": "Queued · position {0}",
+    "已撤回，未启动计算。": "Withdrawn before starting.",
     "保留工程草稿，改用归一化默认值？": "Keep the draft and use the normalized defaults?",
     " · 虚线为内置值（同模）": " · dashed preset at the same μ",
     "工程参数": "Device",

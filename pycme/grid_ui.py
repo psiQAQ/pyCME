@@ -18,6 +18,7 @@ from .normalized import scales
 from .hints import bind, plot_topics
 from .observables import pulse_metrics, spectrum
 from .project import Project
+from .run_queue import RunQueue
 from .research import LABELS
 from .study_ui import chart, COLORS, STATUS
 from .units import hertz
@@ -164,8 +165,7 @@ class GridDialog(W.QDialog):
         self.scale, self.time_unit = slow_scale(project)
         self.step_scale = 1e12 if self.physical else self.scale
         self.worker = GridWorker(self)
-        self.worker.progress.connect(self.progress)
-        self.worker.finished.connect(self.finish)
+        self.queue = getattr(parent, "queue", None) or RunQueue(self)
         self.finished.connect(self.release)
         self.busy = self.closing = False
         self.result = None
@@ -682,6 +682,8 @@ class GridDialog(W.QDialog):
         self.launch(grid.replay_grid, self.result)
 
     def launch(self, task, *args, **options):
+        if self.busy:
+            return
         self.worker.task = task
         self.worker.args = args
         self.worker.options = options
@@ -691,7 +693,6 @@ class GridDialog(W.QDialog):
         self.run_button.setEnabled(False)
         self.open_button.setEnabled(False)
         self.save_button.setEnabled(False)
-        self.stop_button.setEnabled(task not in (grid.save_grid, grid.load_grid))
         self.action = {grid.run_grid: "扫描", grid.hold_points: "停扫续算",
                        grid.save_grid: "保存", grid.load_grid: "打开", grid.replay_grid: "复算"}[task]
         if task is grid.run_grid:
@@ -699,9 +700,29 @@ class GridDialog(W.QDialog):
             self.timing_key = (spec, project.solver.get("step"))
         elif task is grid.hold_points:
             self.timing_key = (args[1], options)
+        self.queue.submit(self, self.worker.progress)
+
+    def queued(self, position):
+        self.stop_button.setEnabled(True)
+        self.status.report("排队中 · 第 {0} 项", position)
+
+    def withdrawn(self):
+        self.worker.args = self.worker.options = None
+        self.busy = False
+        self.inputs.setEnabled(True)
+        self.open_button.setEnabled(True)
+        self.stop_button.setEnabled(False)
+        self.panel.setEnabled(self.result is not None)
+        self.save_button.setEnabled(self.result is not None)
+        self.preview()
+        self.status.report("已撤回，未启动计算。")
+        if self.closing:
+            super().reject()
+
+    def begin(self):
+        self.stop_button.setEnabled(self.worker.task not in (grid.save_grid, grid.load_grid))
         self.started = time.monotonic()
         self.status.report("正在{0}…", partial(tr, self.action))
-        self.worker.start()
 
     def progress(self, done, total):
         if self.stop_button.isEnabled():
@@ -718,8 +739,8 @@ class GridDialog(W.QDialog):
 
     def stop(self):
         self.stop_button.setEnabled(False)
-        self.worker.requestInterruption()
         self.status.report("正在停止，等待当前计算返回…")
+        self.queue.cancel(self)
 
     def reject(self):
         if self.busy:

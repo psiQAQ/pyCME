@@ -22,6 +22,7 @@ from .ensemble import read_record
 from .observables import pulse_metrics
 from .output import new_file
 from .replay import SeedBatch
+from .run_queue import RunQueue
 from .research import FIGURE_COUNTS, LABELS
 from .study import Study, audit, export_chart_data, grid, representatives, review, summarize
 
@@ -37,6 +38,8 @@ COLORS = ("#a4acb2", "#486a9f", "#288e85", "#c97736", "#aa516b", "#675caa")
 
 class StudyWorker(Qt.QThread):
     backend = 'cpu'
+    manifest = None
+    spatial = None
     update = Qt.Signal(str)
 
     def notify(self, caption):
@@ -99,6 +102,10 @@ class StudyWorker(Qt.QThread):
 
         try:
             options = dict(cancelled=self.isInterruptionRequested, progress=progress, completed=completed)
+            if self.job and self.path.exists():
+                raise FileExistsError(tr("目标已存在，请另选新目录。"))
+            if self.manifest is not None and self.manifest != manifest_snapshot(self.path):
+                raise ValueError(tr("排队期间批次清单已更改，请重新打开。"))
             if self.job and self.seed_only:
                 batch_type = CudaBatch if gpu else SeedBatch
                 self.batch = batch_type.create(self.path, self.job)
@@ -110,6 +117,9 @@ class StudyWorker(Qt.QThread):
                 self.job.run(self.path, **options)
             elif (self.path/"seeds.json").is_file():
                 self.batch = open_seed_batch(self.path)
+                if self.spatial is not None and bool(self.batch.study.targets) != self.spatial:
+                    self.batch = None
+                    raise ValueError(tr("批次与本页不符，请在对应的 E03 或 E04 页重开。"))
             self.stopped = self.isInterruptionRequested()
             if self.batch is not None:
                 self.changed = self.batch.differences()
@@ -118,6 +128,9 @@ class StudyWorker(Qt.QThread):
                 self.notify(partial(tr, "正在逐条核对输入、峰数与复场…"))
                 self.report = summarize(self.path, recommend=self.suggest,
                                         cancelled=self.isInterruptionRequested)
+                if self.spatial is not None and self.report.spatial != self.spatial:
+                    self.report = None
+                    raise ValueError(tr("批次与本页不符，请在对应的 E03 或 E04 页重开。"))
         except InterruptedError:
             self.stopped = True
         except Exception as error:
@@ -128,6 +141,17 @@ class StudyWorker(Qt.QThread):
                 except (RuntimeError, OSError, ValueError, MemoryError):
                     self.changed = [tr("运行环境不可用")]
                 self.report = self.batch.report(recommend=self.suggest)
+
+
+def manifest_snapshot(folder):
+    path = folder/"seeds.json"
+    if not path.is_file():
+        path = folder/"batch.json"
+    with path.open("rb") as stream:
+        raw = stream.read(1024**2 + 1)
+    if len(raw) > 1024**2:
+        raise ValueError("invalid batch metadata size")
+    return path.name, raw
 
 
 def chart(title, x, y):
@@ -160,8 +184,7 @@ class StudyDialog(W.QDialog):
         self.setWindowTitle("pyCME  |  多种子与工作区间")
         self.resize(1140, 780)
         self.worker = StudyWorker(self)
-        self.worker.update.connect(self.show_progress)
-        self.worker.finished.connect(self.finish)
+        self.queue = getattr(parent, "queue", None) or RunQueue(self)
         self.finished.connect(self.release_results)
         self.closing = False
         self.report = self.path = self.record = self.batch = None
@@ -208,7 +231,7 @@ class StudyDialog(W.QDialog):
         actions = W.QHBoxLayout()
         self.run_button = button("新建批次并运行", self.choose)
         self.run_button.setObjectName("primary")
-        self.stop_button = button("取消", self.worker.requestInterruption)
+        self.stop_button = button("取消", self.stop)
         self.stop_button.setEnabled(False)
         self.open_button = button("重开批次", self.browse)
         self.export_button = W.QPushButton("导出")
@@ -345,7 +368,7 @@ class StudyDialog(W.QDialog):
 
     def translate_results(self):
         self.preview()
-        if self.report is None or self.worker.isRunning():
+        if self.report is None or self.queue.busy(self):
             return
         if self.batch is not None:
             self.replay_caption()
@@ -370,7 +393,7 @@ class StudyDialog(W.QDialog):
         return Study(count=self.count.value(), **options)
 
     def preview(self):
-        if self.worker.isRunning():
+        if self.queue.busy(self):
             return
         if self.backend.currentIndex() < 0:
             self.backend.show()
@@ -431,7 +454,7 @@ class StudyDialog(W.QDialog):
         spatial = self.report.spatial if self.report else self.mode.currentIndex() >= 2
         self.parent().open_guide(section="E04" if spatial else "E03")
 
-    def show_progress(self):
+    def progress(self, _caption):
         if not self.closing:
             self.status.report(self.worker.progress_caption)
 
@@ -482,14 +505,39 @@ class StudyDialog(W.QDialog):
             self.preview()
 
     def launch(self, folder, job, *, batch=None, task=None):
+        if self.queue.busy(self):
+            return
+        try:
+            self.worker.manifest = manifest_snapshot(folder) if job is None and batch is None else None
+        except (OSError, ValueError) as error:
+            self.status.report("操作失败 · {0}", partial(translate_error, str(error)))
+            return
         self.worker.backend = self.backend.currentData()
         self.worker.path, self.worker.job = folder, job
         self.worker.batch, self.worker.task = batch, task
         self.worker.seed_only = self.storage.currentIndex() == 0
         self.worker.suggest = self.suggest.isChecked()
         self.busy(True)
-        self.status.report("准备输入…" if job or batch else "核验归档…")
-        self.worker.start()
+        self.queue.submit(self, self.worker.update)
+
+    def queued(self, position):
+        self.status.report("排队中 · 第 {0} 项", position)
+
+    def withdrawn(self):
+        self.worker.batch = self.batch
+        self.worker.manifest = self.worker.job = None
+        self.busy(False)
+        self.status.report("已撤回，未启动计算。")
+        if self.closing:
+            super().reject()
+
+    def begin(self):
+        self.status.report("准备输入…" if self.worker.job or self.worker.batch else "核验归档…")
+
+    def stop(self):
+        self.stop_button.setEnabled(False)
+        self.status.report("正在停止…")
+        self.queue.cancel(self)
 
     def finish(self):
         if self.closing:
@@ -532,10 +580,9 @@ class StudyDialog(W.QDialog):
             plot.clear()
 
     def reject(self):
-        if self.worker.isRunning():
+        if self.queue.busy(self):
             self.closing = True
-            self.worker.requestInterruption()
-            self.status.report("正在停止…")
+            self.stop()
         else:
             super().reject()
 

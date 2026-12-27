@@ -21,6 +21,7 @@ from .dispersion import Dispersion, dispersion_curve
 from .editor import Editor, preset_for
 from .normalized import from_device, normalized_project, scales
 from .parameters import load_parameters, save_parameters
+from .run_queue import RunQueue
 from .literature import HERR_PRESETS, TITLES, example, observation, preset_title, reading, references
 from .observables import hold_statistics, pulse_metrics
 from .version import __version__
@@ -215,7 +216,7 @@ class ArchivedHold(Qt.QThread):
 
 
 class Window(W.QMainWindow):
-    def __init__(self, path, *, config_path=None, language=None):
+    def __init__(self, path, *, config_path=None, language=None, queue=None):
         super().__init__()
         self.preferences = Qt.QSettings(str(config_path), Qt.QSettings.IniFormat) if config_path else None
         preferred = self.preferences.value("language") if self.preferences else "zh-CN"
@@ -229,8 +230,7 @@ class Window(W.QMainWindow):
         self.worker = Worker(self)
         self.hold_reader = None
         self.closing = False
-        self.worker.progress.connect(self.progress)
-        self.worker.finished.connect(self.finish)
+        self.queue = queue or RunQueue(self)
         canvas = W.QWidget()
         canvas.setObjectName("canvas")
         self.setCentralWidget(canvas)
@@ -564,7 +564,7 @@ class Window(W.QMainWindow):
         self.message.setObjectName("warning" if status == "failed" else "muted")
         self.message.style().polish(self.message)
         self.message.report(message, *values)
-        busy = status == "running"
+        busy = status in ("running", "queued")
         self.sample_info.setVisible(self.result is not None)
         self.sample_slider.setVisible(self.result is not None)
         self.hold_text.setVisible(self.result is not None and bool(self.hold_text.text()))
@@ -583,7 +583,7 @@ class Window(W.QMainWindow):
     def update_run_actions(self):
         valid = self.backend.currentIndex() >= 0
         for command in (self.run_button, self.grid_action, self.hold_action):
-            command.setEnabled(valid and self.status != "running")
+            command.setEnabled(valid and self.status not in ("running", "queued"))
         if not valid:
             self.message.report("已保存的后端在此版本不可用，请重新选择。")
 
@@ -1190,34 +1190,51 @@ class Window(W.QMainWindow):
             partial(translate_error, project.cost_notice))
 
     def start(self):
-        if self.status == "running":
+        if self.queue.busy(self):
             return
         if self.backend.currentIndex() < 0:
             self.message.report("请明确选择可用的计算后端。")
             return
         try:
-            self.worker.backend = self.backend.currentData()
+            backend = self.backend.currentData()
             project = self.editor.snapshot()
-            if self.worker.backend == "cuda":
+            if backend == "cuda":
                 from .cuda import validate
                 validate(project)
-            self.changed = changed_conditions(project, self.editor.base)
-            self.update_guide(project, self.changed)
         except (ValueError, ArithmeticError, RecursionError, OSError) as error:
             detail = self.editor.invalid_detail() if self.editor.invalid else partial(
                 diagnostic, str(error), self.editor.base)
             self.show_status("failed", "请检查参数    {0}", detail)
             return
-        self.reset_result(project)
-        self.change_units()
+        self.submission = project, backend
+        self.queue.submit(self, self.worker.progress)
+
+    def queued(self, position):
+        self.show_status("queued", "排队中 · 第 {0} 项", position)
+
+    def withdrawn(self):
+        self.submission = None
+        self.show_status("withdrawn", "已撤回，未启动计算。")
+        if self.closing:
+            self.close()
+
+    def begin(self):
+        project, self.worker.backend = self.submission
+        self.submission = None
+        self.cancel_hold_reader()
+        self.worker.project = project
+        if self.result is None or not self.project.same_calculation(project):
+            self.reset_result(project)
+            self.change_units()
+        else:
+            self.pending.show()
         self.show_status("running", "正在计算…   {0}   {1}", self.backend.currentText,
                          partial(translate_error, project.cost_notice))
-        self.worker.start()
 
     def stop(self):
         self.cancel_button.setEnabled(False)
         self.message.report("正在停止，等待当前计算返回…")
-        self.worker.requestInterruption()
+        self.queue.cancel(self)
 
     @Qt.Slot(int, int)
     def progress(self, done, total):
@@ -1227,7 +1244,16 @@ class Window(W.QMainWindow):
                 self.backend.currentText, done, total)
 
     def finish(self):
-        self.worker.wait()
+        self.changed = changed_conditions(self.worker.project, self.editor.base)
+        self.update_guide(self.worker.project, self.changed)
+        self.pending.hide()
+        self.hold_text.clear()
+        self.traces = None
+        if self.worker.result is None:
+            error = self.worker.error
+            self.reset_result(self.worker.project)
+            self.worker.error = error
+            self.change_units()
         self.show_result()
         if self.closing:
             self.close()
@@ -1473,13 +1499,13 @@ class Window(W.QMainWindow):
             if not self.grid.closing:
                 self.grid.reject()
             return
-        if getattr(self, "study", None) is not None and self.study.worker.isRunning():
+        if getattr(self, "study", None) is not None and self.queue.busy(self.study):
             event.ignore()
             if not self.study.closing:
                 self.study.finished.connect(self.close)
                 self.study.reject()
             return
-        if self.status == "running":
+        if self.queue.busy(self):
             self.closing = True
             self.stop()
             event.ignore()
