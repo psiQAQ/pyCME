@@ -12,7 +12,9 @@ _ALIASES = {
     "简体中文": "语言", "English": "语言", "打开目录": "选取…", "导出目录": "选取…",
     "打开发布说明与下载": "检查更新…", "共用基础与离线教程": "离线教程",
     "构建并打开": "构建并打开离线教程", "推导与操作": "当前案例推导",
-    "按此尺度换算": "填写器件参考尺度…", "新建": "新建工程", "参数与图表": "参数视图",
+    "新建": "新建工程", "＋ 新建": "新建工程", "复制标签页": "duplicate",
+    "工程参数": "systems", "归一化参数": "systems", "参数与图表": "systems",
+    "多种子统计": "E03", "工作区间与复核": "E04",
     "起始种子": "seed", "输出采样数": "samples", "采样": "samples",
     "求解器": "solver", "积分设置": "solver", "模型": "新建工程",
     "扫描预览": "grid.layout", "演化方式": "grid.mode", "演化路径": "grid.mode",
@@ -41,7 +43,7 @@ def source(text):
 
 def choice(box, index):
     if index < 0:
-        return None
+        return box.property("helpTopic")
     options = box.property("helpOptions")
     if options and index < len(options):
         return options[index]

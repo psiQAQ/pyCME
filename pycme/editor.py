@@ -102,9 +102,8 @@ class Editor(W.QWidget):
         row = W.QHBoxLayout()
         for control in (self.modes, self.gpu_modes, self.original):
             row.addWidget(control)
-            bind(control, "modes")
         self.form.addRow("模式数", row)
-        bind(self.form.labelForField(row), "modes")
+        self.mode_label = self.form.labelForField(row)
         for key in DEVICE:
             self.row(key, FIELDS[key])
 
@@ -387,7 +386,9 @@ class Editor(W.QWidget):
         use_menu = self.gpu and editable
         self.modes.setVisible(not use_menu)
         self.gpu_modes.setVisible(use_menu)
-        bind(self.modes, "modes" if editable else "modes.case")
+        topic = "modes" if editable else "modes.case"
+        bind(self.modes, topic)
+        bind(self.mode_label, "modes.gpu" if use_menu else topic)
         bind(self.gpu_modes, "modes.gpu")
         grids = []
         if self.modal.losses:
@@ -438,7 +439,8 @@ class Editor(W.QWidget):
         self.file_button.setVisible(selected)
         self.file_button.setText(tr("替换色散文件") if loaded else tr("导入色散文件"))
         topic = "curve.normalized" if self.base.normalized else "curve.device"
-        for button in (self.file_button, self.export_button, self.source.buttons["file"]):
+        bind(self.export_button, "导出色散 JSON…")
+        for button in (self.file_button, self.source.buttons["file"]):
             bind(button, topic)
         if selected and loaded:
             path = str(self.file_path) if self.file_path else tr("工程内嵌色散")

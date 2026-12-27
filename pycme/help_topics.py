@@ -116,8 +116,8 @@ TOPICS = {
         "Number of saved slow-time samples, including both endpoints. This controls observable detail. The integration step is set separately.",
     ),
     "seed": (
-        "PCG64 用此整数生成一次初始微扰。比较数值设置时固定种子，研究成功率时用多组种子。",
-        "PCG64 uses this integer for the initial perturbation. Fix it for numerical checks and vary it to estimate outcome frequencies.",
+        "PCG64 根据整数种子生成一次复场微扰。新工程按 0、+1、−1… 分配。比较时还要固定算法、幅度和受扰范围。",
+        "PCG64 assigns the initial perturbation in order 0, +1, −1 and outward in new projects. For numerical comparisons, fix the seed, algorithm, amplitude and perturbed range.",
     ),
     "rms": (
         "初始微扰的复振幅均方根，单位 √光子。只施加在初始时刻和指定模式范围内。",
@@ -144,8 +144,8 @@ TOPICS = {
         "Final normalized detuning α₁ = 2Δ₁/κ, held after the ramp.",
     ),
     "norm.power": (
-        "X = |F|² 为无量纲驱动强度。器件工程显示起扫处的等效值，独立归一化工程扫频时保持 X。",
-        "X = |F|² is the dimensionless drive intensity. For a device this is the initial equivalent value. A normalized project holds X throughout the scan.",
+        "X = |F|² 是无量纲驱动强度。从工程参数转换时取起扫值。归一化扫频只改变失谐，保持 X 不变。",
+        "X = |F|² is the dimensionless drive intensity. Conversion takes its initial value. A normalized sweep varies detuning while holding X fixed.",
     ),
     "norm.drive": (
         "|F| 是无量纲泵浦场幅，平方后得到 X。相位单独填写。",
@@ -191,21 +191,9 @@ TOPICS = {
         "η = κₑₓ/κ，范围 0 < η ≤ 1。只用于未标定工程的波导光子流比，调节后无需重算。另存工程或 HDF5 可保留。",
         "η = κₑₓ/κ, with 0 < η ≤ 1. It only interprets through-port photon flux in an uncalibrated project. No integration is needed. Save in JSON or HDF5.",
     ),
-    "lock": (
-        "点击切换锁定侧。改动器件参考量时，「实」保持工程值，「归」保持归一化值。",
-        "Toggle the locked column. When device scales change, keep either the engineering value or its normalized counterpart fixed.",
-    ),
-    "双列联动": (
-        "同时显示两套数值。改动一侧时，另一侧按泵浦模的参考尺度更新。",
-        "Show both columns. Editing either one updates the other using the pump-mode scales.",
-    ),
-    "工程单位": (
-        "显示实验室常用单位。频率类输入已除以 2π，按标签输入即可。",
-        "Use laboratory units. Frequency inputs already include the conversion from angular frequency.",
-    ),
-    "归一化": (
-        "用泵浦模的总线宽和 Kerr 系数换算参数。时间为 T = κt/2，场为 u = √(2g₀/κ) A。",
-        "Scale by the pump linewidth and Kerr coefficient. Time is T = κt/2 and the field is u = √(2g₀/κ) A.",
+    "恢复原窗": (
+        "恢复原表的模号范围，包括不对称窗口。其他输入仍需覆盖这个范围。",
+        "Restore the original mode range, including an asymmetric window. Check that the other inputs cover the same range.",
     ),
     "DOP853": (
         "CPU 自适应高阶积分。用相对与绝对容差控制局部误差，适合作独立步长对照。",
@@ -348,8 +336,8 @@ TOPICS = {
         "Load a project or result, or export a new file. Existing files are protected.",
     ),
     "新建工程": (
-        "从模板或默认参数新建设备工程或独立归一化工程。",
-        "Start a physical or independent normalized project from a template or defaults.",
+        "从模板或默认值新建独立的工程标签页。普通工程和文献案例合计最多 10 页。",
+        "Start a separate project tab from a template or defaults. Projects and literature cases share a ten-tab limit.",
     ),
     "打开项目": (
         "JSON 恢复输入。单次 HDF5 同时恢复已保存的复场，可直接浏览各帧。",
@@ -362,6 +350,30 @@ TOPICS = {
     "导入模式表 CSV…": (
         "用连续模号、积分色散和逐模衰减率创建器件工程。确认前请核对 SI 单位和器件参数。",
         "Create a device from consecutive modes, integrated dispersion and modal decay rates. Check SI units and device scales before confirming.",
+    ),
+    "导入参数 JSON…": (
+        "只替换当前侧的参数和初态。工程和归一化参数文件分开读取，另一侧草稿保留。",
+        "Load parameters and an initial field into the matching draft. Device and normalized files are separate. The other draft is unchanged.",
+    ),
+    "导出参数 JSON…": (
+        "将当前侧的输入和初态导出为独立参数文件。工程侧用 SI，归一化侧用无量纲值。另存工程可保留完整编辑信息。",
+        "Save inputs and the initial field as an independent parameter file in SI or normalized units. Save the project to retain the full editing state.",
+    ),
+    "导出色散 JSON…": (
+        "写入当前输入的逐模色散。工程侧为 Hz，归一化侧为 qμ。缩窗后可选保留整表或只存计算窗口。",
+        "Export current modal dispersion in Hz or as dimensionless qμ. After narrowing the window, choose the full table or only the active modes.",
+    ),
+    "完整色散表": (
+        "写入所有保留的模号及色散值，同时记录当前计算窗口。重读后仍可扩窗。",
+        "Keep all available modes and offsets along with the current window. Reopen to expand the window later.",
+    ),
+    "当前窗口": (
+        "写入当前求解使用的模号范围。若以后需要恢复外侧数据，请另存整表。",
+        "Write just the modes used for this solve. Save the full table separately if you need the outer modes later.",
+    ),
+    "关闭标签页": (
+        "处理本页未保存的修改和任务后关闭。其他页的输入和排队顺序保持不变。",
+        "Close this tab after handling its pending edits and job. Other tabs keep their inputs and relative queue order.",
     ),
     "导出 HDF5": (
         "保存上次运行的输入、已取得的样本和分析用 η。取消或失败时只写有效前缀。",
@@ -404,16 +416,24 @@ TOPICS = {
         "Select all text in the focused field.",
     ),
     "恢复载入的参数与初态": (
-        "把求解输入恢复为刚载入时的值。布局和分析用 η 单独保留。",
-        "Restore the simulation inputs and initial field as loaded. Plot layout and analysis η are independent.",
+        "恢复本侧载入时的参数、初态和分析用 η，保留图表布局和另一侧草稿。",
+        "Restore this draft’s loaded parameters, initial field and analysis η. Keep the plot layout and the other draft.",
     ),
     "视图": (
-        "改变参数与图轴的显示方式，已算出的复场保持不变。",
-        "Change how parameters and axes are displayed. The saved trajectory stays unchanged.",
+        "切换独立参数或调整图轴。每套输入分别保留自己的结果。",
+        "Switch drafts or adjust plot axes. Each draft keeps its own results.",
     ),
-    "参数视图": (
-        "选择工程单位、归一化或两者联动，独立未标定工程只显示归一化量。",
-        "Use engineering units, normalized units or linked columns. Uncalibrated projects show normalized quantities only.",
+    "继续使用已有参数": (
+        "回到上次编辑的归一化草稿，保留已有计算结果。",
+        "Return to the normalized draft with its edits and existing result.",
+    ),
+    "从工程重新转换": (
+        "用当前工程输入重建归一化一侧。按起扫频率固定 X，保留失谐扫描和原工程。",
+        "Rebuild the normalized draft from the current device. Fix X at the starting pump frequency and keep the detuning sweep and device draft.",
+    ),
+    "使用归一化默认值": (
+        "用归一化模板或内置默认值替换归一化草稿。工程侧不变。",
+        "Replace the normalized draft with its saved template or built-in defaults. The device draft stays unchanged.",
     ),
     "光谱横轴": (
         "改变最近选中的频谱图横轴。同一组模式可按模号或频率标记。",
@@ -432,28 +452,32 @@ TOPICS = {
         "Select a backend, run or cancel a job, or set up a two-dimensional scan.",
     ),
     "运行仿真": (
-        "校验当前输入并启动一次求解。原有文件不会被修改。",
-        "Validate the inputs and start one simulation. Existing files stay unchanged.",
+        "检查并提交当前输入。全程序按提交顺序运行，等待和运行期间可复制本页继续调参。",
+        "Validate inputs and join the application queue. Duplicate this tab to edit a copy while the job waits or runs.",
     ),
     "取消": (
-        "请求停止当前操作。正在计算的任务可能需要等到下一次安全检查。",
-        "Request cancellation. A running calculation may need to reach its next safe stopping point.",
+        "撤回本页的等待任务，或请求运行中的任务在下一次安全检查时停止。",
+        "Withdraw this tab’s queued job or ask a running job to stop at its next safe checkpoint.",
     ),
     "计算后端": (
         "控制下一次求解。关于窗口可核对上次实际使用的设备。",
         "Select the backend for the next run. Check About for the device used for the last result.",
     ),
     "二维扫描": (
-        "用打开窗口时的工程建立失谐与驱动网格。修改主窗口输入后，请重开扫描窗口。",
-        "Scan detuning and drive using the project as it was when the window opened. Reopen after changing project inputs.",
+        "首次打开复制本页输入，再次打开回到已有网格。切换工程后如需重建，选择“用本页参数更新二维扫描”。",
+        "The first visit copies this tab’s inputs. Later visits return to the existing map. Use Replace scan inputs from this tab to start over.",
+    ),
+    "用本页参数更新二维扫描…": (
+        "确认后用当前页重建扫描输入。先另存需要保留的网格、停扫结果和复核。",
+        "Replace the scan configuration with this tab’s inputs after confirmation. First save any maps, hold results and reviews you need.",
     ),
     "固定失谐续算…": (
         "在连续扫频结果中选点，从相应复场保持失谐继续计算，检查动态状态能否维持。",
         "Select points from a continuous sweep and evolve their fields at fixed detuning to check persistence.",
     ),
     "示例": (
-        "载入有明确参考的短算例或文献协议。批量研究使用独立窗口。",
-        "Load a reference example or literature protocol. Ensemble studies have their own window.",
+        "在新标签页载入算例。多种子统计与工作区间研究各有一个独立标签页。",
+        "Open a case in a new tab. Seed statistics and operating maps each have one dedicated tab.",
     ),
     "七模短时验证": (
         "七模短程算例可用于检查安装、求解器和导出。",
@@ -572,8 +596,8 @@ TOPICS = {
         "Use a physical device. Incident power is fixed during a sweep, so photon flux varies with pump frequency.",
     ),
     "独立归一化 · 固定 X": (
-        "先用无量纲量求解，扫频保持驱动强度 X。可随后填写器件尺度以换算物理量。",
-        "Solve in normalized units with fixed X throughout a sweep. Add device scales later to recover physical readings.",
+        "扫频时失谐改变，驱动强度 X 固定。切到工程参数时恢复原器件或工程默认值，不能从 X 反推出唯一器件。",
+        "Detuning varies while X stays fixed. Switching to Device restores its draft or defaults. X alone does not determine a unique device.",
     ),
     "物理模式数": (
         "保留的物理腔模数量，含泵浦模。FFT 补零只用于去混叠，不会增加物理腔模。",
@@ -595,10 +619,6 @@ TOPICS = {
         "从该建模方式的模板读入完整输入，包含模式窗和演化协议。",
         "Load all inputs from the template for this model, including the mode window and evolution protocol.",
     ),
-    "填写器件参考尺度…": (
-        "给独立归一化工程补充器件参数。换算后仍按固定 X 演化，波导输出使用实际耦合。",
-        "Supply a device for an independent normalized project. Evolution still holds X fixed and through power uses the device coupling.",
-    ),
     "生成新种子": (
         "换一组初始随机复振幅。记录整数，便于在同一环境复算。",
         "Draw a new initial random field. Record the integer for replay in the same environment.",
@@ -608,8 +628,8 @@ TOPICS = {
         "Compare the published target, analytical prediction, local baseline and current observables.",
     ),
     "恢复文献预设": (
-        "重新载入本案例的原始输入和初态，已有文件不会被覆盖。",
-        "Reload the original case parameters and initial state. Existing files remain unchanged.",
+        "恢复本侧预设的全部输入和初态。若只想还原色散并保留泵浦修改，选积分色散中的“内置”。",
+        "Restore all preset inputs and the initial field in this draft. To keep the edited pump, choose Preset in the dispersion panel instead.",
     ),
     "文献目标": (
         "原文研究的问题及对照量。请核对论文与本例使用的参数和定义。",
@@ -1038,10 +1058,6 @@ TOPICS = {
     "hold.result": (
         "停扫与原扫描分开保留。切换后请核对图轴、来源和当前要保存的结果。",
         "Holds and the original map are separate. Check the axes and source before saving the selected result.",
-    ),
-    "lock.summary": (
-        "锁定侧决定改变参考尺度后保持哪一列的输入。",
-        "The locked side determines which value stays fixed when the reference scales change.",
     ),
     "low": (
         "该轴的最小取值。请核对当前网格的坐标单位。",

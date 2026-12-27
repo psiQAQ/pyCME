@@ -118,6 +118,7 @@ class Workspace(DesktopHost):
         menu = page.bar.addMenu("示例")
         for key, label in TITLES.items():
             action = command(menu, label, lambda name=key: self.add_document(example(name), title=name))
+            bind(action, key[:3])
             page.case_actions[key] = action
         menu.addSeparator()
         command(menu, "二维扫描", lambda: self.open_grid(self.last_document))

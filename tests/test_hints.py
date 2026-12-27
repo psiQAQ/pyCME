@@ -132,6 +132,59 @@ def test_physics_hints_follow_columns_options_spectrum_and_waveform(win, qt_app)
     assert "η" in hover(win, port.info)
 
 
+def test_workspace_help_explains_independent_inputs_and_queued_jobs(qt_app):
+    from pycme.workspace import Workspace
+
+    previous = messages.language
+    desk = Workspace("examples/fixed_power.json", language="zh-CN")
+    desk.show()
+    qt_app.processEvents()
+
+    def help_for(action):
+        menu = action.parent()
+        menu.popup(desk.mapToGlobal(Qt.QPoint(40, 35)))
+        qt_app.processEvents()
+        try:
+            return hover(desk, menu, menu.actionGeometry(action).center())
+        finally:
+            menu.hide()
+
+    try:
+        page = desk.current
+        assert "标签" in hover(desk, desk.new_button)
+        assert "更新" in help_for(page.grid_action)
+        assert "dint_hz" in help_for(page.curve_in)
+        page.editor.modes.setText("99")
+        page.backend.setCurrentIndex(page.backend.findData("cuda"))
+        assert page.editor.gpu_modes.currentIndex() == -1
+        assert "FFT" in hover(desk, page.editor.gpu_modes)
+        assert "FFT" in hover(desk, page.editor.mode_label)
+        page.backend.setCurrentIndex(page.backend.findData("cpu"))
+        assert "32767" in hover(desk, page.editor.mode_label)
+        page.switch_system(True)
+        desk.set_language("en")
+        assert "dint_normalized" in help_for(page.curve_in)
+        assert "independent" in help_for(page.parameters_out)
+        page.switch_system(False)
+        assert "dint_hz" in help_for(page.curve_in)
+        assert page.switch_system(True, choice="keep")
+        assert "dint_normalized" in help_for(page.curve_in)
+        assert "queue" in hover(desk, page.run_button)
+        assert "η" in hover(desk, page.editor.reset_button)
+        case = page.load_example("E02-rk4-v1")
+        assert "preset" in hover(desk, case.editor.mode_label)
+        study = desk.open_study(2)
+        assert "E02" in help_for(study.case_actions["E02-rk4-v1"])
+    finally:
+        for page in desk.documents:
+            page.dirty = False
+            page.drafts.clear()
+        desk.close()
+        desk.deleteLater()
+        qt_app.processEvents()
+        install_language(previous)
+
+
 def test_heading_help_tracks_drive_representation_and_model_units(win, qt_app):
     editor = win.editor
     win.load_project("examples/fixed_power.json")

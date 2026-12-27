@@ -876,6 +876,7 @@ class Window(DesktopHost):
         self.cancel_button.setEnabled(busy)
         self.restore_action.setEnabled(not busy and self.editor.preset is not None)
         self.compare_action.setEnabled(not busy and self.editor.preset is not None)
+        bind(self.curve_in, self.editor.file_button.property("helpTopic"))
         if not self.workspace:
             for item in (self.examples_button, self.new_action, self.open_action, self.import_action):
                 item.setEnabled(not busy)
