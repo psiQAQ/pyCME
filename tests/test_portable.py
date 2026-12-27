@@ -22,6 +22,7 @@ def test_packaged_workflow_includes_dimensionless_grid_and_reopened_holds(qt_app
     assert code == 0, report
     assert report["worker_stopped"] and report["status"] == "passed"
     assert report["grid_points"] == report["hold_points"] == 4
+    assert report["workspace"] and report["grid_reopened"]
     assert report["runtime"]["backend"] == "cpu"
 
 
@@ -66,7 +67,8 @@ def test_stalled_worker_leaves_a_failure_report(tmp_path, monkeypatch):
     monkeypatch.setenv("QT_QPA_PLATFORM", os.environ.get("QT_QPA_PLATFORM", "offscreen"))
     window = Mock()
     window.worker.wait.return_value = False
-    monkeypatch.setattr("pycme.selftest.Window", lambda _: window)
+    workspace = Mock(current=window, pages=[window])
+    monkeypatch.setattr("pycme.selftest.Workspace", lambda _: workspace)
     monkeypatch.setattr("pycme.selftest._exercise", Mock(side_effect=TimeoutError))
     output = tmp_path / "timeout"
     assert self_test(output) == 1
@@ -87,6 +89,7 @@ def test_desktop_self_test_from_unrelated_working_directory(tmp_path):
     report = json.loads((output / "report.json").read_text(encoding="utf-8"))
     assert report["status"] == "passed" and report["worker_stopped"]
     assert report["max_reference_error"] <= 1e-8
+    assert report["workspace"]
     assert report["frozen"] is False
     project, actual = load_result(output / "七模 结果.h5")
     assert actual.status == "completed"
@@ -122,3 +125,20 @@ def test_example_self_test_checks_the_actual_local_guide_link(qt_app, monkeypatc
             links.check(window.guide_button.click, guide_file, "E02")
     finally:
         window.close()
+
+
+def test_self_test_reads_the_filtered_research_modes(qt_app):
+    from pycme.workspace import Workspace
+    from pycme.selftest import _check_preview
+
+    workspace = Workspace()
+    try:
+        for mode, count in [(0, 2), (2, 4)]:
+            dialog = workspace.open_study(mode)
+            assert dialog.mode.count() == 2
+            assert _check_preview(dialog, mode == 2) == count
+            assert dialog.mode.currentData() == mode
+    finally:
+        workspace.close()
+        workspace.deleteLater()
+        qt_app.processEvents()

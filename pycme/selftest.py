@@ -13,7 +13,8 @@ import numpy as np
 from PySide6 import QtCore, QtGui, QtWidgets
 
 from .archive import load_result
-from .desktop import EXAMPLES, Window, check_output_path, guide_build_reason
+from .desktop import EXAMPLES, check_output_path, guide_build_reason
+from .workspace import Workspace
 from .literature import TITLES
 from .replay import SeedBatch
 from .cuda_replay import CudaBatch, GROUP_SIZE
@@ -34,7 +35,7 @@ def _run(window, app, expected, *, timeout=60):
 
 
 def _exercise(window, app, folder, report):
-    window.show()
+    window.workspace.show()
     app.processEvents()
     path = folder / "初始 项目.json"
     window.save_file(path, "json")
@@ -99,7 +100,7 @@ def _exercise(window, app, folder, report):
     # PyQtGraph measures tick widths on paint, including in a hidden window.
     window.grab()
     app.processEvents()
-    if not window.grab().save(str(folder / "扫频.png")):
+    if not window.workspace.grab().save(str(folder / "扫频.png")):
         raise OSError("Cannot save the scan preview")
 
 
@@ -126,9 +127,9 @@ def _check_preview(dialog, spatial):
         raise ValueError("Unexpected storage or review defaults")
     default = representatives() if spatial else Study()
     mode = 2 if spatial else 0
-    if dialog.mode.currentIndex() != mode or dialog.settings() != default:
+    if dialog.mode.currentData() != mode or dialog.settings() != default:
         raise ValueError("Teaching menu opened the wrong study")
-    dialog.mode.setCurrentIndex(mode+1)
+    dialog.mode.setCurrentIndex(dialog.mode.findData(mode+1))
     plan = grid(0., 6.21, 3, 0., 10.5, 3) if spatial else Study(seed=10000, count=1000)
     gpu = dialog.backend.currentData() == "cuda"
     ram, disk = (CudaBatch if gpu else SeedBatch).estimate(plan)
@@ -138,7 +139,7 @@ def _check_preview(dialog, spatial):
     if (dialog.settings() != plan or not dialog.run_button.isEnabled()
             or not all(item in preview for item in expected)):
         raise ValueError("Wrong study preview or budget")
-    dialog.mode.setCurrentIndex(mode)
+    dialog.mode.setCurrentIndex(dialog.mode.findData(mode))
     workers = 1 if gpu else default.tasks
     dialog.workers.setCurrentText(str(workers))
     if (dialog.settings().tasks != default.tasks or dialog.settings().workers != workers
@@ -185,7 +186,8 @@ def _check_batch(dialog, app, path, report, *, ramp=None, preparation=None):
             raise ValueError("Incorrect E03 denominator or ramp")
         expected_replay_fields = dialog.record.fields.copy()
     report[case] = dict(tasks=count, samples=frames, processes=children,
-                        backend=dialog.backend.currentData())
+                        backend=dialog.backend.currentData(),
+                        peaks=[int(row.diagnosis.peaks) for row in dialog.report.rows])
     dialog.reopen(path)
     _wait_for_study(dialog, app)
     if (dialog.worker.changed or dialog.batch.last_status != "inputs_only" or dialog.record
@@ -199,9 +201,10 @@ def _check_batch(dialog, app, path, report, *, ramp=None, preparation=None):
                 or not np.array_equal(expected_replay_fields, dialog.record.fields)):
             raise ValueError("Single-task replay did not reproduce the process result")
         report["replay_equal"] = True
-    dialog.close()
+    host = dialog.workspace
+    host.close_page(dialog)
     app.processEvents()
-    if (dialog.isVisible() or dialog.batch is not None or dialog.worker.batch is not None
+    if (case in host.research or dialog.batch is not None or dialog.worker.batch is not None
             or dialog.record is not None or [p.name for p in path.iterdir()] != ["seeds.json"]):
         raise ValueError("Expected released fields and one seed manifest")
 
@@ -245,7 +248,8 @@ def _exercise_examples(window, app, folder, report):
     alternate = EXAMPLES / "guide/en/index.html"
     _check_book(path)
     _check_book(alternate)
-    window.show()
+    host = window.workspace
+    host.show()
     app.processEvents()
     actions = {a.text(): a for a in window.examples_button.menu().actions()}
     if any("教程" in name for name in actions) or not window.help_action.isEnabled():
@@ -267,12 +271,16 @@ def _exercise_examples(window, app, folder, report):
     report["guide_languages"] = ["zh-CN", "en"]
     report["presets"] = {}
     chosen = window.backend.currentData()
+    home = window
     for name, title in TITLES.items():
         # Only the original adaptive ramp requires CPU. Exercise RK4 on the chosen device.
         backend = "cpu" if name == "E02-ramp-v1" else chosen
-        window.backend.setCurrentIndex(window.backend.findData(backend))
         actions[title].trigger()
         app.processEvents()
+        window = host.current
+        if len(host.documents) != 2 or window is home:
+            raise ValueError(f"Missing independent preset tab for {name}")
+        window.backend.setCurrentIndex(window.backend.findData(backend))
         project = window.editor.snapshot()
         if project.preset != name or not window.guide_button.isVisible():
             raise ValueError(f"Missing example or guide for {name}")
@@ -283,11 +291,9 @@ def _exercise_examples(window, app, folder, report):
             raise ValueError(f"Language change modified {name}")
         window.set_language("zh-CN")
         report["guide_links"].append(name[:3])
-        # The E03 teaching batch below already integrates this exact ramp.
         if name == "E03-ramp-v1":
             ramp = project
-            continue
-        _run(window, app, "completed", timeout=600)
+        _run(window, app, "completed", timeout=1800)
         result = window.result
         if (window.changed or not np.array_equal(result.time, project.time_s)
                 or not np.isfinite(result.amplitudes).all()):
@@ -300,21 +306,33 @@ def _exercise_examples(window, app, folder, report):
             window.sample_slider.setValue(912)
             if "913" not in window.guide_info.text():
                 raise ValueError("E02 reading did not track the selected frame")
-        report["presets"][name] = dict(samples=len(result.time), steps=result.steps, backend=backend)
+        archive = folder / (name+".h5")
+        window.save_file(archive, "h5")
+        window.load_project(archive)
+        if (not project.same_calculation(window.project)
+                or not np.array_equal(result.amplitudes, window.result.amplitudes)):
+            raise ValueError(f"Failed to reopen {name}")
+        report["presets"][name] = dict(samples=len(result.time), steps=result.steps, backend=backend,
+                                       archive=archive.name, reopened=True)
         if name == "E04-prep-v1":
             preparation = result.amplitudes[-1].copy()
-    window.backend.setCurrentIndex(window.backend.findData(chosen))
-    actions["E03   多种子统计…"].trigger()
-    app.processEvents()
-    _check_batch(window.study, app, folder / "E03", report, ramp=ramp)
-    actions["E04   工作区间与复核…"].trigger()
-    app.processEvents()
-    _check_batch(window.study, app, folder / "E04", report, preparation=preparation)
+        host.close_page(window)
+        app.processEvents()
+        if host.current is not home:
+            raise ValueError("Failed to restore the original document")
+    for case, title, inputs in (("E03", "E03   多种子统计…", dict(ramp=ramp)),
+                                ("E04", "E04   工作区间与复核…", dict(preparation=preparation))):
+        actions[title].trigger()
+        app.processEvents()
+        study = host.research[case]
+        if study.backend.currentData() != chosen:
+            raise ValueError(f"Wrong backend for {case} study")
+        _check_batch(study, app, folder / case, report, **inputs)
 
 
 def _exercise_panel(window, app, folder, report):
     """Check real controls and frozen imports on a bounded two-row experiment."""
-    window.show()
+    window.workspace.show()
     window.load_project(EXAMPLES / "fixed_power.json")
     editor = window.editor
     if float(editor.edits["d2"].text()) != 24 or float(editor.edits["detuning"].text()) != -200:
@@ -346,7 +364,7 @@ def _exercise_panel(window, app, folder, report):
             or runtime["backend"] != window.backend.currentData()):
         raise ValueError("Inconsistent normalized project or backend")
     window.grid_action.trigger()
-    d = window.grid
+    d = window.workspace.research["grid"]
 
     def wait():
         deadline = time.monotonic()+60
@@ -386,14 +404,22 @@ def _exercise_panel(window, app, folder, report):
     if (d.result.kind != "hold" or report["hold_points"] != 4
             or not np.array_equal(d.result.hold_inputs, np.stack([p.field for p in original.points]))):
         raise ValueError("The held branches did not start at the saved fields")
+    holds = d.result
     d.save_path(folder / "独立停扫.h5")
     wait()
+    d.open_path(folder / "独立停扫.h5")
+    wait()
+    if (d.result is holds or not np.array_equal(d.result.hold_inputs, holds.hold_inputs)
+            or any(not np.array_equal(a.field, b.field)
+                   for a, b in zip(holds.points, d.result.points, strict=True))):
+        raise ValueError("Reopening the hold archive changed the input or output fields")
+    report["grid_reopened"] = True
     if not d.grab().save(str(folder / "停扫.png")):
         raise OSError("Cannot save the grid preview")
-    d.close()
+    window.workspace.close_page(d)
 
 
-def self_test(directory, *, examples=False, panel=False):
+def self_test(directory, *, examples=False, panel=False, backend=None):
     """Return a process exit code. Only create files inside a fresh directory."""
     try:
         folder = Path(directory).resolve()
@@ -405,9 +431,16 @@ def self_test(directory, *, examples=False, panel=False):
                   pid=os.getpid(), os=platform.platform())
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([sys.argv[0]])
     report["qt_platform"] = app.platformName()
-    window = None
+    workspace = None
     try:
-        window = Window(EXAMPLES / "seven_modes.json")
+        workspace = Workspace(EXAMPLES / "seven_modes.json")
+        window = workspace.current
+        report["workspace"] = True
+        if backend is not None:
+            index = window.backend.findData(backend)
+            if index < 0:
+                raise ValueError("Requested backend unavailable")
+            window.backend.setCurrentIndex(index)
         if panel:
             _exercise_panel(window, app, folder, report)
         elif examples:
@@ -418,18 +451,27 @@ def self_test(directory, *, examples=False, panel=False):
     except Exception as error:
         report["error"] = f"{type(error).__name__}: {error}"
     finally:
-        if window is not None:
-            window.close()
-            stopped = window.worker.wait(5000)
-            if panel and getattr(window, "grid", None) is not None:
-                stopped = window.grid.worker.wait(5000) and stopped
-            if examples and getattr(window, "study", None) is not None:
-                stopped = window.study.worker.wait(5000) and stopped
+        if workspace is not None:
+            workspace.queue.paused = True
+            # All pages in this private workspace are synthetic. Never block an
+            # unattended failure report on a modal discard or cancellation prompt.
+            stopped = True
+            for page in workspace.pages:
+                if workspace.queue.busy(page):
+                    page.stop()
+                stopped = page.worker.wait(5000) and stopped
             if stopped:
+                app.processEvents()
+                for page in workspace.documents:
+                    page.dirty = page.eta_changed = False
+                    page.drafts.clear()
+                if "grid" in workspace.research:
+                    workspace.research["grid"].unsaved.clear()
+                workspace.close()
                 app.processEvents()
             else:
                 report["error"] = "Worker did not stop within 5 seconds of cancellation"
-            report["worker_stopped"] = stopped and not window.isVisible()
+            report["worker_stopped"] = stopped and not workspace.isVisible()
             if not report["worker_stopped"]:
                 report["status"] = "failed"
         with (folder / "report.json").open("x", encoding="utf-8") as stream:

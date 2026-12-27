@@ -33,7 +33,8 @@ def test_single_and_seed_replay(qt_app, tmp_path):
         qt_app.processEvents()
         assert w.status == "completed"
         w.backend.setCurrentIndex(w.backend.findData("cpu"))
-        w.compare_button.click()
+        assert w.compare_action.isVisible() and w.compare_action.isEnabled()
+        w.compare_action.trigger()
         panel = qt_app.activeModalWidget()
         assert panel and panel.isVisible()
         layout = panel.layout()
