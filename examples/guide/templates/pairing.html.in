@@ -1,0 +1,10 @@
+<div class="box" id="seedPairs">
+<div class="line"><b>同一种子对应哪两种末态？</b><label>选定峰区数 k <select id="pairCount" aria-controls="pairFlows pairSummary"></select></label></div>
+<p>先选 k = 1，再看 k = 5。旧顺序按模号递增分配随机数，新顺序从泵浦模向外分配。两列都在 2.00 µs 计数，箭头表示配对方向。</p>
+<output id="pairSummary" for="pairCount" aria-live="polite"></output>
+<table aria-label="旧顺序和新顺序下的配对条数">
+<thead><tr><th scope="col">峰数 j</th><th scope="col">旧 k → 新 j</th><th scope="col">旧 j → 新 k</th></tr></thead>
+<tbody id="pairFlows"></tbody>
+</table>
+<p class="figure">数字是配对条数，条长按当前两列中的最大值缩放。着色行 j = k 是两侧共有的种子，只计一次。更换抽样顺序会改变实际初场。这里没有让同一条轨迹从一列演化到另一列。</p>
+</div>

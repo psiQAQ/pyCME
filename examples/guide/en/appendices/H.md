@@ -24,11 +24,11 @@ U&=\begin{cases}1,&k=n,\\B^{-1}_{1-\gamma/2}(k+1,n-k),&k<n.\end{cases}
 \end{aligned}
 $$
 
-Here $B_q^{-1}(a,b)$ denotes the $q$ quantile of a beta distribution. For $k=0$, solving $(1-U)^n=\gamma/2$ gives an upper limit of $1-(\gamma/2)^{1/n}$. With zero successes in two trials, this limit is about 84.2%. Use SciPy as an independent check of the interval for 11/1000.
+Here $B_q^{-1}(a,b)$ denotes the $q$ quantile of a beta distribution. For $k=0$, solving $(1-U)^n=\gamma/2$ gives an upper limit of $1-(\gamma/2)^{1/n}$. With zero successes in two trials, this limit is about 84.2%. Use SciPy as an independent check of the interval for 10/1000.
 
 ```python
 from scipy.stats import binomtest
-print(binomtest(11, 1000).proportion_ci(confidence_level=0.95, method="exact"))
+print(binomtest(10, 1000).proportion_ci(confidence_level=0.95, method="exact"))
 ```
 
 The confidence level describes how often the interval construction covers the parameter in repeated use under the same sampling scheme. It does not automatically account for device calibration errors, uncertainty in the noise model or classification bias.
@@ -45,6 +45,22 @@ $$
 This formula uses the fact that $Z_i^2$ is 1 only for discordant pairs. It requires independence between pairs and $n>1$. The teaching example in Chapter 31 gives $\widehat\Delta=0.10$ and a standard error of about 0.0522. To test whether discordance is equally likely in either direction, condition on the total number of discordant pairs. Under the null hypothesis, the count in one direction follows $\operatorname{Binomial}(n_{01}+n_{10},1/2)$. Omit this conditional test when there are no discordant pairs.
 
 For several possible peak counts, keep the full transition matrix. Identical marginal distributions can still coexist with many off-diagonal entries. Two frequency tables alone cannot recover which transitions occurred for individual seeds across backends.
+
+### Why can reordering draws change a single run?
+
+The [E03 pairing table](#seedPairs) matches runs by seed. Each pair uses **different initial fields**. Suppose the $m$ perturbed modes are independent, with zero-mean circular complex Gaussian amplitudes of common RMS $\sigma$. Collect the $m$ draws in a vector $z$. Let $P$ be the permutation matrix that changes their assignment from ascending mode order to center-out order. The joint density depends only on the sum of squared magnitudes.
+
+$$
+p(z)=\frac{1}{(\pi\sigma^2)^m}
+\exp\!\left[-\frac{1}{\sigma^2}\sum_{j=1}^{m}|z_j|^2\right],
+\qquad p(Pz)=p(z).
+$$
+
+Write the fixed integration, hold and counting procedure as a map $G$. Under ideal independent sampling, $Pz$ and $z$ have the same distribution. Hence $G(Pz)$ and $G(z)$ also have the same distribution, even for nonlinear dynamics. For a particular input, the pump and dispersion distinguish the modes, so in general there is no symmetry requiring $G(Pz)=G(z)$. The first statement concerns a population. The second concerns an individual pair.
+
+A finite list of pseudorandom seeds need not reproduce the population frequencies exactly. Keep the two indicators for each seed together when resampling the difference in single-region rates. With unequal noise strengths or correlated modes, first check whether the permutation preserves their joint law. Changing the step, mode window or drive protocol also changes $G$, so this argument cannot guarantee equal statistics in those comparisons.
+
+For a reproducible calculation, subtract within each pair first. Sort the resulting $Z_i$ from smallest to largest. Use PCG64 with seed 20261227 to draw $n$ entries with replacement, average them and repeat 20000 times. Take the 2.5th and 97.5th percentiles of these averages. Sorting the differences makes this finite sample reproducible across storage orders of the same transition table. Sorting columns A and B separately before subtraction would destroy the pairing. For very small samples, or if neither group records the event, the resampled interval can collapse to a point. This cannot establish equivalence.
 
 ## Error bands for cumulative distributions
 

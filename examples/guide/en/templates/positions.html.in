@@ -1,6 +1,6 @@
 <div class="box">
-<div class="line"><b>Seed 43 · Final peaks around the ring</b><label>Show <select id="peakReadout"><option value="positions">Peak positions</option><option value="gaps">Gaps including wraparound</option></select></label></div>
-<svg viewBox="0 0 620 180" id="peakPositions" role="img" aria-label="Measured peak positions for three numerical settings, with five, two and five peaks. All rows share a fast-time origin."></svg>
+<div class="line"><b>CPU seed 42 · Final peaks around the ring</b><label>Show <select id="peakReadout"><option value="positions">Peak positions</option><option value="gaps">Gaps including wraparound</option></select></label></div>
+<svg viewBox="0 0 620 180" id="peakPositions" role="img" aria-label="Measured peak positions for three numerical settings, with four, five and four peaks. All rows share a fast-time origin."></svg>
 <p class="figure">The horizontal axis is fast time in fs. Each tick locates a maximum. Tick height does not encode power. The readings below follow increasing peak position. Each gap runs to the next peak, with the last one crossing the periodic boundary.</p>
 <output id="peakValues" aria-live="polite"></output>
 </div>

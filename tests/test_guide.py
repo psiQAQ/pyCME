@@ -99,6 +99,7 @@ def test_e04_grid_and_exact_cuts_match_the_published_counts_and_68_readings():
 
     root = Path("examples/guide")
     data = json.loads((root / "data/atlas.json").read_text(encoding="utf-8"))
+    assert data["algorithm"] == "PCG64-center-out-v2"
     full, cuts = data["grid"], data["cuts"]
     assert (len(full), len(cuts)) == (289, 51)
     points = {(p["delta"], p["x"]): p for p in full + cuts}
@@ -119,13 +120,16 @@ def test_e04_grid_and_exact_cuts_match_the_published_counts_and_68_readings():
         return [counts[name] for name in ("CW", "SMI", "UMI", "UCS", "SCS", "?")]
 
     coarse = [points[d, x] for d in ds[::2] for x in xs[::2]]
-    assert frequencies(coarse) == [22, 9, 10, 8, 6, 26]
-    assert frequencies(full) == [91, 30, 34, 27, 23, 84]
-    assert frequencies(cuts) == [17, 1, 8, 5, 9, 11]
-    manuscript = (root / "chapters/cases/E04-lab.md").read_text(encoding="utf-8")
-    for x in xs:
-        labels = [points[d, x]["candidate"] for d in (0, 2.5, 3.9, 4.8)]
-        assert "| " + " | ".join([f"{x:.6g}", *labels]) + " |" in manuscript
+    assert frequencies(coarse) == [22, 10, 7, 8, 7, 27]
+    assert frequencies(full) == [90, 30, 29, 28, 26, 86]
+    assert frequencies(cuts) == [17, 2, 6, 5, 6, 15]
+    for folder in (root, root / "en"):
+        manuscript = (folder / "chapters/cases/E04-lab.md").read_text(encoding="utf-8")
+        assert "| 9 × 9 GPU | 72 | 22 | 10 | 7 | 8 | 7 | 18 |" in manuscript
+        assert "| 17 × 17 GPU | 272 | 90 | 30 | 29 | 28 | 26 | 69 |" in manuscript
+        for x in xs:
+            labels = [points[d, x]["candidate"] for d in (0, 2.5, 3.9, 4.8)]
+            assert "| " + " | ".join([f"{x:.6g}", *labels]) + " |" in manuscript
 
 
 def test_e01_spectral_growth_threshold_and_principal_harmonics():
@@ -153,3 +157,51 @@ def test_e01_spectral_growth_threshold_and_principal_harmonics():
         indices = np.arange(1, p + 1)
         values = np.array(noise["100"])[p + side * indices]
         np.testing.assert_array_equal(indices[np.argsort(-values)[:3]], [8, 16, 24])
+
+
+def test_e03_seed_pairs_preserve_transitions_hidden_by_marginal_histograms():
+    from examples.guide.data.histograms import compare_pairs, summarize
+
+    samples = np.array([[1, 1, 1, 1, 2], [2, 1, 2, 2, 1], [3, 3, 3, 3, 3]])
+    frames = summarize(samples)
+    assert frames["1.30"] == {"counts": [0, 1, 1, 1], "changed": 2}
+    assert frames["2.00"] == {"counts": [0, 1, 1, 1], "changed": 0}
+    paired = compare_pairs(samples[:, 0], samples[:, -1])
+    assert paired["transitions"] == [[1, 2, 1], [2, 1, 1], [3, 3, 1]]
+    assert paired["same"] == 1
+    assert paired["cdf_gap"] == paired["single_difference"] == 0
+    low, high = paired["paired_95"]
+    assert low < 0 < high
+    repeated = compare_pairs(samples[:, -1], samples[:, -1])
+    assert repeated["paired_95"] == [0, 0]
+    assert repeated["same"] == 3
+    # A different batch order must preserve the seeded interval as well as the margins.
+    x = [1] * 4 + [3] * 8
+    y = [3] * 8 + [1] * 4
+    assert compare_pairs(x, y) == compare_pairs(x[::-1], y[::-1])
+    shifted = compare_pairs([1, 2, 3], [1, 1, 9])
+    assert shifted["single_difference"] == pytest.approx(1 / 3)
+    assert shifted["cdf_gap"] == pytest.approx(1 / 3)
+    with pytest.raises(ValueError):
+        compare_pairs([1, 2, 3], [1, 2])
+
+
+def test_e03_paired_sample_recovers_both_margins_in_the_textbook():
+    from examples.guide.data.histograms import compare_pairs
+
+    root = Path("examples/guide/data")
+    pairs = json.loads((root / "seed-transitions.json").read_text(encoding="utf-8"))
+    frames = json.loads((root / "histograms.json").read_text(encoding="utf-8"))
+    old, new, weights = np.asarray(pairs).T
+    assert np.all(weights > 0) and weights.sum() == 1000
+    first, second = np.repeat(old, weights), np.repeat(new, weights)
+    assert np.bincount(first).tolist() == [0, 11, 34, 139, 231, 300, 202, 71, 12]
+    assert np.bincount(second).tolist() == frames["2.00"]["counts"]
+    comparison = compare_pairs(first, second)
+    assert comparison["transitions"] == pairs
+    assert comparison["same"] == 222
+    assert comparison["single_difference"] == pytest.approx(-0.001)
+    for folder in (root.parent, root.parent / "en"):
+        chapter = (folder / "chapters/cases/E03-lab.md").read_text(encoding="utf-8")
+        assert "<!-- lab:pairing -->" in chapter
+        assert f'D = {comparison["current_paper_gap"]:.3f}' in chapter

@@ -2,7 +2,7 @@
 
 [Device parameters and conversions](#ringUnits) · [Counting at half maximum](#observations) · [Seed manifests](#replay)
 
-> The CuPy run completed 1000 trajectories, 11 of which ended with one peak region. The maximum difference between the cumulative proportions and those estimated from the published figure was D = 0.047. The individual trajectories failed the long-time convergence check. We report the distribution descriptively. The evidence is insufficient to claim statistical reproduction.
+> On the GPU, 10 of 1000 trajectories had one peak region at 2 µs. The largest cumulative difference from the paper estimate was D = 0.039. Long-time trajectory checks failed. The distribution is descriptive and does not establish statistical reproduction.
 
 <!-- open:Drive and initial noise at fixed power in watts · Substitute the parameters -->
 
@@ -20,7 +20,7 @@ $$
 a_\mu(0)=\sigma\frac{x+iy}{\sqrt2},\quad \sigma=10^{-9}\sqrt{\frac{t_r}{\hbar\omega_0}}\simeq 5.876\times10^{-6}\sqrt{\mathrm{photon}}
 $$
 
-Here σ is the RMS complex amplitude. Each real component has standard deviation $\sigma/\sqrt{2}$. PCG64 draws pairs from $\mu=-256$ through $256$, including the pumped mode, just once at $t=0$. The generator, 513-mode window, FFT length of 1029, pump-separated RK4 calculation and 2.5 ps step are choices made for this study. The original paper used the split-step Fourier method and did not supply the same set of initial complex fields.
+Here σ is the RMS complex amplitude. Each real component has standard deviation $\sigma/\sqrt{2}$. PCG64 draws an independent pair for each mode at $t=0$, starting with the pump and proceeding through 0, +1, −1, +2, −2 up to ±256. The generator, 513-mode window, FFT length of 1029, pump-separated RK4 calculation and 2.5 ps step are choices made for this study. The original paper used the split-step Fourier method and did not supply the same set of initial complex fields.
 
 <!-- close -->
 
@@ -37,10 +37,10 @@ The initial states, time grids and all 401 frames through 1 µs, just before the
 
 | Final Δ | Sweep stops at 1.30 µs | 1.475 µs | 2.00 µs | Final energy |
 | --- | --- | --- | --- | --- |
-| 12.42 | 7 peak regions | 5 | 5 | 16.9582 pJ |
-| 12 | 6 peak regions | 4 | 4 | 13.6820 pJ |
+| 12.42 | 4 peak regions | 4 | 4 | 13.8203 pJ |
+| 12 | 5 peak regions | 5 | 5 | 16.7557 pJ |
 
-In these two CPU teaching runs the count when the sweep stops exceeds the final count by two. Refining the reconstruction grid for the same frames from 4104 to 16384 and 32768 points leaves all counts in the table unchanged. A final count from one trajectory cannot establish a success rate.
+For each of these two CPU trajectories, the count agrees at the sweep stop, during the hold and at the final frame. Increasing the reconstruction grid from 4104 points to 16384 and 32768 leaves each count unchanged. The extra peak region at the lower endpoint is a result for this input. To compare single-peak probabilities, test both endpoints on the same ensemble of initial fields.
 
 <!-- close -->
 
@@ -50,15 +50,25 @@ In these two CPU teaching runs the count when the sweep stops exceeds the final 
 
 We count connected regions of the ring strictly above half of the global maximum intensity. The boundary wraps around and we do not subtract the background. Include zero peaks and every observed value above eight. Let n be the number of independent tasks that completed with a measurable count. The cumulative proportion is F(k) = $\sum_{j\le k}$ $n_{j}$/n, and D = max |F(k) − $F_{\rm fig}$(k)|. The application also reports a two-sided 95% exact binomial interval for the single-peak fraction. It quantifies uncertainty from independent repeated sampling alone. Incomplete batches may be subject to selection bias.
 
-The local CPU runs for seeds 43 and 44 yielded five and six peak regions, respectively. Zero of the two runs had a single peak, yet the interval spans 0 to 84.2%. Two runs cannot rule out the approximately 1.2% fraction read from the paper. You can verify the region count directly. Assessing soliton stability also requires evidence about holding time, energy and shape.
+On the CPU, seeds 42 and 43 yielded four and five peak regions, respectively. Neither run had a single peak, yet the exact 95% binomial interval spans 0 to 84.2%. Two runs cannot rule out the fraction of about 1.2% read from the paper. Assessing soliton stability also requires evidence about holding time, energy and shape.
 
 ### What can we conclude from 1000 calculations?
 
-Seeds 10000 through 10999 ran on an RTX 4070 Ti SUPER with CuPy 14.3.0 and a double-precision device kernel. All 1000 trajectories completed, each with 800002 steps and 801 frames. At 2 µs, the most common count was five. A total of 733 trajectories had four to six peak regions. Eleven had one region, a fraction of 1.1%, with a 95% exact binomial interval of 0.550% to 1.960%. This interval describes sampling fluctuations under the specified initial-state generation rule alone.
+On an RTX 4070 Ti SUPER with CuPy 14.3.0 and the double-precision kernel, seeds 10000–10999 used center-out draws. All 1000 runs completed with 800002 steps and 801 frames each. At 2 µs the most common count was five. A total of 749 runs had four to six peak regions. There were 10 single-region runs (1.0%). The exact 95% binomial interval of 0.481% to 1.831% accounts only for sampling uncertainty under this protocol.
 
-At the end of the sweep, 208 trajectories had counts different from their final counts. In the last 350 ns, 56 still changed count, including two with a single peak in the final frame. Changing only the final-frame measurement, we refined the angular grid to 16384 or 32768 points or set the threshold to 45% or 55% of the global maximum. None of these changes altered the counts. The single-peak fraction alone cannot give the probability of generating a stable single soliton.
+In 227 trajectories the count at the end of the sweep differed from its final value. During the last 350 ns, 71 changed count at least once, including 1 runs with just one region at the end. Recounting the last frames with 16384 or 32768 angular samples, or changing the threshold separately to 45% or 55% of the maximum, left all counts unchanged. A single region at one instant does not establish sustained single-soliton operation.
 
 <!-- lab:frequency -->
+
+### How much does the order of the initial draws matter?
+
+We ran the same seed numbers again in the same environment, assigning the complex draws in ascending mode order. The earlier order gave 733 runs with four to six regions and 11 with one. The largest cumulative difference between draw orders was 0.013. Only 222 of 1000 pairs had the same final count. Each pair shares a seed, but the draws land on different modes.
+
+<!-- lab:pairing -->
+
+Select one peak region. None of the 11 seeds in the old group occurs among the 10 in the new group. With so few single-region outcomes, a lack of overlap does not imply mutual exclusion. The difference in rates (new minus old) was −0.1 percentage points. Resampling 1000 seed pairs with replacement 20000 times gave a 95% percentile interval of −1.0 to 0.8 percentage points. Including zero does not establish equivalence within a tolerance. This interval also excludes discretization and experimental uncertainty. [Appendix H](#H) derives the symmetry of the ideal input distribution and explains its limits.
+
+With the GPU source environment ready, run `python -m examples.guide.data.histograms --paired 2` at the repository root to check the workflow. Use `--paired 1000` for the full comparison. Two pairs cannot estimate the capture rate.
 
 <!-- open:Why can the upper limit for 0/2 be as high as 84.2%? -->
 
@@ -94,19 +104,19 @@ With n = m = 1000, each sample contributes about 0.04681. Adding 0.009 gives R �
 
 ### After a failed numerical check, what changed first?
 
-The table below uses CPU runs. In each row the initial complex amplitudes are fixed, and counts are taken at 2 µs. Compare the first two result columns, which differ only by a factor of two in step size. Then compare the last two at 1.25 ps, widening the mode window from $\mu=\pm256$ to $\pm384$ with zero initial amplitudes in the added modes. All three pilot trajectories are sensitive to the step. They are excluded from the formal statistics.
+The table below uses CPU runs. In each row the initial complex amplitudes are fixed, and counts are taken at 2 µs. Compare the first two result columns, which differ only by a factor of two in step size. Then compare the last two at 1.25 ps, widening the mode window from $\mu=\pm256$ to $\pm384$ with zero initial amplitudes in the added modes. After counting peaks, compare the spacings for the same input. They are excluded from the formal statistics.
 
 | Seed | 513 modes, 2.5 ps | 513 modes, 1.25 ps | 769 modes, 1.25 ps |
 | --- | --- | --- | --- |
-| 42 | 5 | 6 | 6 |
-| 43 | 5 | 2 | 5 |
-| 44 | 6 | 4 | 3 |
+| 42 | 4 | 5 | 4 |
+| 43 | 5 | 6 | 5 |
+| 44 | 4 | 3 | 5 |
 
 <!-- lab:positions -->
 
-In the first and third rows of the display above, the strongest pulses have nearly identical full widths at half maximum of about 44.80 fs. The relative difference in intracavity energy is only 1.06 × 10⁻⁶. Switch to adjacent spacings. The shortest gaps are about 421 and 450 fs, respectively. A global translation preserves all gaps and cannot bring the two sets of peaks into coincidence. The rows differ in both step and mode window. They illustrate how equal counts can correspond to different fields.
+The display uses seed 42. In the first and third rows of the display above, the strongest pulses have nearly identical full widths at half maximum of about 44.80 fs. The relative difference in intracavity energy is only 1.05 × 10⁻⁹. Switch to adjacent spacings. The shortest gaps are about 655 and 705 fs, respectively. A global translation preserves all gaps and cannot bring the two sets of peaks into coincidence. The rows differ in both step and mode window. They illustrate how equal counts can correspond to different fields.
 
-Restrict the final complex vectors a and b for these rows to the common 513 modes. Direct calculation gives ‖b−a‖₂/‖a‖₂ = 1.1205. Comparing the modal photon numbers |b|² and |a|² still gives a relative difference of 0.8845. A fast-time shift multiplies each mode by a phase factor and cannot explain that spectral difference. We applied no phase or position alignment.
+Restrict the final complex vectors a and b for these rows to the common 513 modes. Direct calculation gives ‖b−a‖₂/‖a‖₂ = 0.9774. Comparing the modal photon numbers |b|² and |a|² still gives a relative difference of 0.8040. A fast-time shift multiplies each mode by a phase factor and cannot explain that spectral difference. We applied no phase or position alignment.
 
 <!-- open:How can I independently recalculate the peak positions from source? -->
 
@@ -118,7 +128,7 @@ from pycme.jaramillo import fixed_power
 from pycme.observables import pulse_metrics
 
 for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
-    p = fixed_power(43, radius=radius, step=step)
+    p = fixed_power(42, radius=radius, step=step)
     result = p.run()
     assert result.status == "completed", result.message
     pulse = pulse_metrics(p.model, result.amplitudes[-1], 32768)
@@ -131,18 +141,18 @@ for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
 
 <!-- open:Why check the sidebands when the short-time complex fields agree so well? -->
 
-On the CPU, compute the first 2.5 ns for seed 42. Against DOP853, a 2.5 ps step gives a relative difference of about 1.36 × 10⁻⁹ for the full field. Excluding the pump raises it to about 0.323, mostly from high-order modes. Reducing the step to 0.0390625 ps lowers the difference without the pump to about 1.05 × 10⁻⁷. This short-time check establishes neither long-time statistical convergence nor a causal link between the high-order modes and the eventual separation of trajectories.
+On the CPU, compute the first 2.5 ns for seed 42. Against DOP853, a 2.5 ps step gives a relative difference of about 1.50 × 10⁻⁹ for the full field. Excluding the pump raises it to about 0.411, mostly from high-order modes. Reducing the step to 0.0390625 ps lowers the difference without the pump to about 1.31 × 10⁻⁷. This short-time check establishes neither long-time statistical convergence nor a causal link between the high-order modes and the eventual separation of trajectories.
 
 On the GPU, examine the first 2.5 ns for seeds 20000 to 20063. Reduce the step from 2.5 ps to 1.25 ps. For each subset of modes below, use the norm of the result at the original step in the denominator of the relative difference. The strong pump can obscure changes in weak sidebands in the full-field comparison. The outermost modes are very weak to begin with, and the coarse step suppresses them further. Using their coarse-step norm in the denominator can produce a relative difference above 1.
 
 | GPU mode subset | Median relative difference | Above 10⁻⁶ |
 | --- | --- | --- |
-| Full field | 1.33 × 10⁻⁹ | 0/64 |
-| Pump excluded | 0.332 | 64/64 |
-| $12\le|\mu|\le20$ | $1.96\times10^{-11}$ | 0/64 |
-| $200\le|\mu|\le256$ | 3.88 | 64/64 |
+| Full field | 1.34 × 10⁻⁹ | 0/64 |
+| Pump excluded | 0.337 | 64/64 |
+| $12\le|\mu|\le20$ | $2.02\times10^{-11}$ | 0/64 |
+| $200\le|\mu|\le256$ | 3.93 | 64/64 |
 
-Check seeds 42 and 20000. Run both step sizes on the CPU and GPU. The differences between backends are at most 3.51 × 10⁻¹⁵ for all four mode subsets. Next compare against CPU DOP853 with relative tolerance 10⁻¹³, absolute tolerance 10⁻¹⁸ and maximum step 0.25 ps. Six successive halvings from 2.5 ps on the GPU reduce the differences with the pump excluded from 0.323 and 0.373 to 1.05 × 10⁻⁷ and 1.13 × 10⁻⁷, respectively. The last two refinements give approximately fourth-order decay. Close agreement between backends still leaves open whether both are limited by the step. Isolate numerical damping in the [single-mode exercise](#damping).
+For seeds 42 and 20000, compare the CPU and GPU at each of those two step sizes. Across all four mode subsets, the largest backend difference is at most 3.47 × 10⁻¹⁵. Now compare the GPU with CPU DOP853 (relative tolerance 10⁻¹³, absolute tolerance 10⁻¹⁸, maximum step 0.25 ps). Six halvings from 2.5 ps reduce the differences with the pump removed from 0.411 and 0.329 to 1.31 × 10⁻⁷ and 1.11 × 10⁻⁷, respectively. The last halving gives observed orders of 4.00 and 4.00. Two backends can agree while sharing the same step-size error.
 
 <!-- close -->
 
@@ -152,13 +162,13 @@ Keep the protocol above with 513 modes, M = 1029, a step of 2.5 ps and a duratio
 
 To perturb the initial field, move every nonzero real and imaginary component to the next representable number toward positive infinity. Leave zero components alone. Normalize the difference for each frame by the original GPU complex-field norm, without shifting or adjusting phase. “First” denotes the first time at which the relative difference exceeds 10⁻⁶ when sampled every 2.5 ns. The last two columns give the peak-region counts at 2 µs. “Original” means no additional last-bit change to the initial field.
 
-| Seed | Initial relative difference | First (ns) | Relative difference at 1 µs | CPU original | GPU original → perturbed |
-| --- | --- | --- | --- | --- | --- |
-| 42 | 1.617 × 10⁻¹⁶ | 325 | 1.066 | 5 | 1 → 6 |
-| 43 | 1.678 × 10⁻¹⁶ | 297.5 | 0.863 | 5 | 3 → 6 |
-| 44 | 1.590 × 10⁻¹⁶ | 300 | 1.002 | 6 | 7 → 5 |
+| Seed | Initial relative difference | First (ns) | Relative difference at 1 µs | Relative difference at 2 µs | CPU original | GPU original → perturbed |
+| --- | --- | --- | --- | --- | --- | --- |
+| 42 | 1.617 × 10⁻¹⁶ | 287.5 | 0.939 | 1.135 | 4 | 6 → 3 |
+| 43 | 1.678 × 10⁻¹⁶ | 292.5 | 0.938 | 1.400 | 5 | 4 → 4 |
+| 44 | 1.590 × 10⁻¹⁶ | 310 | 1.022 | 1.357 | 4 | 4 → 3 |
 
-All three trajectories separate appreciably before the frequency sweep even begins. With the algorithm and device held fixed, a last-bit difference in the initial state alone can change the final state. This experiment does not locate the first rounding difference between backends or exclude effects of step size and window width. To check an implementation, begin with direct summation and short-time references. To study probabilities, independently test how the distribution responds to numerical parameters.
+All three pairs exceeded the difference threshold before the sweep began at 1 µs. The final counts differed for two of the three pairs. For seed 43, both final frames contained four regions, yet their relative field difference reached 1.400. A region count retains only one feature of the intensity profile. This test isolates a change to the last bit of the initial input on a single GPU. It does not locate the first rounding difference between CPU and GPU or rule out effects of step size and mode truncation. Use a direct sum and short-time references to check the implementation. Check how the distribution changes with numerical settings before drawing conclusions about capture probabilities.
 
 <!-- open:Recalculate the three trajectories and six controls from source -->
 
@@ -201,7 +211,7 @@ for i, p in enumerate(original):
 
 <!-- open:Why can the distributions of 64 paired CPU runs remain similar when individual results change so much? -->
 
-Use a separate set of PCG64 seeds from 20000 through 20063. For each seed, run the three configurations in the earlier table once each, calling them A, B and C. Verify that the initial values on all 513 common modes and the 801 output times agree element by element. Then compare counts and complex fields at 2 µs. A and B use a 1029-point FFT, while C uses a 1540-point FFT. From B to C, both mode window and FFT length change. Truncation alone cannot account for the comparison.
+This earlier CPU control used ascending mode order (PCG64-normal-pairs-v1) and seeds 20000 through 20063. For each seed, run the three configurations in the earlier table once each, calling them A, B and C. Verify that the initial values on all 513 common modes and the 801 output times agree element by element. Then compare counts and complex fields at 2 µs. A and B use a 1029-point FFT, while C uses a 1540-point FFT. From B to C, both mode window and FFT length change. Truncation alone cannot account for the comparison.
 
 | Paired change | Equal counts | Maximum cumulative difference D | Median relative difference, final complex field | Median relative difference, final photon spectrum |
 | --- | --- | --- | --- | --- |
@@ -216,17 +226,17 @@ Over the last 350 ns (141 frames), 4, 6 and 10 trajectories in A, B and C change
 
 <!-- close -->
 
-<!-- open:Repeat the 64 paired comparisons on the GPU -->
+<!-- open:Run 64 paired comparisons on GPU with the current draw order -->
 
-Reuse inputs 20000 through 20063. A uses 513 modes, M = 1029 and a step of 2.5 ps. B changes only the step to 1.25 ps. C further expands the window to 769 modes with M = 1540. The added modes in C start at zero. Run each set of 64 trajectories as a batch on the same GPU to 2 µs, using the same 801 output times throughout. In the table, D compares final count distributions for consecutive configurations. The first crossing time is the first output time at which the relative complex-field difference on the 513 common modes exceeds 10⁻⁶.
+Use seeds 20000 through 20063 in center-out order. Each seed supplies the same initial field to all three configurations. The earlier CPU study used different fields, so comparing these studies cannot isolate the effect of the backend. A uses 513 modes, M = 1029 and a step of 2.5 ps. B changes only the step to 1.25 ps. C further expands the window to 769 modes with M = 1540. The added modes in C start at zero. Run each set of 64 trajectories as a batch on the same GPU to 2 µs, using the same 801 output times throughout. In the table, D compares final count distributions for consecutive configurations. The first crossing time is the first output time at which the relative complex-field difference on the 513 common modes exceeds 10⁻⁶.
 
 | GPU pair | Equal counts | Cumulative difference D | Median first crossing (ns) | Median relative difference, final complex field |
 | --- | --- | --- | --- | --- |
-| A → B | 14/64 | 0.140625 | 182.50 | 1.387 |
-| B → C | 14/64 | 0.0625 | 203.75 | 1.364 |
+| A → B | 13/64 | 0.046875 | 185.0 | 1.352 |
+| B → C | 19/64 | 0.0625 | 212.5 | 1.384 |
 
-All 128 pairs crossed the threshold during the run, including when we considered only unpumped modes. In the last 350 ns, four trajectories in each of A, B and C changed count. Extending the hold to 2.2 µs gave 3, 2 and 2 counts different from those at 2 µs, respectively. Refining the angular grid to 16384 and 32768 points at 1.30, 1.475, 1.65, 1.825, 2.00 and 2.20 µs left all counts unchanged. A finer plotting grid cannot correct time-integration error.
+All 128 pairs crossed the threshold during the run, including when we considered only unpumped modes. In the last 350 ns, 6, 4 and 5 trajectories changed count in A, B and C, respectively. Extending the hold to 2.2 µs gave 1, 1 and 2 counts different from those at 2 µs, respectively. Refining the angular grid to 16384 and 32768 points at 1.30, 1.475, 1.65, 1.825, 2.00 and 2.20 µs left all counts unchanged. A finer plotting grid cannot correct time-integration error.
 
-For each configuration, compare the CPU and GPU histograms of the final peak count. Sum the absolute differences in the number of trajectories per bin and divide by two. This gives the minimum number of trajectories whose peak counts must differ. The lower bounds are 9, 7 and 9 for A, B and C, respectively. The histograms alone cannot establish the actual number of differing pairs. None of the three groups had a single peak at 2 µs. For 0/64 in one group, the upper limit of the 95% exact binomial interval is still about 5.60%, so we cannot rule out an event with probability near 1%. This check used different seeds from the 1000 runs above. Keep the samples separate when estimating single-peak rates.
+None of the three groups had a single peak at 2 µs. For group A, the upper limit of the exact 95% binomial interval for 0/64 is still about 5.60%. This leaves room for an event with probability near 1%. The groups share their initial fields and therefore do not give 192 independent trials. Report the rate in the formal sample above separately, using its own seed range and fixed configuration.
 
 <!-- close -->

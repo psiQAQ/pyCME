@@ -16,6 +16,23 @@ function ringPhysics() {
   return runInNewContext(source + '\n({ pulseSample, ringFieldAt, meanFieldScales })');
 }
 
+test('E03 counts both directions of movement even with equal frequencies', () => {
+  const code = readFileSync(join(root, 'examples/guide/interactions/pairing.js'), 'utf8');
+  const controls = {
+    'data-seed-transitions': { textContent: '[[1,1,2],[1,3,1],[3,1,1],[3,3,4]]' },
+    pairCount: { value: '1' }, pairSummary: {}, pairFlows: {},
+  };
+  const document = { getElementById: id => controls[id], documentElement: { lang: 'en' } };
+  runInNewContext(code, {document});
+  assert.match(controls.pairSummary.textContent, /2 of 3/);
+  assert.match(controls.pairSummary.textContent, /1 left.*1 entered/);
+  assert.match(controls.pairSummary.textContent, /6 of 8/);
+  assert.equal((controls.pairFlows.innerHTML.match(/<tr/g) || []).length, 2);
+  controls.pairCount.value = '3';
+  controls.pairCount.onchange();
+  assert.match(controls.pairSummary.textContent, /4 of 5/);
+});
+
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-12, actual + ' vs ' + expected);
 }

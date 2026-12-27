@@ -10,7 +10,7 @@ $$
 \Gamma_\mu=-1+\operatorname{Re}\sqrt{\rho^2-[-2\rho+(D_2/\kappa)\mu^2]^2}
 $$
 
-With $D_2/\kappa\simeq0.018493$, modes $\mu=13,14$ have amplitude growth rates of about 0.654 and 0.642, respectively. These are close enough to warrant checking the actual calculation. Near the end of the CPU run with seed 42 there are 13 peaks and the strongest sidebands are ±13. The spacing is 13 × 226 GHz = 2.938 THz, corresponding to $t_r/13\simeq340$ fs. To inspect the conjugate terms in the matrix, open the [sideband gain derivation](#E01).
+With $D_2/\kappa\simeq0.018493$, modes $\mu=13,14$ have amplitude growth rates of about 0.654 and 0.642, respectively. These are close enough to warrant checking the actual calculation. Start on CPU with seed 42, center-out draws, 513 modes and a 2.5 ps step. Halve the step, then widen the window to 769 modes, initializing the extra modes to zero. All three runs have 13 half-height regions and about 14.725 pJ of intracavity energy at 200 ns. The strongest sidebands remain at ±13 after both refinements. The spacing is 13 × 226 GHz = 2.938 THz, corresponding to $t_r/13\simeq340$ fs. To inspect the conjugate terms in the matrix, open the [sideband gain derivation](#E01).
 
 <!-- close -->
 
@@ -34,7 +34,9 @@ In a 513-mode window, modes ±10 become unstable first, at $\rho_{\rm on}\simeq1
 
 The threshold row uses the unrounded $X_{\rm on}$. The last row has a different detuning from the first four. When $\Delta\ne0$, the uniform solution satisfies $X=\rho[1+(\Delta-\rho)^2]$ and the mismatch term under the square root becomes $\Delta+s-2\rho$. At Δ = 2.5 and X = 3.16, the roots are ρ ≈ 0.84556, 1.31718 and 2.83727. The table uses the smallest root. Set B = Δ + s − 2ρ, ψ₀ = √X/[1+i(Δ−ρ)] and $a_{-\mu}$* / $a_\mu$ = (1 + $\Gamma_{\mu}$ + iB) / (iψ₀²). In each of the five rows the larger eigenvalue is real. For the lowest root at the last point, perturbations in the pump direction and all mirror-sideband directions decay in the linear approximation. Each of the other two roots has at least one growing direction.
 
-Start near the lower branch on the CPU. At 2 µs, the relative complex-field difference from that continuous wave is 1.13 × 10⁻¹³. There are no regions crossing half maximum, and the energy is 8.795 pJ. Now jump to the same target from the prepared state for seed 42, using the same integration settings. At 2 µs there are eight peak regions and 14.093 pJ. This explains why Δ and X alone are insufficient. Linear gain probes the response near a uniform background. The initial state in Fig. 2 already contains a modulation pattern and may reach a different state after the jump. See the eight-peak comparison at the end of this lab.
+This historical CPU comparison uses ascending μ order for the prepared state. Start near the lower branch on the CPU. At 2 µs, the relative complex-field difference from that continuous wave is 1.13 × 10⁻¹³. There are no regions crossing half maximum, and the energy is 8.795 pJ. Now jump to the same target from the prepared state for seed 42, using the same integration settings. At 2 µs there are eight peak regions and 14.093 pJ. This explains why Δ and X alone are insufficient. Linear gain probes the response near a uniform background. The initial state in Fig. 2 already contains a modulation pattern and may reach a different state after the jump. See the eight-peak comparison at the end of this lab.
+
+Repeat the jump to Δ = 2.5 and X = 3.16 on the CPU with center-out draws for seed 42. At 2 µs there are seven regions and 13.155 pJ. Over the last 350 ns the relative energy span r is about 1.41 × 10⁻⁵. About 99.14% of sideband photons occupy multiples of seven in the last sample, giving an SMI candidate. Both preparations reach a modulated pattern, with different numbers of periods.
 
 <!-- close -->
 
@@ -75,16 +77,18 @@ Calculate r from the last 350 ns, comprising 141 frames spaced by 2.5 ns. Unifor
 
 <!-- close -->
 
-<!-- open:Reveal the paper labels and CPU readings at the four points used to develop the rules -->
+<!-- open:Reveal the paper labels and CPU and GPU results at the four development points -->
 
-| Δ | X | Paper | Local candidate | Peak regions in final window | Relative energy variation |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 6.3 | SMI | SMI | 13 | 0 |
-| 3.9 | 10.5 | UMI | UMI | 1–11 | 0.448 |
-| 4.8 | 10.5 | UCS | UCS | 1–3 | 0.186 |
-| 4.8 | 6.3 | SCS | SCS | 3 | 2.14 × 10⁻¹⁴ |
+| Δ | X | Paper | CPU candidate | CPU regions in final window | CPU energy span r | GPU candidate | GPU regions in final frame |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 6.3 | SMI | SMI | 13 | 0 | SMI | 13 |
+| 3.9 | 10.5 | UMI | ? | 2–13 | 0.437 | UMI | 3 |
+| 4.8 | 10.5 | UCS | UCS | 3 | 0.441 | UCS | 3 |
+| 4.8 | 6.3 | SCS | SCS | 1 | 0 | SCS | 1 |
 
-The calculation uses seed 42, 513 modes, a 2.5 ps RK4 step and one frame every 2.5 ns. The third point has just one region above half maximum in the last frame, yet the trace oscillates periodically. These four points were used to develop the rules. Use other operating points to test the range of applicability.
+Seed 42, center-out draws, 513 modes, a 2.5 ps RK4 step and one sample per 2.5 ns. At the second point the CPU energy trace fluctuates strongly, but the dominant band contains a fraction of 0.325. This falls between the UMI cutoff of 0.3 and the UCS cutoff of 0.6, so the candidate stays unresolved. At the third point all 141 samples have three half-height regions, yet the energy oscillates and the dominant band contains a fraction of 0.982. A constant count does not prove stability.
+
+With seed 43 on GPU, all four candidate labels persist, but the final counts are 13, 9, 4 and 1. Labels alone would hide changes in shape. These four points helped develop the rules and cannot establish independent accuracy.
 
 <!-- close -->
 
@@ -94,16 +98,46 @@ For independent practice, make a new 2 × 2 CPU scan with seed 43, Δ from 0.6 t
 
 | Δ, X | Peak regions in final window | Final-frame regions | Energy variation r | Candidate |
 | --- | --- | --- | --- | --- |
-| 0.6, 4.0 | 11 | 11 | 3.91 × 10⁻¹⁵ | SMI |
+| 0.6, 4.0 | 11 | 11 | 7.84 × 10⁻¹⁴ | SMI |
 | 4.4, 4.0 | 0 | 0 | 0 | CW |
-| 0.6, 9.6 | 3–15 | 8 | 0.162 | ? |
-| 4.4, 9.6 | 1–3 | 1 | 0.349 | UCS |
+| 0.6, 9.6 | 3–14 | 8 | 0.135 | ? |
+| 4.4, 9.6 | 1–3 | 1 | 0.186 | UCS |
 
-This table uses the CPU. Record GPU results separately if you repeat the runs there. Of the four coordinates, one had a different final count on the GPU. In an independent blind review, the program proposed three candidates, giving coverage of 3/4. All three agreed with the human assessments. The fourth point still counts in the denominator. The sample covers only one preparation and has no point judged SCS by the reviewer. Four cases cannot establish overall accuracy.
+The table uses center-out draws on the CPU. All four points share a preparation, so they cannot count as four independent preparations for estimating accuracy. An earlier blind review used a different preparation with ascending mode order. The human labels were SMI, CW, UMI and UCS. The software suggested SMI, CW, ? and UCS, covering 3/4. The unresolved point stays in the denominator. Those judgments apply only to the earlier fields. Review the current trajectories separately.
 
-At the third point the strongest nonzero frequency of the energy trace occupies bin 1, below the rule’s minimum of bin 4. Extending the final window of that same trajectory backward from 350 ns to 700 and 1400 ns keeps the strongest component at bin 1. Its frequency shifts from 2.84 to 1.42 and 0.71 MHz. A frequency that tracks the bin spacing gives weak evidence for a fixed period. At the fourth point, the dominant components over the final 350 and 700 ns are near 122 and 124 MHz. Extending to 1400 ns moves the maximum to bin 1 here too. Including the earlier slow transient changes the interpretation.
+Extend the final energy window backward from 350 ns to 700 and 1400 ns. At the third point, the strongest nonzero bins are 1, 2 and 1, corresponding to 2.84, 2.85 and 0.71 MHz. None reaches bin 4, the minimum for this rule. At the fourth point the strongest bins are 45, 90 and 181, or 127.7, 128.1 and 129.1 MHz. The frequency stays close while the bin index changes. Check frequency resolution before interpreting a feature as a persistent oscillation.
 
-Focus on the third point. Compare the baseline, halving the step during the hold alone, halving it throughout, and then widening the window to 769 modes. At 2 µs the counts are 8, 11, 9 and 9, respectively. Only the last configuration suggests UMI. In each of the three consecutive comparisons, the maximum relative complex-field difference on the common modes exceeds 1. Extending the baseline to 3.8 µs still gives 3–17 peak regions in the final window, and the program retains the question mark. These readings are sensitive to numerical settings. Keep the original conditions and the unresolved assessment when reviewing the point.
+**What changes on the GPU with the same initial noise?** Keep seed 43 and the time grid fixed. Prepare the field independently on each device before branching to the four points. In table order, the GPU has 11, 0, 9 and 1 regions at the last frame, with candidates SMI, CW, ? and ?. This comparison includes the preparation stage.
+
+Both devices give a single region at the fourth point. The strongest three-bin band accounts for 0.94977 on the CPU and 0.59926 on the GPU as a fraction of the energy signal's spectral power after removing DC. The GPU value falls just below the UCS threshold of 0.60. Rounding to two decimal places before classification would change the decision. Keep the unrounded value and the unresolved label. Examine the observation window, the waveform and nearby parameters before interpreting the difference physically.
+
+### Which changes affect the reading at the unresolved point?
+
+Take the third point for the current seed 43 (Δ = 0.6, X = 9.6). Each CPU run includes 200 ns of preparation followed by a jump and a hold until 2 µs. The baseline uses 513 modes and a 2.5 ps step throughout. Added modes start at zero. The final window spans 350 ns and r is the energy range divided by its mean in that window.
+
+| Numerical settings | Final regions | Range in final window | r | Candidate |
+| --- | --- | --- | --- | --- |
+| Baseline | 8 | 3–14 | 0.135 | ? |
+| 1.25 ps during the hold only | 8 | 3–14 | 0.151 | UMI |
+| 1.25 ps throughout | 8 | 3–16 | 0.162 | ? |
+| 1.25 ps and 769 modes throughout | 7 | 3–18 | 0.137 | ? |
+| 1.25 ps throughout, expand to 769 modes at the jump | 12 | 4–14 | 0.176 | ? |
+
+The first three rows agree in final count but the candidate changes. Comparing adjacent rows in that group, the maximum relative complex-field differences on the common modes are 1.285 and 1.234. Extending the baseline to 3.8 µs still gives 2 to 16 regions in the last 350 ns. The candidate remains unresolved. These fluctuations alone do not establish chaos.
+
+<!-- anchor:sampleSchedule -->
+
+### What changes when we request more outputs instead of reading fewer frames?
+
+The default hold returns 721 frames at 2.5 ns intervals. Run again with the same field at the jump and the same nominal step, requesting 2881 frames at 0.625 ns intervals. Every fourth time on the dense grid agrees exactly with the original time array. The relative complex-field difference at 202.5 ns is only 1.16 × 10⁻¹⁵. The maximum later reaches 1.241. The two final counts are eight and five.
+
+This fixed-step RK4 implementation lands on every requested time by using the remaining interval for the last step. Floating-point time differences need not be exact multiples of the step. On this machine the two output grids schedule 720009 and 720018 steps during the hold, including some very short final steps. Both runs take 8000 steps over the first 20 ns, but the last step in each output interval already differs. Equal totals do not imply identical operations.
+
+Now read every first, second or fourth frame from the same 2881-frame result. Each sequence retains the identical final frame, with five regions. The minimum counts in the final window are three, three and four. The sparsest sequence missed a brief change. To study observation times or detector bandwidth, first postprocess a common trajectory. To test the dependence of integration on output times, run the solver again.
+
+To repeat the test with the [sampling code](#compareSampling), use `prep = prepare(43)` and set the coordinates in both calls to `jump` to `0.6, 9.6`. The arrays in `a` and `f` come from separate integrations. Take slices of `f` with different strides to subsample a single run.
+
+An earlier CPU control used ascending mode order at the third point. Compare the baseline, halving the step during the hold alone, halving it throughout, and then widening the window to 769 modes. At 2 µs the counts are 8, 11, 9 and 9, respectively. Only the last configuration suggests UMI. In each of the three consecutive comparisons, the maximum relative complex-field difference on the common modes exceeds 1. Extending the baseline to 3.8 µs still gives 3–17 peak regions in the final window, and the program retains the question mark. These readings are sensitive to numerical settings. Keep the original conditions and the unresolved assessment when reviewing the point.
 
 <!-- close -->
 
@@ -113,9 +147,9 @@ Focus on the third point. Compare the baseline, halving the step during the hold
 
 ### Want to check just four cuts?
 
-Use two small scans in the desktop application. Select CUDA, seed 42 and “Two-dimensional scan”. Use 17 values of X from 0 to 10.5. For the first scan take only 2 values of Δ from 0 to 2.5. For the second take 2 from 3.9 to 4.8. Use two new directories, record your assessments of the left and right columns in each and then show the program’s suggestions. Just 68 coordinates suffice to check the four cuts below. In local desktop runs, all 68 classifications, including undetermined points, agreed point by point with the large grid and supplementary columns. These small scans give no information about the regions between the columns.
+Under **Examples → E04 Operating map and review**, choose the E04 two-dimensional scan, CUDA and seed 42. Take 17 X values from 0 to 10.5. Use two Δ values from 0 to 2.5 for the first batch and two from 3.9 to 4.8 for the second. Use separate new folders. Record both columns in each batch before revealing the suggestions. These 68 points sample four cuts and leave the regions between them open.
 
-The table reconstructs the 68 readings from those two small scans. Each question mark remains at its original coordinate. Read one column from low to high drive. Mark unresolved intervals as you encounter question marks. Then consider whether two nearby, clearly identified classes bracket a transition. Each cell is a pyCME candidate label. We compare with ranges estimated from Fig. 2(b) separately below.
+The table uses 68 GPU targets specified directly under those conditions with center-out draws for preparation. Read each column in order of increasing drive. Mark the unresolved intervals before looking for two resolved states that bracket a transition. The reading ranges from Fig. 2(b) appear separately below.
 
 | $X$ | $\Delta=0$ | $\Delta=2.5$ | $\Delta=3.9$ | $\Delta=4.8$ |
 |---|---|---|---|---|
@@ -124,38 +158,37 @@ The table reconstructs the 68 readings from those two small scans. Each question
 | 1.3125 | CW | CW | CW | CW |
 | 1.96875 | CW | CW | CW | CW |
 | 2.625 | SMI | SCS | CW | CW |
-| 3.28125 | SMI | SCS | CW | CW |
+| 3.28125 | SMI | SMI | CW | CW |
 | 3.9375 | SMI | SMI | CW | CW |
 | 4.59375 | SMI | ? | SCS | CW |
 | 5.25 | SMI | ? | SCS | CW |
-| 5.90625 | SMI | ? | SCS | SCS |
-| 6.5625 | SMI | ? | SCS | SCS |
-| 7.21875 | ? | UMI | ? | SCS |
-| 7.875 | ? | UMI | UCS | UCS |
-| 8.53125 | ? | UMI | UCS | ? |
-| 9.1875 | ? | UMI | UMI | UCS |
-| 9.84375 | ? | UMI | UMI | UCS |
-| 10.5 | ? | UMI | ? | ? |
+| 5.90625 | SMI | ? | ? | SCS |
+| 6.5625 | SMI | UMI | ? | SCS |
+| 7.21875 | UCS | ? | ? | SCS |
+| 7.875 | ? | ? | ? | ? |
+| 8.53125 | ? | UMI | UCS | UCS |
+| 9.1875 | ? | UMI | ? | UCS |
+| 9.84375 | ? | UMI | ? | UCS |
+| 10.5 | ? | UMI | UMI | UCS |
 
-### Check repeated points on the full grids
+### Compare two grid resolutions
 
-For “Two-dimensional scan”, choose CUDA and seed 42. Set Δ from 0 to 6.21 and X from 0 to 10.5. Use 9 points on each axis first, then 17 on each. Each batch begins with a 200 ns preparation at Δ = 0 and X = 6.3, followed by 1.8 µs of evolution after the jump. Use 513 modes, a 1029-point FFT, the pump-separated calculation and double-precision RK4 with a maximum step of 2.5 ps. Every hold takes 720009 steps and outputs 721 frames. The common coordinates lie at rows and columns 1, 3, 5, …, 17 of the fine grid.
+Stay in the E04 study and select its two-dimensional scan. Use 17 points per axis, with Δ from 0 to 6.21 and X from 0 to 10.5. Prepare at Δ = 0 and X = 6.3 for 200 ns, jump, then hold for 1.8 µs. Use 513 modes, a 1029-point pump-separated FFT and double-precision RK4 with a maximum step of 2.5 ps. Each hold takes 720009 steps and outputs 721 samples. Rows and columns 1, 3, 5, …, 17 of the fine grid give the 9 × 9 subset. A separate run at these 81 points can check batch consistency.
 
-We repeated the calculations locally on an RTX 4070 Ti SUPER with CuPy 14.3.0 and the same device kernel. At the 81 repeated points, the energy and peak-region count matched in every frame, and the final complex fields agreed element by element. This check can detect mixing between tasks in a batch. Both grids use the same step and mode window, so the check cannot establish time-step or mode-window convergence.
+The calculation used an RTX 4070 Ti SUPER and CuPy 14.3.0. A separate batch repeated six cut coordinates in reverse order. Their recorded scalars and labels matched exactly. The coarse counts below come from the fine grid and do not constitute an independent repeat. Grid spacing controls parameter sampling. It cannot establish convergence in time step or mode count.
 
 | Grid and backend | X > 0 | CW | SMI | UMI | UCS | SCS | Undetermined |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 9 × 9 CPU | 72 | 22 | 10 | 11 | 6 | 6 | 17 |
-| 9 × 9 GPU | 72 | 22 | 9 | 10 | 8 | 6 | 17 |
-| 17 × 17 GPU | 272 | 91 | 30 | 34 | 27 | 23 | 67 |
+| 9 × 9 GPU | 72 | 22 | 10 | 7 | 8 | 7 | 18 |
+| 17 × 17 GPU | 272 | 90 | 30 | 29 | 28 | 26 | 69 |
 
-The denominator for the candidate counts excludes the decay controls at X = 0. The two GPU grids also contain 9 and 17 zero-drive points, respectively. Their energies decay to numerical zero, and all remain undetermined. Only the totals for each class survive for the coarse CPU grid. At least two classifications differ between backends, but the totals cannot identify the coordinates. Refining the grid changes the sampling weights. These proportions cannot be interpreted as probabilities of reaching each state from noise.
+The table excludes the X = 0 decay controls. The two grids also have 9 and 17 such controls, respectively, all unresolved with energy decayed to numerical zero. The previous ascending-order run left 67 nonzero-drive points unresolved on the 17 × 17 grid, compared with 69 here. Comparing coordinates reveals 44 different labels among the 289 points. Similar totals can hide local changes. Grid density affects the sampling weights, so these fractions cannot estimate capture probabilities from noise.
 
-Inspect each pair of neighboring coarse-grid points together with the new midpoint between them. Of the 144 horizontal and vertical segments, 73 have at least one question mark. Among the other 71, all three points agree in 50 segments. In the remaining 21, the endpoints differ and the midpoint matches one of them. We found no segment with identical endpoints and a different midpoint, although narrower regions could still be missed.
+Inspect each pair of neighboring coarse points and its new midpoint. Of the 144 horizontal and vertical segments, 73 contain at least one unresolved point. In the other 71, all three labels agree in 49 segments. In 22 the endpoints differ and the midpoint matches one of them. No resolved segment has matching endpoints and a different midpoint. Narrower regions may still go undetected.
 
 ### Explore the 340 operating points
 
-We recalculated the map below with the same preparation and integration conditions on an RTX 4070 Ti SUPER using CuPy 14.3.0. We retained scalar readings for each point. Among 340 coordinates there are 108 CW, 31 SMI, 42 UMI, 32 UCS, 32 SCS and 95 undetermined, including 20 zero-drive points. The class counts on the 17 × 17 grid and in each of the three supplementary columns match the earlier records. The four earlier cuts retained pointwise candidates, and all 68 match. Earlier pointwise labels for the remaining coordinates are unavailable, so matching counts there cannot establish pointwise agreement.
+The fine grid and the three additional cuts contain 340 distinct points. The candidates are CW 107, SMI 32, UMI 35, UCS 33, SCS 32 and 101 unresolved, including 20 zero-drive controls. Refining only the final fast-time reconstruction from 4104 to 16384 samples left the half-height counts unchanged at all 340 points. This checks the readout grid while retaining the same 513 modes during integration.
 
 Select the four exact cuts, check the table above and then return to the full grid. The classifier uses the final-frame shape and the time series over the last 350 ns. The relative peak-to-peak energy variation is the difference between the maximum and minimum energy in that window divided by its mean. Do not interpret this ratio after the energy has underflowed.
 
@@ -165,9 +198,9 @@ Select the four exact cuts, check the table above and then return to the full gr
 
 <!-- lab:cuts -->
 
-The fine grid has a spacing of 0.65625 in X. Use the exact cut coordinates in the paper. The Δ = 0 cut comes from the fine grid, and we computed the other three columns separately at 51 new points. Together with the 289 grid points this gives 340 distinct coordinates. Of ten transitions, six have intervals between adjacent, unambiguous points that overlap the range estimated from the figure. Two more overlap only if we span question marks. At Δ = 0 the high-drive end remains undetermined, so we could not read an SMI→UMI transition. At Δ = 4.8 the SCS→UCS transition falls in a lower sampled interval, followed by another undetermined point at X = 8.53125. Retain both discrepancies.
+The fine grid has a spacing of 0.65625 in X. The Δ = 0 cut belongs to the fine grid. Another 51 points supply three more cuts at the exact detunings in the figure. For five of the ten transitions, adjacent resolved samples bracket an interval overlapping the figure reading. Four more overlap only across unresolved points. At Δ = 0 the high-drive end contains a UCS candidate and unresolved points, with no observed SMI→UMI pair. A gap between labels can hide more than one transition.
 
-Switch to Δ = 0. The local instability threshold of the continuous wave, X ≈ 2.068, lies within the sampled CW→SMI interval. At Δ = 2.5, a region spanning four question marks cannot locate a sharp boundary. Sample X more densely within the interval, observe for longer, check the step and mode window, and record the new assessments separately.
+Switch to Δ = 0. The local instability threshold of the continuous wave, X ≈ 2.068, lies within the sampled CW→SMI interval. At Δ = 2.5, a region spanning three question marks cannot locate a sharp boundary. Sample X more densely within the interval, observe for longer, check the step and mode window, and record the new assessments separately.
 
 <!-- open:How do I recalculate the three supplementary columns from source? -->
 
@@ -195,6 +228,8 @@ for i in range(3):
 <!-- anchor:sampling -->
 
 ### Why can changing the output interval alone change the final state?
+
+**Replaying the historical controls.** From here through the eight-peak exercise, the seed 42 CPU controls use ascending μ order, `PCG64-normal-pairs-v1`. Specify that algorithm explicitly to reproduce the tables. New projects use center-out draws.
 
 The CPU comparisons below start from the same prepared state at 0.2 µs for seed 42. At each operating point, hold the drive until 2 µs using 513 modes, a maximum step of 2.5 ps and double precision. A outputs every 2.5 ns. F outputs every 0.625 ns, and we take every fourth frame. Both integrations hit the same 721 observation times but actually take 720009 and 720018 steps, respectively.
 
@@ -225,7 +260,7 @@ In the source root, run the code below with a Python environment in which pyCME 
 import numpy as np
 from pycme.jaramillo import prepare, jump
 
-prep = prepare(42)
+prep = prepare(42, algorithm="PCG64-normal-pairs-v1")
 start = prep.run()
 times = np.linspace(start.time[-1], 2e-6, 2881)
 a = jump(prep, start, 3.9, 10.5).run()
@@ -309,7 +344,7 @@ Low-frequency drift, undersampling and slow transients can complicate the assess
 
 <!-- open:Why does the label change when all eight peaks remain? -->
 
-Use the CPU with seed 42. Choose Δ = 2.5 and X = 3.16 near a boundary in Fig. 2(b). The hold ends at 2 µs. Continue with the same drive for another 1.8 µs. All 721 frames in the extension show eight regions above half maximum. To identify a uniformly spaced pattern, also check whether the complex field coincides with itself after a rotation by one eighth of a turn.
+Use seed 42 and ascending-order draws on the CPU. Choose Δ = 2.5 and X = 3.16 near a boundary in Fig. 2(b). The hold ends at 2 µs. Continue with the same drive for another 1.8 µs. All 721 frames in the extension show eight regions above half maximum. To identify a uniformly spaced pattern, also check whether the complex field coincides with itself after a rotation by one eighth of a turn.
 
 Average A(θ) over eight equally spaced angles. For a single mode $e^{i\mu\theta}$, the phase factors induced by the shifts form a geometric progression. The eight factors average to one only when μ is a multiple of eight. For every other mode they average to zero.
 
@@ -339,7 +374,7 @@ from pycme.jaramillo import prepare, jump
 from pycme.observables import cavity_energy
 from pycme.research import diagnose
 
-prep = prepare(42)
+prep = prepare(42, algorithm="PCG64-normal-pairs-v1")
 hold = jump(prep, prep.run(), 2.5, 3.16)
 a = hold.run()
 assert a.status == "completed"

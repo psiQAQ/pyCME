@@ -28,7 +28,8 @@ def measure(folder, study):
         value = row.diagnosis
         if (record.steps != 720009 or record.fields.shape != (721, 513)
                 or not np.isfinite(record.fields).all() or not np.isfinite(record.energy).all()
-                or row.seed != 42 or (row.delta, row.x) != study.targets[index]
+                or record.project.initial.shape != (513,)
+                or row.seed != study.seed or (row.delta, row.x) != study.targets[index]
                 or value.peaks != record.counts[-1] or value.energy_j != record.energy[-1]):
             raise ValueError(f"Invalid E04 record at {index}")
         points.append({
@@ -48,10 +49,11 @@ def measure(folder, study):
 
 if __name__ == "__main__":
     print(f"PID {os.getpid()}", flush=True)
-    output = {"python": sys.version.split()[0], "numpy": np.__version__, "device": cuda.info()}
     matrix = grid(0., 6.21, 17, 0., 10.5, 17, seed=42, workers=1)
     cuts = Study(targets=tuple((d, float(x)) for x in np.linspace(0., 10.5, 17)
                                for d in (2.5, 3.9, 4.8)), seed=42, workers=1)
+    output = {"python": sys.version.split()[0], "numpy": np.__version__,
+              "algorithm": matrix.algorithm, "device": cuda.info()}
     build = Path(__file__).resolve().parents[3] / "build"
     build.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=build) as work:

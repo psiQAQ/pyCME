@@ -216,36 +216,36 @@
   ];
   const evidence = [
     [
-      text('同一扫频方案在 1.30 μs 停扫，至 2.00 μs 时，1000 条轨迹中有 208 条峰区数改变。这组数据比较读数时刻，没有单独估计扫速效应。',
-        'The sweep stopped at 1.30 μs. By 2.00 μs the peak-region count had changed in 208 of 1000 trajectories. This compares observation times without isolating the effect of sweep rate.'), 'checkCounts'
+      text('同一扫频方案在 1.30 μs 停扫，至 2.00 μs 时，1000 条轨迹中有 227 条峰区数改变。这组数据比较读数时刻，没有单独估计扫速效应。',
+        'The sweep stopped at 1.30 μs. By 2.00 μs the peak-region count had changed in 227 of 1000 trajectories. This compares observation times without isolating the effect of sweep rate.'), 'checkCounts'
     ],
     [
-      text('E02 只换种子，样本 961 的半高峰区数分别是 1 和 2。到样本 1001 都是 1。',
-        'Changing only the seed in E02 gave 1 and 2 regions above half maximum at sample 961. At sample 1001 both counts were 1.'), 'fig-steps'
+      text('E02 用 CPU DOP853。种子 42 和 43 在第 817 帧分别有 5 和 4 个半高峰区。到样本 1001 都是 1。',
+        'In the E02 CPU DOP853 run, seeds 42 and 43 gave 5 and 4 regions above half maximum at frame 817. At sample 1001 both counts were 1.'), 'fig-steps'
     ],
     [
-      text('E04 取 M = 2058，从 769 扩至 1025 模，公共模式上全程最大相对差为 1.83 × 10⁻⁸。',
-        'With M = 2058 in E04, widening the window from 769 to 1025 modes gave a maximum relative difference of 1.83 × 10⁻⁸ on the shared modes over the full trajectory.'), 'paddingStudy'
+      text('E04 旧升序初场取 M = 2058，从 769 扩至 1025 模，公共模式上全程最大相对差为 1.83 × 10⁻⁸。',
+        'With M = 2058 and the earlier ascending draws in E04, widening the window from 769 to 1025 modes gave a maximum relative difference of 1.83 × 10⁻⁸ on the shared modes over the full trajectory.'), 'paddingStudy'
     ],
     [
-      text('97 模种子 42 的第 241 帧，三种合法 FFT 长度对直接求和的最大相对差只有 3.97 × 10⁻¹⁵。',
-        'At frame 241 of the 97-mode run with seed 42, the largest relative difference from direct summation for three valid FFT lengths was 3.97 × 10⁻¹⁵.'), 'evidence'
+      text('97 模种子 42 的第 241 帧，三种合法 FFT 长度对直接求和的最大相对差只有 2.75 × 10⁻¹⁵。',
+        'At frame 241 of the 97-mode run with seed 42, the largest relative difference from direct summation for three valid FFT lengths was 2.75 × 10⁻¹⁵.'), 'evidence'
     ],
     [
-      text('97 模种子 42 的 CPU 轨迹步长减半，全程最大复场差为 6.04 × 10⁻⁵，末态仍为一个峰区。',
-        'Halving the step of the 97-mode CPU run with seed 42 gave a maximum field difference of 6.04 × 10⁻⁵ over the trajectory. The final frame still had one peak region.'), 'evidence'
+      text('97 模种子 42 的 CPU 轨迹步长减半，全程最大复场差为 4.47 × 10⁻⁵，末态仍为一个峰区。',
+        'Halving the step of the 97-mode CPU run with seed 42 gave a maximum field difference of 4.47 × 10⁻⁵ over the trajectory. The final frame still had one peak region.'), 'evidence'
     ],
     [
-      text('E04 的未定点继续保持至 3.8 μs，尾窗仍有 3 至 17 个峰区。仅凭峰数波动还不能判为混沌。',
-        'Holding the unresolved E04 point until 3.8 μs still gave 3 to 17 peak regions in the final window. Fluctuating counts alone cannot establish chaos.'), 'E04'
+      text('E04 中心向外初场的未定点继续保持至 3.8 μs，末尾 350 ns 内仍有 2 至 16 个峰区。仅凭峰数波动还不能判为混沌。',
+        'With center-out draws, the unresolved E04 point still had 2 to 16 peak regions in the final 350 ns after a hold to 3.8 μs. Fluctuating counts alone cannot establish chaos.'), 'sampleSchedule'
     ],
     [
-      text('E03 末帧单峰的 11 条中，2 条在最后 350 ns 内改变过峰数。改变保持条件会改变事件定义。',
-        'Of the 11 E03 runs with one peak in the final frame, 2 changed count in the last 350 ns. Requiring persistence changes the event being measured.'), 'checkCounts'
+      text('E03 末帧单峰的 10 条中，1 条在最后 350 ns 内改变过峰数。改变保持条件会改变事件定义。',
+        'Of the 10 E03 runs with one peak in the final frame, 1 changed count in the last 350 ns. Requiring persistence changes the event being measured.'), 'checkCounts'
     ],
     [
-      text('E03 的千样本累计分布最大差为 0.047。若论文的峰区判据并不相同，不能据此宣布统计等价。',
-        'The largest difference between cumulative distributions for 1000 runs in E03 was 0.047. This cannot establish statistical equivalence if the paper used a different peak-region rule.'), 'checkCounts'
+      text('E03 的千样本累计分布最大差为 0.039。若论文的峰区判据并不相同，不能据此宣布统计等价。',
+        'The largest difference between cumulative distributions for 1000 runs in E03 was 0.039. This cannot establish statistical equivalence if the paper used a different peak-region rule.'), 'checkCounts'
     ]
   ];
   const svg=el('chain-plot'), selector=el('chain-select');

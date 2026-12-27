@@ -58,6 +58,10 @@ npm.cmd --prefix tools/guide test
 - 图片和实验分别用 `<!-- figure:名称 -->`、`<!-- lab:名称 -->` 引用本地 SVG 或模板，图注在清单的 `captions` 中定义。正文可以写 `[[fig:名称]]`、`[[table:章节ID-序号]]`、`[[ex:章节ID-序号]]`。例题标题以“例题”和一个全角空格开头。
 - 用 `<!-- open:标题 -->` 和 `<!-- close -->` 包围可选推导和长操作。`<!-- experiment:E01 -->` 会插入同目录下的 `E01-lab.md`。附录 J 的 `<!-- references -->` 和 `<!-- solutions -->` 分别插入按首次引用编号的书目和选答。
 - 文献使用 `[@条目标识]`。把版次、图号、公式号、来源页和适用条件写在对应论述附近。公开资料不含个人文献库标识、附件路径或未获授权的原图。
-- [边带谱重算程序](data/sidebands.py)生成 E01 的六帧归一化光子数谱。[同帧图的重算程序](data/staircase.py)会替换相邻的教学数据。[第 32 章的对照程序](data/controlled.py)只打印结果。[E04 网格重算程序](data/atlas.py)另需 GPU 环境，重算 340 个坐标后只替换相邻的标量教学数据。日常生成 HTML 无需重跑。
+- 日常生成 HTML 使用已有数据。重算时在仓库根目录执行相应模块，例如 `python -m examples.guide.data.sidebands`。各生成器会替换同目录下对应的 JSON。核对仿真协议，单独保留文献估读值。
+- [边带谱](data/sidebands.py)和[功率台阶](data/staircase.py)生成 E01、E02 的同帧读数。[第 32 章的对照程序](data/controlled.py)只打印 CPU 比较结果，加入 `--legacy` 可使用旧升序抽样。
+- [E03 直方图](data/histograms.py)用种子 10000 至 10999。五个读数时刻共用这 1000 条轨迹，逐条与各自末帧比较后统计改变数。[E04 网格](data/atlas.py)计算 340 个不同坐标。两项都需要受支持的 GPU，耗时较长。生成的 JSON 只保留频数或标量，不保存逐帧复场。
+- 在仓库根目录运行 `python -m examples.guide.data.histograms --paired 2`，可用 10000、10001 号种子核对两种微扰顺序。去掉末尾的 `2` 可运行完整 1000 对。程序只打印频数、按种子配对的峰区转移和单峰率差等统计量，不改教学文件。省略整个 `--paired` 选项才会用新版的 1000 条轨迹更新 `histograms.json`。
+- 更新配对表时运行 `python -m examples.guide.data.histograms --paired 1000 --save-pairs`。这条命令只替换 `seed-transitions.json`。每行三个数依次是旧顺序的峰区数、新顺序的峰区数和该组合的种子对数。重新构建前，按新顺序汇总，与 2.00 µs 直方图逐项核对。
 - 复算时从仓库根目录运行 `python -m examples.guide.data.sidebands`、`python -m examples.guide.data.staircase`、`python -m examples.guide.data.controlled` 或 `python -m examples.guide.data.atlas`，使用已准备好的 pyCME 环境。重算可能得到不同的末态，先对照正文中的输入、频数和未定点再决定是否采用新数据。不要把新结果写回原论文的读数栏。
 - 生成器会内嵌 KaTeX 的 CSS、数学字体和许可文本。页面底部“数学排版与字体许可”保留再分发说明。

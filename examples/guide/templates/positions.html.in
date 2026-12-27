@@ -1,6 +1,6 @@
 <div class="box">
-<div class="line"><b>43 号末态 · 一圈内的峰位</b><label>读数 <select id="peakReadout"><option value="positions">峰位</option><option value="gaps">相邻间距，含跨周期</option></select></label></div>
-<svg viewBox="0 0 620 180" id="peakPositions" role="img" aria-label="三种数值设置的实测峰位，依次为五峰、两峰、五峰。各行共用同一快时间原点。"></svg>
+<div class="line"><b>CPU 42 号末态 · 一圈内的峰位</b><label>读数 <select id="peakReadout"><option value="positions">峰位</option><option value="gaps">相邻间距，含跨周期</option></select></label></div>
+<svg viewBox="0 0 620 180" id="peakPositions" role="img" aria-label="三种数值设置的实测峰位，依次为四峰、五峰、四峰。各行共用同一快时间原点。"></svg>
 <p class="figure">横轴为快时间，单位 fs。每条短线标出一个峰顶，线高不表示功率。下方读数按峰位从小到大排列，间距从当前峰算到下一个峰，末项跨过一圈的边界。</p>
 <output id="peakValues" aria-live="polite"></output>
 </div>

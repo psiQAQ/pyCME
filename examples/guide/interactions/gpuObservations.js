@@ -4,19 +4,34 @@ const put = (id, text) => { byId(id).textContent = text; };
 const countsInEnglish = document.documentElement && document.documentElement.lang === "en";
 // Observation times in µs on the same 1000 trajectories. Counts are compared to the last frame.
 const gpuHistograms = JSON.parse(byId("data-histograms").textContent);
-// The sample interval is absent if the two states were not observed in order.
+// Only the paper readings are fixed. Derive the local brackets from the map shown in E04.
 const gridCuts = [
-  {delta:"0.0", transition:"CW→SMI", center:2.21, reading:[1.96,2.32], sample:[1.96875,2.625], unknown:0},
+  {delta:"0.0", transition:"CW→SMI", center:2.21, reading:[1.96,2.32]},
   {delta:"0.0", transition:"SMI→UMI", center:7.19, reading:[6.6,7.3]},
-  {delta:"2.5", transition:"CW→SCS", center:2.41, reading:[2.22,2.6], sample:[1.96875,2.625], unknown:0},
-  {delta:"2.5", transition:"SCS→SMI", center:3.16, reading:[2.84,3.49], sample:[3.28125,3.9375], unknown:0},
-  {delta:"2.5", transition:"SMI→UMI", center:4.83, reading:[4.62,5.05], sample:[3.9375,7.21875], unknown:4},
-  {delta:"3.9", transition:"CW→SCS", center:4.31, reading:[4.12,4.51], sample:[3.9375,4.59375], unknown:0},
-  {delta:"3.9", transition:"SCS→UCS", center:7.53, reading:[7.41,7.66], sample:[6.5625,7.875], unknown:1},
-  {delta:"3.9", transition:"UCS→UMI", center:8.87, reading:[8.44,9.32], sample:[8.53125,9.1875], unknown:0},
-  {delta:"4.8", transition:"CW→SCS", center:5.68, reading:[5.46,5.89], sample:[5.25,5.90625], unknown:0},
-  {delta:"4.8", transition:"SCS→UCS", center:8.21, reading:[8.02,8.4], sample:[7.21875,7.875], unknown:0}
+  {delta:"2.5", transition:"CW→SCS", center:2.41, reading:[2.22,2.6]},
+  {delta:"2.5", transition:"SCS→SMI", center:3.16, reading:[2.84,3.49]},
+  {delta:"2.5", transition:"SMI→UMI", center:4.83, reading:[4.62,5.05]},
+  {delta:"3.9", transition:"CW→SCS", center:4.31, reading:[4.12,4.51]},
+  {delta:"3.9", transition:"SCS→UCS", center:7.53, reading:[7.41,7.66]},
+  {delta:"3.9", transition:"UCS→UMI", center:8.87, reading:[8.44,9.32]},
+  {delta:"4.8", transition:"CW→SCS", center:5.68, reading:[5.46,5.89]},
+  {delta:"4.8", transition:"SCS→UCS", center:8.21, reading:[8.02,8.4]}
 ];
+const atlasData = JSON.parse(byId("data-atlas").textContent);
+function sampleTransition(delta, transition) {
+  const [from, to] = transition.split("→");
+  const rows = [...atlasData.grid, ...atlasData.cuts]
+    .filter(point => point.delta === Number(delta)).sort((a,b) => a.x-b.x);
+  let last = -1;
+  for (const [index, row] of rows.entries()) {
+    if (row.candidate === "?") continue;
+    if (last >= 0 && rows[last].candidate === from && row.candidate === to) {
+      return { sample:[rows[last].x, row.x], unknown:index-last-1 };
+    }
+    last = index;
+  }
+  return {};
+}
 function readCounts() {
   const field = byId("peakCounts");
   const data = readDistribution(field.value);
@@ -59,10 +74,10 @@ byId("loadCounts").onclick = () => {
   if (countsInEnglish) {
     const note = time === "2.00" ? "Primary comparison at the final frame." :
       "Counts differ from the final frame in "+changed+" runs. Use only to study observation time.";
-    put("countOrigin","Local GPU · Seeds 10000 to 10999, "+time+" µs. "+note);
+    put("countOrigin","Local GPU · Center-out draws · Seeds 10000 to 10999, "+time+" µs. "+note);
   } else {
     const note = time === "2.00" ? "末态主对照" : "与末态相比有 "+changed+" 条计数不同，仅研究观察时间";
-    put("countOrigin","本地 GPU · 种子 10000 至 10999，"+time+" µs，"+note);
+    put("countOrigin","本地 GPU · 从中心向外 · 种子 10000 至 10999，"+time+" µs，"+note);
   }
   readCounts();
 };
@@ -73,7 +88,7 @@ byId("peakCounts").oninput = () => {
 };
 byId("comparisonMode").onchange = readCounts;
 byId("resetCounts").onclick = () => {
-  put("countOrigin",countsInEnglish ? "Local CPU example · Seeds 42 and 43, 2.00 µs" : "本地 CPU 教学 · 种子 42、43，2.00 µs");
+  put("countOrigin",countsInEnglish ? "Local CPU example · Center-out draws · Seeds 42 and 43, 2.00 µs" : "本地 CPU 教学 · 从中心向外 · 种子 42、43，2.00 µs");
   byId("peakCounts").value = byId("peakCounts").defaultValue;
   readCounts();
 };
@@ -83,7 +98,8 @@ function drawCuts() {
   const bar = (a,b,kind) => '<span class="'+kind+'" style="left:'+fraction(a)+';width:'+fraction(b-a)+'"></span>';
   const delta = byId("cutDelta").value;
   const selected = gridCuts.filter(row => row.delta === delta);
-  byId("cutResults").innerHTML = selected.map(({transition,center,reading,sample,unknown}) => {
+  byId("cutResults").innerHTML = selected.map(({transition,center,reading}) => {
+    const {sample,unknown} = sampleTransition(delta,transition);
     const [a,b] = reading;
     let candidate = "";
     let text = countsInEnglish ? "No pair of resolved points observed in this order" : "没有观察到同序的两个明确点";

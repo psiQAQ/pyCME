@@ -1,12 +1,12 @@
 <div class="box" id="checkCounts">
 <div class="line"><b>用自己的频数复核分布</b><button id="resetCounts">恢复 CPU 教学</button></div>
-<p>桌面端选“导出 → 复制峰区频数”，或从命令行复制 <code>peak_counts</code> 数组，粘贴到下方。默认是本地 CPU 的 42 和 43 号，两条都在 5 峰一档。若改用 CPU 的 43 和 44 号，把第六项改为 1，第七项也改为 1。</p>
-<p>同样的 42 和 43 号，本机 GPU 快速教学得到 1 和 3 个峰区。试填 <code>[0, 1, 0, 1]</code>，单峰比例变为 50%，95% 区间却横跨 1.26% 至 98.74%。此处只省略末尾的零。两条轨迹无法推断哪个后端的分布更接近原文。</p>
+<p>在桌面端选“导出 → 复制峰区频数”，或从命令行复制 <code>peak_counts</code> 数组，粘贴到下方。默认是本地 CPU 的 42、43 号，从中心向外分配微扰。4 峰和 5 峰各一条，因此从 0 峰起数，第五项和第六项各为 1。</p>
+<p>在 GPU 上用相同的两份初场，42、43 号分别得到 6 和 4 个峰区。试填 <code>[0, 0, 0, 0, 1, 0, 1]</code>。单峰比例为 0%，95% 精确区间为 0% – 84.19%。这里只省略末尾的零。用两条轨迹无法判断两个后端的捕获率是否有差别。</p>
 <div class="line"><label>GPU 计数时刻 <select id="gpuTime"><option value="2.00">2.00 µs · 末态</option><option value="1.825">1.825 µs</option><option value="1.65">1.65 µs</option><option value="1.475">1.475 µs</option><option value="1.30">1.30 µs · 停扫</option></select></label><button id="loadCounts">载入 1000 条频数</button></div>
 <p class="figure">载入会替换当前数组。这五组来自同一批轨迹，不能合计为 5000 次。只有 2.00 µs 是本地预定的主对照时刻。试切换到停扫时刻，观察高峰数端怎样变化。</p>
-<p><output id="countOrigin" aria-live="polite">本地 CPU 教学 · 种子 42、43，2.00 µs</output></p>
+<p><output id="countOrigin" aria-live="polite">本地 CPU 教学 · 从中心向外 · 种子 42、43，2.00 µs</output></p>
 <label for="peakCounts">频数数组，依次填写 0 峰、1 峰、2 峰……的样本数</label>
-<input id="peakCounts" type="text" autocomplete="off" spellcheck="false" value="[0, 0, 0, 0, 0, 2, 0, 0, 0]">
+<input id="peakCounts" type="text" autocomplete="off" spellcheck="false" value="[0, 0, 0, 0, 1, 1, 0, 0, 0]">
 <output id="countReadout" for="peakCounts" aria-live="polite"></output>
 <div id="countComparison">
 <div class="line"><b>图 1(b) 估读与当前输入</b><label>比较 <select id="comparisonMode"><option value="freq">各档频率</option><option value="cdf">累计比例</option></select></label></div>

@@ -1,0 +1,10 @@
+<div class="box" id="seedPairs">
+<div class="line"><b>How did the two runs for each seed end?</b><label>Peak regions k <select id="pairCount" aria-controls="pairFlows pairSummary"></select></label></div>
+<p>Try k = 1, then k = 5. The old order assigned draws in ascending mode order. The new order starts at the pump and moves outward. Both counts are taken at 2.00 µs. Arrows indicate the pairing direction.</p>
+<output id="pairSummary" for="pairCount" aria-live="polite"></output>
+<table aria-label="Paired counts for the old and new draw orders">
+<thead><tr><th scope="col">Count j</th><th scope="col">Old k → new j</th><th scope="col">Old j → new k</th></tr></thead>
+<tbody id="pairFlows"></tbody>
+</table>
+<p class="figure">Numbers give seed pairs. Bar lengths share one scale set by the largest entry in these two columns. The highlighted row j = k appears on both sides. Count it only once. Changing the draw order changes the initial field. These are separate runs observed at the same time.</p>
+</div>

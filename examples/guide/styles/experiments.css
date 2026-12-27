@@ -21,6 +21,14 @@ figure .accent{color:var(--orange)}
 #countComparison span{display:block;height:6px;background:var(--teal)}
 #countComparison span+span{margin-top:3px;background:var(--orange)}
 #countComparison td:nth-child(2){background:linear-gradient(to right,transparent 49.8%,#e7e9eb 50%,transparent 50.2%)}
+#seedPairs table{table-layout:fixed;width:100%;font-variant-numeric:tabular-nums}
+#seedPairs th,#seedPairs td{padding:4px 6px;text-align:center;vertical-align:middle}
+#seedPairs th:first-child{width:22%}
+#pairFlows td{position:relative;text-align:right}
+#pairFlows span{position:absolute;inset:12% auto 12% 0;background:var(--teal);opacity:.25;print-color-adjust:exact}
+#pairFlows td+td span{background:var(--orange)}
+#pairFlows b{position:relative}
+#pairFlows .maximum{box-shadow:inset 3px 0 var(--teal);background:#f1f6f5}
 .cut{padding:12px 0;border-top:1px solid var(--line);break-inside:avoid}
 .cut p{margin:4px 0;font-size:14px;font-variant-numeric:tabular-nums}
 .cut .scale{display:flex;justify-content:space-between;font:12px/1.6 Consolas;color:#496374}

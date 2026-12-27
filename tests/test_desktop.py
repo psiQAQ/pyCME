@@ -544,7 +544,8 @@ def test_guide_preserves_gpu_time_slices_and_unknown_grid_points(qt_app, guide_f
     initial = re.search(r'<input id="peakCounts"[^>]+value="([^"]+)"', guide)[1]
     fields = {key: {} for key in re.findall(r'\bid="([^"]+)"', guide)}
     fields["peakCounts"] = dict(value=initial, defaultValue=initial)
-    fields["data-histograms"] = dict(textContent=guide.split('id="data-histograms">')[1].split("</script>")[0])
+    for key in ("data-histograms", "data-atlas"):
+        fields[key] = dict(textContent=guide.split(f'id="{key}">')[1].split("</script>")[0])
     fields["cutDelta"] = dict(value=options("cutDelta")[0][0])
     evaluate("var controls = " + json.dumps(fields) + """
         controls.peakCounts.setAttribute = function(k,v) {this[k] = v}
@@ -556,8 +557,8 @@ def test_guide_preserves_gpu_time_slices_and_unknown_grid_points(qt_app, guide_f
 
     menu = options("gpuTime")
     assert [label.split()[0] for value, label in menu] == ["2.00", "1.825", "1.65", "1.475", "1.30"]
-    final = [0, 11, 34, 139, 231, 300, 202, 71, 12]
-    for (value, label), changed in zip(menu, [0, 25, 56, 122, 208], strict=True):
+    final = [0, 10, 46, 125, 230, 312, 207, 63, 7]
+    for (value, label), changed in zip(menu, [0, 31, 71, 134, 227], strict=True):
         evaluate(f'controls.gpuTime.value = "{value}"; controls.loadCounts.onclick()')
         origin, raw, readout = evaluate(
             "[controls.countOrigin.textContent, controls.peakCounts.value, controls.countReadout.textContent]")
@@ -573,7 +574,7 @@ def test_guide_preserves_gpu_time_slices_and_unknown_grid_points(qt_app, guide_f
             assert counts == final and "末态主对照" in origin
         observed = distribution(np.repeat(np.arange(len(counts)), counts))
         assert f"D = {observed.distance:.5f}" in readout
-    assert counts[9] == 1
+    assert counts == [0, 2, 21, 72, 169, 319, 278, 117, 21, 1]
     evaluate("controls.peakCounts.value='[]'; controls.peakCounts.oninput()")
     assert evaluate("controls.countTable.hidden") and "手动" in evaluate("controls.countOrigin.textContent")
     evaluate("controls.resetCounts.onclick()")
@@ -582,10 +583,12 @@ def test_guide_preserves_gpu_time_slices_and_unknown_grid_points(qt_app, guide_f
 
     # Each unknown interval belongs to a specific transition on a specific cut.
     cases = {
-        0: ("SMI→UMI", "没有观察到", ""),
-        2.5: ("SMI→UMI", "中间 4 个未定点", "gap"),
-        3.9: ("SCS→UCS", "中间 1 个未定点", "gap"),
-        4.8: ("SCS→UCS", "区间分离", "local"),
+        0: [("CW→SMI", 1.96875, 2.625, 0), ("SMI→UMI", None, None, 0)],
+        2.5: [("CW→SCS", 1.96875, 2.625, 0), ("SCS→SMI", 2.625, 3.28125, 0),
+              ("SMI→UMI", 3.9375, 6.5625, 3)],
+        3.9: [("CW→SCS", 3.9375, 4.59375, 0), ("SCS→UCS", 5.25, 8.53125, 4),
+              ("UCS→UMI", 8.53125, 10.5, 2)],
+        4.8: [("CW→SCS", 5.25, 5.90625, 0), ("SCS→UCS", 7.21875, 8.53125, 1)],
     }
     cuts = options("cutDelta")
     assert [float(label) for _, label in cuts] == list(cases)
@@ -594,20 +597,18 @@ def test_guide_preserves_gpu_time_slices_and_unknown_grid_points(qt_app, guide_f
         evaluate(f'controls.cutDelta.value = "{value}"; controls.cutDelta.onchange()')
         rows = evaluate("controls.cutResults.innerHTML").split('<div class="cut">')[1:]
         total += len(rows)
-        name, text, style = cases[float(label)]
-        item, = [row for row in rows if f"<b>{name}</b>" in row]
-        assert text in item
-        if style:
-            assert f'class="{style}"' in item
-        for row in rows:
+        for row, (transition, low, high, missing) in zip(rows, cases[float(label)], strict=True):
+            assert f"<b>{transition}</b>" in row
             match = re.search(r"GPU 取样\s*([\d.]+)–([\d.]+)", row)
-            if match:
-                low, high = map(float, match.groups())
-                missing = re.search(r"中间 (\d+) 个未定点", row)
-                intervals = 1 + (int(missing[1]) if missing else 0)
-                assert 0 < low < high <= 10.5 and high-low == intervals*10.5/16
+            if low is None:
+                assert match is None and "没有观察到" in row
+                continue
+            assert match and tuple(map(float, match.groups())) == (low, high)
+            assert 0 < low < high <= 10.5 and high-low == (missing + 1)*10.5/16
+            if missing:
+                assert f"中间 {missing} 个未定点" in row and 'class="gap"' in row
             else:
-                assert row == item and not style
+                assert "相邻两点" in row and 'class="local"' in row
     assert total == 10
 
 

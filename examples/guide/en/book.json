@@ -27,6 +27,7 @@
     "stepZoom": "Frames 913–961 on a shared time axis. Overlapping dashed orange and solid green traces in the lower panel indicate equal counts. The staircase holds each reading up to the next sample.",
     "histogram": "Independent estimates from Fig. 1(b) of Jaramillo-Villegas et al. The comparison retains the rounding uncertainty in the bar heights.",
     "frequency": "Compare local counts with estimates from the published figure on common axes. Check both sample size and observation time.",
+    "pairing": "Match runs by seed at one observation time. Compare entries and exits, even when the group totals are close.",
     "positions": "Localized pulses for seed 43. Compare positions and nearest-neighbor gaps around the periodic domain.",
     "operating": "Convert the coordinates in the paper to the device settings used here. Display values are rounded. Presets retain full precision.",
     "cuts": "Finite-time cuts for this preparation protocol. Unclassified points remain visible and no boundary is drawn across gaps.",

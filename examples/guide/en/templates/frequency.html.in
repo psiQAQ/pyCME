@@ -1,12 +1,12 @@
 <div class="box" id="checkCounts">
 <div class="line"><b>Check the distribution with your counts</b><button id="resetCounts">Restore CPU example</button></div>
-<p>In the desktop app, choose “Export → Copy region counts” or copy the <code>peak_counts</code> array from the command line, then paste below. The default CPU example uses seeds 42 and 43. Both runs fall in the bin for 5 peaks. To try CPU seeds 43 and 44, set the sixth entry to 1 and the seventh to 1.</p>
-<p>With the same seeds 42 and 43, the local GPU teaching run gave 1 and 3 peak regions. Enter <code>[0, 1, 0, 1]</code>. The single-peak fraction becomes 50%, but the 95% interval extends from 1.26% to 98.74%. Only trailing zeros are omitted here. Two trajectories cannot tell us which backend’s distribution is closer to the published one.</p>
+<p>In the desktop app choose “Export → Copy region counts” or copy the <code>peak_counts</code> array from the command line, then paste below. The default CPU runs use center-out draws for seeds 42 and 43. One has four peaks and the other five. Starting from zero peaks, entries five and six each contain 1.</p>
+<p>On the GPU, the same two initial fields gave 6 and 4 regions, in seed order. Try <code>[0, 0, 0, 0, 1, 0, 1]</code>. The single-region fraction is 0%, with a 95% exact interval of 0% – 84.19%. Only trailing zeros are omitted. Two runs cannot resolve a difference in capture rates between backends.</p>
 <div class="line"><label>GPU sample time <select id="gpuTime"><option value="2.00">2.00 µs · Final state</option><option value="1.825">1.825 µs</option><option value="1.65">1.65 µs</option><option value="1.475">1.475 µs</option><option value="1.30">1.30 µs · Sweep ends</option></select></label><button id="loadCounts">Load counts for 1000 runs</button></div>
 <p class="figure">Loading replaces the current array. All five samples in time come from the same trajectories and cannot count as 5000 trials. Only 2.00 µs was chosen in advance for the primary local comparison. Select the end of the sweep and inspect the high-count tail.</p>
-<p><output id="countOrigin" aria-live="polite">Local CPU example · Seeds 42 and 43 at 2.00 µs</output></p>
+<p><output id="countOrigin" aria-live="polite">Local CPU example · Center-out draws · Seeds 42 and 43, 2.00 µs</output></p>
 <label for="peakCounts">Enter the counts for 0, 1, 2 and more peaks, in that order</label>
-<input id="peakCounts" type="text" autocomplete="off" spellcheck="false" value="[0, 0, 0, 0, 0, 2, 0, 0, 0]">
+<input id="peakCounts" type="text" autocomplete="off" spellcheck="false" value="[0, 0, 0, 0, 1, 1, 0, 0, 0]">
 <output id="countReadout" for="peakCounts" aria-live="polite"></output>
 <div id="countComparison">
 <div class="line"><b>Fig. 1(b) estimates and your data</b><label>Compare <select id="comparisonMode"><option value="freq">Relative frequency</option><option value="cdf">Cumulative fraction</option></select></label></div>
