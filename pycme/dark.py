@@ -6,8 +6,9 @@ import numpy as np
 
 from .fourier import reconstruct
 from .instability import equivalent_cavity
+from .model import complex_state
 from .normalized import scales
-from .observables import mean_intensity
+from .observables import mean_intensity, relative_output
 from .project import Project, check_budget
 from .segments import Protocol, Segment
 from .units import scalar
@@ -204,3 +205,57 @@ def observe_tail(project, result, *, part=-1, size=None):
     if not widths[0]:
         return Tail("cw")
     return classify_tail(t*rate, widths, np.array(minima)/np.mean(contrasts), power)
+
+
+def conversion(bright=False, *, modes=257, step=.0025, finish=80., samples=801):
+    """Xue et al. (2017), Fig. 2. Compare two preparations at the same pump."""
+    if type(bright) is not bool:
+        raise ValueError("bright must be boolean")
+    mu = _grid(modes, samples)
+    length, round_trip, coupling = 2*np.pi*231e-6, 1.e-11, .0122
+    loss = coupling/2
+    beta2 = -200.e-27 if bright else 200.e-27
+    d2 = -beta2*length*(2*np.pi/round_trip)**2/(2*loss)
+    x, alpha = length*coupling*.6/loss**3, .1/loss
+    model = equivalent_cavity(mu, alpha, -2*d2, x, coupling/round_trip)
+    initial = _rectangle(model, alpha, x, .08 if bright else .4, bright=bright)
+    rate, _ = scales(model)
+    times = np.linspace(0., scalar(finish, "finish", positive=True), samples)/rate
+    project = Project(model, initial, times, normalized=True, method="RK4", nonlinear="fft-split",
+                      step=scalar(step, "step", positive=True)/rate)
+    return project.with_analysis_eta(1.)
+
+
+@dataclass(frozen=True)
+class Efficiency:
+    """Internal comb fraction and two through-port fractions of the input pump."""
+
+    internal: float
+    external: float | None = None
+    residual: float | None = None
+
+    @property
+    def pump_db(self):
+        if self.residual is None or self.residual <= 0:
+            return None
+        return float(10*np.log10(self.residual))
+
+
+def efficiency(project, state):
+    """Envelope power ratios with a common photon energy, without imposing balance."""
+    if project.physical or project.protocol is not None or project.scan is not None:
+        raise ValueError("expected a constant normalized project")
+    m = project.model
+    field = complex_state(state, m.mu.size)
+    inside = mean_intensity(m, field)
+    if inside.total == 0:
+        raise ValueError("zero intracavity intensity has no comb fraction")
+    internal = float(inside.comb/inside.total)
+    eta = project.postprocess_eta
+    if eta is None:
+        return Efficiency(internal)
+    port = relative_output(project, field, eta)
+    # Compute the residual independently, including the incident complex amplitude.
+    rate, _ = scales(m)
+    residual = abs(1-2*eta*rate*field[m.pump_index]/m.drive)**2
+    return Efficiency(internal, float(port.comb), float(residual))
