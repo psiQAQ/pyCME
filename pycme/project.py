@@ -9,6 +9,8 @@ from types import MappingProxyType
 
 import numpy as np
 
+from .dispersion import ModalData
+from .jsonio import MAX_JSON_BYTES, check_keys as _check_keys, unique_fields as _unique_fields
 from .model import CME, Scan, complex_state, mode_numbers
 from .output import new_file
 from .solve import sample_times, solve, solver_options
@@ -16,7 +18,6 @@ from .units import analysis_eta, numeric_array, scalar
 from .version import runtime_info
 
 
-MAX_JSON_BYTES = 16 * 2**20
 MAX_RUN_BYTES = 256 * 2**20
 LEGACY_NOISE = "PCG64-normal-pairs-v1"
 CENTER_NOISE = "PCG64-center-out-v2"
@@ -67,26 +68,6 @@ def check_budget(modes, samples):
     return estimated
 
 
-def _unique_fields(pairs):
-    obj = {}
-    for key, value in pairs:
-        if key in obj:
-            raise ValueError(f"duplicate field: {key}")
-        obj[key] = value
-    return obj
-
-
-def _check_keys(value, name, required, optional=()):
-    if not isinstance(value, dict):
-        raise ValueError(f"{name} must be an object")
-    missing = set(required) - value.keys()
-    unknown = value.keys() - set(required) - set(optional)
-    if missing:
-        raise ValueError(f"missing {name} fields: {sorted(missing)}")
-    if unknown:
-        raise ValueError(f"unknown {name} fields: {sorted(unknown)}")
-
-
 def _band(mu, values, active):
     if active[0] < mu[0] or active[-1] > mu[-1]:
         raise ValueError(f"initial field covers μ={mu[0]}…{mu[-1]}, need μ={active[0]}…{active[-1]}")
@@ -118,6 +99,7 @@ class Project:
             clear = dict(mu=None, d2=None, kappa0=None, kappa_ex=None) if model.mode_table_csv else {}
             model = replace(model, fixed_x=normalized, **clear)
         self.model = model
+        self.modal_data = None
         self.perturbation = None
         if isinstance(initial, Perturbation):
             self.perturbation = replace(initial, numpy_version=np.__version__)
@@ -173,6 +155,19 @@ class Project:
         if self.scan is None:
             return self.model.detuning
         return self.scan.at(t, self.model.detuning)
+
+    def same_calculation(self, other):
+        """Compare effective inputs independently of inactive data and analysis choices."""
+        if not isinstance(other, Project):
+            return False
+        a, b = self.model, other.model
+        scalars = ("omega0", "d1", "detuning", "phase", "g0", "power", "fixed_x")
+        arrays = ("mu", "kappa0", "kappa_ex", "dint")
+        return (self.scan == other.scan and self.solver == other.solver
+                and all(getattr(a, k) == getattr(b, k) for k in scalars)
+                and all(np.array_equal(getattr(a, k), getattr(b, k)) for k in arrays)
+                and np.array_equal(self.initial, other.initial)
+                and np.array_equal(self.time_s, other.time_s))
 
     def power_at(self, t):
         """Input watts at this sample, on the equivalent scale if uncalibrated."""
@@ -236,8 +231,12 @@ class Project:
             "solver": dict(self.solver),
         }
         cropped = self.initial_mu.size != self.model.mu.size
-        if self.normalized or self.calibrated or self.locks or cropped:
-            data.update(version=3 if cropped else 2, normalized=self.normalized, calibrated=self.calibrated,
+        if self.modal_data is not None:
+            data["modal_data"] = self.modal_data.to_dict()
+        extended = (cropped or self.modal_data is not None
+                    or any(key in params for key in ("d3", "d4", "d5", "dint_rad_s")))
+        if self.normalized or self.calibrated or self.locks or extended:
+            data.update(version=3 if extended else 2, normalized=self.normalized, calibrated=self.calibrated,
                         locks=list(self.locks))
         if cropped:
             data["initial"]["mu"] = self.initial_mu.tolist()
@@ -269,11 +268,15 @@ class Project:
         if len(text.encode("utf-8")) > MAX_JSON_BYTES:
             raise ValueError("project JSON exceeds 16 MiB")
         data = json.loads(text, object_pairs_hook=_unique_fields)
+        if isinstance(data, dict) and data.get("format") == "pycme-dispersion":
+            raise ValueError("open this file with Import dispersion, not Open project")
         if (not isinstance(data, dict) or type(data.get("version")) is not int
                 or data["version"] not in (1, 2, 3)):
             raise ValueError("unsupported project version")
         flags = ("normalized", "calibrated", "locks") if data["version"] >= 2 else ()
         optional = ("scan", "preset", "postprocess") if flags else ("scan", "preset")
+        if data["version"] == 3:
+            optional += ("modal_data",)
         _check_keys(data, f"project version {data['version']}",
                     ("version", "model_si", "initial", "time_s", "solver", *flags),
                     optional)
@@ -285,6 +288,8 @@ class Project:
         table = isinstance(params, dict) and "mode_table_csv" in params
         required = ("mode_table_csv",) if table else ("mu", "kappa0", "kappa_ex")
         choices = ("g0", "power", "detuning", "phase")
+        if not table and data["version"] == 3:
+            choices += ("d3", "d4", "d5", "dint_rad_s")
         _check_keys(params, "model_si", ("omega0", "d1", *required),
                     choices if table else (*choices, "d2"))
         for key, value in params.items():
@@ -327,6 +332,8 @@ class Project:
             if source.numpy_version == np.__version__ and not np.array_equal(source.field(mu), state):
                 raise ValueError("seeded perturbation does not match initial amplitudes")
             project.perturbation = source
+        if "modal_data" in data:
+            project.modal_data = ModalData.from_dict(data["modal_data"], project)
         if "postprocess" in data:
             _check_keys(data["postprocess"], "postprocess", ("eta",))
             eta = data["postprocess"]["eta"]

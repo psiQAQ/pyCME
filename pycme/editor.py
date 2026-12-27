@@ -348,7 +348,7 @@ class Editor(W.QWidget):
         data = self.base.to_dict()
         locks = self.locked()
         if locks or self.base.normalized:
-            data.update(version=2, normalized=self.base.normalized, calibrated=self.base.calibrated,
+            data.update(version=max(2, data["version"]), normalized=self.base.normalized, calibrated=self.base.calibrated,
                         locks=locks)
         elif self.base.locks:
             data["locks"] = []

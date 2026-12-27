@@ -21,6 +21,8 @@ class Shape:
 def measure(model, state, size=4096):
     """Peak intensity Y and strongest FWHM in Coen's normalized fast time."""
     kappa = model.kappa[model.pump_index]
+    if model.d2 is None or any((model.d3, model.d4, model.d5)):
+        raise ValueError("the reference scaling assumes purely quadratic dispersion")
     if kappa <= 0 or model.d2 <= 0 or model.g0 <= 0:
         raise ValueError("scaling needs positive linewidth, D2 and Kerr coefficient")
     pulse = pulse_metrics(model, state, size)

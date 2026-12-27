@@ -32,7 +32,7 @@ def _implementation():
         with open(sys.executable, "rb") as binary:
             return "frozen:" + hashlib.file_digest(binary, "sha256").hexdigest()
     digest = hashlib.sha256()
-    for name in ("model", "units", "project", "dynamics", "fourier", "solve",
+    for name in ("model", "units", "project", "dispersion", "jsonio", "dynamics", "fourier", "solve",
                  "jaramillo", "observables", "research", "replay", "batch_workers",
                  "study", "ensemble"):
         text = Path(__file__).with_name(name+".py").read_text(encoding="utf-8")

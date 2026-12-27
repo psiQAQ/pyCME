@@ -81,7 +81,8 @@ class Scan:
 class CME:
     """Array index i denotes mu[i]. Modal intensities |a|² count photons.
 
-    omega0, d1, d2 and detuning are angular frequencies in rad/s.
+    omega0, d1, d2 through d5 and detuning are angular frequencies in rad/s.
+    Supply either Taylor coefficients or one integrated offset per mode.
     detuning = omega0 - omega_p. kappa0 and kappa_ex are energy loss
     rates in 1/s, scalar or per mode. g0 is signed in rad/s/photon,
     power in W at the initial detuning and phase in rad, relative to the
@@ -94,6 +95,10 @@ class CME:
     kappa0: float | np.ndarray | None = None
     kappa_ex: float | np.ndarray | None = None
     d2: float | None = None
+    d3: float | None = None
+    d4: float | None = None
+    d5: float | None = None
+    dint_rad_s: np.ndarray | None = None
     g0: float = 0.0
     detuning: float = 0.0
     power: float = 0.0
@@ -109,19 +114,27 @@ class CME:
     def __post_init__(self):
         if type(self.fixed_x) is not bool:
             raise ValueError("fixed_x must be a boolean")
+        coefficients = (self.d2, self.d3, self.d4, self.d5)
         if self.mode_table_csv is not None:
-            if any(v is not None for v in (self.mu, self.d2, self.kappa0, self.kappa_ex)):
-                raise ValueError("mode_table_csv replaces mu, d2, kappa0 and kappa_ex")
+            if any(v is not None for v in (*coefficients, self.dint_rad_s, self.mu,
+                                           self.kappa0, self.kappa_ex)):
+                raise ValueError("mode_table_csv replaces mu, d2–d5, dint_rad_s, kappa0 and kappa_ex")
             modes, offsets, intrinsic, external = _mode_table(self.mode_table_csv)
             object.__setattr__(self, "mu", modes)
             object.__setattr__(self, "kappa0", intrinsic)
             object.__setattr__(self, "kappa_ex", external)
-        if self.d2 is None:
+        if self.dint_rad_s is not None:
+            if any(v is not None for v in coefficients):
+                raise ValueError("dint_rad_s replaces all polynomial coefficients d2–d5")
+        elif self.d2 is None:
             object.__setattr__(self, "d2", 0.)
         mu = mode_numbers(self.mu)
         mu.flags.writeable = False
         object.__setattr__(self, "mu", mu)
-        for name in ("omega0", "d1", "d2", "detuning", "power", "phase", "g0"):
+        for name in ("d2", "d3", "d4", "d5"):
+            if getattr(self, name) is not None:
+                object.__setattr__(self, name, scalar(getattr(self, name), name))
+        for name in ("omega0", "d1", "detuning", "power", "phase", "g0"):
             value = scalar(getattr(self, name), name, positive=name in ("omega0", "d1"),
                            nonnegative=name == "power")
             object.__setattr__(self, name, value)
@@ -135,17 +148,28 @@ class CME:
                 raise ValueError(f"{name} must be finite and nonnegative")
             rates.flags.writeable = False
             object.__setattr__(self, name, rates)
-        if self.mode_table_csv is not None:
-            dint = np.array(offsets, dtype=float)
+        if self.mode_table_csv is not None or self.dint_rad_s is not None:
+            if self.dint_rad_s is not None:
+                offsets = self.dint_rad_s
+            raw = numeric_array(offsets, "dint_rad_s")
+            if raw.shape != mu.shape or raw.dtype.kind not in "iuf":
+                raise ValueError("dint_rad_s requires one real value per mode")
+            dint = raw.astype(float)
             if not np.isfinite(dint).all() or dint[self.pump_index] != 0:
                 raise ValueError("dint_rad_s must be finite and exactly zero at mu=0")
+            if self.dint_rad_s is not None:
+                object.__setattr__(self, "dint_rad_s", dint)
         else:
             dint = (0.5 * self.d2) * mu**2
+            for order, value in enumerate((self.d3, self.d4, self.d5), 3):
+                if value:
+                    # The fifth power of a legal mode index can exceed int64.
+                    dint += (value / math.factorial(order)) * mu.astype(float)**order
         dint.flags.writeable = False
         object.__setattr__(self, "_dint", dint)
         omega = self.omega
         if not np.isfinite(omega).all() or omega[0] <= 0 or np.any(np.diff(omega) <= 0):
-            raise ValueError("d2, d1 and omega0 must give finite, positive, increasing cold-cavity frequencies")
+            raise ValueError("dispersion, d1 and omega0 must give finite, positive, increasing cold-cavity frequencies")
         if not np.isfinite(self.kappa).all() or not cmath.isfinite(self.drive):
             raise ValueError("loss or pump drive exceeds the numeric range")
 

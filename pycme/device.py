@@ -15,7 +15,9 @@ def calibrate(project, *, omega0, d1, g0, kappa0, kappa_ex):
     if project.physical:
         raise ValueError("只有未标定的归一化工程需要填写参考尺度")
     old = project.model
-    if old.mode_table_csv or np.any(old.kappa != old.kappa[old.pump_index]):
+    if (old.mode_table_csv or old.dint_rad_s is not None or project.modal_data is not None
+            or np.any(old.kappa != old.kappa[old.pump_index])
+            or np.any(old.kappa_ex != old.kappa_ex[old.pump_index])):
         raise ValueError("模式表或逐模损耗需要逐模标定，不能用统一线宽替换")
     kappa_ex = scalar(kappa_ex, "kappa_ex", positive=True)
     rate = (scalar(kappa0, "kappa0", nonnegative=True) + kappa_ex)/2
@@ -23,7 +25,9 @@ def calibrate(project, *, omega0, d1, g0, kappa0, kappa_ex):
     ratio = rate/old_rate
     model = CME(mu=old.mu, omega0=omega0, d1=d1, g0=g0, phase=old.phase,
                 kappa0=kappa0, kappa_ex=kappa_ex, fixed_x=True,
-                d2=old.d2*ratio, detuning=old.detuning*ratio)
+                d2=old.d2*ratio, detuning=old.detuning*ratio,
+                **{name: getattr(old, name)*ratio for name in ("d3", "d4", "d5")
+                   if getattr(old, name) is not None})
     amplitude = old_amplitude/scales(model)[1]
     model = replace(model, power=model.pump_power(old.drive*ratio*amplitude))
     options = dict(project.solver)

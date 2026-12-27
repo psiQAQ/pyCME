@@ -54,6 +54,18 @@ def test_seven_mode_trajectory(method):
         assert np.max(np.linalg.norm(result.amplitudes-ref.amplitudes, axis=1)) <= 1e-8
 
 
+def test_high_order_and_asymmetric_integrated_offsets_on_device():
+    from pycme import Dispersion, configure_modes
+
+    initial = fixture_b(step=.001)
+    mu = initial.model.mu
+    offsets = np.array([.1,.3,.2,0.,.1,.04,.7])
+    for p in (configure_modes(initial, coefficients=(.2,-.04,.004,-.00012)),
+              configure_modes(initial, curve=Dispersion(mu, offsets/(2*np.pi)))):
+        check_operator(cuda.evaluate(p, "rhs"), rhs(0, p.initial, p.model, nonlinear="direct"))
+        check_operator(cuda.run(p).amplitudes, p.run().amplitudes)
+
+
 def check_literature_trajectory(project, actual):
     reference = project.run()
     assert actual.status == reference.status == "completed"

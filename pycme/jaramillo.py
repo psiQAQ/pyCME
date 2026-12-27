@@ -96,7 +96,7 @@ def jump(preparation, result, delta, x, *, times=None):
     m = preparation.model
     if (preparation.scan is not None or not np.all(m.kappa == KAPPA)
             or not np.all(m.kappa_ex == COUPLING) or m.omega0 != OMEGA
-            or m.g0 not in (0, G0) or m.d1 != D1 or m.d2 != D2):
+            or m.g0 not in (0, G0) or m.d1 != D1 or m.d2 != D2 or any((m.d3, m.d4, m.d5))):
         raise ValueError("Fig. 2 requires the reference resonator")
     detuning, watts = _jump_parameters(delta, x)
     if times is None:
