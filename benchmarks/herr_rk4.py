@@ -5,7 +5,7 @@ import json
 
 import numpy as np
 
-from benchmarks.cuda import benchmark_environment, check_run, field_errors, run_set
+from benchmarks.cuda import benchmark_environment, check_run, field_errors, noise_option, run_set
 from pycme import Project
 from pycme.herr import herr, herr_rk4
 from pycme.observables import cavity_energy, pulse_metrics
@@ -124,6 +124,7 @@ def main():
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--dop853", action="store_true", help="Original CPU preset")
     group.add_argument("--steps", type=float, nargs="+", help="Normalized RK4 step sizes")
+    noise_option(parser)
     args = parser.parse_args()
     if not 1 <= args.count <= 32 or args.workers > args.count:
         parser.error("Choose 1 to 32 projects and no more workers than projects")
@@ -136,8 +137,8 @@ def main():
     reference = previous = None
     rows = []
     for h in ([None] if args.dop853 else args.steps or [.005]):
-        projects = [herr(seed=i, radius=args.radius) if h is None else
-                    herr_rk4(seed=i, radius=args.radius, normalized_step=h)
+        projects = [herr(seed=i, radius=args.radius, algorithm=args.algorithm) if h is None else
+                    herr_rk4(seed=i, radius=args.radius, normalized_step=h, algorithm=args.algorithm)
                     for i in range(args.seed, args.seed + args.count)]
         workers = 1 if args.backend == "cuda" else args.workers
         results, timing = run_set(projects, args.backend, workers, measure=not args.once)

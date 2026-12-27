@@ -68,11 +68,16 @@ def test_mode_window_convergence_series():
 
 def test_mode_cost_comparison_changes_only_the_window():
     from benchmarks.mode_cost import trial
+    from pycme.project import CENTER_NOISE, LEGACY_NOISE
     from pycme.cuda import validate
     from pycme.cuda_plan import RADICES
 
     small = trial(7, 42)
     assert small.time_s.size == 33
+    assert small.perturbation.algorithm == CENTER_NOISE
+    legacy = trial(7, 42, algorithm=LEGACY_NOISE)
+    assert not np.array_equal(small.initial, legacy.initial)
+    np.testing.assert_array_equal(legacy.initial, trial(33, 42, algorithm=LEGACY_NOISE).initial[13:20])
     assert not np.array_equal(small.initial, trial(7, 43).initial)
     for n in RADICES:
         p = trial(n, 42)

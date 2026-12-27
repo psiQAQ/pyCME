@@ -22,7 +22,14 @@ from pycme import Project, cuda, kerr_fft, rhs, solve
 from pycme.batch_workers import SolverPool
 from pycme.fourier import fft_length
 from pycme.jaramillo import fixed_power
+from pycme.project import CENTER_NOISE, LEGACY_NOISE
 from pycme.solve import _rk4_intervals, _segments
+
+
+def noise_option(parser):
+    parser.add_argument("--legacy", dest="algorithm", action="store_const",
+                        const=LEGACY_NOISE, default=CENTER_NOISE,
+                        help="Reproduce the earlier ascending-order noise assignment")
 
 
 def benchmark_environment(*, require_single_thread=True):
@@ -294,21 +301,22 @@ def scan_errors(projects, actual, reference):
                 max_energy_error=float(max(energy_errors)), max_peak_power_error=float(max(power_errors)))
 
 
-def batch_trial(width, *, scan):
+def batch_trial(width, *, scan, algorithm=CENTER_NOISE):
     from examples.fixed_power import make_project
 
     projects = []
     for seed in range(42, 42+width):
         if scan:
-            projects.append(make_project(seed=seed))
+            projects.append(make_project(seed=seed, algorithm=algorithm))
         else:
-            p = fixed_power(seed)
+            p = fixed_power(seed, algorithm=algorithm)
             projects.append(Project(p.model, p.initial, p.time_s[:2], **p.solver))
     steps = 32000 if scan else 1000
     n = projects[0].model.mu.size
     requests = [(p.to_json(), steps) for p in projects]
     data = dict(n=n, m=fft_length(None, 2*n-1), steps=steps, tasks=width,
-                seed_start=42, samples=len(projects[0].time_s), solver=dict(projects[0].solver))
+                seed_start=42, algorithm=algorithm, samples=len(projects[0].time_s),
+                solver=dict(projects[0].solver))
     reference = None
     step_ranges = set()
     workers = set()
@@ -374,11 +382,15 @@ if __name__ == "__main__":
     cases.add_argument("--modes", choices=(33, 257, 1025), type=int)
     cases.add_argument("--batch", choices=(1, 4, 16, 64), type=int)
     cases.add_argument("--scan", choices=(1, 32), type=int)
+    noise_option(parser)
     args = parser.parse_args()
+    if args.modes and args.algorithm == LEGACY_NOISE:
+        parser.error("--legacy applies only to --batch and --scan")
     environment = benchmark_environment()
     if args.modes:
         result = synthetic_trial(args.modes)
     else:
-        result = batch_trial(args.batch or args.scan, scan=args.scan is not None)
+        result = batch_trial(args.batch or args.scan, scan=args.scan is not None,
+                             algorithm=args.algorithm)
     result.update(device=0, **environment)
     print(json.dumps(result, allow_nan=False), flush=True)

@@ -41,6 +41,8 @@ The [CUDA kernel](../../native/cme.cu) fixes N, M, the FFT radices and thread co
 
 ### End-to-end timing at equal step counts
 
+These timings used ascending μ order for the initial perturbation (`PCG64-normal-pairs-v1`). Source benchmarks now draw from the pump outward (`PCG64-center-out-v2`). Append `--legacy` to a window, batch or sweep command to recover the earlier inputs. The distributions agree, but a particular seed generally gives different initial fields.
+
 Windows 11, one thread on an i5-13600KF, RTX 4070 Ti SUPER. Medians of three timed runs after warm-up. With X = 3 and D₂/κ = 0.12, α swept from −2 to 3.1 by T = 0.375 and held until 0.5. Pump-separated FFT and double-precision RK4 with h = 1/16384 gave 8,192 steps and returned 33 frames. Seeds started at 42, with RMS 10⁻⁶ noise on modes −3 to 3. All times are in ms. The last column is total time for 32 trajectories. Single-trajectory speedup is CPU time divided by GPU time.
 
 | N | M | CPU 1 | GPU 1 | Speedup for 1 | GPU 32 |
@@ -55,7 +57,7 @@ Windows 11, one thread on an i5-13600KF, RTX 4070 Ti SUPER. Medians of three tim
 | 769 | 1540 | 1909.92 | 2085.83 | 0.92× | 2258.25 |
 | 1025 | 2058 | 2332.83 | 2802.53 | 0.83× | 3016.18 |
 
-If 65, 81 and wider windows all agree on your target, try 81 first. The factorization 162 = 2 × 3⁴ uses small radices, while 132 = 2² × 3 × 11 includes a costlier radix-11 stage. The CPU was faster for one trajectory at 769 and 1025 modes. Stable step sizes and output density also affect the total time of a physical run. After the source setup below and the thread settings in [E02](#e02), run `python -m benchmarks.mode_cost --batches 1 8 32 64` to time all windows.
+If 65, 81 and wider windows all agree on your target, try 81 first. The factorization 162 = 2 × 3⁴ uses small radices, while 132 = 2² × 3 × 11 includes a costlier radix-11 stage. The CPU was faster for one trajectory at 769 and 1025 modes. Stable step sizes and output density also affect the total time of a physical run. After the source setup below and the thread settings in [E02](#e02), run `python -m benchmarks.mode_cost --legacy --batches 1 8 32 64` to time all windows.
 
 ### What would general odd windows cost?
 
@@ -135,7 +137,7 @@ In the tested environment above, the second command returned 2 for `completed`, 
 
 ## Choosing a backend on the same computer
 
-The table reports measurements on one Windows 11 x64 host with an i5-13600KF, the GPU and driver above, Python 3.12.13, NumPy 2.5.5, SciPy 1.18.1 and CuPy 14.3.0. Each CPU process used 1 thread per numerical library. Each group ran in a fresh interpreter, CPU first and GPU second. After the first timing, each backend had one additional warm-up run. There were 3 warm timings, extended to at most 7 when the coefficient of variation exceeded 5%. Times are seconds of wall time for the entire batch, including the solve, return of outputs to the host and synchronization. GUI and file writes are excluded. The first timing includes initial pool dispatch or device initialization. Speedup divides the unrounded warm CPU median by the warm GPU median.
+This timing table uses the earlier ascending order. The table reports measurements on one Windows 11 x64 host with an i5-13600KF, the GPU and driver above, Python 3.12.13, NumPy 2.5.5, SciPy 1.18.1 and CuPy 14.3.0. Each CPU process used 1 thread per numerical library. Each group ran in a fresh interpreter, CPU first and GPU second. After the first timing, each backend had one additional warm-up run. There were 3 warm timings, extended to at most 7 when the coefficient of variation exceeded 5%. Times are seconds of wall time for the entire batch, including the solve, return of outputs to the host and synchronization. GUI and file writes are excluded. The first timing includes initial pool dispatch or device initialization. Speedup divides the unrounded warm CPU median by the warm GPU median.
 
 |Workload|CPU processes|CPU first / warm median (s)|GPU first / warm median (s)|Speedup (×)|Maximum full-field relative L₂ difference|
 |---|---:|---:|---:|---:|---:|
@@ -146,7 +148,7 @@ The table reports measurements on one Windows 11 x64 host with an i5-13600KF, th
 |513 modes, 16 short runs|4|1.430 / 0.735|0.676 / 0.235|3.12|8.269×10⁻¹⁶|
 |513 modes, 64 short runs|4|3.773 / 3.047|0.852 / 0.422|7.22|8.269×10⁻¹⁶|
 
-- **Single and multi-seed sweeps.** The [fixed-power example](fixed-power.md) uses 97 modes, M=196, the standard FFT, a normalized step of 0.005, 32000 steps and 641 frames. Both backends used identical inputs with consecutive seeds starting at 42. Every output time contributed to the complex-field error, with the L₂ norm of the CPU field at that time as the denominator. All 32 trajectories agreed in final region count, yet all failed the 10⁻⁶ check over the full trajectory. Speedup alone cannot establish interchangeability.
+- **Single and multi-seed sweeps.** The [fixed-power example](fixed-power.md) uses 97 modes, M=196, the standard FFT, a normalized step of 0.005, 32000 steps and 641 frames. Both backends used identical inputs with consecutive seeds starting at 42. Every output time contributed to the complex-field error, with the L₂ norm of the CPU field at that time as the denominator. All 32 trajectories agreed in final region count, yet all failed the 10⁻⁶ check over the full trajectory. Speedup alone cannot establish interchangeability. A separate check on center-out seed 42 gave a maximum of 2.031×10⁻³ at sample 400 and 1.152×10⁻⁵ at the last sample. It also failed.
 - **Short batches.** The 513-mode test covers only the first 2.5 ns of the zero-detuning preparation in E03, with 180 mW, M=1029, a separate pump mode, a 2.5 ps step and 1000 steps. The comparison uses the initial and final frames. Seeds again start at 42. At 4 runs, the warm timing ranges overlap. Batches of 16 and 64 favor the GPU. These speedups cannot be extrapolated to a complete E03 sweep.
 - **Small, independent FFTs.** For individual complex forward transforms at 33, 66, 257, 525, 1025 and 2058 points, the warm medians ranged from 2.84 to 13.65 µs in SciPy and 110.34 to 192.24 µs in CuPy with round-trip transfers. Each size had 10 batches, with 256 transforms per CPU batch and 128 round trips per GPU batch. Prefer the CPU when inputs and outputs both reside on the host. The full solver reuses device data within one thread block, avoiding uploads and downloads for each transform.
 
@@ -156,15 +158,31 @@ Run these benchmarks individually as needed in the source environment described 
 $env:PATH = "$env:CUDA_PATH\bin;$env:PATH"
 $env:OPENBLAS_NUM_THREADS = $env:MKL_NUM_THREADS = $env:OMP_NUM_THREADS = "1"
 .\.venv\Scripts\python.exe -B -m benchmarks.cuda --modes 257
-.\.venv\Scripts\python.exe -B -m benchmarks.cuda --batch 64
-.\.venv\Scripts\python.exe -B -m benchmarks.cuda --scan 32
+.\.venv\Scripts\python.exe -B -m benchmarks.cuda --batch 64 --legacy
+.\.venv\Scripts\python.exe -B -m benchmarks.cuda --scan 32 --legacy
 ```
 
 ## E02
 
 Under **Examples**, choose **E02 Power steps during a sweep**. The original `E02-ramp-v1` uses CPU DOP853. The separate `E02-rk4-v1` runs RK4 on CPU or GPU with h = κΔt/2 = 0.005 (about 1,649.274 ps). Both share the [101-mode device and initial state](../../pycme/herr.py), M = 210, pump-separated FFT and a fixed input of 100 mW. Normalized detuning sweeps from −10 to 35 by T = 240, then holds until 250, with 1,001 frames. The complex Gaussian field has half a photon per mode on average in modes −50 to 50. The schedule and initial noise realization are local choices. See the [case study and waveforms](https://psiqaq.github.io/pyCME/guide/en/#E02).
 
-### Speed and step convergence
+### Replaying the current presets
+
+Seeds 42–73 use draws in the order 0, +1, −1, +2, −2, … . Each trajectory contributes ten consecutive comparisons under the criteria below. Clear drops include unresolved counts. Comparisons from the same trajectory are dependent.
+
+| Solver, 101 modes | Clear drops | Fewer half-height regions | Unresolved | Trajectories with at least one joint event |
+|---|---:|---:|---:|---:|
+| CPU DOP853 | 121 | 118 | 3 | 32/32 |
+| CPU RK4, h = 0.005 | 124 | 123 | 1 | 32/32 |
+| GPU RK4, h = 0.005 | 133 | 132 | 1 | 32/32 |
+
+Both RK4 backends ended with one region in every run. **0/32 pairs passed** the full-trajectory relative complex L₂ tolerance of 10⁻⁶. For seed 42, the largest error was 1.701 at sample 948 and the final error was 1.386. Over the first 41 samples the maximum errors against a tighter DOP853 solution at steps 0.01, 0.005 and 0.0025 were 4.901×10⁻⁶, 3.043×10⁻⁷ and 1.895×10⁻⁸, consistent with fourth-order convergence.
+
+At h = 0.00125, keep the initial 101 modes and set the added modes to zero. For 101, 129, 193, 257 and 513 modes on GPU, respectively 32, 31, 0, 0 and 15 trajectories showed at least one drop with fewer regions. The association depends on the operating conditions. A narrow window cannot predict the number or height of steps in a wider one.
+
+### Historical comparison · Speed and step convergence
+
+The timing, step-halving and step-count tables below use ascending order. Compare them separately from the current defaults.
 
 Same hardware and timing boundaries as above, Python 3.12.13, NumPy 2.5.5, SciPy 1.18.1, CuPy 14.3.0 and double precision. With seed 42, a first call and one warm-up preceded three timed calls. Medians cover the interval from prepared input until all complex fields are available on the host, excluding analysis, plotting and disk output. Speedup divides CPU time by GPU time in the same row. Adaptive steps and RK4 steps cost different amounts.
 
@@ -179,7 +197,7 @@ Same hardware and timing boundaries as above, Python 3.12.13, NumPy 2.5.5, SciPy
 
 Errors are maxima over frames of the relative complex L₂ difference without phase or position alignment. Early errors cover the first 41 frames through T = 10, relative to CPU DOP853 at rtol = 10⁻¹³ and atol = 10⁻¹⁵. The sideband comparison removes the pump from both numerator and denominator. The table lists CPU errors. GPU errors round to the same values. The original DOP853 tolerances are 10⁻⁹ and 10⁻¹⁰. The early full-field order was 4.001–4.010. For weak sidebands, start at h = 0.00125 and check a further halving. Every matched-step CPU–GPU comparison failed the full-trajectory 10⁻⁶ criterion.
 
-### Power drops and pulse loss
+### Historical comparison · Power drops and pulse loss
 
 Seeds 42 to 73, four single-threaded CPU workers or one batch of 32 on the GPU. Each trajectory has 11 five-frame windows ending at T = 120, 132, …, 240. Compare adjacent windows only when the range of mean intensity in each is at most 5% of its median. Flag a drop if the next median is at least 10% lower. Then count regions above half maximum on 1,024 angular samples. If the count varies within either window, mark the interval unresolved. Other intervals have quiet endpoints and miss the 10% threshold. The last two columns use readable intervals in each group as denominators.
 
@@ -214,7 +232,7 @@ In these 101-mode RK4 runs, every readable drop coincided with fewer regions. At
 
 Next fix h = 0.00125 and repeat the full sweep at 101, 129, 193, 257 and 513 modes. Over 32 GPU trajectories, the numbers of flagged intervals were 113, 57, 2, 0 and 18. At 513 modes, 17 of the 18 drops coincided with fewer regions and one count was indeterminate. At 257 modes the conditional fraction is undefined. Throughput cannot establish convergence with mode count. To repeat, vary `--radius` over 50, 64, 96, 128 and 256 with `--steps .00125 --count 32 --once`.
 
-Use the source setup above and run the commands in order. `--once` runs without repetitions. With one seed, `--steps` or `--dop853` also runs a tighter CPU reference. With `--compare-cpu`, the GPU benchmark repeats each input on CPU RK4 and reports per-seed field errors. `--workers` sets the number of CPU workers. Reference and paired runs are outside the timer. JSON output includes raw times, per-seed intervals and comparisons at drop thresholds of 5%, 10% and 15%.
+These commands use center-out draws by default. Append `--legacy` to each `benchmarks.herr_rk4` command to reproduce the earlier input protocol. Read `options.algorithm` in the result to check the order. Use the source setup above and run the commands in order. `--once` runs without repetitions. With one seed, `--steps` or `--dop853` also runs a tighter CPU reference. With `--compare-cpu`, the GPU benchmark repeats each input on CPU RK4 and reports per-seed field errors. `--workers` sets the number of CPU workers. Reference and paired runs are outside the timer. JSON output includes raw times, per-seed intervals and comparisons at drop thresholds of 5%, 10% and 15%.
 
 ```powershell
 $env:OMP_NUM_THREADS = $env:OPENBLAS_NUM_THREADS = $env:MKL_NUM_THREADS = "1"
@@ -232,9 +250,9 @@ $py = ".\.venv\Scripts\python.exe"
 
 ## Interpreting the results
 
-On the RTX 4070 Ti SUPER above, CPU and GPU runs used identical inputs and step sizes with double-precision RK4. The two [E01](../../examples/guide/en/chapters/cases/E01.md) presets ran for 400 and 10000 steps, respectively, and each of the six [E05](../../examples/guide/en/chapters/cases/E05.md) presets ran for 24000 steps. The maximum framewise relative L₂ differences of the complex field were 5.81×10⁻¹⁶ and 2.90×10⁻¹², respectively. The first growing mode indices in E01 and the late-time single-peak assessment in E05 agreed. Other preparation protocols need independent checks.
+The earlier preset checks used ascending order. On the RTX 4070 Ti SUPER above, CPU and GPU runs used identical inputs and step sizes with double-precision RK4. The two [E01](../../examples/guide/en/chapters/cases/E01.md) presets ran for 400 and 10000 steps, respectively, and each of the six [E05](../../examples/guide/en/chapters/cases/E05.md) presets ran for 24000 steps. The maximum framewise relative L₂ differences of the complex field were 5.81×10⁻¹⁶ and 2.90×10⁻¹², respectively. The first growing mode indices in E01 and the late-time single-peak assessment in E05 agreed. Other preparation protocols need independent checks.
 
-In E03, duplicate inputs for seeds 42, 43 and 44 were placed in reverse order within a batch. All 2403 frames of the three trajectories matched the original ordering element by element. Moving each nonzero real and imaginary component of the initial field to the next floating-point value toward positive infinity gave an initial relative difference of about 1.6×10⁻¹⁶. Between 297.5 and 325 ns, all three trajectories had exhibited differences above 10⁻⁶. At 2 µs, their region counts changed from 1, 3 and 7 to 6, 6 and 5. On the CPU the original inputs gave 5, 5 and 6. This experiment shows that changing the initial state alone can separate the final states. It cannot attribute every CPU–GPU difference to the same cause.
+The following sensitivity test used the earlier initial fields. In E03, duplicate inputs for seeds 42, 43 and 44 were placed in reverse order within a batch. All 2403 frames of the three trajectories matched the original ordering element by element. Moving each nonzero real and imaginary component of the initial field to the next floating-point value toward positive infinity gave an initial relative difference of about 1.6×10⁻¹⁶. Between 297.5 and 325 ns, all three trajectories had exhibited differences above 10⁻⁶. At 2 µs, their region counts changed from 1, 3 and 7 to 6, 6 and 5. On the CPU the original inputs gave 5, 5 and 6. This experiment shows that changing the initial state alone can separate the final states. It cannot attribute every CPU–GPU difference to the same cause.
 
 - First verify the actual backend, precision, completion status, step count, output times and initial complex field. After interruption, use only the verified prefix of the trajectory. If memory is tight, reduce the output volume or split the batch. Increasing the step size to avoid a memory limit changes the integration.
 - Next check the implementation using seven-mode direct summation, a short reference run and step halving. Long nonlinear evolution can amplify tiny differences. When comparing backends, keep the raw complex-field error without shifting position or adjusting phase. Identical peak counts can coexist with different pulse positions, separations and phases.

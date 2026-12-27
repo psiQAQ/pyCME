@@ -6,9 +6,10 @@ import numpy as np
 from scipy.constants import hbar
 
 from pycme import CME, Perturbation, Project, Scan
+from pycme.project import CENTER_NOISE
 
 
-def make_project(n=97, normalized_step=.005, seed=42):
+def make_project(n=97, normalized_step=.005, seed=42, *, algorithm=CENTER_NOISE):
     """Use T = kappa*t/2, zeta = 2*detuning/kappa to specify the ramp."""
     kappa = math.tau * 200e6
     g0 = math.tau
@@ -19,7 +20,7 @@ def make_project(n=97, normalized_step=.005, seed=42):
     m = CME(mu=np.arange(n)-n//2, omega0=omega0, d1=math.tau*100e9,
             kappa0=kappa/2, kappa_ex=kappa/2, d2=.12*kappa,
             detuning=-kappa, g0=g0, power=watts)
-    noise = Perturbation(seed=seed, rms=.01, mu_min=-32, mu_max=32)
+    noise = Perturbation(seed=seed, rms=.01, mu_min=-32, mu_max=32, algorithm=algorithm)
     ramp = Scan(start_s=0, stop_s=120/kappa, end_rad_s=3.1*kappa/2)
     times = np.arange(641)*.5/kappa
     return Project(m, noise, times, scan=ramp, method="RK4", step=2*normalized_step/kappa)
