@@ -52,6 +52,8 @@ def _metadata(project):
 
 
 def _check_origin(project, result):
+    if project.protocol is not None:
+        raise ValueError("segmented results require per-segment axes")
     if result.project_json != project.to_json() or not result.runtime:
         raise ValueError("result does not belong to this project. Use Project.run()")
 
@@ -137,6 +139,8 @@ def load_result(path):
             raise ValueError("invalid step statistics")
         text = _read(f, "project_json", None, "u1").tobytes().decode()
         project = Project.from_json(text)
+        if project.protocol is not None:
+            raise ValueError("segmented results require per-segment axes")
         if project.postprocess_eta is not None:
             raise ValueError("postprocess does not belong in the solver snapshot")
         if "postprocess_eta" in meta:

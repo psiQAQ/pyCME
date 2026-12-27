@@ -12,6 +12,8 @@ from .units import scalar
 
 def calibrate(project, *, omega0, d1, g0, kappa0, kappa_ex):
     """Supply the dimensional scales without changing the initial u or fixed-X ramp."""
+    if project.protocol is not None:
+        raise ValueError("save the complete segmented project instead")
     if project.physical:
         raise ValueError("只有未标定的归一化工程需要填写参考尺度")
     old = project.model

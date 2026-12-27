@@ -13,6 +13,7 @@ from .dispersion import ModalData
 from .jsonio import MAX_JSON_BYTES, check_keys as _check_keys, unique_fields as _unique_fields
 from .model import CME, Scan, complex_state, mode_numbers
 from .output import new_file
+from .segments import Protocol, run_segments
 from .solve import sample_times, solve, solver_options
 from .units import analysis_eta, numeric_array, scalar
 from .version import runtime_info
@@ -78,7 +79,7 @@ def _band(mu, values, active):
 class Project:
     """A snapshot of the model, actual initial amplitudes and output grid."""
 
-    def __init__(self, model, initial, time_s, *, scan=None, preset=None,
+    def __init__(self, model, initial, time_s, *, scan=None, preset=None, protocol=None,
                  normalized=False, calibrated=False, locks=(), **solver):
         if preset is not None and (not isinstance(preset, str)
                                    or not re.fullmatch(r"E[0-9]{2}-[a-z0-9]{1,24}-v[1-9][0-9]{0,3}", preset)):
@@ -108,11 +109,22 @@ class Project:
         self.initial = complex_state(initial, model.mu.size).copy()
         self.initial_mu = model.mu
         self.initial_full = self.initial
-        self.time_s = sample_times(time_s)
-        self.initial.flags.writeable = self.time_s.flags.writeable = False
-        self.estimated_bytes = check_budget(model.mu.size, self.time_s.size)
         self.scan = scan
-        self.solver = MappingProxyType(solver_options(model, self.time_s, scan=scan, **solver))
+        self.protocol = protocol
+        self.requested_time_s = sample_times(time_s)
+        self.requested_time_s.flags.writeable = False
+        self.estimated_bytes = check_budget(model.mu.size, self.requested_time_s.size)
+        if protocol is not None:
+            if not isinstance(protocol, Protocol) or scan is not None:
+                raise ValueError("expected a segment protocol without a continuous scan")
+            self.time_s, self.parts, options = protocol.prepare(model, self.requested_time_s, solver)
+            self.estimated_bytes = check_budget(model.mu.size, self.time_s.size)
+        else:
+            self.time_s = self.requested_time_s
+            self.parts = ((0, len(self.time_s)-1, model),)
+            options = solver_options(model, self.time_s, scan=scan, **solver)
+        self.initial.flags.writeable = self.time_s.flags.writeable = False
+        self.solver = MappingProxyType(options)
 
     def with_model(self, model, *, modal_data=None):
         """Select the actual initial field by mode number, retaining any outer samples."""
@@ -127,7 +139,11 @@ class Project:
             values = np.pad(values, (mu[0]-full[0], full[-1]-mu[-1]))
             mu = full
             values.flags.writeable = mu.flags.writeable = False
-        result = Project(model, _band(mu, values, active), self.time_s, scan=self.scan,
+        if self.protocol is not None and (modal_data is not None or not np.array_equal(model.mu, self.model.mu)):
+            raise ValueError("segmented projects require the original mode window")
+        times = self.requested_time_s if self.protocol is not None else self.time_s
+        result = Project(model, _band(mu, values, active), times,
+                         scan=self.scan, protocol=self.protocol,
                          normalized=self.normalized, calibrated=self.calibrated,
                          locks=self.locks, preset=self.preset, **self.solver)
         result.perturbation = self.perturbation
@@ -160,9 +176,16 @@ class Project:
         result.initial = _band(self.initial_mu, result.initial_full, self.model.mu)
         return result
 
+    def model_at(self, t):
+        """Effective cold resonances. At a switch the new parameters apply."""
+        for start, _, model in reversed(self.parts):
+            if t >= self.time_s[start]:
+                return model
+        return self.parts[0][2]
+
     def detuning_at(self, t):
         if self.scan is None:
-            return self.model.detuning
+            return self.model_at(t).detuning
         return self.scan.at(t, self.model.detuning)
 
     def same_calculation(self, other):
@@ -172,7 +195,8 @@ class Project:
         a, b = self.model, other.model
         scalars = ("omega0", "d1", "detuning", "phase", "g0", "power", "fixed_x")
         arrays = ("mu", "kappa0", "kappa_ex", "dint")
-        return (self.scan == other.scan and self.solver == other.solver
+        return (self.scan == other.scan and self.protocol == other.protocol
+                and self.solver == other.solver
                 and all(getattr(a, k) == getattr(b, k) for k in scalars)
                 and all(np.array_equal(getattr(a, k), getattr(b, k)) for k in arrays)
                 and np.array_equal(self.initial, other.initial)
@@ -217,6 +241,8 @@ class Project:
         return ""
 
     def run(self, *, cancelled=None, progress=None):
+        if self.protocol is not None:
+            return run_segments(self, Project.run, cancelled, progress)
         snapshot = self.to_json()
         result = solve(self.model, self.initial, self.time_s, scan=self.scan, cancelled=cancelled,
                        progress=progress, **self.solver)
@@ -236,7 +262,7 @@ class Project:
             "version": 1,
             "model_si": params,
             "initial": {"real": self.initial_full.real.tolist(), "imag": self.initial_full.imag.tolist()},
-            "time_s": self.time_s.tolist(),
+            "time_s": (self.requested_time_s if self.protocol is not None else self.time_s).tolist(),
             "solver": dict(self.solver),
         }
         cropped = self.initial_mu.size != self.model.mu.size
@@ -244,7 +270,10 @@ class Project:
             data["modal_data"] = self.modal_data.to_dict()
         extended = (cropped or self.scaled_noise or self.modal_data is not None
                     or any(key in params for key in ("d3", "d4", "d5", "dint_rad_s")))
-        if self.normalized or self.calibrated or self.locks or extended:
+        if self.protocol is not None:
+            data.update(version=4, normalized=self.normalized, calibrated=self.calibrated,
+                        locks=list(self.locks), protocol=self.protocol.to_dict())
+        elif self.normalized or self.calibrated or self.locks or extended:
             data.update(version=3 if extended else 2, normalized=self.normalized, calibrated=self.calibrated,
                         locks=list(self.locks))
         if cropped:
@@ -284,14 +313,15 @@ class Project:
         if isinstance(data, dict) and data.get("format") == "pycme-parameters":
             raise ValueError("open this file with Import parameters")
         if (not isinstance(data, dict) or type(data.get("version")) is not int
-                or data["version"] not in (1, 2, 3)):
+                or data["version"] not in (1, 2, 3, 4)):
             raise ValueError("unsupported project version")
         flags = ("normalized", "calibrated", "locks") if data["version"] >= 2 else ()
         optional = ("scan", "preset", "postprocess") if flags else ("scan", "preset")
         if data["version"] == 3:
             optional += ("modal_data",)
+        extra = ("protocol",) if data["version"] == 4 else ()
         _check_keys(data, f"project version {data['version']}",
-                    ("version", "model_si", "initial", "time_s", "solver", *flags),
+                    ("version", "model_si", "initial", "time_s", "solver", *flags, *extra),
                     optional)
         if "preset" in data and data["preset"] is None:
             raise ValueError("preset cannot be null")
@@ -304,7 +334,7 @@ class Project:
         table = isinstance(params, dict) and "mode_table_csv" in params
         required = ("mode_table_csv",) if table else ("mu", "kappa0", "kappa_ex")
         choices = ("g0", "power", "detuning", "phase")
-        if not table and data["version"] == 3:
+        if not table and data["version"] >= 3:
             choices += ("d3", "d4", "d5", "dint_rad_s")
         _check_keys(params, "model_si", ("omega0", "d1", *required),
                     choices if table else (*choices, "d2"))
@@ -332,6 +362,7 @@ class Project:
         state = complex_state(state, mu.size)
         state.flags.writeable = mu.flags.writeable = False
         project = cls(model, _band(mu, state, model.mu), data["time_s"], scan=scan, preset=data.get("preset"),
+                      protocol=Protocol.from_dict(data["protocol"]) if extra else None,
                       **{key: data[key] for key in flags}, **data["solver"])
         if mu.size != model.mu.size:
             project.initial_mu, project.initial_full = mu, state

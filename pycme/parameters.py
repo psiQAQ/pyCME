@@ -16,6 +16,8 @@ from .units import numeric_array, scalar
 
 
 def _dimensionless(project):
+    if project.protocol is not None:
+        raise ValueError("save the complete segmented project instead")
     m = project.model
     rate, factor = scales(m)
     modal = ModalData.from_project(project)

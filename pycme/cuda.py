@@ -100,6 +100,8 @@ def _kernel_name(n):
 def validate(project):
     if not isinstance(project, Project):
         raise TypeError("CUDA requires a Project")
+    if project.protocol is not None:
+        raise ValueError("CUDA requires individual segments")
     n = project.model.mu.size
     if project.solver["method"] != "RK4" or project.solver["nonlinear"] not in FFT_METHODS:
         raise ValueError("CUDA requires RK4 and fft or fft-split. Select CPU for other solvers.")

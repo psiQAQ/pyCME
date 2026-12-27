@@ -270,6 +270,8 @@ def _estimate(project, spec, tasks, points):
 
 def estimate_grid(project, spec):
     """Screen extreme drive and detuning values without connecting to a device."""
+    if project.protocol is not None:
+        raise ValueError("grid studies require a project without segments")
     if not project.physical and spec.units != "normalized":
         raise ValueError("an uncalibrated project requires normalized axes")
     if spec.mode == "scan":

@@ -28,6 +28,8 @@ def from_device(project):
     Retaining the internal SI coordinates avoids both resampling noise and a
     normalize/denormalize round trip. Only the new drive law changes on a ramp.
     """
+    if project.protocol is not None:
+        raise ValueError("save the complete segmented project instead")
     if project.normalized:
         raise ValueError("conversion requires a fixed-power device project")
     m = project.model

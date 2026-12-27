@@ -267,6 +267,8 @@ def _from_model(project, source, *, table=None):
 
 def dispersion_curve(project, *, active_only=False):
     """Export the active dispersion, preserving supplied precision and original extent."""
+    if project.protocol is not None:
+        raise ValueError("save the complete segmented project instead")
     data = ModalData.from_project(project)
     if data.source == "file":
         curve = data.curve
@@ -296,6 +298,8 @@ def configure_modes(project, *, modes=None, bounds=None, source=None, curve=None
 def _configure_modes(project, device, *, modes=None, bounds=None, source=None,
                      curve=None, coefficients=None):
     """Construct the final frequency grid and device in one validation step."""
+    if project.protocol is not None:
+        raise ValueError("segmented projects require the original mode window")
     m = project.model
     data = ModalData.from_project(project)
     if modes is not None and bounds is not None:
