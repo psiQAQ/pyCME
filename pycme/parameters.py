@@ -8,7 +8,7 @@ from scipy.constants import hbar
 
 from .dispersion import Dispersion, LossTable, ModalData, _indices, _limits
 from .jsonio import check_keys, load_json
-from .model import mode_numbers
+from .model import mode_numbers, polynomial_offsets
 from .normalized import scales
 from .output import new_file
 from .project import Project
@@ -91,10 +91,8 @@ def _from_dimensionless(data):
     alpha = scalar(data["alpha"], "alpha")
     # Numerical coordinates only: κ_r=2 and g0=1 give t=T, a=u and D_int=q.
     # The positive carrier and FSR are hidden and imply no physical calibration.
-    carrier = 1e14
-    power = x*hbar*(carrier-alpha)/scale if scale else 0.
-    model = dict(mu=mu.tolist(), kappa0=k0.tolist(), kappa_ex=kex.tolist(), omega0=carrier,
-                 d1=1e8, g0=1., power=power, detuning=alpha, phase=data["phase_rad"])
+    model = dict(mu=mu.tolist(), kappa0=k0.tolist(), kappa_ex=kex.tolist(),
+                 g0=1., detuning=alpha, phase=data["phase_rad"])
     source = data["source"]
     curve = Dispersion.from_dict(data["curve"]) if "curve" in data else None
     if curve and not curve.normalized:
@@ -103,17 +101,28 @@ def _from_dimensionless(data):
         coeffs = data.get("coefficients")
         if not isinstance(coeffs, list) or len(coeffs) != 4:
             raise ValueError("expected d2 through d5")
-        for j, value in enumerate(coeffs, 2):
-            if j == 2 or scalar(value, f"d{j}"):
-                model[f"d{j}"] = 2*scalar(value, f"d{j}")
+        terms = [2*scalar(value, f"d{j}") for j, value in enumerate(coeffs, 2)]
+        model.update({f"d{j}": value for j, value in enumerate(terms, 2) if j == 2 or value})
+        offsets = polynomial_offsets(mu, *terms)
     elif "coefficients" in data:
         raise ValueError("dispersion coefficients and table cannot be combined")
     elif source == "file" and curve:
         model["dint_rad_s"] = curve.values[_indices(curve.mu, *_limits(mu), "dispersion")].tolist()
+        offsets = curve.values
     elif source == "table" and losses.csv:
         model["dint_rad_s"] = losses.offsets[sel].tolist()
+        offsets = losses.offsets
     else:
         raise ValueError("unknown or missing dispersion source")
+    # Allow even large q and α without imposing an arbitrary device's FSR.
+    end_alpha = alpha
+    if "scan" in data:
+        scan = data["scan"]
+        check_keys(scan, "normalized scan", ("start_T", "stop_T", "end_alpha"))
+        end_alpha = scalar(scan["end_alpha"], "end_alpha")
+    spacing = max(1e8, 4*float(np.max(abs(offsets))), abs(alpha), abs(end_alpha))
+    carrier = spacing*1e6
+    model.update(omega0=carrier, d1=spacing, power=x*hbar*(carrier-alpha)/scale if scale else 0.)
     if (not losses.csv and np.array_equal(mu, losses.mu)
             and np.all(k0 == k0[0]) and np.all(kex == kex[0])):
         losses = None
@@ -131,8 +140,6 @@ def _from_dimensionless(data):
     if losses or curve:
         params["modal_data"] = ModalData(source, losses, curve).to_dict()
     if "scan" in data:
-        scan = data["scan"]
-        check_keys(scan, "normalized scan", ("start_T", "stop_T", "end_alpha"))
         params["scan"] = dict(start_s=scan["start_T"], stop_s=scan["stop_T"],
                               end_rad_s=scan["end_alpha"])
     if "preset" in data:

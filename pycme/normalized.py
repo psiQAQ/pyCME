@@ -42,8 +42,10 @@ def from_device(project):
             c = data.curve
             meta = {k: v for k, v in c.metadata.items() if k in SOURCE_FIELDS}
             meta["source"] = "converted"
-            curve = Dispersion(c.mu, c.values*(2*np.pi/rate), True, c.active_window, meta)
-            data = replace(data, curve=curve)
+            offsets = data.offsets(m)
+            offsets.flags.writeable = False
+            curve = Dispersion(c.mu, offsets/rate, True, c.active_window, meta)
+            data = replace(data, curve=curve, original_offsets=offsets)
         data.validate(result)
         result.modal_data = data
     if m.kappa_ex[0] > 0 and np.all(m.kappa == m.kappa[0]) and np.all(m.kappa_ex == m.kappa_ex[0]):

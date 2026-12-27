@@ -181,3 +181,46 @@ def test_equivalent_coordinates_do_not_change_cuda_stage_drives(tmp_path):
         assert fixed_p[-1, i+1]/fixed_p[0, i+1] == pytest.approx(np.sqrt(2))
     np.testing.assert_allclose(schedule(r)[:, 3::3], fixed_x[:, 3::3]*np.sqrt(.1), rtol=2e-15)
     np.testing.assert_allclose(schedule(r)[:, 4::3], fixed_x[:, 4::3]*np.sqrt(.1), rtol=2e-15)
+
+
+@pytest.mark.parametrize("noise", [True, False])
+def test_existing_calibration_api_rescales_the_full_initial_without_drawing_again(noise):
+    from pycme.device import calibrate
+    from pycme.normalized import normalized_project
+
+    p = normalized_project()
+    if not noise:
+        p = Project(p.model, p.initial, p.time_s, normalized=True, scan=p.scan, **p.solver)
+    q = configure_modes(p, modes=33)
+    r = calibrate(q, omega0=1.2e15, d1=6e11, g0=4.9, kappa0=5e8, kappa_ex=2e8)
+    replay = configure_modes(Project.from_json(r.to_json()), modes=97)
+    assert replay.calibrated and (replay.perturbation is not None) == noise
+    ratio = scales(p.model)[1]/scales(r.model)[1]
+    np.testing.assert_array_equal(replay.initial, p.initial*ratio)
+
+
+def test_conversion_does_not_recompute_inner_offsets_on_crop_or_outer_edits():
+    from pycme.normalized import from_device
+
+    p = from_device(configure_modes(device(), modes=97))
+    original = dispersion_curve(p)
+    u = original.values.copy()
+    u[abs(original.mu) > 48] += .001
+    changed = configure_modes(p, curve=Dispersion(original.mu, u, normalized=True))
+    assert changed.same_calculation(p)
+    restored = Project.from_json(configure_modes(changed, modes=7).to_json())
+    assert configure_modes(restored, modes=97).same_calculation(p)
+    wide = configure_modes(restored, modes=101)
+    np.testing.assert_array_equal(wide.model.dint[2:-2], 12e6*np.arange(-48,49)**2*2*np.pi)
+    assert configure_modes(wide, modes=97).same_calculation(p)
+
+
+def test_exchange_does_not_assume_a_physical_fsr_for_normalized_inputs(tmp_path):
+    from pycme import load_parameters, save_parameters
+    from pycme.normalized import from_device
+
+    m = CME(mu=[-1,0,1], omega0=1e12, d1=3e8, d2=4e8, kappa0=1., kappa_ex=1., g0=1.)
+    q = from_device(Project(m, [0,0,0], [0,.1]))
+    path = tmp_path/"large-q.json"
+    save_parameters(q, path)
+    np.testing.assert_array_equal(load_parameters(path, normalized=True).model.dint, m.dint)

@@ -39,11 +39,19 @@ def calibrate(project, *, omega0, d1, g0, kappa0, kappa_ex):
     if scan:
         scan = replace(scan, end_rad_s=scan.end_rad_s*ratio, start_s=scan.start_s/ratio,
                        stop_s=scan.stop_s/ratio)
-    initial = project.initial*amplitude
-    noise = project.perturbation
-    if noise and noise.numpy_version == np.__version__:
-        initial = replace(noise, rms=noise.rms*amplitude)
     # The two individual rates are the newly supplied device inputs.
     locks = [name for name in project.locks if name not in ("kappa0", "kappa_ex")]
-    return Project(model, initial, project.time_s/ratio, normalized=True, calibrated=True,
-                   scan=scan, locks=locks, **options)
+    calibrated = Project(model, project.initial*amplitude, project.time_s/ratio,
+                         normalized=True, calibrated=True, preset=project.preset,
+                         scan=scan, locks=locks, **options)
+    if project.initial_mu.size != old.mu.size:
+        calibrated.initial_mu = project.initial_mu
+        calibrated.initial_full = project.initial_full*amplitude
+        if not np.isfinite(calibrated.initial_full).all():
+            raise ValueError("scaled initial field exceeds double precision")
+        calibrated.initial_full.flags.writeable = False
+    noise = project.perturbation
+    if noise:
+        calibrated.perturbation = replace(noise, rms=noise.rms*amplitude)
+        calibrated.scaled_noise = True
+    return calibrated

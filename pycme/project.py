@@ -114,13 +114,16 @@ class Project:
         self.scan = scan
         self.solver = MappingProxyType(solver_options(model, self.time_s, scan=scan, **solver))
 
-    def with_model(self, model):
+    def with_model(self, model, *, modal_data=None):
         """Select the actual initial field by mode number, retaining any outer samples."""
         mu, values = self.initial_mu, self.initial_full
         active = model.mu
         if self.perturbation and (active[0] < mu[0] or active[-1] > mu[-1]):
             # Beyond a recorded noise band the field is exactly zero by definition.
-            full = np.arange(min(mu[0], active[0]), max(mu[-1], active[-1])+1)
+            lo, hi = min(mu[0], active[0]), max(mu[-1], active[-1])
+            if hi-lo+1 > 32768:
+                raise ValueError("initial field exceeds 32768 modes")
+            full = np.arange(lo, hi+1)
             values = np.pad(values, (mu[0]-full[0], full[-1]-mu[-1]))
             mu = full
             values.flags.writeable = mu.flags.writeable = False
@@ -131,6 +134,9 @@ class Project:
         result.scaled_noise = self.scaled_noise
         result.initial_mu, result.initial_full = mu, values
         result._postprocess_eta = self.postprocess_eta
+        result.modal_data = self.modal_data if modal_data is None else modal_data
+        if result.modal_data is not None:
+            result.modal_data.validate(result)
         return result
 
     def with_noise(self, *, seed, rms):

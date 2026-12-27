@@ -54,6 +54,15 @@ def mode_numbers(mu):
     return modes.astype(np.int64)
 
 
+def polynomial_offsets(mu, d2, d3=None, d4=None, d5=None):
+    dint = (0.5 * d2) * mu**2
+    for order, value in enumerate((d3, d4, d5), 3):
+        if value:
+            # The fifth power of a legal mode index can exceed int64.
+            dint += (value / math.factorial(order)) * mu.astype(float)**order
+    return dint
+
+
 @dataclass(frozen=True, kw_only=True)
 class Scan:
     """Linear detuning ramp. The model specifies fixed watts or fixed drive."""
@@ -160,11 +169,7 @@ class CME:
             if self.dint_rad_s is not None:
                 object.__setattr__(self, "dint_rad_s", dint)
         else:
-            dint = (0.5 * self.d2) * mu**2
-            for order, value in enumerate((self.d3, self.d4, self.d5), 3):
-                if value:
-                    # The fifth power of a legal mode index can exceed int64.
-                    dint += (value / math.factorial(order)) * mu.astype(float)**order
+            dint = polynomial_offsets(mu, self.d2, self.d3, self.d4, self.d5)
         dint.flags.writeable = False
         object.__setattr__(self, "_dint", dint)
         omega = self.omega

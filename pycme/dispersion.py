@@ -107,9 +107,9 @@ class Dispersion:
                 raise ValueError("dispersion verification failed")
 
     def offsets(self, model):
-        selection = _indices(self.mu, *_limits(model.mu), "dispersion")
+        """Full curve in the model's numerical coordinates."""
         scale = model.kappa[model.pump_index]/2 if self.normalized else tau
-        return self.values[selection]*scale
+        return self.values*scale
 
 
 @dataclass(frozen=True, eq=False)
@@ -164,6 +164,7 @@ class ModalData:
     source: str
     losses: LossTable | None = None
     curve: Dispersion | None = None
+    original_offsets: np.ndarray | None = None
 
     @classmethod
     def from_project(cls, project):
@@ -176,7 +177,7 @@ class ModalData:
         if any(np.any(v != v[0]) for v in (m.kappa0, m.kappa_ex)):
             losses = LossTable(m.mu, m.kappa0, m.kappa_ex)
         if m.dint_rad_s is not None:
-            return cls("file", losses, _from_model(project, "embedded"))
+            return cls("file", losses, _from_model(project, "embedded"), m.dint)
         return cls("polynomial", losses)
 
     def to_dict(self):
@@ -185,29 +186,64 @@ class ModalData:
             data["losses"] = self.losses.to_dict()
         if self.curve is not None:
             data["curve"] = self.curve.to_dict()
+        if self.original_offsets is not None:
+            data["original_offsets"] = self.original_offsets.tolist()
         return data
 
     @classmethod
     def from_dict(cls, data, project):
-        check_keys(data, "modal_data", ("source",), ("losses", "curve"))
+        check_keys(data, "modal_data", ("source",), ("losses", "curve", "original_offsets"))
         losses = LossTable.from_dict(data["losses"]) if "losses" in data else None
         curve = Dispersion.from_dict(data["curve"]) if "curve" in data else None
-        result = cls(data["source"], losses, curve)
+        raw = None
+        if "original_offsets" in data:
+            raw = numeric_array(data["original_offsets"], "original_offsets")
+            if curve is None or raw.shape != curve.mu.shape or raw.dtype.kind not in "iuf":
+                raise ValueError("expected an original offset for each mode")
+            raw = raw.astype(float)
+            raw.flags.writeable = False
+        result = cls(data["source"], losses, curve, raw)
         result.validate(project)
         return result
+
+    def offsets(self, model):
+        if self.original_offsets is not None:
+            return self.original_offsets
+        return self.curve.offsets(model)
+
+    def replace_curve(self, model, curve):
+        """Preserve exact solver values of shared rows across a unit conversion."""
+        offsets = None
+        if self.original_offsets is not None:
+            previous = self.curve
+            _, old, new = np.intersect1d(previous.mu, curve.mu, assume_unique=True, return_indices=True)
+            same = previous.values[old] == curve.values[new]
+            if np.any(same):
+                offsets = curve.offsets(model)
+                offsets[new[same]] = self.original_offsets[old[same]]
+                offsets.flags.writeable = False
+        return replace(self, source="file", curve=curve, original_offsets=offsets)
 
     def validate(self, project):
         m = project.model
         if self.curve is not None and self.curve.normalized != project.normalized:
             raise ValueError("wrong dispersion representation for this project")
+        if self.original_offsets is not None:
+            if not np.allclose(self.original_offsets, self.curve.offsets(m),
+                               rtol=4*np.finfo(float).eps, atol=0):
+                raise ValueError("stored offsets disagree with dispersion units")
+        if self.losses is None and (m.mode_table_csv is not None
+                or any(np.any(v != v[0]) for v in (m.kappa0, m.kappa_ex))):
+            raise ValueError("modal_data requires the original loss table")
         if self.losses is not None:
             sel = _indices(self.losses.mu, *_limits(m.mu), "loss table")
             if (not np.array_equal(m.kappa0, self.losses.intrinsic[sel])
                     or not np.array_equal(m.kappa_ex, self.losses.external[sel])):
                 raise ValueError("model loss rates disagree with the retained table")
         if self.source == "file" and self.curve is not None and m.dint_rad_s is not None:
+            window = _indices(self.curve.mu, *_limits(m.mu), "dispersion")
             if (self.curve.active_window != _limits(m.mu)
-                    or not np.allclose(self.curve.offsets(m), m.dint, rtol=4*np.finfo(float).eps, atol=0)):
+                    or not np.array_equal(self.offsets(m)[window], m.dint)):
                 raise ValueError("model offsets disagree with the retained dispersion")
         elif self.source == "table" and self.losses is not None and self.losses.csv is not None:
             if ((m.mode_table_csv is None and m.dint_rad_s is None)
@@ -270,7 +306,7 @@ def configure_modes(project, *, modes=None, bounds=None, source=None, curve=None
     if curve is not None:
         if curve.normalized != project.normalized:
             raise ValueError("wrong dispersion representation for this project")
-        data = replace(data, source="file", curve=curve)
+        data = data.replace_curve(m, curve)
     elif coefficients is not None:
         data = replace(data, source="polynomial")
     elif source is not None:
@@ -293,8 +329,7 @@ def configure_modes(project, *, modes=None, bounds=None, source=None, curve=None
     elif data.source == "file" and data.curve is not None:
         sel = _indices(data.curve.mu, lo, hi, "dispersion")
         data = replace(data, curve=replace(data.curve, active_window=(lo, hi)))
-        scale = m.kappa[m.pump_index]/2 if project.normalized else tau
-        grid["dint_rad_s"] = data.curve.values[sel]*scale
+        grid["dint_rad_s"] = data.offsets(m)[sel]
     elif data.source == "polynomial":
         if coefficients is None:
             if m.dint_rad_s is not None or m.mode_table_csv is not None:
@@ -303,10 +338,8 @@ def configure_modes(project, *, modes=None, bounds=None, source=None, curve=None
         grid.update(zip(("d2", "d3", "d4", "d5"), coefficients, strict=True))
     else:
         raise ValueError("missing dispersion source")
-    result = project.with_model(CME(**params, **grid))
-    if losses is not None or data.curve is not None:
-        data.validate(result)
-        result.modal_data = data
+    retained = data if losses is not None or data.curve is not None else None
+    result = project.with_model(CME(**params, **grid), modal_data=retained)
     if len(result.to_json(include_analysis=True).encode("utf-8")) > MAX_JSON_BYTES:
         raise ValueError("project JSON exceeds 16 MiB")
     return result

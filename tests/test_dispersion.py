@@ -194,3 +194,26 @@ def test_curve_is_not_a_project_and_cannot_silently_grow_beyond_the_limits(tmp_p
         handle.truncate(MAX_JSON_BYTES+1)
     with pytest.raises(ValueError, match="16 MiB"):
         Dispersion.load(path, normalized=False)
+
+
+def test_incomplete_source_metadata_never_flattens_nonuniform_losses():
+    from dataclasses import replace
+    from pycme import Dispersion, configure_modes
+
+    m = CME(mu=[-1,0,1], omega0=2000, d1=100, kappa0=[1,2,3], kappa_ex=[2,5,7])
+    p = configure_modes(Project(m, [0, 0, 0], [0,1]), curve=Dispersion([-1,0,1], [1,0,2]))
+    q = p.with_model(replace(p.model, power=1e-20))
+    assert q.modal_data is p.modal_data
+    data = p.to_dict()
+    del data["modal_data"]["losses"]
+    with pytest.raises(ValueError, match="loss"):
+        Project.from_json(json.dumps(data))
+
+
+def test_moving_a_one_sided_window_cannot_make_an_unreadable_project():
+    from pycme import Perturbation, configure_modes
+
+    m = CME(mu=np.arange(-16384,1), omega0=2.e4, d1=1, kappa0=1, kappa_ex=.1)
+    p = Project(m, Perturbation(seed=42, mu_min=0, mu_max=0, rms=.1), [0.,1.])
+    with pytest.raises(ValueError, match="32768"):
+        configure_modes(p, bounds=(0, 16384))
