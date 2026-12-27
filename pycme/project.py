@@ -4,6 +4,7 @@ from copy import copy
 from dataclasses import asdict, dataclass, fields, replace
 import json
 import re
+from numbers import Complex
 from pathlib import Path
 from types import MappingProxyType
 
@@ -80,7 +81,7 @@ class Project:
     """A snapshot of the model, actual initial amplitudes and output grid."""
 
     def __init__(self, model, initial, time_s, *, scan=None, preset=None, protocol=None,
-                 normalized=False, calibrated=False, locks=(), **solver):
+                 normalized=False, calibrated=False, locks=(), pump_background=None, **solver):
         if preset is not None and (not isinstance(preset, str)
                                    or not re.fullmatch(r"E[0-9]{2}-[a-z0-9]{1,24}-v[1-9][0-9]{0,3}", preset)):
             raise ValueError("invalid preset identifier")
@@ -102,10 +103,19 @@ class Project:
         self.model = model
         self.modal_data = None
         self.perturbation = None
+        self.pump_background = None
         self.scaled_noise = False
+        if pump_background is not None:
+            if (not isinstance(initial, Perturbation) or protocol is None
+                    or isinstance(pump_background, bool) or not isinstance(pump_background, Complex)
+                    or not np.isfinite(pump_background)):
+                raise ValueError("expected a finite CW pump with a segmented noise input")
+            self.pump_background = complex(pump_background)
         if isinstance(initial, Perturbation):
             self.perturbation = replace(initial, numpy_version=np.__version__)
             initial = self.perturbation.field(model.mu)
+            if self.pump_background is not None:
+                initial[model.pump_index] += self.pump_background
         self.initial = complex_state(initial, model.mu.size).copy()
         self.initial_mu = model.mu
         self.initial_full = self.initial
@@ -147,6 +157,7 @@ class Project:
                          normalized=self.normalized, calibrated=self.calibrated,
                          locks=self.locks, preset=self.preset, **self.solver)
         result.perturbation = self.perturbation
+        result.pump_background = self.pump_background
         result.scaled_noise = self.scaled_noise
         result.initial_mu, result.initial_full = mu, values
         result._postprocess_eta = self.postprocess_eta
@@ -164,10 +175,15 @@ class Project:
         if noise == old:
             return self
         if seed == old.seed and old.numpy_version != np.__version__ and old.rms:
-            values = self.initial_full * (noise.rms / old.rms)
+            values = self.initial_full.copy()
+            if self.pump_background is not None:
+                values[-self.initial_mu[0]] -= self.pump_background
+            values *= noise.rms / old.rms
         else:
             noise = replace(noise, numpy_version=np.__version__)
             values = noise.field(self.initial_mu)
+        if self.pump_background is not None:
+            values[-self.initial_mu[0]] += self.pump_background
         result = copy(self)
         result.perturbation = noise
         result.scaled_noise = noise.numpy_version != np.__version__ and self.scaled_noise
@@ -284,6 +300,8 @@ class Project:
             data["scan"] = asdict(self.scan)
         if self.perturbation is not None:
             data["initial"]["perturbation"] = asdict(self.perturbation)
+            if self.pump_background is not None:
+                data["initial"]["pump_background"] = [self.pump_background.real, self.pump_background.imag]
             if self.scaled_noise:
                 data["initial"]["origin"] = "scaled-field"
         return data
@@ -326,7 +344,11 @@ class Project:
         if "preset" in data and data["preset"] is None:
             raise ValueError("preset cannot be null")
         initial_keys = ("perturbation", "mu", "origin") if data["version"] == 3 else ("perturbation",)
+        if data["version"] == 4:
+            initial_keys += ("pump_background",)
         _check_keys(data["initial"], "initial", ("real", "imag"), initial_keys)
+        if "pump_background" in data["initial"] and "perturbation" not in data["initial"]:
+            raise ValueError("CW background requires a recorded perturbation")
         if "origin" in data["initial"] and (data["initial"]["origin"] != "scaled-field"
                 or "perturbation" not in data["initial"] or not data["normalized"]):
             raise ValueError("invalid scaled perturbation origin")
@@ -373,12 +395,22 @@ class Project:
             if not mu[0] <= source.mu_min <= source.mu_max <= mu[-1]:
                 raise ValueError("perturbation range exceeds the retained modes")
             outside = (mu < source.mu_min) | (mu > source.mu_max)
-            if np.any(state[outside]) or (source.rms == 0 and np.any(state)):
+            residual = state
+            if "pump_background" in data["initial"]:
+                pair = data["initial"]["pump_background"]
+                if not isinstance(pair, list) or len(pair) != 2:
+                    raise ValueError("invalid CW background")
+                project.pump_background = complex(*(scalar(x, "CW background") for x in pair))
+                residual = state.copy()
+                residual[-mu[0]] -= project.pump_background
+            if np.any(residual[outside]) or (source.rms == 0 and np.any(residual)):
                 raise ValueError("initial amplitudes contradict perturbation support or RMS")
             # The recorded complex vector is authoritative across NumPy versions.
             project.scaled_noise = "origin" in data["initial"]
             if source.numpy_version == np.__version__:
                 drawn = source.field(mu)
+                if project.pump_background is not None:
+                    drawn[-mu[0]] += project.pump_background
                 matches = np.array_equal(drawn, state)
                 if project.scaled_noise:
                     # An exported u is scale * (rms * z / √2), not (scale * rms) * z / √2.

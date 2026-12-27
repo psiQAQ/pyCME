@@ -102,7 +102,17 @@ class Protocol:
         starts = [r.start_s for r in self.rows]
         if starts[0] != requested[0] or starts[-1] >= requested[-1]:
             raise ValueError("segments must start at the first sample and before the end")
-        times = np.union1d(requested, starts)
+        # A decimal switch entered in µs can be a couple of ulps away from the
+        # identical sample in ns. Keep the exact switch, not a vanishing RK step.
+        samples = requested.copy()
+        for cut in starts[1:]:
+            i = np.searchsorted(requested, cut)
+            for j in (i-1, i):
+                if (0 < j < len(samples)-1 and abs(requested[j]-cut) <= 2*math.ulp(cut)
+                        and requested[j-1] < cut < requested[j+1]):
+                    samples[j] = cut
+                    break
+        times = np.union1d(samples, starts)
         indices = np.searchsorted(times, starts).tolist() + [len(times)-1]
         parts = []
         for i, row in enumerate(self.rows):

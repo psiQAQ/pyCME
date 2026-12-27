@@ -94,7 +94,8 @@ def notches(intensity):
     span = np.ptp(values)
     if span <= 1e-10*values.max():
         return Notches("cw", low, high)
-    if high-low < .1*span:
+    # Weak initial noise on a CW can have many crossings but no resolved plateaus.
+    if high-low < max(.1*span, .01*high):
         return Notches("unresolved", low, high)
     level = (high+low)/2
     below = values < level
