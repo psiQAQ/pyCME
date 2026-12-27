@@ -52,7 +52,7 @@ def example(preset, *, algorithm=CENTER_NOISE):
 
 
 def references(preset):
-    """Published target, analytic expectation and independent CPU checks of the preset."""
+    """Published target, analytic expectation and checks on the unmodified preset."""
     if preset == "E01-pair-v1":
         return (tr("Godey 等，式 (32)\n核对连续波两侧弱边带的场幅增长率。"),
                 tr("Γ = −1 + Re √[ρ² − (α−2ρ−βμ²/2)²]\n代入 μ = ±8，Γ = {0:.12f}。", PAIR_GAIN),
@@ -62,9 +62,9 @@ def references(preset):
                 tr("μ² ≈ 2(α−2ρ)/β = 70。比较整数模，±8 模增益最大。末态形态另测。"),
                 tr("种子 42 从中心向外抽样，T = 49 首次越线。旧顺序为 T = 51。末帧最强三对镜像模均为 8、16、24。"))
     if preset in HERR_PRESETS:
-        benchmark = (tr("RK4，种子 42，第 913 至 961 帧\n平均强度 1.716 → 0.628，半高峰区 3 → 1。")
+        benchmark = (tr("RK4，种子 42，第 913 至 961 帧\nCPU 半高峰区 2 → 1，GPU 2 → 2。第 1001 帧均为 1。")
                      if preset == "E02-rk4-v1" else
-                     tr("种子 42，第 769 至 817 帧\n平均强度 2.340 → 2.026，半高峰区 5 → 4。"))
+                     tr("DOP853，种子 42，第 769 至 817 帧\n平均强度 2.795 → 2.496，半高峰区 6 → 5。"))
         return (tr("Herr 等，图 3(a–c) 蓝线\n定性核对功率台阶与同帧脉冲变化。"),
                 tr("归一化平均强度 = (2g₀/κ) Σ|aμ|²。台阶高度还受背景和脉冲形状影响。"),
                 benchmark)

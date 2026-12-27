@@ -34,24 +34,25 @@ def test_hand_worked_aliases_and_legitimate_lengths():
 
 
 @pytest.mark.parametrize("key, means, counts", [
-    ("42", [4.539, 2.203, 2.340, 2.026, 2.144, .628, .628], [17, 5, 5, 4, 4, 1, 1]),
-    ("43", [4.331, 1.884, 1.897, 1.539, 1.627, 1.218, .628], [16, 4, 4, 3, 3, 2, 1]),
-    ("cpu", [4.061, 2.613, 2.412, 2.025, 2.143, 1.716, 1.645, 1.386, 1.209, .842, .701, .628, .628],
-     [15, 6, 5, 4, 4, 3, 3, 2, 2, 1, 1, 1, 1]),
-    ("cuda", [4.054, 3.092, 2.795, 2.023, 1.635, 1.716, 1.656, 1.378, 1.214, 1.167, .835, .629, .628],
-     [15, 7, 6, 4, 3, 3, 3, 2, 2, 2, 1, 1, 1]),
+    ("42", [4.058, 2.613, 2.795, 2.496, 1.104, 1.220, .628], [15, 6, 6, 5, 2, 2, 1]),
+    ("43", [4.292, 3.160, 2.795, 2.030, 1.623, 1.220, .628], [16, 7, 6, 4, 3, 2, 1]),
+    ("cpu", [3.805, 3.060, 2.797, 2.021, 2.136, 1.161, 1.183, 1.184, 1.183, .732, .696, .628, .628],
+     [14, 7, 6, 4, 4, 2, 2, 2, 2, 1, 1, 1, 1]),
+    ("cuda", [4.059, 3.037, 2.352, 2.498, 1.623, 1.163, 1.187, 1.188, 1.193, 1.198, 1.200, 1.220, .628],
+     [15, 7, 5, 5, 3, 2, 2, 2, 2, 2, 2, 2, 1]),
 ])
 def test_linked_staircase_frames_match_the_scan_observables_and_published_table(key, means, counts):
     rk4 = key in ("cpu", "cuda")
     root = Path("examples/guide/data")
     path = root / ("staircase-rk4.json" if rk4 else "staircase.json")
-    series = json.loads(path.read_text(encoding="utf-8"))[key]
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["algorithm"] == herr().perturbation.algorithm
+    series = data[key]
     frames = [481, 721, 769, 817, 865, 961, 1001]
     if rk4:
         frames[5:5] = [913, 933, 934, 938, 942, 944]
-        last_drop = 942 if key == "cpu" else 944
         assert series["regions_913_961"] == [
-            3 if j < 934 else 2 if j < last_drop else 1 for j in range(913, 962)
+            1 if key == "cpu" and j >= 941 else 2 for j in range(913, 962)
         ]
     assert [f["sample"] for f in series["frames"]] == frames
     project = herr_rk4() if rk4 else herr(seed=int(key))
@@ -131,6 +132,7 @@ def test_e01_spectral_growth_threshold_and_principal_harmonics():
     from pycme.instability import gain, godey
 
     spectra = json.loads(Path("examples/guide/data/sidebands.json").read_text(encoding="utf-8"))
+    assert spectra["algorithm"] == godey(noise=True).perturbation.algorithm
     for name in ("pair", "noise"):
         project = godey(noise=name == "noise")
         model = project.model
@@ -145,8 +147,8 @@ def test_e01_spectral_growth_threshold_and_principal_harmonics():
     noise = spectra["noise"]
     modes = model.mu != 0
     bright = model.mu[modes][np.argmax(np.array(noise["4"])[modes])]
-    assert bright == -4
-    np.testing.assert_array_equal(model.mu[modes & (np.array(noise["51"]) >= 1e-6)], [-8, 8])
+    assert bright == 6
+    np.testing.assert_array_equal(model.mu[modes & (np.array(noise["49"]) >= 1e-6)], [-8, 8])
     for side in (1, -1):
         indices = np.arange(1, p + 1)
         values = np.array(noise["100"])[p + side * indices]

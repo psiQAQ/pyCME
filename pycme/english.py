@@ -490,10 +490,10 @@ EN = {
         "Herr et al., Fig. 3(a–c), blue trace\nCompare steps with simultaneous pulse changes qualitatively.",
     "归一化平均强度 = (2g₀/κ) Σ|aμ|²。台阶高度还受背景和脉冲形状影响。":
         "Normalized mean intensity = (2g₀/κ) Σ|aμ|². The background and pulse shape also affect step height.",
-    "种子 42，第 769 至 817 帧\n平均强度 2.340 → 2.026，半高峰区 5 → 4。":
-        "Seed 42, frames 769 to 817\nMean intensity 2.340 → 2.026, half-height regions 5 → 4.",
-    "RK4，种子 42，第 913 至 961 帧\n平均强度 1.716 → 0.628，半高峰区 3 → 1。":
-        "RK4, seed 42, frames 913 to 961\nMean intensity 1.716 → 0.628, half-height regions 3 → 1.",
+    "DOP853，种子 42，第 769 至 817 帧\n平均强度 2.795 → 2.496，半高峰区 6 → 5。":
+        "DOP853, seed 42, frames 769 to 817\nMean intensity 2.795 → 2.496, half-height regions 6 → 5.",
+    "RK4，种子 42，第 913 至 961 帧\nCPU 半高峰区 2 → 1，GPU 2 → 2。第 1001 帧均为 1。":
+        "RK4, seed 42, frames 913 to 961\nHalf-height regions on CPU 2 → 1, GPU 2 → 2. Both have 1 at frame 1001.",
     "Jaramillo-Villegas 等，图 1(b)\n估读 1000 次，众数 5，单峰约 1.2%。":
         "Jaramillo-Villegas et al., Fig. 1(b)\nPlot estimate for 1,000 runs · mode 5, single region ≈ 1.2%.",
     "180 mW 扫至 Δ = 12.42。没有逐条峰数解析预测，单条轨迹不能给出成功率。":

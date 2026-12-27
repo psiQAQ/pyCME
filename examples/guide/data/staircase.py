@@ -40,6 +40,7 @@ def snapshots(project, amplitudes, frames):
 def generate(rk4):
     print(f"PID {os.getpid()}", flush=True)
     output = {"python": sys.version.split()[0], "numpy": np.__version__, "scipy": scipy.__version__}
+    output["algorithm"] = herr().perturbation.algorithm
     frames = [481, 721, 769, 817, 865, 961, 1001]
     if rk4:
         frames[5:5] = [913, 933, 934, 938, 942, 944]

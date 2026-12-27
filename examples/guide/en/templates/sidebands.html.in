@@ -4,7 +4,7 @@
       <select id="pair-time">
         <option value="0">Initial fields of both presets</option>
         <option value="4" selected>Both presets at T = 4</option>
-        <option value="51">Weak noise · First threshold crossing</option>
+        <option value="49">Weak noise · First threshold crossing</option>
         <option value="100">Weak noise · Primary comb</option>
       </select>
     </label>

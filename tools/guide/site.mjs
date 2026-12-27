@@ -34,7 +34,7 @@ function studies(text,guide) {
   const cols=data.map.slice(0,17).map(p=>p.delta);
   const rows=data.map.filter((p,i)=>i%17===0).map(p=>p.x);
   const controls=[
-    [Object.keys(data.bands), '51'],
+    [Object.keys(data.bands), '49'],
     [data.stairs.frames.map(f=>f.sample), '817'],
     [Object.keys(data.histograms), '2.00'],
     [cols,String(cols[10])], [[10,30],'10'],

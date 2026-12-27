@@ -19,7 +19,7 @@ def spectrum_frames(noise):
     t = result.time * kappa / 2
     if noise:
         crossing, modes = first_sidebands(project, result)
-        if (abs(crossing - 51) > 1e-10 or modes != (-8, 8)
+        if (abs(crossing - 49) > 1e-10 or modes != (-8, 8)
                 or dominant_pairs(model, result.amplitudes[-1]) != (8, 16, 24)):
             raise ValueError("Check the first crossing and last spectrum against E01.")
     else:
@@ -29,7 +29,7 @@ def spectrum_frames(noise):
             raise ValueError("The eigenmode is inconsistent with the E01 growth rate.")
     u = result.amplitudes * np.sqrt(2 * model.g0 / kappa)
     data = {}
-    for time in ((0, 4, 51, 100) if noise else (0, 4)):
+    for time in ((0, 4, 49, 100) if noise else (0, 4)):
         index, = np.flatnonzero(abs(t - time) < 1e-10)
         data[str(time)] = [float(f"{p:.10g}") for p in abs(u[index])**2]
     return data
@@ -38,6 +38,7 @@ def spectrum_frames(noise):
 if __name__ == "__main__":
     print(f"PID {os.getpid()}", flush=True)
     data = {"pair": spectrum_frames(False), "noise": spectrum_frames(True)}
+    data["algorithm"] = godey(noise=True).perturbation.algorithm
     Path(__file__).with_suffix(".json").write_text(
         json.dumps(data, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
     )

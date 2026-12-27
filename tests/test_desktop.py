@@ -684,7 +684,7 @@ def test_power_step_comparison_tracks_the_frame_not_the_last_sample(window):
     window.run_button.click()
     assert window.worker.wait(30000)
     wait_until(lambda: window.status == "completed")
-    for frame, delta, intensity, peaks in [(769, "26.00", "2.3399", 5), (817, "28.25", "2.0257", 4)]:
+    for frame, delta, intensity, peaks in [(769, "26.00", "2.7948", 6), (817, "28.25", "2.4956", 5)]:
         window.sample_slider.setValue(frame-1)
         text = comparison_fields(window)["本次输出"]
         assert f"第 {frame} 帧" in text and f"ζ₀ = {delta}" in text
