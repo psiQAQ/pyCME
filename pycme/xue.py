@@ -73,8 +73,8 @@ def with_protocol(project, protocol):
 
 def no_shifts(project, *, hold="laser"):
     """Remove shifts while preserving the laser path or the effective detuning."""
-    if project.protocol is None or hold not in ("laser", "detuning"):
-        raise ValueError("expected a segmented path and a laser or detuning control")
+    if project.normalized or project.protocol is None or hold not in ("laser", "detuning"):
+        raise ValueError("expected a segmented physical path and a laser or detuning control")
     rows = []
     for row in project.protocol.rows:
         delta = row.detuning
@@ -83,7 +83,7 @@ def no_shifts(project, *, hold="laser"):
         elif project.protocol.reference == "shifted":
             delta -= math.tau*dict(row.shifts_hz).get(0, 0.)
         rows.append(Segment(row.start_s, delta, tuple((mu, 0.) for mu, _ in row.shifts_hz)))
-    return with_protocol(project, Protocol(tuple(rows)))
+    return with_protocol(project, Protocol(tuple(rows), project.protocol.reference))
 
 
 def pair_probe(project, mode, *, amplitude=1e-7, duration=2.):
@@ -95,6 +95,10 @@ def pair_probe(project, mode, *, amplitude=1e-7, duration=2.):
         raise ValueError("expected a retained pair and a uniform linewidth CW background")
     rate, factor = scales(model)
     pump = project.pump_background*factor
+    drive = model.drive*factor/rate
+    balance = (1+1j*(model.detuning/rate-abs(pump)**2))*pump
+    if not np.isclose(balance, drive, rtol=1.e-11, atol=1.e-12):
+        raise ValueError("the first segment requires a stationary CW background")
     mismatch = (model.detuning + model.dint[[k+mode, k-mode]])/rate - 2*abs(pump)**2
     matrix = np.array([[-1-1j*mismatch[0], 1j*pump**2],
                        [-1j*pump.conjugate()**2, -1+1j*mismatch[1]]])

@@ -12,8 +12,8 @@ from pycme import Project
 from pycme.archive import export_spectrum, load_result, save_result
 from pycme.dark import fronts
 from pycme.normalized import scales
-from pycme.observables import (circulating_power, pulse_metrics, relative_output, through_port,
-                                through_power, waveform)
+from pycme.observables import (circulating_power, circulating_trace, pulse_metrics, relative_output,
+                                through_port, through_power, waveform)
 from pycme.xue import excitation
 
 
@@ -25,7 +25,6 @@ def short_path():
 
 
 def test_each_frame_uses_the_correct_port_and_effective_axes(tmp_path):
-    from pycme.plots import SlowTraces
     p = short_path()
     r = p.run()
     path = tmp_path/"跳变结果 甲.h5"
@@ -34,9 +33,8 @@ def test_each_frame_uses_the_correct_port_and_effective_axes(tmp_path):
     assert q.same_calculation(p) and q.protocol.reference == "shifted"
     np.testing.assert_array_equal(q.requested_time_s, p.requested_time_s)
     np.testing.assert_array_equal(r.amplitudes, s.amplitudes)
-    traces = SlowTraces(q, s)
-    inside = traces.get("cavity", False)
-    outside = traces.get("port", False)
+    inside = circulating_trace(q, s.time, s.amplitudes)
+    outside = through_power(q, s.time, s.amplitudes)
     watts = through_power(q, s.time[::-1], s.amplitudes[::-1])
     with h5py.File(path) as f:
         assert f.attrs["format_version"] == 3
@@ -51,7 +49,7 @@ def test_each_frame_uses_the_correct_port_and_effective_axes(tmp_path):
             np.testing.assert_array_equal(f["reference_omega"][segment], omega)
             power = abs(through_port(m, a))**2*hbar*omega
             assert watts.total[-1-k] == pytest.approx(power.sum(), rel=2.e-14)
-            assert outside.comb[k] == pytest.approx(1e3*power[m.mu != 0].sum(), rel=1.e-12, abs=1.e-22)
+            assert outside.comb[k] == pytest.approx(power[m.mu != 0].sum(), rel=1.e-12, abs=1.e-25)
             assert inside.total[k] == pytest.approx(circulating_power(m, a).total, rel=2.e-14)
             pulse = pulse_metrics(m, a)
             assert waveform(q, pulse, "watts", time=t).max() == pytest.approx(pulse.peak_w, rel=1.e-14)
@@ -75,10 +73,7 @@ def test_normalized_switch_keeps_both_drive_levels_and_valid_prefix(tmp_path):
         np.testing.assert_allclose(f["drive_x"], [6.5025, 6.0025])
         assert f["segment_index"][66] == 1
     q, s = load_result(path)
-    from pycme.plots import SlowTraces
-    traces = SlowTraces(q, s)
-    traces.set_eta(q.postprocess_eta)
-    measurements = traces.get("port", True)
+    measurements = relative_output(q, s.amplitudes, q.postprocess_eta, times=s.time)
     for k in (65, 66, 67):
         file = tmp_path/f"out{k}.csv"
         export_spectrum(file, q, s, k)
@@ -117,3 +112,19 @@ def test_segment_archive_rejects_damaged_metadata(tmp_path, bad):
             del f["segment_index"]
     with pytest.raises(ValueError):
         load_result(path)
+
+
+def test_legacy_batch_and_hold_do_not_strip_prescribed_shifts(tmp_path):
+    from pycme.ensemble import run_batch, analyze_record
+    from pycme.jaramillo import at_switch
+
+    p = short_path()
+    r = p.run()
+    with pytest.raises(ValueError, match="segment"):
+        at_switch(p, r, detuning=1.e8, watts=.3, times=[200.e-12])
+    with pytest.raises(ValueError, match="segment"):
+        analyze_record(p, r)
+    destination = tmp_path/"old batch"
+    with pytest.raises(ValueError, match="segment"):
+        run_batch(destination, [p], window_s=50.e-12)
+    assert not destination.exists()

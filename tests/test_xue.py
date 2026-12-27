@@ -130,3 +130,18 @@ def test_one_frame_for_a_unit_conversion_ulp_but_no_rounding_of_an_actual_cut():
         assert altered.time_s[altered.parts[-1][0]] == cut
         np.testing.assert_array_equal(altered.requested_time_s, p.requested_time_s)
         assert Project.from_json(altered.to_json()).same_calculation(altered)
+
+
+def test_no_shift_controls_cannot_remove_a_drive_step_or_use_a_nonstationary_probe():
+    from pycme.dark import fronts
+    from pycme.xue import no_shifts, pair_probe
+
+    with pytest.raises(ValueError, match="physical"):
+        no_shifts(fronts(2, change="drive"))
+    p = excitation(1)
+    with pytest.raises(ValueError, match="stationary"):
+        pair_probe(no_shifts(p), 1)
+    # At fixed watts the changed pump frequency also changes photon flux.
+    with pytest.raises(ValueError, match="stationary"):
+        pair_probe(no_shifts(p, hold="detuning"), 1)
+    pair_probe(no_shifts(excitation(2), hold="detuning"), 2)

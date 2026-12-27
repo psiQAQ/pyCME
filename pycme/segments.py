@@ -36,6 +36,14 @@ class Segment:
             shifts[mu] = scalar(value, "frequency shift")
         object.__setattr__(self, "shifts_hz", tuple(sorted(shifts.items())))
 
+    def effective_detuning(self, reference):
+        """Pump detuning in rad/s, including its shift exactly once."""
+        if reference == "bare":
+            return self.detuning + math.tau*dict(self.shifts_hz).get(0, 0.)
+        if reference == "shifted":
+            return self.detuning
+        raise ValueError("unknown pump detuning reference")
+
     def effective(self, model, reference):
         if model.fixed_x:
             if self.shifts_hz:
@@ -57,7 +65,7 @@ class Segment:
             offsets[model.pump_index + mu] = math.tau * value
         pump = offsets[model.pump_index]
         return replace(model, omega0=model.omega0 + pump,
-                       detuning=self.detuning + (pump if reference == "bare" else 0.),
+                       detuning=self.effective_detuning(reference),
                        d2=None, d3=None, d4=None, d5=None,
                        dint_rad_s=model.dint + (offsets - pump))
 

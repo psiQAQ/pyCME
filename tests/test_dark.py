@@ -89,3 +89,22 @@ def test_one_observation_window_never_straddles_a_change_or_uses_a_cancelled_tai
         observe_tail(p, stop)
     with pytest.raises(ValueError):
         observe_tail(fronts(), r)
+
+
+def test_motion_that_stops_midway_does_not_establish_breathing():
+    from pycme.dark import classify_tail
+
+    time = np.arange(121.)
+    wave = np.sin(2*np.pi*time/16)
+    wave[64:] = 0.
+    outcome = classify_tail(time, (.2+.01*wave)[:, None], np.zeros_like(wave), 1+.1*wave)
+    assert outcome.kind == "undetermined"
+
+
+def test_cancel_during_a_complete_tail_readout():
+    from pycme.dark import fronts, observe_tail
+
+    p = fronts(finish=.1, samples=41)
+    r = p.run()
+    assert r.status == "completed"
+    assert observe_tail(p, r, cancelled=lambda: True) is None

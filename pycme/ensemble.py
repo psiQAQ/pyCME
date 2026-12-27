@@ -114,6 +114,8 @@ def process_bytes(workers, tasks, largest):
 
 def analyze_record(p, result):
     """Use the original output grid before choosing what to keep."""
+    if p.protocol is not None:
+        raise ValueError("legacy SI records do not support segmented projects")
     if result.project_json != p.to_json():
         raise ValueError("trajectory does not match its project")
     energy = cavity_energy(p.model, result.amplitudes)
@@ -150,6 +152,8 @@ def _store(folder, plan, i, p, result):
 
 
 def _load(path, plan, i, p):
+    if p.protocol is not None:
+        raise ValueError("legacy SI records do not support segmented projects")
     with h5py.File(path, "r") as f:
         if set(f) != {"indices", "counts", "energy", "time", "amplitudes", "project_json"}:
             raise ValueError("missing or unknown task dataset")
@@ -245,6 +249,9 @@ def run_batch(folder, projects, *, window_s, keep=(), full=False, workers=1, can
     """Write each original sampling grid once and only thin fields after analysis."""
     folder = Path(folder)
     jobs = tuple(projects)
+    if (any(p.protocol is not None for p in jobs)
+            or (preparation is not None and preparation[0].protocol is not None)):
+        raise ValueError("legacy SI batches do not support segmented projects")
     if (any(not p.physical for p in jobs)
             or (preparation is not None and not preparation[0].physical)):
         raise ValueError("This SI batch requires physical scales. Use run_grid for uncalibrated projects.")

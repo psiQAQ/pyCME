@@ -108,3 +108,13 @@ def test_linear_ramp_then_jump_uses_terminal_field(options):
     err = np.max(np.abs(y-(1+.5j)*np.exp(-t-1j*phase)))
     print("NUM-15 switch", options, err)
     assert err <= 1e-8
+
+
+@pytest.mark.parametrize("t", [np.nan, -1.e-12, 21.e-12, np.inf, -np.inf])
+def test_segment_lookup_rejects_invalid_times_and_extrapolation(t):
+    p = Project(cavity(), [0, 0, 1], [0, 20e-12],
+                protocol=Protocol((Segment(0., 0.), Segment(7e-12, 1.e8))))
+    with pytest.raises(ValueError):
+        p.model_at(t)
+    with pytest.raises(ValueError):
+        p.segment_indices([0., t])

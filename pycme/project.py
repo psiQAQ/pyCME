@@ -194,13 +194,20 @@ class Project:
 
     def model_at(self, t):
         """Effective cold resonances. At a switch the new parameters apply."""
+        t = scalar(t, "time")
+        if not self.time_s[0] <= t <= self.time_s[-1]:
+            raise ValueError("time outside the project interval")
         for start, _, model in reversed(self.parts):
             if t >= self.time_s[start]:
                 return model
-        return self.parts[0][2]
+        raise ValueError("missing initial segment")
 
     def segment_indices(self, times):
         """Zero-based active segment for each sample, including a partial run."""
+        times = numeric_array(times, "times")
+        if (times.ndim != 1 or times.dtype.kind not in "iuf" or not np.isfinite(times).all()
+                or np.any(times < self.time_s[0]) or np.any(times > self.time_s[-1])):
+            raise ValueError("expected sample times within the project interval")
         starts = [self.time_s[start] for start, _, _ in self.parts]
         return np.searchsorted(starts[1:], times, side="right").astype(np.uint8)
 

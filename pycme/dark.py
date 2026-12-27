@@ -32,13 +32,25 @@ def _grid(modes, samples):
     return np.arange(modes) - modes//2
 
 
-def _rectangle(model, alpha, x, fraction, *, bright=False):
+def _rectangle(model, alpha, x, fraction, *, bright=False, sampled=False):
     levels = cw_levels(alpha, x)
     if len(levels) != 3 or not 0 < fraction < 1:
         raise ValueError("a rectangle needs two distinct CW plateaus and a width within one period")
     inside, outside = levels[0], levels[-1]
     if bright:
         inside, outside = outside, inside
+    if sampled:
+        # A separate, fixed 1024-point preparation. The solver still uses its own
+        # de-aliased FFT length. Split the one Nyquist bin if both ends are kept.
+        if model.mu.size > 1025:
+            raise ValueError("the sampled rectangle has only 1024 independent bins")
+        grid = np.arange(-512, 512)/1024
+        values = np.where(abs(grid) < fraction/2, inside, outside)
+        spectrum = np.fft.fft(np.fft.ifftshift(values))/1024
+        coefficients = spectrum[model.mu % 1024]
+        if model.mu.size == 1025:
+            coefficients[[0, -1]] *= .5
+        return coefficients/scales(model)[1]
     coefficients = (inside-outside)*fraction*np.sinc(model.mu*fraction)
     coefficients[model.pump_index] += outside
     return coefficients / scales(model)[1]
@@ -55,8 +67,8 @@ def fronts(width=6, *, change="none", modes=129, period=32., step=.0025, finish=
     times = np.linspace(0., scalar(finish, "finish", positive=True), samples)/rate
     protocol = None
     if change != "none":
-        if change not in ("detune", "drive") or width != 2:
-            raise ValueError("expected a width-2 detuning or drive intervention")
+        if change not in ("detune", "drive") or width not in (2, 4):
+            raise ValueError("expected a width-2 or width-4 detuning or drive intervention")
         target = 5.5 if change == "detune" else alpha
         protocol = Protocol((Segment(0., m.detuning),
                              Segment(33./rate, target*rate, drive_x=2.45**2 if change == "drive" else None)))
@@ -140,6 +152,7 @@ def _repeat_time(times, trace):
     duration = float(np.median(repeats))
     prominence = properties["prominences"]
     if (duration < 8*np.max(np.diff(times)) or np.ptp(repeats) > .1*duration
+            or times[-1]-times[peaks[-1]] > 1.1*duration
             or np.median(prominence[-2:]) < .7*np.median(prominence[:2])):
         return None
     return duration
@@ -180,7 +193,7 @@ def classify_tail(times, widths, trough, power):
     return Tail("undetermined")
 
 
-def observe_tail(project, result, *, part=-1, size=None):
+def observe_tail(project, result, *, part=-1, size=None, cancelled=None):
     """Classify the second half of a constant segment. Periods are in T."""
     if (result.status != "completed" or result.project_json != project.to_json()
             or project.scan is not None):
@@ -195,6 +208,8 @@ def observe_tail(project, result, *, part=-1, size=None):
     rate, _ = scales(model)
     widths, minima, contrasts = [], [], []
     for state in fields:
+        if cancelled and cancelled():
+            return None
         intensity = abs(reconstruct(model, state, size or max(1024, 8*model.mu.size))[1])**2
         profile = notches(intensity)
         if profile.kind not in ("cw", "notches") or (widths and profile.count != len(widths[0])):
@@ -207,10 +222,10 @@ def observe_tail(project, result, *, part=-1, size=None):
     return classify_tail(t*rate, widths, np.array(minima)/np.mean(contrasts), power)
 
 
-def conversion(bright=False, *, modes=257, step=.0025, finish=80., samples=801):
+def conversion(bright=False, *, sampled=False, modes=257, step=.0025, finish=80., samples=801):
     """Xue et al. (2017), Fig. 2. Compare two preparations at the same pump."""
-    if type(bright) is not bool:
-        raise ValueError("bright must be boolean")
+    if type(bright) is not bool or type(sampled) is not bool:
+        raise ValueError("bright and sampled must be booleans")
     mu = _grid(modes, samples)
     length, round_trip, coupling = 2*np.pi*231e-6, 1.e-11, .0122
     loss = coupling/2
@@ -218,7 +233,7 @@ def conversion(bright=False, *, modes=257, step=.0025, finish=80., samples=801):
     d2 = -beta2*length*(2*np.pi/round_trip)**2/(2*loss)
     x, alpha = length*coupling*.6/loss**3, .1/loss
     model = equivalent_cavity(mu, alpha, -2*d2, x, coupling/round_trip)
-    initial = _rectangle(model, alpha, x, .08 if bright else .4, bright=bright)
+    initial = _rectangle(model, alpha, x, .08 if bright else .4, bright=bright, sampled=sampled)
     rate, _ = scales(model)
     times = np.linspace(0., scalar(finish, "finish", positive=True), samples)/rate
     project = Project(model, initial, times, normalized=True, method="RK4", nonlinear="fft-split",

@@ -64,6 +64,8 @@ def at_switch(preparation, result, *, detuning, watts, times, preset=None):
     times contains only requested samples strictly after the switch. Always
     record the node itself to preserve the exact handoff across both solves.
     """
+    if preparation.protocol is not None:
+        raise ValueError("cannot apply a single hold to a segmented preparation")
     if result.status != "completed" or result.project_json != preparation.to_json():
         raise ValueError("requires the matching completed preparation")
     model = replace(preparation.model, power=watts, detuning=detuning)

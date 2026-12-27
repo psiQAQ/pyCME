@@ -75,3 +75,21 @@ def test_photon_energy_cancels_for_a_symmetric_comb_but_not_for_a_single_sideban
             assert abs(correction) < 1e-15
         else:
             assert correction > 1e-5
+
+
+@pytest.mark.parametrize("bright,bins", [(True, 81), (False, 409)])
+def test_sampled_control_uses_explicit_1024_point_midpoint_and_preserves_nyquist(bright, bins):
+    p = conversion(bright, sampled=True, modes=513, step=.00125)
+    m = p.model
+    rate, factor = scales(m)
+    low, _, high = cw_levels(m.detuning/rate, abs(m.drive*factor/rate)**2)
+    inside, outside = (high, low) if bright else (low, high)
+    assert p.initial[m.pump_index]*factor == pytest.approx(outside+(inside-outside)*bins/1024)
+    for mu in (1, 27, 100, 256):
+        expected = (inside-outside)*np.sin(np.pi*mu*bins/1024)/(1024*np.sin(np.pi*mu/1024))
+        assert p.initial[m.pump_index+mu]*factor == pytest.approx(expected, abs=1.e-14)
+    wide = conversion(bright, sampled=True, modes=1025, step=.000625)
+    from pycme.fourier import reconstruct
+    _, values = reconstruct(wide.model, wide.initial, 2048)
+    target = np.where(abs(np.arange(-512, 512)) <= bins//2, inside, outside)
+    np.testing.assert_allclose(values[::2]*factor, np.fft.ifftshift(target), atol=1e-13, rtol=0.)
