@@ -1,16 +1,25 @@
-"""Editing the scalar controls of an existing project, including modal losses."""
-
-import json
+"""A single device or fixed-X draft. Units are presentation, never stored input."""
+from copy import copy
+from dataclasses import replace
+import math
+from pathlib import Path
 import secrets
 
 import numpy as np
 from PySide6 import QtCore as Qt, QtWidgets as W
 
-from .messages import tr, translate_error
+from .controls import Section, Segments, Selector
+from .cuda_plan import RADICES
+from .dispersion import ModalData, configure_modes, mode_limits
 from .hints import bind
-from .project import MAX_JSON_BYTES, Project, check_budget
+from .literature import HERR_PRESETS, TITLES, example
+from .messages import tr, translate_error
+from .model import Scan
+from .normalized import from_device
+from .parameters import exchange_coordinates
+from .project import CENTER_NOISE, MAX_JSON_BYTES, check_budget
 from .solve import DEFAULT_ATOL, DEFAULT_RTOL
-from .units import change_parameter, engineering_input, engineering_text, normalized_factors, scalar
+from .units import engineering_input, engineering_text, normalized_factors, scalar
 
 
 FIELDS = {
@@ -25,367 +34,617 @@ FIELDS = {
     "kappa_ex": "耦合 κₑₓ/2π · MHz",
 }
 
-
+COEFFICIENTS = ("d2", "d3", "d4", "d5")
+RATES = ("kappa0", "kappa_ex")
+DEVICE = ("omega0", "d1", "g0", *RATES)
+FREQUENCIES = {"MHz": 1e6, "kHz": 1e3, "Hz": 1., "mHz": 1e-3, "μHz": 1e-6}
 NORMAL = {
-    "power": "X", "detuning": "α", "end_rad_s": "α₁", "d2": "d₂",
-    "kappa0": "κ₀/κ", "kappa_ex": "κₑₓ/κ", "start_s": "T₁", "stop_s": "T₂",
-    "finish_s": "T₃", "step": "h", "rms": "σᵤ", "atol": "εᵤ",
+    "power": "驱动强度", "detuning": "起始失谐 α", "end_rad_s": "终点失谐 α₁",
+    "d2": "d₂", "d3": "d₃", "d4": "d₄", "d5": "d₅",
+    "start_s": "起扫 T₁", "stop_s": "停扫 T₂", "finish_s": "结束 T₃",
+    "step": "步长 ΔT", "rms": "微扰 σᵤ", "atol": "绝对容差 εᵤ",
 }
+
+
+def preset_for(project):
+    """Use the case's recorded sampling rule, including old projects without a v2 seed."""
+    if project.preset not in TITLES:
+        return None
+    rule = project.perturbation.algorithm if project.perturbation else CENTER_NOISE
+    original = example(project.preset, algorithm=rule)
+    if not project.normalized:
+        return original
+    normalized = from_device(original)
+    m = project.model
+    if not project.calibrated and m.g0 == 1. and m.kappa[m.pump_index] == 2.:
+        return exchange_coordinates(normalized)
+    return normalized
+
+
+def polynomial(model):
+    return tuple(getattr(model, k) or 0. for k in COEFFICIENTS)
+
+
+def limits(mu):
+    return int(mu[0]), int(mu[-1])
 
 
 class Editor(W.QWidget):
     edited = Qt.Signal()
-    view_changed = Qt.Signal()
+    import_requested = Qt.Signal()
+    export_requested = Qt.Signal()
 
     def __init__(self):
         super().__init__()
-        self.form = W.QFormLayout(self)
-        self.form.setContentsMargins(16, 12, 16, 16)
-        self.form.setVerticalSpacing(8)
-        self.form.setFieldGrowthPolicy(W.QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        self.edits, self.normal, self.locks, self.rows = {}, {}, {}, {}
-        self.values, self.invalid, self.captions = {}, {}, {}
-        self.physical_view = 0
-        self.view = W.QComboBox()
-        self.view.addItems(["双列联动", "工程单位", "归一化"])
-        self.view.setAccessibleName("参数与图表视图")
-        self.view.currentIndexChanged.connect(self.change_view)
-        self.form.addRow("参数与图表", self.view)
-        self.reference_button = W.QPushButton("填写器件参考尺度…")
-        self.form.addRow(self.reference_button)
-        self.protocol = W.QLabel()
-        self.protocol.setWordWrap(True)
-        self.form.addRow(self.protocol)
-        self.hint = W.QLabel("锁定侧随器件变化保持不变。点击「实 / 归」切换。")
-        self.hint.setWordWrap(True)
-        self.hint.setObjectName("muted")
-        bind(self.hint, "lock.summary")
-        self.form.addRow(self.hint)
+        self.setObjectName("editor")
+        layout = W.QVBoxLayout(self)
+        layout.setContentsMargins(6, 4, 6, 8)
+        layout.setSpacing(2)
+        self.stack = W.QVBoxLayout()
+        layout.addLayout(self.stack)
+        self.cards = {}
+        self.edits, self.rows, self.units, self.captions = {}, {}, {}, {}
+        self.invalid = {}
+        self.gpu = False
         self.reset_button = W.QPushButton("恢复载入的参数与初态")
         self.reset_button.clicked.connect(self.restore_loaded)
-        self.form.addRow(self.reset_button)
-        self.scan_label = self.heading("线性扫频与停扫")
+        self.card("device", "器件与模式")
+        self.modes = W.QLineEdit()
+        self.modes.setAccessibleName("模式数")
+        self.modes.editingFinished.connect(self.finish_modes)
+        self.modes.textChanged.connect(self.window_edit)
+        self.gpu_modes = Selector()
+        self.gpu_modes.setAccessibleName("GPU 模式数")
+        self.gpu_modes.currentIndexChanged.connect(self.choose_modes)
+        self.original = W.QPushButton("恢复原窗")
+        self.original.clicked.connect(self.restore_window)
+        row = W.QHBoxLayout()
+        for control in (self.modes, self.gpu_modes, self.original):
+            row.addWidget(control)
+            bind(control, "modes")
+        self.form.addRow("模式数", row)
+        bind(self.form.labelForField(row), "modes")
+        for key in DEVICE:
+            self.row(key, FIELDS[key])
+
+        self.card("dispersion", "积分色散")
+        self.source = Segments([("builtin", "内置"), ("table", "原模式表"),
+                                ("polynomial", "手动多项式"), ("file", "导入 JSON")], "source.curve")
+        self.source.changed.connect(self.select_source)
+        self.form.addRow(self.source)
+        for char, key in zip("₂₃₄₅", COEFFICIENTS, strict=True):
+            self.row(key, f"D{char}/2π")
+        self.file_name = W.QLabel()
+        self.file_name.setTextFormat(Qt.Qt.PlainText)
+        self.file_name.setObjectName("muted")
+        self.file_name.setWordWrap(True)
+        self.file_name.setMinimumWidth(0)
+        self.file_name.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
+        self.form.addRow(self.file_name)
+        self.file_button = W.QPushButton("导入色散文件")
+        self.file_button.clicked.connect(self.import_requested)
+        self.export_button = W.QPushButton("导出色散")
+        self.export_button.clicked.connect(self.export_requested)
+        actions = W.QHBoxLayout()
+        actions.addWidget(self.file_button, 1)
+        actions.addWidget(self.export_button)
+        self.form.addRow(actions)
+
+        self.card("pump", "连续波泵浦")
+        self.row("power", FIELDS["power"])
+        self.row("detuning", FIELDS["detuning"])
+        self.row("phase", "泵浦相位")
+        self.eta_edit = W.QLineEdit()
+        self.eta_edit.setAccessibleName("外耦合占比 η")
+        self.eta_edit.setPlaceholderText("选填 · 0 < η ≤ 1")
+        self.form.addRow("外耦合占比 η", self.eta_edit)
+        bind(self.eta_edit, "eta")
+        bind(self.form.labelForField(self.eta_edit), "eta")
+        self.eta_notice = W.QLabel()
+        self.eta_notice.setObjectName("warning")
+        self.eta_notice.setWordWrap(True)
+        self.form.addRow(self.eta_notice)
+        self.card("scan", "扫频与采样")
         self.row("end_rad_s", "终点 Δ₁/2π · MHz")
         self.row("start_s", "起扫时刻 · μs")
         self.row("stop_s", "停扫时刻 · μs")
         self.row("finish_s", "结束时刻 · μs")
         self.row("samples", "输出点数")
-        self.noise_label = self.heading("一次性初始微扰")
+        self.card("noise", "一次性初始微扰")
         self.row("seed", "PCG64 种子")
         self.row("rms", "振幅 RMS   ·   √光子")
         self.seed_button = W.QPushButton("生成新种子")
         self.seed_button.clicked.connect(lambda: self.edits["seed"].setText(str(secrets.randbits(32))))
         self.form.addRow(self.seed_button)
-        for key, label in FIELDS.items():
-            if key == "power":
-                self.pump_label = self.heading("连续波泵浦")
-            if key == "omega0":
-                self.device_label = self.heading("微腔参数")
-            self.row(key, label)
-        self.summary = W.QLabel()
-        self.summary.setWordWrap(True)
-        self.summary.setObjectName("muted")
-        self.form.addRow(self.summary)
-        self.heading("积分设置")
-        self.method = W.QComboBox()
-        self.method.addItems(["DOP853", "RK4"])
+        self.card("solver", "积分设置")
+        self.method = Segments([("DOP853", "DOP853"), ("RK4", "RK4")], "solver")
+        self.method.changed.connect(self.method_changed)
         self.form.addRow("求解器", self.method)
         self.row("step", "固定步长 · ps")
         self.row("rtol", "相对容差")
         self.row("atol", "绝对容差")
-        self.method.currentTextChanged.connect(self.show_controls)
-        self.method.currentTextChanged.connect(self.edited)
-        self.show_controls(self.method.currentText())
+        self.summary = W.QLabel()
+        self.summary.setWordWrap(True)
+        self.summary.setObjectName("warning")
+        layout.addWidget(self.summary)
+        layout.addWidget(self.reset_button)
+        layout.addStretch()
+        self.original_order = tuple(self.cards)
 
-    def heading(self, text):
-        label = W.QLabel(text)
-        label.setObjectName("group")
-        self.form.addRow(label)
-        return label
+    def card(self, key, title):
+        card = self.cards[key] = Section(title, self.stack)
+        self.form = card.form
+
+    def layout_state(self):
+        names = list(self.cards)
+        names.sort(key=lambda k: self.stack.indexOf(self.cards[k]))
+        return [(k, self.cards[k].header.isChecked()) for k in names]
+
+    def restore_layout(self, order=None):
+        if (not isinstance(order, list) or len(order) != len(self.cards)
+                or not all(isinstance(x, (tuple, list)) and len(x) == 2 and isinstance(x[0], str)
+                           and x[0] in self.cards and type(x[1]) is bool for x in order)
+                or len({x[0] for x in order}) != len(self.cards)):
+            order = [(key, True) for key in self.original_order]
+        for i, (key, expanded) in enumerate(order):
+            card = self.cards[key]
+            self.stack.removeWidget(card)
+            self.stack.insertWidget(i, card)
+            card.header.setChecked(expanded)
 
     def row(self, key, label):
-        self.captions[key] = label
+        caption, _, unit = label.partition("·")
+        self.captions[key] = caption.strip()
         row = self.rows[key] = W.QWidget()
-        layout = W.QHBoxLayout(row)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
-        self.form.addRow(label, row)
-        bind(self.form.labelForField(row), key)
+        line = W.QHBoxLayout(row)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(4)
+        self.form.addRow(caption.strip(), row)
+        if key == "phase":
+            prefix = W.QLabel("2π ×")
+            bind(prefix, key)
+            line.addWidget(prefix)
+        if key == "power":
+            self.drive = Segments([("X", "X"), ("F", "|F|")], "norm.power")
+            bind(self.drive.buttons["F"], "norm.drive")
+            self.drive.changed.connect(lambda: self.display_value("power"))
+            line.addWidget(self.drive)
         edit = self.edits[key] = W.QLineEdit()
-        bind(edit, key)
-        edit.setAccessibleName(label)
-        edit.setMinimumWidth(84)
-        edit.textChanged.connect(lambda text: self.change(key, edit, text, False))
-        layout.addWidget(edit, 1)
-        if key in NORMAL:
-            lock = self.locks[key] = W.QToolButton()
-            lock.setCheckable(True)
-            bind(lock, "lock")
-            lock.setAccessibleName(label + " 锁定侧")
-            lock.setFixedSize(28, 26)
-            lock.toggled.connect(lambda state: lock.setText(tr("归" if state else "实")))
-            lock.setText("实")
-            layout.addWidget(lock)
-            if key == "power":
-                name = self.drive = W.QComboBox()
-                name.addItems(["X", "|F|"])
-                name.setProperty("helpOptions", ["norm.power", "norm.drive"])
-                name.setAccessibleName("归一化驱动表示")
-                name.setStyleSheet("padding: 2px")
-                name.currentIndexChanged.connect(lambda: self.render())
-            else:
-                name = W.QLabel(NORMAL[key])
-                bind(name, "norm." + key)
-            name.setFixedWidth(47)
-            layout.addWidget(name)
-            second = self.normal[key] = W.QLineEdit()
-            bind(second, "norm." + key)
-            second.setMinimumWidth(84)
-            second.setAccessibleName(label + " 归一化 " + NORMAL[key])
-            second.textChanged.connect(lambda text: self.change(key, second, text, True))
-            layout.addWidget(second, 1)
-            if key in ("kappa0", "kappa_ex"):
-                edit.setMaxLength(MAX_JSON_BYTES)
-                second.setMaxLength(MAX_JSON_BYTES)
+        edit.setMinimumWidth(70)
+        edit.textChanged.connect(lambda text: self.change(key, text))
+        line.addWidget(edit, 1)
+        if key in COEFFICIENTS:
+            units = self.units[key] = Selector()
+            for name in FREQUENCIES:
+                units.addItem(name, name)
+            units.setAccessibleName(f"{key.upper()}/2π")
+            units.setCurrentText("MHz" if key == "d2" else "Hz")
+            units.currentIndexChanged.connect(lambda: self.display_value(key))
+        else:
+            units = self.units[key] = W.QLabel(unit.strip())
+            units.setMinimumWidth(54)
+        line.addWidget(units)
 
-    def change_view(self):
-        if self.base.physical:
-            self.physical_view = self.view.currentIndex()
-        dual, engineering, normalized = (self.view.currentIndex() == i for i in range(3))
-        for key, field in self.normal.items():
-            self.edits[key].setVisible(not normalized and self.base.physical)
-            self.locks[key].setVisible(dual and self.base.physical)
-            self.rows[key].layout().itemAt(2).widget().setVisible(not engineering)
-            field.setVisible(not engineering)
-        self.hint.setVisible(dual)
-        bind(self.noise_label, "norm.rms" if normalized else "rms")
-        bind(self.device_label, "norm.d2" if normalized else "omega0")
-        for key in ("omega0", "g0", "d1", "kappa0", "kappa_ex"):
-            self.form.setRowVisible(self.rows[key], self.base.physical)
-        for key, field in self.normal.items():
-            label = self.form.labelForField(self.rows[key])
-            bind(label, "norm." + key if normalized else key)
-            label.setText(tr(self.captions[key]) if not normalized else
-                          {"detuning": tr("起始失谐"), "end_rad_s": tr("终点失谐"), "power": tr("驱动强度"),
-                           "start_s": tr("起扫时刻"), "stop_s": tr("停扫时刻"), "finish_s": tr("结束时刻"),
-                           "step": tr("固定步长"), "rms": tr("微扰 RMS"), "d2": tr("色散"),
-                           "kappa0": tr("内损耗"), "kappa_ex": tr("耦合"), "atol": tr("绝对容差")}[key])
-        self.update_drive_help()
-        self.view_changed.emit()
+    def form_for(self, key):
+        return self.rows[key].parentWidget().layout()
 
-    def update_drive_help(self):
-        drive = "norm.drive" if self.drive.currentIndex() else "norm.power"
-        bind(self.normal["power"], drive)
-        caption = drive if self.view.currentIndex() == 2 else "power"
-        bind(self.pump_label, caption)
-        bind(self.form.labelForField(self.rows["power"]), caption)
+    def label(self, key):
+        return self.form_for(key).labelForField(self.rows[key])
 
-    def show_controls(self, name):
+    def show_row(self, key, visible):
+        self.form_for(key).setRowVisible(self.rows[key], visible)
+
+    def method_changed(self):
         for key in ("step", "rtol", "atol"):
-            self.form.setRowVisible(self.rows[key], (key == "step") == (name == "RK4"))
-
-    def translate_controls(self):
-        project = self.base
-        self.protocol.setText((tr("归一化工程 · 固定 X") if project.normalized else tr("器件工程 · 固定输入功率"))
-                              + (tr(" · 缺少实际器件尺度") if not project.physical else ""))
-        bind(self.protocol, "独立归一化 · 固定 X" if project.normalized else "实际器件 · 固定输入功率")
-        bind(self.summary, "norm.power")
-        for key, lock in self.locks.items():
-            caption = tr(self.captions[key])
-            lock.setText(tr("归" if lock.isChecked() else "实"))
-            lock.setAccessibleName(caption + tr(" 锁定侧"))
-            self.normal[key].setAccessibleName(caption + tr(" 归一化 ") + NORMAL[key])
-        if self.invalid:
-            self.summary.setText(self.invalid_message(next(iter(self.invalid))))
-            for key, (field, _) in self.invalid.items():
-                field.setToolTip(self.invalid_message(key))
-        if project.model.mode_table_csv is not None:
-            for key in ("d2", "kappa0", "kappa_ex"):
-                for field in (self.edits[key], self.normal[key]):
-                    with Qt.QSignalBlocker(field):
-                        field.setText(tr("由模式表提供"))
-        with Qt.QSignalBlocker(self):
-            self.change_view()
-
-    def restore_loaded(self):
-        self.load(self.base)
+            self.show_row(key, (key == "step") == (self.method.currentData() == "RK4"))
+        self.show_invalid()
         self.edited.emit()
 
-    def load(self, project):
-        self.base = project
+    def restore_loaded(self):
+        self.load(self.loaded)
+        self.edited.emit()
+
+    def load(self, project, *, path=None):
+        self.base = self.loaded = project
+        self.edits["power"].setReadOnly(False)
         self.invalid.clear()
-        with Qt.QSignalBlocker(self.method):
-            self.method.setCurrentText(project.solver["method"])
-        self.show_controls(self.method.currentText())
-        self.reference_button.setVisible(not project.physical)
-        with Qt.QSignalBlocker(self.view):
-            self.view.setCurrentIndex(self.physical_view if project.physical else 2)
-            self.view.setEnabled(project.physical)
-        self.values = dict(step=project.solver.get("step"), rtol=project.solver.get("rtol", DEFAULT_RTOL),
+        self.preset = preset_for(project)
+        self.modal = ModalData.from_project(project)
+        self.curve = self.modal.curve
+        self.file_path = path
+        m = project.model
+        self.retained = limits(m.mu)
+        self.csv = self.modal.losses is not None and self.modal.losses.csv is not None
+        self.builtin = self.preset is not None and np.array_equal(m.mu, self.preset.model.mu)
+        self.herr = self.builtin and project.preset in HERR_PRESETS
+        selected = self.modal.source
+        match = self.builtin and np.array_equal(m.dint, self.preset.model.dint)
+        if match and selected != "file":
+            selected = "builtin"
+        self.source.buttons["builtin"].setVisible(self.builtin)
+        self.source.buttons["table"].setVisible(self.csv and not self.herr)
+        if selected == "table" and self.herr:
+            self.source.buttons["table"].show()
+        self.known = polynomial(self.preset.model) if self.builtin else (0.,)*4
+        if self.herr:
+            # Published coefficients in device units. A normalized exchange file
+            # may have a different internal linewidth while retaining d_j = D_j/κ.
+            original = example(project.preset).model
+            ratio = m.kappa[m.pump_index]/original.kappa[original.pump_index] if project.normalized else 1.
+            self.known = (math.tau*1e4*ratio, -math.tau*130*ratio, 0., 0.)
+        manual = polynomial(m) if self.modal.source == "polynomial" else self.known
+        self.values = dict(zip(COEFFICIENTS, manual, strict=True))
+        self.values.update(step=project.solver.get("step"), rtol=project.solver.get("rtol", DEFAULT_RTOL),
                            atol=project.solver.get("atol", DEFAULT_ATOL),
-                           finish_s=project.time_s[-1], samples=len(project.time_s))
-        self.form.setRowVisible(self.scan_label, project.scan is not None)
+                           finish_s=float(project.time_s[-1]), samples=len(project.time_s))
         for key in ("start_s", "stop_s", "end_rad_s"):
-            self.form.setRowVisible(self.rows[key], project.scan is not None)
+            self.show_row(key, project.scan is not None)
             if project.scan is not None:
                 self.values[key] = getattr(project.scan, key)
-        for item in (self.noise_label, self.seed_button, self.rows["seed"], self.rows["rms"]):
-            self.form.setRowVisible(item, project.perturbation is not None)
+        self.cards["noise"].setVisible(project.perturbation is not None)
         if project.perturbation is not None:
             for key in ("seed", "rms"):
                 self.values[key] = getattr(project.perturbation, key)
         for key in FIELDS:
-            value = getattr(project.model, key)
-            if isinstance(value, np.ndarray):
-                value = float(value[0]) if np.all(value == value[0]) else value.tolist()
-            self.values[key] = value
-        for key, lock in self.locks.items():
-            lock.setChecked(key in project.locks)
-        self.render()
+            if key not in COEFFICIENTS:
+                value = getattr(m, key)
+                if key in RATES:
+                    value = float(value[m.pump_index])
+                self.values[key] = value
+        for key in DEVICE:
+            self.show_row(key, not project.normalized)
+        self.drive.setVisible(project.normalized)
+        self.cards["pump"].form.setRowVisible(self.eta_edit, not project.physical)
+        for key in RATES:
+            self.edits[key].setReadOnly(self.modal.losses is not None or project.normalized)
+        for key, unit in self.units.items():
+            unit.setVisible(not project.normalized)
+        with Qt.QSignalBlocker(self.source), Qt.QSignalBlocker(self.method), Qt.QSignalBlocker(self.drive):
+            self.source.select(selected)
+            self.method.select(project.solver["method"])
+            self.drive.select("X")
+        self.modes.setEnabled(self.preset is None)
+        self.set_bounds(self.retained)
+        with Qt.QSignalBlocker(self):
+            self.method_changed()
+            self.select_source()
         self.translate_controls()
+        for key in self.edits:
+            self.display_value(key)
 
-    def locked(self):
-        return [k for k, lock in self.locks.items() if lock.isChecked() and k in self.values]
+    def capture(self):
+        """Keep incomplete text as well as the unrounded value of every valid field."""
+        return dict(base=self.base, loaded=self.loaded, values=self.values.copy(), invalid=self.invalid.copy(),
+                    text={k: edit.text() for k, edit in self.edits.items()}, path=self.file_path,
+                    curve=self.curve, source=self.source.currentData(), drive=self.drive.currentData(),
+                    method=self.method.currentData(), units={k: self.units[k].currentText() for k in COEFFICIENTS},
+                    modes=self.modes.text(), exact=self.exact, layout=self.layout_state())
 
-    def change(self, key, field, text, normalized):
-        try:
-            if key in ("kappa0", "kappa_ex") and text.lstrip().startswith("["):
-                raw = json.loads(text)
-                if len(raw) != self.base.model.mu.size:
-                    raise ValueError("需要为每个模式提供一个损耗值")
-                value = [scalar(v, key, nonnegative=True) for v in raw]
-                if not normalized:
-                    value = engineering_input(key, value)
-            elif key in ("seed", "samples"):
-                value = int(text)
-            else:
-                raw = float(text)
-                value = scalar(raw, key) if normalized else engineering_input(key, raw)
-                if key in ("kappa0", "kappa_ex", "power", "rms") and value < 0:
-                    raise ValueError("不能为负值")
-                if normalized and key == "power" and self.drive.currentIndex():
-                    value = value**2
-            self.values = change_parameter(self.values, self.base.model.pump_index,
-                                           self.locked(), key, value, normalized)
-        except (ValueError, ArithmeticError, RecursionError) as error:
-            self.invalid[key] = (field, str(error))
-        else:
-            self.invalid.pop(key, None)
-        self.render(field)
+    def restore(self, state):
+        with Qt.QSignalBlocker(self):
+            self.load(state["base"], path=state["path"])
+            self.loaded = state["loaded"]
+            self.curve = state["curve"]
+            self.drive.select(state["drive"])
+            self.method.select(state["method"])
+            self.source.select(state["source"])
+            for key, unit in state["units"].items():
+                self.units[key].setCurrentText(unit)
+            self.values = state["values"].copy()
+            self.invalid = state["invalid"].copy()
+            for key, edit in self.edits.items():
+                with Qt.QSignalBlocker(edit):
+                    edit.setText(state["text"][key])
+            self.exact = state["exact"]
+            with Qt.QSignalBlocker(self.modes):
+                self.modes.setText(state["modes"])
+            self.restore_layout(state["layout"])
+            self.select_source()
+            self.translate_controls()
+
+    def set_bounds(self, bounds):
+        lo, hi = bounds
+        with Qt.QSignalBlocker(self.modes):
+            self.modes.setText(str(hi-lo+1))
+        self.exact = (lo, hi) if lo != -hi else None
+
+    def window_edit(self):
+        self.exact = None
         self.edited.emit()
 
-    def invalid_message(self, key):
-        return self.invalid_detail(key)()
+    def finish_modes(self):
+        try:
+            n = int(self.modes.text())
+            lo, hi = self.bounds()
+        except ValueError:
+            return
+        if hi-lo+1 != n:
+            self.modes.setText(str(hi-lo+1))
+
+    def bounds(self):
+        if self.exact is not None:
+            return self.exact
+        try:
+            n = int(self.modes.text())
+            return mode_limits(n)
+        except ValueError:
+            raise ValueError(tr("请输入 1 至 32767 的模式数，偶数会加一。")) from None
+
+    def choose_modes(self):
+        n = self.gpu_modes.currentData()
+        if n is not None:
+            self.modes.setText(str(n))
+
+    def set_backend(self, backend):
+        self.gpu = backend == "cuda"
+        self.refresh_modes()
+
+    def refresh_modes(self):
+        editable = self.preset is None
+        use_menu = self.gpu and editable
+        self.modes.setVisible(not use_menu)
+        self.gpu_modes.setVisible(use_menu)
+        bind(self.modes, "modes" if editable else "modes.case")
+        bind(self.gpu_modes, "modes.gpu")
+        grids = []
+        if self.modal.losses:
+            grids.append(self.modal.losses.mu)
+        if self.source.currentData() == "file" and self.curve:
+            grids.append(self.curve.mu)
+        if not self.base.perturbation:
+            grids.append(self.base.initial_mu)
+        self.original_bounds = self.retained
+        if self.retained[0] == -self.retained[1]:
+            for mu in grids:
+                if mu[0] != -mu[-1]:
+                    self.original_bounds = limits(mu)
+                    break
+        self.original.setVisible(editable and not use_menu and self.original_bounds[0] != -self.original_bounds[1])
+        if use_menu:
+            with Qt.QSignalBlocker(self.gpu_modes):
+                self.gpu_modes.clear()
+                for n in RADICES:
+                    if all(mu[0] <= -(n//2) and mu[-1] >= n//2 for mu in grids):
+                        self.gpu_modes.addItem(str(n), n)
+                try:
+                    lo, hi = self.bounds()
+                    current = self.gpu_modes.findData(hi-lo+1) if lo == -hi else -1
+                except ValueError:
+                    current = -1
+                self.gpu_modes.setPlaceholderText(tr("当前 {0} · 请另选或用 CPU", self.modes.text()))
+                self.gpu_modes.setCurrentIndex(current)
+
+    def restore_window(self):
+        self.set_bounds(self.original_bounds)
+        self.edited.emit()
+
+    def select_source(self):
+        manual = self.source.currentData() == "polynomial"
+        for key in COEFFICIENTS:
+            self.show_row(key, manual)
+            self.edits[key].setReadOnly(not manual)
+        self.show_file()
+        self.refresh_modes()
+        self.show_invalid()
+        self.edited.emit()
+
+    def show_file(self):
+        selected = self.source.currentData() == "file"
+        loaded = self.curve is not None
+        self.file_name.setVisible(selected and loaded)
+        self.file_button.setVisible(selected)
+        self.file_button.setText(tr("替换色散文件") if loaded else tr("导入色散文件"))
+        topic = "curve.normalized" if self.base.normalized else "curve.device"
+        for button in (self.file_button, self.export_button, self.source.buttons["file"]):
+            bind(button, topic)
+        if selected and loaded:
+            path = str(self.file_path) if self.file_path else tr("工程内嵌色散")
+            lo, hi = limits(self.curve.mu)
+            self.file_name.setText(self.fontMetrics().elidedText(path, Qt.Qt.ElideMiddle, 224)
+                                   + f"   ·   μ = {lo} … {hi}")
+            self.file_name.setToolTip(path)
+
+    def use_curve(self, curve, path, bounds=None):
+        """Stage and validate the entire selection before touching the user's draft."""
+        chosen = bounds or self.bounds()
+        if self.preset is not None and chosen != self.retained:
+            raise ValueError(tr("案例已绑定模式窗。"))
+        self.snapshot(bounds=chosen, curve=curve)
+        self.curve = curve
+        self.file_path = Path(path)
+        self.set_bounds(chosen)
+        with Qt.QSignalBlocker(self.source):
+            self.source.select("file")
+        self.select_source()
+
+    def translate_controls(self):
+        norm = self.base.normalized
+        bind(self.cards["noise"].header, "norm.rms" if norm else "rms")
+        bind(self.cards["device"].header, "modes" if norm else "omega0")
+        bind(self.cards["dispersion"].header, "norm.d2" if norm else "source.curve")
+        for key, edit in self.edits.items():
+            name = NORMAL.get(key, self.captions[key]) if norm else self.captions[key]
+            self.label(key).setText(tr(name))
+            edit.setAccessibleName(tr(name))
+            topic = "norm."+key if norm and key in NORMAL else key
+            if norm and key == "power" and self.drive.currentIndex():
+                topic = "norm.drive"
+            if key == "power":
+                bind(self.cards["pump"].header, topic)
+            for item in (self.label(key), edit, self.units[key]):
+                bind(item, topic)
+            if key in RATES and self.modal.losses:
+                with Qt.QSignalBlocker(edit):
+                    edit.setText(tr("由模式表提供"))
+        self.show_file()
+        self.refresh_modes()
+        self.show_invalid()
+
+    def display_value(self, key):
+        edit = self.edits[key]
+        if key == "power":
+            topic = "norm.drive" if self.drive.currentIndex() else "norm.power"
+            for item in (self.label(key), edit, self.cards["pump"].header):
+                bind(item, topic if self.base.normalized else key)
+        if key in self.invalid:
+            return
+        value = self.values.get(key)
+        if value is None:
+            text = ""
+        elif key in RATES and self.modal.losses:
+            text = tr("由模式表提供")
+        elif self.base.normalized and key in NORMAL:
+            factor = normalized_factors(self.values, 0).get(key)
+            if factor is None:
+                text = "0"
+                edit.setReadOnly(True)
+            else:
+                shown = value*factor
+                if key == "power" and self.drive.currentIndex():
+                    shown = math.sqrt(shown)
+                text = format(shown, ".14g")
+        elif key in COEFFICIENTS:
+            text = format(value/(math.tau*FREQUENCIES[self.units[key].currentData()]), ".14g")
+        else:
+            text = engineering_text(key, value)
+        with Qt.QSignalBlocker(edit):
+            edit.setText(text)
+        edit.setCursorPosition(0)
+
+    def change(self, key, text):
+        if self.edits[key].isReadOnly():
+            self.display_value(key)
+            return
+        try:
+            if key in ("seed", "samples"):
+                value = int(text)
+                if value < 0:
+                    raise ValueError("不能为负值")
+            else:
+                raw = scalar(float(text), key)
+                if key in (*RATES, "power", "rms") and raw < 0:
+                    raise ValueError("不能为负值")
+                if self.base.normalized and key in NORMAL:
+                    if key == "power" and self.drive.currentIndex():
+                        raw = raw**2
+                    factors = normalized_factors(self.values, 0)
+                    value = raw/factors[key]
+                elif key in COEFFICIENTS:
+                    value = raw*(math.tau*FREQUENCIES[self.units[key].currentData()])
+                else:
+                    value = engineering_input(key, raw)
+                value = scalar(value, key)
+            if self.base.normalized and key == "detuning":
+                # Keep X fixed even when changing the initial detuning.
+                old = self.values["omega0"] - self.values["detuning"]
+                new = self.values["omega0"] - value
+                if new <= 0:
+                    raise ValueError("pump frequency must be positive")
+                self.values["power"] *= new/old
+        except (ValueError, ArithmeticError) as error:
+            self.invalid[key] = str(error)
+        else:
+            self.values[key] = value
+            self.invalid.pop(key, None)
+        self.show_invalid()
+        self.edited.emit()
 
     def invalid_detail(self, key=None):
         key = key or next(iter(self.invalid))
-        caption, reason = self.captions[key], self.invalid[key][1]
+        caption = NORMAL.get(key, self.captions[key]) if self.base.normalized else self.captions[key]
+        reason = self.invalid[key]
         return lambda: tr("{0} 输入无效 · {1}", f"{tr(caption)} ({key})", translate_error(reason))
 
-    def render(self, current=None):
-        m = self.base.model
-        self.update_drive_help()
-        factors = normalized_factors(self.values, m.pump_index)
-        for key, value in self.values.items():
-            table = m.mode_table_csv is not None and key in ("d2", "kappa0", "kappa_ex")
-            for normalized, fields in ((False, self.edits), (True, self.normal)):
-                if key not in fields:
-                    continue
-                field = fields[key]
-                missing = normalized and key not in factors
-                field.setReadOnly(table or missing)
-                if normalized:
-                    self.locks[key].setEnabled(not table and not missing)
-                invalid = key in self.invalid and field is self.invalid[key][0]
-                field.setStyleSheet("border:1px solid #ba493e" if invalid else "")
-                if invalid:
-                    field.setToolTip(self.invalid_message(key))
-                    continue
-                if field is current:
-                    field.setToolTip(field.text())
-                    continue
-                if table:
-                    text = tr("由模式表提供")
-                elif value is None or missing:
-                    text = ""
-                elif normalized:
-                    number = np.asarray(value)*factors[key]
-                    if key == "power" and self.drive.currentIndex():
-                        number = np.sqrt(number)
-                    text = engineering_text("", number)
-                else:
-                    text = engineering_text(key, value)
-                field.setPlaceholderText(tr("缺少尺度") if missing else "")
-                field.setToolTip(tr("需要正加载线宽，场与功率还需正 g₀，功率需外耦合。") if missing else text)
-                if field.text() != text:
-                    with Qt.QSignalBlocker(field):
-                        field.setText(text)
-                        field.setCursorPosition(0)
-        if self.invalid:
-            message = self.invalid_message(next(iter(self.invalid)))
-        else:
-            items = []
-            if "d2" in factors and m.mode_table_csv is None:
-                items.append(f"β = {-2*self.values['d2']*factors['d2']:.6g}")
-            if "power" in factors:
-                x = self.values["power"]*factors["power"]
-                items.append(f"X = {x:.7g}" if self.drive.currentIndex() else f"|F| = {np.sqrt(x):.7g}")
-            if self.base.physical and "detuning" in factors:
-                items.append(f"κ/2π = {1/(np.pi*1e6*factors['detuning']):.7g} MHz")
-            message = "   ·   ".join(items) or tr("归一化需要正的参考线宽")
-        self.summary.setText(message)
+    def show_invalid(self):
+        errors = []
+        for key in self.edits:
+            broken = key in self.invalid
+            if broken and not self.rows[key].isHidden():
+                errors.append(self.invalid_detail(key)())
+            self.edits[key].setToolTip(self.invalid_detail(key)() if broken else "")
+            if key in COEFFICIENTS:
+                self.units[key].setEnabled(not broken)
+        self.drive.setEnabled("power" not in self.invalid)
+        self.summary.setText(errors[0] if errors else "")
+        self.summary.setVisible(bool(errors))
 
     def value(self, key):
         if key in self.invalid:
-            field, _ = self.invalid[key]
-            field.setFocus()
-            raise ValueError(self.invalid_message(key))
+            raise ValueError(self.invalid_detail(key)())
         if self.values[key] is None:
             raise ValueError(tr("{0} 需要有效数值", key))
         return self.values[key]
 
-    def snapshot(self):
-        data = self.base.to_dict()
-        locks = self.locked()
-        if locks or self.base.normalized:
-            data.update(version=max(2, data["version"]), normalized=self.base.normalized, calibrated=self.base.calibrated,
-                        locks=locks)
-        elif self.base.locks:
-            data["locks"] = []
-        if self.base.scan is not None:
-            data["scan"] = {key: self.value(key) for key in data["scan"]}
+    def time_grid(self, size):
         finish, samples = self.value("finish_s"), self.value("samples")
         times = self.base.time_s
+        check_budget(size, samples)
         if samples != len(times):
-            check_budget(self.base.model.mu.size, samples)
             if samples < 2:
                 raise ValueError(tr("输出至少需要两个采样点"))
-            data["time_s"] = np.linspace(times[0], finish, samples).tolist()
-        elif finish != times[-1]:
+            return np.linspace(times[0], finish, samples)
+        if finish != times[-1]:
             if finish <= times[0]:
                 raise ValueError("finish_s must follow the initial time")
             scaled = times[0] + (times-times[0]) * ((finish-times[0])/(times[-1]-times[0]))
             scaled[-1] = finish
-            data["time_s"] = scaled.tolist()
-        if self.base.perturbation is not None:
-            seed, rms = self.value("seed"), self.value("rms")
-            edited = self.base.with_noise(seed=seed, rms=rms)
-            if edited is not self.base:
-                data["initial"] = edited.to_dict()["initial"]
-        method = self.method.currentText()
-        solver = dict(method=method, nonlinear=self.base.solver["nonlinear"])
-        data["solver"] = solver
-        controls = ("step",) if method == "RK4" else ("rtol", "atol")
-        for key in (*FIELDS, *controls):
-            if self.edits[key].isReadOnly():
-                continue
-            target = data["model_si"] if key in FIELDS else solver
-            target[key] = self.value(key)
-        try:
-            return Project.from_json(json.dumps(data))
-        except ValueError as error:
-            for key in self.edits:
-                if key in str(error):
-                    self.edits[key].setFocus()
-                    break
-            raise
+            return scaled
+        return times
+
+    def snapshot(self, *, curve=None, bounds=None):
+        """Build and preflight the final combination, never an intermediate RK4 step/window."""
+        base = self.base
+        bounds = bounds or self.bounds()
+        if base.perturbation is not None:
+            base = base.with_noise(seed=self.value("seed"), rms=self.value("rms"))
+        m = base.model
+        method = self.method.currentData()
+        keys = ("step",) if method == "RK4" else ("rtol", "atol")
+        solver = {key: self.value(key) for key in keys}
+        solver.update(method=method, nonlinear=base.solver["nonlinear"])
+        # The copy shares only the original immutable arrays. with_model validates
+        # the new fields, time grid, scan, solver and stability at their final size.
+        draft = copy(base)
+        draft.solver = solver
+        draft.time_s = self.time_grid(bounds[1]-bounds[0]+1)
+        if base.scan is not None:
+            draft.scan = Scan(**{k: self.value(k) for k in ("start_s", "stop_s", "end_rad_s")})
+        changes = {key: self.value(key) for key in FIELDS if key != "d2"}
+        if self.modal.losses:
+            for key in RATES:
+                changes.pop(key)
+        if m.mode_table_csv:
+            changes.update(mu=None, kappa0=None, kappa_ex=None, d2=None)
+        draft.model = replace(m, **changes)
+
+        data = self.modal
+        source = "file" if curve is not None else self.source.currentData()
+        retained = curve if curve is not None else self.curve
+        if retained is not data.curve:
+            data = replace(data.replace_curve(m, retained), source=data.source)
+            draft.modal_data = data
+        choice = {}
+        if source == "polynomial":
+            coeff = tuple(self.value(k) for k in COEFFICIENTS)
+            if self.herr and coeff == self.known:
+                source = "builtin"
+            elif data.source != "polynomial" or coeff != polynomial(m):
+                choice = dict(coefficients=(coeff[0], *(v or None for v in coeff[1:])))
+        if source == "builtin":
+            original = self.preset.model
+            if self.herr:
+                if not self.csv or not np.array_equal(data.losses.offsets, original.dint):
+                    raise ValueError(tr("未保留原案例模式表，请恢复文献预设。"))
+                source = "table"
+            elif data.source != "polynomial" or polynomial(m) != self.known:
+                choice = dict(coefficients=tuple(getattr(original, key) for key in COEFFICIENTS))
+        if source == "file" and retained is None:
+            raise ValueError(tr("请先导入匹配的色散 JSON。"))
+        if source in ("file", "table") and (source != data.source or retained is not self.modal.curve):
+            choice = dict(source=source)
+        if choice or bounds != limits(m.mu):
+            return configure_modes(draft, bounds=bounds, **choice)
+        result = draft.with_model(draft.model)
+        if len(result.to_json(include_analysis=True).encode("utf-8")) > MAX_JSON_BYTES:
+            raise ValueError("project JSON exceeds 16 MiB")
+        return result

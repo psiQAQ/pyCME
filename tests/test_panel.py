@@ -10,51 +10,42 @@ from pycme import Project
 from pycme.editor import Editor
 
 
-def test_mixed_locks_keep_mw_and_alpha_across_linewidth_change(qt_app):
+def test_device_changes_and_conversion_keep_separate_scales(qt_app):
+    from pycme.normalized import from_device
     p = Project.load("examples/fixed_power.json")
     e = Editor()
     e.load(p)
-    assert float(e.normal["detuning"].text()) == -2
-    assert float(e.normal["power"].text()) == pytest.approx(2.9999968992)
-    assert float(e.normal["stop_s"].text()) == 60
-    for _ in range(100):
-        for view in range(3):
-            e.view.setCurrentIndex(view)
     assert e.snapshot().to_json() == p.to_json()
-    e.locks["detuning"].setChecked(True)
-    e.locks["step"].setChecked(True)
     e.edits["kappa0"].setText("300")
-    assert float(e.edits["detuning"].text()) == -400
-    assert float(e.normal["d2"].text()) == .06
     q = e.snapshot()
     assert q.model.power == p.model.power
-    assert q.model.detuning == 2*p.model.detuning
-    assert q.solver["step"] == p.solver["step"]/2
-    e.normal["d2"].setText("0.05")
-    assert float(e.edits["d2"].text()) == 20
+    assert q.model.detuning == p.model.detuning
+    assert q.solver["step"] == p.solver["step"]
+    e.load(from_device(q))
+    assert float(e.edits["detuning"].text()) == -1
+    assert float(e.edits["d2"].text()) == .06
+    assert float(e.edits["stop_s"].text()) == 120
+    e.edits["d2"].setText("0.05")
     assert e.snapshot().model.d2 == pytest.approx(2*np.pi*20e6)
-    e.load(Project.from_json(e.snapshot().to_json()))
-    assert e.locks["step"].isChecked() and not e.locks["power"].isChecked()
+    assert q.model.d2 == p.model.d2
+    e.load(from_device(p))
+    assert float(e.edits["power"].text()) == pytest.approx(2.9999968992)
+    assert float(e.edits["stop_s"].text()) == 60
 
 
 def test_drive_amplitude_and_squared_drive_share_one_value(qt_app):
+    from pycme.normalized import from_device
     e = Editor()
-    e.load(Project.load("examples/fixed_power.json"))
+    e.load(from_device(Project.load("examples/fixed_power.json")))
     e.drive.setCurrentIndex(1)
-    e.normal["power"].setText("2")
+    e.edits["power"].setText("2")
     held = e.snapshot()
     e.drive.setCurrentIndex(0)
-    assert float(e.normal["power"].text()) == 4.
+    assert float(e.edits["power"].text()) == 4.
     assert held.to_json() == e.snapshot().to_json()
-    e.normal["kappa_ex"].setText("0.75")
-    assert float(e.edits["kappa_ex"].text()) == 300
-    e.locks["kappa_ex"].setChecked(True)
-    e.edits["kappa0"].setText("40")
-    assert float(e.edits["kappa_ex"].text()) == 120
-    e.normal["kappa0"].setText("0.1")
-    with pytest.raises(ValueError, match="损耗比"):
-        e.snapshot()
-
+    e.edits["detuning"].setText("1.5")
+    assert e.snapshot().model.drive == pytest.approx(held.model.drive)
+    assert e.edits["kappa0"].isReadOnly() and e.edits["kappa_ex"].isReadOnly()
 
 def test_offline_grid_exercise_counts_crossings_and_retained_fields(qt_app, guide_file):
     from PySide6.QtQml import QJSEngine
@@ -70,7 +61,7 @@ def test_offline_grid_exercise_counts_crossings_and_retained_fields(qt_app, guid
         "points": 30, "sweeps": 6, "bytes": 46560}
 
 
-def test_switching_axes_uses_the_completed_run_without_editing_or_solving(qt_app):
+def test_switching_drafts_retains_each_axis_and_result(qt_app):
     from pycme.desktop import Window
     from PySide6 import QtTest
 
@@ -81,21 +72,29 @@ def test_switching_axes_uses_the_completed_run_without_editing_or_solving(qt_app
         assert w.worker.wait(5000)
         QtTest.QTest.qWait(25)
         result = w.result
-        w.editor.view.setCurrentIndex(2)
-        assert w.result is result and not w.pending.isVisible()
+        w.sample_slider.setValue(3)
+        w.switch_system(True)
+        assert w.result is None and not w.pending.isVisible()
+        w.run_button.click()
+        assert w.worker.wait(5000)
+        QtTest.QTest.qWait(25)
+        normalized = w.result
+        assert normalized is not None and normalized is not result
         power = w.panels[2]
         x, y = power.curve.getData()
-        np.testing.assert_allclose(x, result.time*.2)
-        np.testing.assert_allclose(y, 4*np.sum(abs(result.amplitudes)**2, axis=1))
+        np.testing.assert_allclose(x, normalized.time*.2)
+        np.testing.assert_allclose(y, 4*np.sum(abs(normalized.amplitudes)**2, axis=1))
         assert "α" in w.sample_info.text() and "pJ" not in power.plot.getAxis("left").labelText
-        w.editor.view.setCurrentIndex(1)
-        assert "MHz" in w.sample_info.text()
+        w.switch_system(False)
+        assert "MHz" in w.sample_info.text() and w.sample_slider.value() == 3
+        assert w.result is result and not w.pending.isVisible()
         w.frequency.setCurrentIndex(1)
         np.testing.assert_allclose(w.panels[0].curve.getData()[0], w.project.model.omega/(2*np.pi*1e12))
         assert w.editor.snapshot().to_json() == w.project.to_json()
+        w.switch_system(True, choice="keep")
+        assert w.result is normalized and w.sample_slider.value() == len(normalized.time)-1
     finally:
         w.close()
-
 
 def test_reload_dimensionless_result_keeps_fields_and_initial_seed(qt_app, tmp_path):
     from pycme.archive import save_result
@@ -116,8 +115,9 @@ def test_reload_dimensionless_result_keeps_fields_and_initial_seed(qt_app, tmp_p
         w.close()
 
 
-def test_dimensionless_project_hides_internal_units_and_keeps_x_after_calibration(qt_app):
+def test_dimensionless_draft_has_no_reverse_conversion_and_api_keeps_calibration(qt_app):
     from pycme.desktop import Window
+    from pycme.device import calibrate
     from pycme.normalized import scales
 
     w = Window("examples/seven_modes.json")
@@ -125,30 +125,35 @@ def test_dimensionless_project_hides_internal_units_and_keeps_x_after_calibratio
     try:
         w.new_project(True, 97, True)
         e = w.editor
-        assert not e.edits["omega0"].isVisible() and not e.edits["power"].isVisible()
+        assert not e.edits["omega0"].isVisible() and not e.units["power"].isVisible()
         assert "MHz" not in e.summary.text() and "光子" not in w.panels[0].info.text()
-        assert e.normal["power"].isVisible()
-        e.normal["step"].setText("1")
+        assert e.edits["power"].isVisible()
+        e.edits["step"].setText("1")
         w.run_button.click()
         assert w.status == "failed" and "归一化步长" in w.message.text()
-        e.normal["step"].setText(".005")
-        e.normal["power"].setText("4.5")
-        e.normal["stop_s"].setText("0.03")
-        e.normal["finish_s"].setText("0.05")
+        e.edits["step"].setText(".005")
+        e.edits["power"].setText("4.5")
+        e.edits["stop_s"].setText("0.03")
+        e.edits["finish_s"].setText("0.05")
         e.edits["samples"].setText("11")
         p = e.snapshot()
         assert not p.physical
-        w.apply_reference(193.5, 100., 2., 100., 300.)
-        q = e.snapshot()
+        q = calibrate(p, omega0=2*np.pi*193.5e12, d1=2*np.pi*100e9, g0=4*np.pi,
+                      kappa0=2*np.pi*100e6, kappa_ex=2*np.pi*300e6)
         assert q.normalized and q.physical and q.model.fixed_x
-        assert float(e.normal["power"].text()) == 4.5
-        assert float(e.edits["d2"].text()) == 48
-        assert float(e.edits["g0"].text()) == 2
+        assert float(e.edits["power"].text()) == 4.5
+        assert q.model.d2/(2*np.pi*1e6) == pytest.approx(48)
+        assert q.model.g0 == pytest.approx(4*np.pi)
         assert q.power_at(q.time_s[-1]) < q.model.power
         np.testing.assert_allclose(q.time_s*2, p.time_s)
         np.testing.assert_allclose(q.run().amplitudes*scales(q.model)[1],
                                    p.run().amplitudes*scales(p.model)[1], atol=1e-13)
+        w.switch_system(False)
+        assert not e.snapshot().normalized and e.snapshot().model.power != q.model.power
+        w.switch_system(True, choice="keep")
+        assert e.snapshot().to_json() == p.to_json()
         w.new_project(False, 7, False)
         assert e.snapshot().model.mu.size == 7 and e.snapshot().scan is None
     finally:
+        w.dirty = False
         w.close()

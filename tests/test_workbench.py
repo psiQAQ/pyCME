@@ -45,7 +45,7 @@ def test_language_changes_in_place_and_survives_relaunch(qt_app, tmp_path):
         win.edits["power"].setText("1e-")
         win.set_language("en")
         assert win.run_button.text() == "Run"
-        assert win.editor.form.labelForField(win.editor.rows["power"]).text().startswith("Pump")
+        assert win.editor.label("power").text().startswith("Pump")
         assert "gain" in win.guide_info.text()
         assert "samples" in win.message.text()
         assert win.sample_slider.value() == 2 and win.result is result
@@ -70,7 +70,7 @@ def test_restore_loaded_parameters_after_save_as_marks_old_output_and_protects_c
     box = QtWidgets.QMessageBox
     monkeypatch.setattr(box, "question", lambda *_: box.Cancel)
     try:
-        win.editor.view.setCurrentIndex(1)
+        assert win.system.currentData() is False
         win.edits["phase"].setText("0.25")
         win.run_button.click()
         wait_for(lambda: win.status == "completed")
@@ -80,7 +80,7 @@ def test_restore_loaded_parameters_after_save_as_marks_old_output_and_protects_c
         win.editor.reset_button.click()
         assert win.dirty and win.pending.isVisible() and win.result is output
         assert not win.confirm_changes()
-        assert win.editor.view.currentIndex() == 1
+        assert win.system.currentData() is False
     finally:
         win.dirty = False
         win.close()
@@ -132,18 +132,18 @@ def test_current_layout_and_project_title_follow_the_selected_view(qt_app, tmp_p
     settings.sync()
     win = Window(EXAMPLE, config_path=config, language="en")
     try:
-        assert win.editor.view.currentIndex() == 1
-        win.editor.view.setCurrentIndex(2)
+        assert win.system.currentData() is False
+        win.switch_system(True)
+        assert win.system.currentData() is True
         win.load_example("E01-pair-v1")
-        assert win.editor.view.currentIndex() == 2
+        assert win.system.currentData() == win.editor.base.normalized
         win.new_project(False, 97, True)
         win.set_language("zh-CN")
         assert win.filename.text() == "新建器件工程"
-        win.editor.view.setCurrentIndex(1)
         win.new_project(True, 97, True)
-        assert win.editor.view.currentIndex() == 2
+        assert win.system.currentData() is True
         win.load_project(EXAMPLE)
-        assert win.editor.view.currentIndex() == 1
+        assert win.system.currentData() is False
     finally:
         win.dirty = False
         win.close()
@@ -220,13 +220,13 @@ def test_preferences_create_independent_templates_and_preserve_loaded_inputs(qt_
     win.edits["seed"].setText("52")
     win.remember_project()
     win.save_file(tmp_path / "template.json", "json")
-    win.editor.view.setCurrentIndex(1)
+    win.editor.cards["noise"].header.click()
     win.frequency.setCurrentIndex(2)
     win.scale.setCurrentIndex(1)
     win.close()
     other = Window(EXAMPLE, config_path=path, language="en")
     assert other.editor.snapshot().model.mu.size == 7
-    assert other.editor.view.currentIndex() == 1
+    assert not other.editor.cards["noise"].header.isChecked()
     assert other.frequency.currentIndex() == 2 and other.scale.currentIndex() == 1
     for normalized, seed, size in ((True, 51, 17), (False, 52, 33)):
         saved = other.project_defaults(normalized)
@@ -348,14 +348,15 @@ def test_remember_each_plot_layout_by_protocol_and_restore_only_one(qt_app, tmp_
         win.panels[0].wave_unit.setCurrentIndex(2)
         win.panels[1].content.setCurrentIndex(win.panels[1].content.findData("port"))
         win.panels[1].lines.setCurrentIndex(2)
-        win.editor.view.setCurrentIndex(2)
         assert [p.kind for p in win.panels] == ["wave", "port"]
-        win.new_project(True, 7, True)
+        win.switch_system(True)
         assert [p.kind for p in win.panels] == ["spectrum", "wave", "cavity"]
         win.panels[1].remove.click()
         win.panels[0].remove.click()
         assert win.panels[0].kind == "cavity" and win.frequency is None
-        win.apply_reference(193.5, 100., 2., 100., 300.)
+        win.switch_system(False)
+        assert [p.kind for p in win.panels] == ["wave", "port"]
+        win.switch_system(True, choice="keep")
         assert [p.kind for p in win.panels] == ["cavity"]
     finally:
         win.dirty = False
@@ -410,9 +411,9 @@ def test_corrupted_plot_choice_is_local_and_does_not_override_legacy_units(qt_ap
     w = Window(EXAMPLE, config_path=path)
     try:
         assert w.frequency.currentData() == "reference" and w.scale.currentData() == "db"
-        w.editor.view.setCurrentIndex(2)
-        assert w.frequency.currentData() == "mode" and not w.frequency.isEnabled()
-        w.editor.view.setCurrentIndex(0)
+        w.switch_system(True)
+        assert w.frequency is None and [p.kind for p in w.panels] == ["port", "wave"]
+        w.switch_system(False)
         assert w.frequency.currentData() == "reference"
         w.new_project(True, 7, True)
         assert [p.kind for p in w.panels] == ["port", "wave"]

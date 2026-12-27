@@ -351,7 +351,7 @@ def test_unlabelled_scan_reports_hold_without_assuming_a_literature_source(windo
     window.run_button.click()
     wait_until(lambda: window.status != "running")
     assert window.status == "completed"
-    assert not window.changed and not window.guide.isVisible()
+    assert not window.changed and not window.guide_info.isVisible()
     window.edits["power"].setText("1e-36")
     window.edits["end_rad_s"].setText(str(3 / (2*np.pi*1e6)))
     assert "3" in window.hold_text.text()
@@ -395,13 +395,14 @@ def test_literature_pair_reports_measured_growth_and_preserves_changed_inputs(wi
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
     assert "实测 0.193985" in window.guide_info.text()
+    window.editor.source.buttons["polynomial"].click()
     window.edits["d2"].setText(str(1e7 / (2*np.pi*1e6)))
     assert window.pending.isVisible()
     path = tmp_path / "改色散.json"
     window.save_file(path, "json")
     window.open_path(path)
     assert "d2" in window.guide_info.text()
-    window.restore_button.click()
+    window.restore_preset(confirm=False)
     assert window.editor.snapshot().model.d2 != 10000000
     assert Project.load(path).model.d2 == 10000000
 
@@ -439,8 +440,8 @@ def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, mon
     window.edits["detuning"].setText(str(.45 / (2*np.pi*1e6)))
     project = window.editor.snapshot().to_json()
     menu = window.examples_button.menu()
-    action = next(a for a in menu.actions() if "共用基础" in a.text())
-    action.trigger()
+    assert not any("教程" in a.text() for a in menu.actions())
+    window.help_action.trigger()
     assert len(opened) == 1
     assert opened[-1].isLocalFile() and opened[-1].fragment() == "model"
     assert window.editor.snapshot().to_json() == project
@@ -607,7 +608,7 @@ def test_guide_preserves_gpu_time_slices_and_unknown_grid_points(qt_app, guide_f
 
 
 def comparison_fields(window):
-    window.compare_button.click()
+    window.compare_action.trigger()
     panel = QtWidgets.QApplication.activeModalWidget()
     assert panel and panel.isVisible()
     layout = panel.layout()
@@ -623,7 +624,7 @@ def comparison_fields(window):
 def test_references_keep_the_published_target_separate_from_each_run(window):
     from pycme.literature import TITLES
 
-    assert not window.compare_button.isVisible()
+    assert not window.compare_action.isVisible()
     for preset in TITLES:
         window.load_example(preset)
         initial = window.editor.snapshot().to_json()
@@ -637,7 +638,7 @@ def test_references_keep_the_published_target_separate_from_each_run(window):
     assert "1.763" in point["解析预期"]
     window.load_example("E01-pair-v1")
     window.run_button.click()
-    assert not window.compare_button.isEnabled()
+    assert not window.compare_action.isEnabled()
     wait_until(lambda: window.status == "completed")
     original = comparison_fields(window)
     assert "实测 0.193985" in original["本次输出"]
@@ -647,6 +648,7 @@ def test_references_keep_the_published_target_separate_from_each_run(window):
     assert "计算后端" in switching["说明"] and "尚未重算" in switching["说明"]
     assert switching["本次输出"] == original["本次输出"]
     window.backend.setCurrentIndex(window.backend.findData("cpu"))
+    window.editor.source.buttons["polynomial"].click()
     window.edits["d2"].setText(str(1e7 / (2*np.pi*1e6)))
     pending = comparison_fields(window)
     assert "上次运行" in pending["说明"] and "d2" in pending["说明"]
@@ -668,7 +670,7 @@ def test_references_keep_the_published_target_separate_from_each_run(window):
     failed = comparison_fields(window)
     assert "失败" in failed["本次输出"] and "实测" not in failed["本次输出"]
     assert "上次运行" in failed["说明"]
-    window.restore_button.click()
+    window.restore_preset(confirm=False)
     assert "尚未计算" in comparison_fields(window)["本次输出"]
 
 
@@ -869,14 +871,18 @@ def test_rerun_shows_one_new_initial_field_even_if_backend_rejects_it(window, mo
     np.testing.assert_allclose(second.curve.getData()[1], expected, rtol=1e-13)
 
 
-def test_port_uses_one_series_for_both_time_axes_and_releases_it_on_load(window):
+def test_port_series_follows_device_draft_and_is_released_on_load(window):
     panel = window.panels[-1]
     panel.content.setCurrentIndex(panel.content.findData("port"))
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
     series, times = panel.series, panel.times
-    window.editor.view.setCurrentIndex(2)
-    assert panel.series is series and not np.array_equal(panel.times, times)
+    window.switch_system(True)
+    assert window.traces is None and window.result is None
+    window.switch_system(False)
+    panel = window.panels[-1]
+    np.testing.assert_array_equal(panel.series.total, series.total)
+    np.testing.assert_array_equal(panel.times, times)
     window.load_project(EXAMPLE)
     assert window.result is None and window.worker.result is None and window.traces is None
     assert panel.series is None and panel.times is None
@@ -1059,7 +1065,7 @@ def test_analysis_changes_are_saved_independently_of_unsolved_edits(window, tmp_
     window.eta_edit.setText(".5")
     window.set_language("en")
     assert "unsaved" in window.eta_notice.text().lower()
-    window.editor.normal["power"].setText("4")
+    window.editor.edits["power"].setText("4")
     assert window.dirty and window.pending.isVisible()
     archive = tmp_path / "上次 结果.h5"
     window.save_file(archive, "h5")

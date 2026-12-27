@@ -1,6 +1,7 @@
 """User preferences live outside projects. Saved templates reuse the project reader."""
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 from PySide6 import QtCore as Qt, QtWidgets as W
@@ -8,7 +9,7 @@ from PySide6 import QtCore as Qt, QtWidgets as W
 from .about import build_type
 from .localization import system_language
 from .messages import tr
-from .project import Project
+from .project import CENTER_NOISE, Perturbation, Project
 
 
 def index(settings, name, count, default=0):
@@ -51,6 +52,14 @@ def load_template(settings, normalized):
     project = Project.from_json(data)
     if project.normalized != normalized or project.preset is not None:
         raise ValueError("Incompatible template")
+    if project.perturbation and project.perturbation.algorithm != CENTER_NOISE:
+        old = project.perturbation
+        noise = Perturbation(seed=old.seed, rms=old.rms, mu_min=old.mu_min, mu_max=old.mu_max)
+        field = noise.field(project.initial_mu)
+        data = project.to_dict()
+        data["initial"].pop("origin", None)
+        data["initial"].update(perturbation=asdict(noise), real=field.real.tolist(), imag=field.imag.tolist())
+        project = Project.from_json(json.dumps(data)).with_analysis_eta(project.postprocess_eta)
     return project
 
 
@@ -77,7 +86,8 @@ def plot_layout(settings, normalized):
     if not isinstance(panels, list) or not 1 <= len(panels) <= 3:
         return fallback
     for i, panel in enumerate(panels):
-        if not isinstance(panel, dict) or panel.get("kind") not in ("spectrum", "wave", "cavity", "port"):
+        if not isinstance(panel, dict) or panel.get("kind") not in (
+                "spectrum", "wave", "cavity", "port", "dispersion"):
             panels[i] = fallback[i]
     return panels
 
@@ -86,6 +96,10 @@ def restore(window):
     settings = window.preferences
     if settings is None:
         return
+    try:
+        window.editor.restore_layout(json.loads(settings.value("view/sections", "[]")))
+    except (ValueError, TypeError, RecursionError):
+        window.editor.restore_layout()
     if enabled(settings, "view/geometry"):
         size, divider = settings.value("view/size"), settings.value("view/divider")
         if isinstance(size, Qt.QSize) and size.width() >= 640 and size.height() >= 400:
@@ -106,7 +120,7 @@ def persist(window):
     if enabled(settings, "view/geometry"):
         settings.setValue("view/size", window.size())
         settings.setValue("view/divider", window.splitter.saveState())
-    settings.setValue("view/layout", window.editor.physical_view)
+    settings.setValue("view/sections", json.dumps(window.editor.layout_state()))
     window.remember_panels()
     for normalized, layout in window.layouts.items():
         key = "plots/normalized" if normalized else "plots/device"

@@ -1,7 +1,43 @@
 """Short contextual definitions in Chinese and English. Keys never enter a project."""
 
-# Names shared with the editor refer to its engineering column by default.
+# Names shared with the editor refer to the device draft by default.
 TOPICS = {
+    "section": (
+        "单击展开或收起这组设置。按住标题上下拖动可调整顺序，输入保持不变。",
+        "Click to expand or collapse. Drag the heading up or down to reorder without changing inputs.",
+    ),
+    "systems": (
+        "工程侧固定入射功率。首次切入归一化侧复制一次输入，按起扫频率固定 X。此后分别编辑，切回不会反求或覆盖工程。",
+        "The device holds input power constant. First conversion copies the inputs and fixes X at the initial pump frequency. Each draft keeps its own edits and results.",
+    ),
+    "modes": (
+        "CPU 中心窗允许 1～32767 模，偶数加一。色散、损耗和显式初场必须覆盖全部模。扩窗后复查步长和模式收敛。",
+        "Centered CPU window of 1–32767 modes. Even counts round up. Check data coverage, step stability and window convergence.",
+    ),
+    "modes.case": (
+        "文献预设绑定模式窗，保证可与原工作点比较。自定义窗口可从普通工程开始。",
+        "The preset keeps its published comparison window. Start a regular project for a custom window.",
+    ),
+    "modes.gpu": (
+        "GPU 核按去混叠 FFT 长度和分解因子编译。仅列出数据可覆盖的中心窗，需 RK4 和 fft 或 fft-split。其他窗口请选 CPU。",
+        "CUDA kernels are compiled for specific padded FFT sizes and radices. Choices require data coverage, centered modes, RK4 and fft or fft-split. Use CPU for other sizes.",
+    ),
+    "source.curve": (
+        "内置只恢复案例色散，不更改泵浦。手动输入使用 Σ Dⱼ μʲ/j!，保留奇数阶符号。原模式表同时保留逐模损耗。",
+        "Preset restores only the case dispersion. The polynomial uses Σ Dⱼ μʲ/j!, with signed odd powers. A mode table retains the modal loss rates.",
+    ),
+    "curve.device": (
+        "JSON · format=pycme-dispersion，version=1，representation=physical，unit=Hz。mu 为含零连续递增整数，dint_hz = D_int/(2π) 逐模给出且零模为 0。active_window 为含零的两端模号。保留整表，不插值。",
+        "JSON · pycme-dispersion v1, physical, Hz. Use consecutive increasing mu including 0, one dint_hz = D_int/(2π) per mode with zero at the pump, and two inclusive active_window endpoints. No interpolation.",
+    ),
+    "curve.normalized": (
+        "JSON · format=pycme-dispersion，version=1，representation=dimensionless，unit=1。mu 连续递增且含零，dint_normalized = 2D_int/κᵣ，零模为 0。active_window 为含零的两端模号。不能加载 Hz 表。",
+        "JSON · pycme-dispersion v1, dimensionless, unit 1. Increasing consecutive mu including 0, dint_normalized = 2D_int/κᵣ, zero at the pump, and two inclusive active_window endpoints. Hz files require the device draft.",
+    ),
+    "积分色散": (
+        "冷腔频率相对等间距参考网格的偏离。工程侧显示 D_int/(2π)，归一化侧显示 qμ = 2D_int/κᵣ。预览不含泵浦失谐。",
+        "Cold resonance offset from an equidistant grid. Device units show D_int/(2π), normalized units show qμ = 2D_int/κᵣ. Pump detuning is excluded.",
+    ),
     "detuning": (
         "Δ₀ = ω₀ − ωₚ。输入 Δ₀/2π，单位 MHz。正值表示泵浦在冷腔共振的红侧。",
         "Δ₀ = ω₀ − ωₚ. Enter Δ₀/2π in MHz. Positive values put the pump on the red side of the cold resonance.",
@@ -35,9 +71,18 @@ TOPICS = {
         "Free spectral range FSR = D₁/2π in GHz. Its reciprocal gives the reference round-trip time.",
     ),
     "d2": (
-        "输入 D₂/2π，单位 MHz。二阶近似下积分色散为 D₂μ²/2。本约定中 D₂ > 0 对应反常色散。",
-        "Enter D₂/2π in MHz. Quadratic integrated dispersion is D₂μ²/2. Positive D₂ means anomalous dispersion here.",
+        "输入 D₂/2π，默认 MHz。二阶项为 D₂μ²/2。本约定中 D₂ > 0 对应反常色散。更换单位不改物理量。",
+        "Enter D₂/2π, initially in MHz. The quadratic term is D₂μ²/2. Positive D₂ means anomalous dispersion here. Unit changes preserve the physical value.",
     ),
+    "d3": ("D₃/2π 默认 Hz。三阶项 D₃μ³/6 在泵浦两侧符号相反。",
+           "D₃/2π starts in Hz. The cubic term D₃μ³/6 changes sign across the pump."),
+    "d4": ("D₄/2π 默认 Hz。四阶项 D₄μ⁴/24 在两侧同号，宽窗中需检查步长。",
+           "D₄/2π starts in Hz. D₄μ⁴/24 is even. Check step stability over wide windows."),
+    "d5": ("D₅/2π 默认 Hz。五阶项 D₅μ⁵/120 在两侧反号，远离泵浦时影响增长很快。",
+           "D₅/2π starts in Hz. D₅μ⁵/120 is odd and grows rapidly far from the pump."),
+    "norm.d3": ("d₃ = D₃/κᵣ。对 qμ 的贡献为 d₃μ³/3。", "d₃ = D₃/κᵣ contributes d₃μ³/3 to qμ."),
+    "norm.d4": ("d₄ = D₄/κᵣ。对 qμ 的贡献为 d₄μ⁴/12。", "d₄ = D₄/κᵣ contributes d₄μ⁴/12 to qμ."),
+    "norm.d5": ("d₅ = D₅/κᵣ。对 qμ 的贡献为 d₅μ⁵/60。", "d₅ = D₅/κᵣ contributes d₅μ⁵/60 to qμ."),
     "g0": (
         "单光子 Kerr 频移 g₀/2π，单位 Hz/photon。它同时确定物理复场和归一化复场之间的比例。",
         "Single-photon Kerr shift g₀/2π in Hz/photon. It sets the conversion between the physical and normalized fields.",
@@ -1003,8 +1048,8 @@ TOPICS = {
         "Largest coordinate on this axis. A round trip returns along the same axis.",
     ),
     "source": (
-        "图表采用上一次实际求解的设置。更改输入后请重新运行，以便更新图表。",
-        "The plots refer to the last run. Run again after editing inputs to refresh them.",
+        "色散预览反映当前有效输入。其他曲线与结果导出使用上一次实际运行的设置和初态。",
+        "Dispersion previews current valid inputs. Other plots and result exports use the inputs and initial field of the previous run.",
     ),
     "fit": (
         "输入为按模式排列的原始表格。检查表头中的频率单位与衰减率。",

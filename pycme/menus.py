@@ -1,5 +1,6 @@
 """Native desktop commands. Shortcuts and buttons follow the same enabled state."""
 
+import sys
 from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 
 from . import about, messages
@@ -116,13 +117,18 @@ def main_menu(window, examples):
     window.save_action = command(file, "另存项目", lambda: window.save_dialog("json"), "Ctrl+Shift+S")
     file.addSeparator()
     window.import_action = command(file, "导入模式表 CSV…", lambda: window.import_modes())
+    window.parameters_in = command(file, "导入参数 JSON…", window.import_parameters)
+    window.parameters_out = command(file, "导出参数 JSON…", lambda: window.save_dialog("parameters"))
+    window.curve_in = command(file, "导入色散 JSON…", window.choose_curve)
+    window.curve_out = command(file, "导出色散 JSON…", window.export_curve)
     window.h5_action = command(file, "导出 HDF5", lambda: window.save_dialog("h5"))
     window.csv_action = command(file, "导出频谱", lambda: window.save_dialog("csv"))
     file.addSeparator()
     command(file, "退出", window.close, "Ctrl+Q")
     edit_menu(bar.addMenu("编辑"), window)
     view = bar.addMenu("视图")
-    choices(view, "参数视图", window.editor.view)
+    command(view, "工程参数", lambda: window.system.buttons[False].click())
+    command(view, "归一化参数", lambda: window.system.buttons[True].click())
     window.frequency_menu = choices(view, "光谱横轴", lambda: window.frequency)
     window.scale_menu = choices(view, "光谱纵轴", lambda: window.scale)
     command(view, "恢复布局", window.restore_layout)
@@ -130,9 +136,12 @@ def main_menu(window, examples):
     ButtonAction(simulation, "运行仿真", window.run_button, "F5")
     ButtonAction(simulation, "取消", window.cancel_button, "Shift+F5")
     choices(simulation, "计算后端", window.backend)
-    ButtonAction(simulation, "二维扫描", window.grid_button)
+    window.grid_action = command(simulation, "二维扫描", window.open_grid)
     window.hold_action = command(simulation, "固定失谐续算…", window.open_hold)
     examples.setTitle("示例")
+    examples.addSeparator()
+    window.compare_action = command(examples, "读数对照", window.compare_example)
+    window.restore_action = command(examples, "恢复文献预设", window.restore_preset)
     window.examples_button = bar.addMenu(examples)
     settings = bar.addMenu("设置")
     language_menu(settings, window)
@@ -145,8 +154,9 @@ def main_menu(window, examples):
     window.default_action = command(settings, "将当前参数设为新建工程默认值…", lambda: window.save_defaults())
     command(settings, "恢复默认设置…", lambda: window.reset_preferences())
     help_menu = bar.addMenu("帮助")
-    command(help_menu, "离线教程", lambda: window.open_guide(section="model"), "F1")
-    window.case_action = command(help_menu, "当前案例推导", window.open_guide)
+    window.help_action = command(help_menu, "离线教程", window.open_guide, "F1")
+    if not getattr(sys, "frozen", False):
+        command(help_menu, "构建并打开离线教程", lambda: window.open_guide(rebuild=True))
     window.gpu_guide_action = command(
         help_menu, "GPU 模式数与 FFT", lambda: window.open_guide(section="gpuWindows"))
     help_menu.addSeparator()

@@ -94,11 +94,11 @@ def axis_help(win, plot, side):
 
 def test_physics_hints_follow_columns_options_spectrum_and_waveform(win, qt_app):
     editor = win.editor
-    assert "α" in hover(win, editor.normal["detuning"])
-    assert "Δ₀" in hover(win, editor.form.labelForField(editor.rows["detuning"]))
-    assert "锁" in hover(win, editor.locks["detuning"])
+    assert "Δ₀" in hover(win, editor.label("detuning"))
+    assert "32767" in hover(win, editor.modes)
+    assert "D₃" in hover(win, editor.edits["d3"])
     assert "mW" in hover(win, editor.edits["power"])
-    assert "X" in hover(win, editor.normal["power"])
+    assert "X" in hover(win, win.system.buttons[True])
     spectrum, wave, power = win.panels
     assert "μ" in axis_help(win, spectrum.plot, "bottom")
     spectrum.frequency.setCurrentIndex(2)
@@ -116,9 +116,11 @@ def test_physics_hints_follow_columns_options_spectrum_and_waveform(win, qt_app)
     assert "mW" in axis_help(win, power.plot, "left")
     assert "干涉" in hover(win, power.info)
     win.set_language("en")
-    editor.view.setCurrentIndex(2)
+    win.switch_system(True)
+    spectrum, wave, power = win.panels
     qt_app.processEvents()
-    assert "α" in hover(win, editor.form.labelForField(editor.rows["detuning"]))
+    assert "α" in hover(win, editor.label("detuning"))
+    assert "X" in hover(win, editor.edits["power"])
     assert "rad" in axis_help(win, wave.plot, "bottom")
     assert "|uμ|²" in axis_help(win, spectrum.plot, "left")
     win.new_project(True, 7, True)
@@ -135,25 +137,25 @@ def test_heading_help_tracks_drive_representation_and_model_units(win, qt_app):
     win.load_project("examples/fixed_power.json")
 
     def headings():
-        return {label.text(): hover(win, label)
-                for label in editor.findChildren(W.QLabel, "group") if label.isVisible()}
+        return {name: hover(win, card.header) for name, card in editor.cards.items()
+                if card.header.isVisible()}
 
     hints = headings()
-    assert "mW" in hints["连续波泵浦"] and "THz" in hints["微腔参数"]
-    assert "√光子" in hints["一次性初始微扰"]
-    editor.view.setCurrentIndex(2)
+    assert "mW" in hints["pump"] and "THz" in hints["device"]
+    assert "√光子" in hints["noise"]
+    win.switch_system(True)
     qt_app.processEvents()
     hints = headings()
-    assert "σᵤ" in hints["一次性初始微扰"] and "d₂" in hints["微腔参数"]
-    assert "X" in hints["连续波泵浦"] and "mW" not in hints["连续波泵浦"]
+    assert "σᵤ" in hints["noise"] and "d₂" in hints["dispersion"]
+    assert "X" in hints["pump"] and "mW" not in hints["pump"]
     win.new_project(True, 7, True)
     win.set_language("en")
     editor.drive.setCurrentIndex(1)
     qt_app.processEvents()
     hints = headings()
-    assert "σᵤ" in hints["One-time initial perturbation"] and "d₂" in hints["Resonator"]
-    assert "amplitude" in hints["CW pump"]
-    assert "amplitude" in hover(win, editor.form.labelForField(editor.rows["power"]))
+    assert "σᵤ" in hints["noise"] and "d₂" in hints["dispersion"]
+    assert "amplitude" in hints["pump"]
+    assert "amplitude" in hover(win, editor.label("power"))
 
 
 def test_english_review_buttons_and_new_project_protocol_use_their_own_help(win, qt_app, monkeypatch):
@@ -269,13 +271,12 @@ def test_mode_import_config_about_and_update_explain_without_network(win, tmp_pa
 
         monkeypatch.setattr(W.QDialog, "exec", inspect)
         win.create_dialog()
-        win.reference_dialog()
         edit_preferences(win)
         monkeypatch.setattr(W.QMessageBox, "exec", inspect)
         about.about(win)
         about.show_release(win, "current", "")
-        assert len(seen) == 5
-        for group, keyword in zip(seen, ("FFT", "THz", "DPI", "CPU", "GitHub"), strict=True):
+        assert len(seen) == 4
+        for group, keyword in zip(seen, ("FFT", "DPI", "CPU", "GitHub"), strict=True):
             assert any(keyword in tip for tip in group), group
 
 

@@ -16,8 +16,11 @@ from .localization import StatusLabel, default_config, install_language, system_
 from .messages import tr, translate_error
 from . import Project, run_project, spectrum
 from .archive import export_spectrum, load_result, save_result
-from .editor import Editor
-from .normalized import normalized_project, scales
+from .controls import Segments
+from .dispersion import Dispersion, dispersion_curve
+from .editor import Editor, preset_for
+from .normalized import from_device, normalized_project, scales
+from .parameters import load_parameters, save_parameters
 from .literature import HERR_PRESETS, TITLES, example, observation, preset_title, reading, references
 from .observables import hold_statistics, pulse_metrics
 from .version import __version__
@@ -73,11 +76,16 @@ def check_output_path(path):
 def changed_conditions(project, base):
     """Use versioned presets only when their original protocol is known."""
     if project.preset in TITLES:
-        base = example(project.preset)
-    return changed_fields(project, base)
+        base = preset_for(project)
+    changed = changed_fields(project, base)
+    if project.preset in TITLES and project.normalized and project.scan is not None:
+        changed.append("泵浦协议")
+    return changed
 
 
 def changed_fields(project, base):
+    if project.same_calculation(base):
+        return []
     a, b = project.to_dict(), base.to_dict()
     changed = []
     for section in ("model_si", "solver", "scan"):
@@ -87,8 +95,10 @@ def changed_fields(project, base):
                 changed.append(key)
     if a["time_s"] != b["time_s"]:
         changed.append("time_s")
-    if a["initial"] != b["initial"]:
+    if not np.array_equal(project.initial, base.initial):
         changed.append("初态或微扰")
+    if project.normalized != base.normalized:
+        changed.append("泵浦协议")
     return changed
 
 
@@ -126,6 +136,8 @@ QPushButton#primary:hover {background: #066358}
 QPushButton#primary:disabled {background: #88aaa9; border-color: #88aaa9}
 QLineEdit {font: 13px "Consolas"; padding: 5px; color: #193b50}
 QLineEdit:focus, QComboBox:focus {border-color: #07887b; background: #f2fffc}
+QLineEdit:read-only, QLineEdit:disabled, QComboBox:disabled {color: #758899; background: #edf2f6}
+QWidget#editor QPushButton {padding: 5px 8px}
 QScrollArea {border: none; background: white}
 QToolTip {background: white; color: #16364a}
 """
@@ -223,26 +235,18 @@ class Window(W.QMainWindow):
         canvas.setObjectName("canvas")
         self.setCentralWidget(canvas)
         layout = W.QVBoxLayout(canvas)
-        layout.setContentsMargins(20, 12, 20, 14)
-        layout.setSpacing(12)
-
-        header = W.QHBoxLayout()
-        header.setSpacing(12)
-        header.addWidget(label("pyCME", "brand"))
-        self.filename = label("")
-        header.addWidget(self.filename, 1)
-        self.grid_button = button("二维扫描", self.open_grid)
-        header.addWidget(self.grid_button)
+        layout.setContentsMargins(9, 6, 9, 3)
+        layout.setSpacing(4)
+        self.drafts = {}
+        self.exploring = False
+        self.preview = None
+        self.guide_job = None
+        self.guide_closing = False
         menu = W.QMenu(self)
         for name, source in (("七模短时验证", "seven_modes.json"), ("固定功率扫频", "fixed_power.json")):
             action = menu.addAction(name)
             action.triggered.connect(lambda checked=False, file=source: self.open_path(EXAMPLES / file))
         menu.addSeparator()
-        menu.addAction("共用基础与离线教程", lambda: self.open_guide(section="model"))
-        self.guide_job = None
-        self.guide_closing = False
-        if not getattr(sys, "frozen", False):
-            menu.addAction("构建并打开离线教程", lambda: self.open_guide(section="model", rebuild=True))
         self.presets = {}
         for key, title in TITLES.items():
             action = menu.addAction(title)
@@ -252,10 +256,6 @@ class Window(W.QMainWindow):
         menu.addSeparator()
         bind(menu.addAction("E03   多种子统计…", lambda: self.open_study(0)), "E03")
         bind(menu.addAction("E04   工作区间与复核…", lambda: self.open_study(2)), "E04")
-        help_button = button("离线教程", lambda: self.open_guide(section="model"))
-        header.addWidget(help_button)
-        layout.addLayout(header)
-
         body = self.splitter = W.QSplitter()
         body.setChildrenCollapsible(False)
         body.setHandleWidth(12)
@@ -264,50 +264,29 @@ class Window(W.QMainWindow):
         left = W.QVBoxLayout(pane)
         left.setContentsMargins(0, 0, 0, 0)
         body.addWidget(pane)
+        self.filename = label("", "title")
+        self.filename.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
+        left.addWidget(self.filename)
+        self.system = Segments([(False, "工程参数"), (True, "归一化参数")], "systems")
+        self.system.changed.connect(self.switch_system)
+        left.addWidget(self.system)
         self.editor = Editor()
-        self.eta_edit = W.QLineEdit()
-        self.eta_edit.setAccessibleName("外耦合占比 η")
-        self.eta_edit.setPlaceholderText("选填 · 0 < η ≤ 1")
-        self.editor.form.insertRow(3, "外耦合占比 η", self.eta_edit)
-        bind(self.eta_edit, "eta")
-        bind(self.editor.form.labelForField(self.eta_edit), "eta")
-        self.eta_notice = label("", "warning")
-        self.eta_notice.setWordWrap(True)
-        self.editor.form.insertRow(4, self.eta_notice)
+        self.eta_edit = self.editor.eta_edit
+        self.eta_notice = self.editor.eta_notice
         self.eta_edit.textChanged.connect(self.update_eta)
-        self.editor.physical_view = preferences.index(self.preferences, "layout", 3)
-        self.pending = label("输入已编辑。图表和结果导出仍对应上次运行。", "warning")
+        self.pending = label("输入已修改。色散预览采用当前输入，其余结果和导出保留上次运行。", "warning")
         self.pending.setWordWrap(True)
         bind(self.pending, "source")
         self.pending.hide()
         left.addWidget(self.pending)
         self.editor.edited.connect(self.mark_edited)
-        for lock in self.editor.locks.values():
-            lock.toggled.connect(self.mark_edited)
-        self.editor.reference_button.clicked.connect(self.reference_dialog)
-        self.editor.view_changed.connect(self.change_units)
-        self.guide = W.QWidget()
-        guide_layout = W.QVBoxLayout(self.guide)
-        guide_layout.setContentsMargins(0, 0, 0, 0)
-        self.guide_info = label("", "group")
-        self.guide_info.setWordWrap(True)
-        guide_layout.addWidget(self.guide_info)
-        controls = W.QHBoxLayout()
-        self.guide_button = button("推导与操作", self.open_guide)
-        self.compare_button = button("读数对照", self.compare_example)
-        self.restore_button = button("恢复文献预设", lambda: self.load_example(self.editor.base.preset))
-        self.guide.setStyleSheet("QPushButton {padding: 6px 7px; font-size: 12px}")
-        controls.addWidget(self.guide_button)
-        controls.addWidget(self.compare_button)
-        controls.addWidget(self.restore_button)
-        guide_layout.addLayout(controls)
-        left.addWidget(self.guide)
-        self.editor.setObjectName("editor")
+        self.editor.import_requested.connect(self.choose_curve)
+        self.editor.export_requested.connect(self.export_curve)
         self.edits = self.editor.edits
-        scroll = W.QScrollArea()
+        scroll = self.scroll = W.QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(self.editor)
-        scroll.setMinimumWidth(332)
+        scroll.setMinimumWidth(308)
         left.addWidget(scroll, 1)
         self.run_button = button("运行仿真", self.start)
         self.run_button.setObjectName("primary")
@@ -352,12 +331,24 @@ class Window(W.QMainWindow):
         right.addWidget(self.hold_text)
         self.message = StatusLabel()
         self.message.setWordWrap(True)
-        layout.addWidget(self.message)
+        self.guide_info = label("", "muted")
+        self.guide_info.setWordWrap(True)
+        right.addWidget(self.guide_info)
+        status = W.QHBoxLayout()
+        status.addWidget(self.message, 1)
+        self.guide_button = button("离线教程", self.open_guide)
+        self.guide_button.setStyleSheet("padding: 3px 12px")
+        status.addWidget(self.guide_button)
+        layout.addLayout(status)
+        self.statusBar().setSizeGripEnabled(False)
+        self.statusBar().hide()
+        self.statusBar().messageChanged.connect(lambda s: self.statusBar().setVisible(bool(s)))
         self.hints = HoverHelp(self)
         main_menu(self, menu)
         self.load_project(path)
-        body.setSizes([505, max(self.width()-557, 400)])
+        body.setSizes([374, max(self.width()-405, 400)])
         preferences.restore(self)
+        self.editor.set_backend(self.backend.currentData())
         translate_widgets(self)
         for key, action in self.presets.items():
             action.setText(preset_title(key))
@@ -394,6 +385,7 @@ class Window(W.QMainWindow):
         else:
             self.update_guide(self.editor.base, changed_conditions(self.editor.base, self.editor.base))
         self.message.refresh()
+        self.update_exploration()
         for child in (getattr(self, "study", None), getattr(self, "grid", None)):
             if child and child.isVisible():
                 child.translate_results()
@@ -447,6 +439,7 @@ class Window(W.QMainWindow):
 
     def update_panel_actions(self):
         self.add_plot.setEnabled(len(self.panels) < 3)
+        self.add_plot.setVisible(len(self.panels) < 3)
         for panel in self.panels:
             panel.remove.setEnabled(len(self.panels) > 1)
 
@@ -484,8 +477,16 @@ class Window(W.QMainWindow):
                 if pulse is None:
                     pulse = pulse_metrics(model, state)
                 panel.draw_wave(project, pulse, norm)
+            elif panel.kind == "dispersion":
+                self.preview_dispersion(panel)
             else:
                 panel.mark_sample(self.sample_slider.value())
+
+    def preview_dispersion(self, panel):
+        matches = self.result is not None and self.preview is not None and (
+            self.preview is self.project or self.preview.same_calculation(self.project))
+        panel.draw_dispersion(self.preview, self.sample_slider.value() if matches else None,
+                              self.editor.preset)
 
     def select_sample(self, index):
         result = self.result
@@ -505,9 +506,7 @@ class Window(W.QMainWindow):
                                  f"Δ₀/2π = {self.project.detuning_at(t)/(2*np.pi*1e6):.7g} MHz")
 
     def normalized_view(self, project):
-        m = project.model
-        return not project.physical or (self.editor.view.currentIndex() == 2
-                                        and m.g0 > 0 and m.kappa[m.pump_index] > 0)
+        return project.normalized
 
     def change_units(self):
         if not hasattr(self, "result"):
@@ -548,7 +547,7 @@ class Window(W.QMainWindow):
             eta = None
             self.eta_changed = True
             self.eta_notice.setText(str(error))
-        self.editor.form.setRowVisible(self.eta_notice, bool(self.eta_notice.text()))
+        self.editor.cards["pump"].form.setRowVisible(self.eta_notice, bool(self.eta_notice.text()))
         if self.traces and not self.project.physical:
             self.traces.set_eta(eta)
             if redraw:
@@ -570,11 +569,12 @@ class Window(W.QMainWindow):
         self.sample_slider.setVisible(self.result is not None)
         self.hold_text.setVisible(self.result is not None and bool(self.hold_text.text()))
         self.cancel_button.setEnabled(busy)
-        self.restore_button.setEnabled(not busy)
-        self.compare_button.setEnabled(not busy)
+        self.restore_action.setEnabled(not busy and self.editor.preset is not None)
+        self.compare_action.setEnabled(not busy and self.editor.preset is not None)
         for item in (self.backend, self.examples_button,
                      self.new_action, self.open_action, self.import_action,
-                     self.default_action, self.save_action, self.editor):
+                     self.default_action, self.save_action, self.editor, self.system,
+                     self.parameters_in, self.parameters_out, self.curve_in, self.curve_out):
             item.setEnabled(not busy)
         self.update_run_actions()
         for item in (self.h5_action, self.csv_action):
@@ -582,13 +582,14 @@ class Window(W.QMainWindow):
 
     def update_run_actions(self):
         valid = self.backend.currentIndex() >= 0
-        for command in (self.run_button, self.grid_button, self.hold_action):
+        for command in (self.run_button, self.grid_action, self.hold_action):
             command.setEnabled(valid and self.status != "running")
         if not valid:
             self.message.report("已保存的后端在此版本不可用，请重新选择。")
 
     def backend_changed(self):
         self.update_run_actions()
+        self.editor.set_backend(self.backend.currentData())
         if self.backend.currentIndex() < 0:
             return
         if self.result is not None:
@@ -630,8 +631,183 @@ class Window(W.QMainWindow):
 
     def mark_edited(self):
         self.dirty = True
-        if getattr(self, "result", None) is not None:
-            self.pending.show()
+        try:
+            self.preview = self.editor.snapshot()
+        except (ValueError, ArithmeticError, RecursionError):
+            self.preview = None
+        self.update_exploration()
+        matches = self.preview is not None and self.preview.same_calculation(self.project)
+        self.pending.setVisible(self.result is not None and not matches)
+        for panel in self.panels:
+            if panel.kind == "dispersion":
+                self.preview_dispersion(panel)
+
+    def update_exploration(self):
+        preset = self.editor.preset
+        self.exploring = preset is not None and (self.preview is None
+            or (self.preview.normalized and self.preview.scan is not None)
+            or not self.preview.same_calculation(preset))
+        name = Path(self.title_path).name
+        if self.project_title in TITLES:
+            name = preset_title(self.project_title)
+        elif self.project_title:
+            name = tr(self.project_title)
+        if self.exploring:
+            name = tr("探索 · {0}", name)
+        self.filename.setText(self.fontMetrics().elidedText(name, Qt.Qt.ElideMiddle, 345))
+        self.filename.setToolTip(self.title_path)
+
+    def restore_preset(self, *, confirm=True):
+        preset = self.editor.preset
+        if preset is None:
+            return
+        if confirm:
+            box = W.QMessageBox
+            if box.question(self, tr("恢复文献预设"),
+                            tr("替换本侧全部参数和初态？可在编辑菜单恢复载入的文件。"),
+                            box.Yes | box.Cancel, box.Cancel) != box.Yes:
+                return
+        # Preserve the original document as the independent reset target.
+        loaded = self.editor.loaded
+        self.display_project(preset, preset_title(preset.preset), keep_other=True)
+        self.editor.loaded = loaded
+        self.project_title = preset.preset
+        self.saved_project = loaded
+        self.dirty = loaded.to_json() != preset.to_json()
+
+    def capture_state(self):
+        self.remember_panels()
+        views = [(panel.plot.viewRange(), panel.plot.getViewBox().autoRangeEnabled())
+                 for panel in self.panels]
+        return dict(editor=self.editor.capture(), title_path=self.title_path, title=self.project_title,
+                    saved=self.saved_project, dirty=self.dirty, backend=self.backend.currentData(),
+                    eta=self.eta_edit.text(), saved_eta=self.saved_eta, eta_changed=self.eta_changed,
+                    project=self.project, result=self.result, frame=self.sample_slider.value(),
+                    preview=self.preview, changed=self.changed, pending=not self.pending.isHidden(),
+                    hold=self.worker.hold, error=self.worker.error, status=self.status,
+                    panels=self.layouts[self.plot_protocol], views=views,
+                    scroll=self.scroll.verticalScrollBar().value())
+
+    def restore_state(self, state):
+        self.cancel_hold_reader()
+        self.editor.restore(state["editor"])
+        self.project = self.worker.project = state["project"]
+        self.result = self.worker.result = state["result"]
+        self.worker.hold, self.worker.error = state["hold"], state["error"]
+        self.changed, self.preview = state["changed"], state["preview"]
+        self.saved_project, self.dirty = state["saved"], state["dirty"]
+        self.project_title, self.title_path = state["title"], state["title_path"]
+        self.plot_protocol = self.editor.base.normalized
+        with Qt.QSignalBlocker(self.system), Qt.QSignalBlocker(self.backend):
+            self.system.select(self.plot_protocol)
+            self.backend.setCurrentIndex(self.backend.findData(state["backend"]))
+        self.editor.set_backend(self.backend.currentData())
+        with Qt.QSignalBlocker(self.eta_edit):
+            self.eta_edit.setText(state["eta"])
+        self.saved_eta = state["saved_eta"]
+        self.traces = SlowTraces(self.project, self.result) if self.result is not None else None
+        self.update_eta(redraw=False)
+        with Qt.QSignalBlocker(self.sample_slider):
+            self.sample_slider.setRange(0, len(self.result.time)-1 if self.result is not None else 0)
+            self.sample_slider.setValue(state["frame"])
+        self.set_panels(state["panels"])
+        for panel, (ranges, auto) in zip(self.panels, state["views"], strict=True):
+            if not auto[0]:
+                panel.plot.setXRange(*ranges[0], padding=0)
+            if not auto[1]:
+                panel.plot.setYRange(*ranges[1], padding=0)
+        self.hold_text.clear()
+        if self.result is not None:
+            self.select_sample(state["frame"])
+            self.update_guide(self.project, self.changed, self.result, state["frame"])
+            self.show_hold()
+            self.show_status(self.result.status, self.result_summary)
+        else:
+            self.ready_summary(self.project)
+            if state["status"] == "failed":
+                self.show_status("failed", "请检查参数    {0}", self.editor.summary.text())
+        self.pending.setVisible(state["pending"])
+        self.update_exploration()
+        self.scroll.verticalScrollBar().setValue(state["scroll"])
+
+    def ask_conversion(self):
+        box = W.QMessageBox(self)
+        box.setWindowTitle(tr("归一化参数"))
+        box.setText(tr("已有独立归一化参数。重新转换或使用默认值会替换该侧的输入和结果。"))
+        box.setInformativeText(tr("转换只复制当前工程输入。失谐继续扫描，驱动 X 按起始泵频固定。"))
+        keep = box.addButton(tr("继续使用已有参数"), box.AcceptRole)
+        convert = box.addButton(tr("从工程重新转换"), box.ActionRole)
+        default = box.addButton(tr("使用归一化默认值"), box.ActionRole)
+        box.addButton(tr("取消"), box.RejectRole)
+        box.setDefaultButton(keep)
+        box.exec()
+        return {keep: "keep", convert: "convert", default: "default"}.get(box.clickedButton(), "cancel")
+
+    def switch_system(self, normalized, *, choice=None):
+        active = self.editor.base.normalized
+        with Qt.QSignalBlocker(self.system):
+            self.system.select(active)
+        if active == normalized or not self.system.isEnabled():
+            return False
+        old = self.drafts.get(normalized)
+        first_conversion = normalized and not old and choice is None
+        if not normalized:
+            choice = "keep" if old else "default"
+        elif choice is None:
+            choice = self.ask_conversion() if old else "convert"
+        if choice == "cancel":
+            return False
+        target = None
+        try:
+            if choice == "convert":
+                target = from_device(self.editor.snapshot())
+                label = "工程转换 · 固定 X"
+            elif choice == "default":
+                target = self.project_defaults(normalized)
+                if target is None:
+                    target = normalized_project()
+                    if not normalized:
+                        target = Project(target.model, target.perturbation, target.time_s,
+                                         scan=target.scan, **target.solver)
+                label = "归一化默认值" if normalized else "工程默认值"
+            elif not old:
+                return False
+        except (ValueError, ArithmeticError, RecursionError) as error:
+            self.message.report("转换失败 · {0}", partial(diagnostic, str(error), self.editor.base))
+            if first_conversion:
+                box = W.QMessageBox
+                message = self.message.text() + "\n" + tr("保留工程草稿，改用归一化默认值？")
+                if box.question(self, tr("归一化参数"), message, box.Yes | box.Cancel,
+                                box.Cancel) == box.Yes:
+                    return self.switch_system(True, choice="default")
+            return False
+        self.drafts[active] = self.capture_state()
+        if old and (target is None or old["dirty"] or old["eta_changed"]):
+            self.restore_state(old)
+            if target is not None and not self.confirm_active():
+                self.restore_state(self.drafts.pop(active))
+                return False
+        self.drafts.pop(normalized, None)
+        if target is not None:
+            self.display_project(target, title=label, keep_other=True)
+        return True
+
+    def confirm_changes(self):
+        if not self.confirm_active():
+            return False
+        other = not self.editor.base.normalized
+        draft = self.drafts.get(other)
+        if not draft or not (draft["dirty"] or draft["eta_changed"]):
+            return True
+        current = self.capture_state()
+        self.restore_state(draft)
+        try:
+            if not self.confirm_active():
+                return False
+            self.drafts[other] = self.capture_state()
+            return True
+        finally:
+            self.restore_state(current)
 
     def load_example(self, preset):
         if not self.confirm_changes():
@@ -649,9 +825,8 @@ class Window(W.QMainWindow):
     def restore_layout(self):
         available = self.screen().availableGeometry()
         self.resize(min(1180, available.width() - 24), min(812, available.height() - 48))
-        self.splitter.setSizes([505, 615])
-        self.editor.physical_view = 0
-        self.editor.view.setCurrentIndex(0 if self.editor.base.physical else 2)
+        self.splitter.setSizes([374, 785])
+        self.editor.restore_layout()
         self.set_panels(preferences.plot_layout(None, self.plot_protocol))
 
     def show_preferences(self):
@@ -683,8 +858,9 @@ class Window(W.QMainWindow):
         data = project.to_dict()
         data.pop("preset", None)
         import json
-        template = Project.from_json(json.dumps(data))
-        self.preferences.setValue(preferences.template_key(project.normalized), template.to_json())
+        template = Project.from_json(json.dumps(data)).with_analysis_eta(self.eta_value())
+        self.preferences.setValue(preferences.template_key(project.normalized),
+                                  template.to_json(include_analysis=True))
         self.preferences.sync()
         if self.preferences.status() != Qt.QSettings.NoError:
             raise OSError(tr("设置未能写入，请检查配置目录。"))
@@ -728,6 +904,9 @@ class Window(W.QMainWindow):
         self.grid.show()
 
     def new_project(self, normalized, modes, sweep):
+        if not 1 <= modes <= 32767:
+            raise ValueError(tr("请输入 1 至 32767 的模式数，偶数会加一。"))
+        modes += int(modes % 2 == 0)
         # Start within the linear RK4 limit of the default dispersion window.
         step = .005
         while step*.12*(modes//2)**2 > 2.5:
@@ -744,7 +923,8 @@ class Window(W.QMainWindow):
         kind = W.QComboBox()
         kind.addItems([tr("实际器件 · 固定输入功率"), tr("独立归一化 · 固定 X")])
         modes = W.QSpinBox()
-        modes.setRange(1, 32768)
+        modes.setRange(1, 32767)
+        modes.editingFinished.connect(lambda: modes.setValue(modes.value() | 1))
         modes.setSingleStep(2)
         modes.setValue(97)
         protocol = W.QComboBox()
@@ -790,48 +970,6 @@ class Window(W.QMainWindow):
                 self.dirty = True
             except (ValueError, ArithmeticError) as error:
                 self.message.report("新建失败 · {0}", partial(translate_error, str(error)))
-
-    def apply_reference(self, omega0, d1, g0, kappa0, kappa_ex):
-        from .device import calibrate
-        from .units import engineering_input
-
-        names = ("omega0", "d1", "g0", "kappa0", "kappa_ex")
-        inputs = zip(names, (omega0, d1, g0, kappa0, kappa_ex), strict=True)
-        p = calibrate(self.editor.snapshot(), **{k: engineering_input(k, v) for k, v in inputs})
-        self.display_project(p, title="已标定归一化工程")
-
-    def reference_dialog(self):
-        from .editor import FIELDS
-
-        panel = W.QDialog(self)
-        panel.setWindowTitle(tr("填写器件参考尺度"))
-        layout = W.QFormLayout(panel)
-        layout.addRow(label(tr("保留归一化初态与固定 X 协议，按参考器件创建工程。")))
-        fields = []
-        for key in ("omega0", "d1", "g0", "kappa0", "kappa_ex"):
-            field = W.QLineEdit()
-            fields.append(field)
-            layout.addRow(tr(FIELDS[key]), field)
-            bind(field, key)
-            bind(layout.labelForField(field), key)
-        message = label("", "warning")
-        message.setWordWrap(True)
-        layout.addRow(message)
-
-        def submit():
-            try:
-                if self.eta_changed and not self.confirm_changes():
-                    return
-                self.apply_reference(*(float(field.text()) for field in fields))
-            except (ValueError, ArithmeticError) as error:
-                message.setText(tr("请检查参考尺度 · {0}", translate_error(error)))
-            else:
-                self.saved_project = None
-                self.dirty = True
-                panel.accept()
-
-        layout.addRow(button(tr("按此尺度换算"), submit))
-        panel.exec()
 
     def open_study(self, mode):
         from .study_ui import StudyDialog
@@ -976,28 +1114,31 @@ class Window(W.QMainWindow):
         layout.addWidget(footer, 3, 0, 1, 2)
         actions = W.QHBoxLayout()
         actions.addStretch()
-        actions.addWidget(button("推导与操作", self.open_guide))
         actions.addWidget(button(tr("返回仿真"), panel.accept))
         layout.addLayout(actions, 4, 0, 1, 2)
         translate_widgets(panel)
         panel.open()
 
     def update_guide(self, project, changed, result=None, index=-1):
-        self.case_action.setEnabled(project.preset in TITLES)
-        self.guide.setVisible(project.preset in TITLES)
+        self.guide_info.setVisible(project.preset in TITLES and result is not None)
+        self.compare_action.setVisible(project.preset in TITLES)
+        self.restore_action.setVisible(project.preset in TITLES)
+        self.guide_button.setText(tr("离线教程") + (" · "+project.preset[:3] if project.preset in TITLES else ""))
+        bind(self.guide_button, "离线教程")
         if project.preset in TITLES:
             bind(self.guide_info, project.preset[:3])
-            text = f"{project.preset}  ·  "
+            text = project.preset + " · "
             if changed:
-                text += tr("探索 · 已改变 ") + changed_names(changed) + "\n"
+                text += tr("探索 · 已改变 ") + changed_names(changed) + " · "
             try:
                 text += reading(project, result, index)
             except (ValueError, ArithmeticError) as error:
                 text += tr("本次读数不适用 · {0}", translate_error(error))
-            self.guide_info.setText(text)
+            self.guide_info.setText(text.replace("\n", "    "))
 
     def reset_result(self, project):
         self.cancel_hold_reader()
+        self.preview = project
         self.project = self.worker.project = project
         self.result = self.worker.result = None
         self.worker.hold, self.worker.error = None, ""
@@ -1006,8 +1147,12 @@ class Window(W.QMainWindow):
         self.reset_plots()
         self.pending.hide()
 
-    def display_project(self, project, path=None, *, title=None):
+    def display_project(self, project, path=None, *, title=None, keep_other=False):
+        if not keep_other:
+            self.drafts.clear()
         self.reset_result(project)
+        with Qt.QSignalBlocker(self.system):
+            self.system.select(project.normalized)
         with Qt.QSignalBlocker(self.editor):
             self.editor.load(project)
         if self.plot_protocol != project.normalized:
@@ -1017,7 +1162,7 @@ class Window(W.QMainWindow):
             if layout is None:
                 layout = preferences.plot_layout(self.preferences, self.plot_protocol)
             self.set_panels(layout)
-        self.editor.form.setRowVisible(self.eta_edit, not project.physical)
+        self.editor.set_backend(self.backend.currentData())
         self.saved_eta = project.postprocess_eta
         with Qt.QSignalBlocker(self.eta_edit):
             self.eta_edit.setText("" if self.saved_eta is None else str(self.saved_eta))
@@ -1026,10 +1171,13 @@ class Window(W.QMainWindow):
         self.dirty = False
         self.change_units()
         self.project_title = title
-        self.display_title(tr(title) if title else path)
+        self.display_title(tr(title) if title else path or "pyCME")
+        self.changed = changed_conditions(project, project)
+        self.update_exploration()
         self.ready_summary(project)
 
     def display_title(self, path):
+        self.title_path = str(path)
         self.filename.setText(self.fontMetrics().elidedText(
             Path(path).name, Qt.Qt.TextElideMode.ElideMiddle, 245))
         self.filename.setToolTip(str(path))
@@ -1042,12 +1190,17 @@ class Window(W.QMainWindow):
             partial(translate_error, project.cost_notice))
 
     def start(self):
+        if self.status == "running":
+            return
         if self.backend.currentIndex() < 0:
             self.message.report("请明确选择可用的计算后端。")
             return
         try:
             self.worker.backend = self.backend.currentData()
             project = self.editor.snapshot()
+            if self.worker.backend == "cuda":
+                from .cuda import validate
+                validate(project)
             self.changed = changed_conditions(project, self.editor.base)
             self.update_guide(project, self.changed)
         except (ValueError, ArithmeticError, RecursionError, OSError) as error:
@@ -1135,6 +1288,67 @@ class Window(W.QMainWindow):
         else:
             self.hold_text.clear()
 
+    def choose_curve(self):
+        path, _ = W.QFileDialog.getOpenFileName(self, tr("导入色散 JSON…"),
+                                               preferences.folder(self.preferences, "open"),
+                                               "pyCME (*.dispersion.json *.json)")
+        if path:
+            self.import_curve(path)
+
+    def import_curve(self, path, *, confirm=True):
+        from .exchange_ui import preview
+
+        try:
+            curve = Dispersion.load(path, normalized=self.editor.base.normalized)
+            bounds = preview(self, path, curve) if confirm else self.editor.bounds()
+            if bounds is None:
+                return False
+            self.editor.use_curve(curve, path, bounds)
+        except (ValueError, ArithmeticError, OSError, RecursionError) as error:
+            self.message.report("读取失败    {0}", partial(diagnostic, str(error), self.editor.base))
+            return False
+        preferences.remember_folder(self.preferences, "open", path)
+        self.message.report("已载入色散 · {0}", str(path))
+        return True
+
+    def export_curve(self):
+        try:
+            curve = dispersion_curve(self.editor.snapshot())
+            if curve.active_window != (curve.mu[0], curve.mu[-1]):
+                box = W.QMessageBox(self)
+                box.setWindowTitle(tr("导出色散 JSON…"))
+                box.setText(tr("保留整表，还是只写当前计算窗口？"))
+                full = box.addButton(tr("完整色散表"), box.AcceptRole)
+                active = box.addButton(tr("当前窗口"), box.ActionRole)
+                box.addButton(tr("取消"), box.RejectRole)
+                box.setDefaultButton(full)
+                box.exec()
+                if box.clickedButton() == active:
+                    return self.save_dialog("active")
+                if box.clickedButton() != full:
+                    return False
+            return self.save_dialog("dispersion")
+        except (ValueError, ArithmeticError, RecursionError) as error:
+            self.message.report("保存失败    {0}", partial(diagnostic, str(error), self.editor.base))
+            return False
+
+    def import_parameters(self):
+        path, _ = W.QFileDialog.getOpenFileName(self, tr("导入参数 JSON…"),
+                                               preferences.folder(self.preferences, "open"),
+                                               "pyCME (*.parameters.json *.json)")
+        if not path:
+            return False
+        try:
+            p = load_parameters(path, normalized=self.editor.base.normalized)
+        except (ValueError, ArithmeticError, OSError, RecursionError) as error:
+            self.message.report("读取失败    {0}", partial(translate_error, str(error)))
+            return False
+        if self.confirm_active():
+            self.display_project(p, path, keep_other=True)
+            preferences.remember_folder(self.preferences, "open", path)
+            return True
+        return False
+
     def import_modes(self):
         from .mode_import import ModeImport
 
@@ -1168,8 +1382,10 @@ class Window(W.QMainWindow):
 
     def save_dialog(self, kind):
         documents = preferences.folder(self.preferences, "export")
+        ext = {"parameters": "parameters.json", "dispersion": "dispersion.json",
+               "active": "dispersion.json"}.get(kind, kind)
         path, _ = W.QFileDialog.getSaveFileName(
-            self, tr("保存到新文件"), documents, f"{kind.upper()} (*.{kind})",
+            self, tr("保存到新文件"), documents, f"pyCME (*.{ext})",
             options=W.QFileDialog.Option.DontConfirmOverwrite)
         if not path:
             return False
@@ -1184,6 +1400,12 @@ class Window(W.QMainWindow):
 
     def save_file(self, path, kind):
         check_output_path(path)
+        if kind in ("dispersion", "active"):
+            dispersion_curve(self.editor.snapshot(), active_only=kind == "active").save(path)
+            return
+        if kind == "parameters":
+            save_parameters(self.editor.snapshot().with_analysis_eta(self.eta_value()), path)
+            return
         if kind == "json":
             project = self.editor.snapshot().with_analysis_eta(self.eta_value())
             project.save(path)
@@ -1191,6 +1413,7 @@ class Window(W.QMainWindow):
             self.dirty = False
             self.project_title = None
             self.display_title(path)
+            self.update_exploration()
         elif kind == "h5":
             project = self.project.with_analysis_eta(self.eta_value())
             save_result(path, project, self.result)
@@ -1202,7 +1425,7 @@ class Window(W.QMainWindow):
         self.saved_eta = project.postprocess_eta
         self.update_eta(redraw=False)
 
-    def confirm_changes(self):
+    def confirm_active(self):
         if not self.eta_changed:
             if not self.dirty:
                 return True

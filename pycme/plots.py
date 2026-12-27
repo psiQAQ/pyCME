@@ -79,19 +79,21 @@ class PlotPanel(W.QFrame):
         self.tools = W.QHBoxLayout()
         self.content = selector("图表内容", [
             ("spectrum", "腔内频谱"), ("wave", "快时间波形"),
-            ("cavity", "腔内循环功率"), ("port", "波导输出功率")])
+            ("cavity", "腔内循环功率"), ("port", "波导输出功率"), ("dispersion", "积分色散")])
         self.content.setObjectName("content")
         self.content.setCurrentIndex(self.content.findData(kind))
         self.frequency = selector("光谱横轴", [
             ("mode", "模号 μ"), ("cold", "冷腔 THz"), ("reference", "参考 THz"), ("relative", "相对 GHz")])
         self.scale = selector("光谱纵轴", [("linear", "光子数"), ("db", "dB · 参考 1 光子")])
+        self.dispersion_unit = selector("色散纵轴", [("MHz", "MHz"), ("kHz", "kHz")])
+        bind(self.dispersion_unit, "积分色散")
         self.wave_unit = selector("快时间纵轴", [
             ("normalized", "归一化强度 |u|²"), ("envelope", "包络强度 |A|²"),
             ("watts", "瞬时循环功率 · W")])
         self.lines = selector("功率曲线", [
             ("both", "总量与梳齿"), ("total", "仅总量"), ("comb", "仅梳齿 · 去泵浦")])
         if saved:
-            for name in ("frequency", "scale", "wave_unit", "lines"):
+            for name in ("frequency", "scale", "wave_unit", "lines", "dispersion_unit"):
                 value = saved.get(name)
                 if isinstance(value, str):
                     box = getattr(self, name)
@@ -101,7 +103,7 @@ class PlotPanel(W.QFrame):
         self.preferred_frequency = self.frequency.currentData()
         self.frequency.currentIndexChanged.connect(self.remember_frequency)
         self.tools.addWidget(self.content)
-        for box in (self.frequency, self.scale, self.wave_unit, self.lines):
+        for box in (self.frequency, self.scale, self.wave_unit, self.lines, self.dispersion_unit):
             self.tools.addWidget(box)
             box.currentIndexChanged.connect(self.option_changed)
         self.tools.addStretch()
@@ -163,7 +165,8 @@ class PlotPanel(W.QFrame):
 
     def choices(self):
         return dict(kind=self.kind, frequency=self.preferred_frequency, scale=self.scale.currentData(),
-                    wave_unit=self.preferred_wave, lines=self.lines.currentData())
+                    wave_unit=self.preferred_wave, lines=self.lines.currentData(),
+                    dispersion_unit=self.dispersion_unit.currentData())
 
     def setup(self):
         self.plot.clear()
@@ -171,7 +174,8 @@ class PlotPanel(W.QFrame):
         self.units = None
         self.info.setTextFormat(Qt.Qt.PlainText)
         spectrum = self.kind == "spectrum"
-        self.frequency.setVisible(spectrum)
+        self.frequency.setVisible(spectrum or self.kind == "dispersion")
+        self.dispersion_unit.setVisible(self.kind == "dispersion")
         self.scale.setVisible(spectrum)
         self.wave_unit.setVisible(self.kind == "wave")
         self.lines.setVisible(self.kind in ("cavity", "port"))
@@ -181,6 +185,10 @@ class PlotPanel(W.QFrame):
         elif self.kind == "wave":
             self.curve = self.plot.plot(pen=pg.mkPen("#305bb2", width=2), fillLevel=0,
                                         antialias=True, brush=(64, 111, 203, 24))
+        elif self.kind == "dispersion":
+            self.original = self.plot.plot(pen=pg.mkPen("#7c8fbd", width=1.6, style=Qt.Qt.DashLine))
+            self.curve = self.plot.plot(pen=pg.mkPen("#087970", width=2), antialias=True,
+                                        symbolBrush="#087970", symbolPen="w", symbolSize=5)
         else:
             self.setup_power()
         self.option_changed()
@@ -222,19 +230,57 @@ class PlotPanel(W.QFrame):
             self.reset_zoom()
             self.units = key
 
-    def draw_spectrum(self, model, spec, normalized):
+    def frequency_axis(self, model, reference_omega):
         axis = self.frequency.currentData() if self.frequency.isEnabled() else "mode"
         mu = model.mu
         title = tr("模式编号 μ")
         if axis == "cold":
-            mu = spec.cold_omega/(2*np.pi*1e12)
+            mu = model.omega/(2*np.pi*1e12)
             title = tr("冷腔频率 / THz")
         elif axis == "reference":
-            mu = spec.reference_omega/(2*np.pi*1e12)
+            mu = reference_omega/(2*np.pi*1e12)
             title = tr("参考频率 / THz")
         elif axis == "relative":
             mu = model.mu*(model.d1/(2*np.pi*1e9))
             title = tr("相对参考频率 / GHz")
+        return axis, mu, title
+
+    def draw_dispersion(self, project, frame=None, preset=None):
+        self.original.clear()
+        if project is None:
+            self.curve.clear()
+            self.info.setText(tr("输入不完整或无效，暂停色散预览。"))
+            return
+        m = project.model
+        normalized = project.normalized
+        self.dispersion_unit.setVisible(not normalized)
+        self.frequency.setEnabled(not normalized)
+        t = project.time_s[0] if frame is None else project.time_s[frame]
+        reference = m.pump_omega(project.detuning_at(t)) + m.d1*m.mu
+        axis, x, title = self.frequency_axis(m, reference)
+        unit = self.dispersion_unit.currentData()
+        if normalized:
+            values = m.dint/scales(m)[0]
+            y = "qμ"
+        else:
+            values = m.dint/(2*np.pi*(1e6 if unit == "MHz" else 1e3))
+            y = f"Dᵢₙₜ/2π / {unit}"
+        self.axes((axis, normalized, unit), title, y, y)
+        plot_topics(self.plot, source(self.frequency.currentText()), "积分色散", "积分色散")
+        bind(self.info, "积分色散")
+        context = tr("当前输入 · 初始失谐") if frame is None else tr("计算结果 · 第 {0} 帧", frame+1)
+        if preset is not None and np.array_equal(preset.model.mu, m.mu):
+            ref = preset.model
+            baseline = ref.dint/(scales(ref)[0] if normalized else 2*np.pi*(1e6 if unit == "MHz" else 1e3))
+            if not np.array_equal(values, baseline):
+                # Compare ordinates at identical mode numbers on the current grid.
+                self.original.setData(x, baseline)
+                context += tr(" · 虚线为内置值（同模）")
+        self.info.setText(f"{context}    ·    μ = {m.mu[0]} … {m.mu[-1]}")
+        self.curve.setData(x, values, symbol="o" if len(x) <= 129 else None)
+
+    def draw_spectrum(self, model, spec, normalized):
+        axis, mu, title = self.frequency_axis(model, spec.reference_omega)
         factor = scales(model)[1]**2 if normalized else 1.
         photons = spec.photons.sum()
         if normalized:

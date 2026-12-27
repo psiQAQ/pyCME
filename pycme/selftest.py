@@ -248,8 +248,8 @@ def _exercise_examples(window, app, folder, report):
     window.show()
     app.processEvents()
     actions = {a.text(): a for a in window.examples_button.menu().actions()}
-    if "共用基础与离线教程" not in actions or not actions["共用基础与离线教程"].isEnabled():
-        raise ValueError("Missing shared tutorial menu entry")
+    if any("教程" in name for name in actions) or not window.help_action.isEnabled():
+        raise ValueError("The Help menu must own the guide commands")
     required = {"E01-pair-v1", "E01-noise-v1", "E02-ramp-v1", "E02-rk4-v1",
                 "E03-ramp-v1", "E04-prep-v1",
                 "E05-x10d8-v1", "E05-x10d10-v1", "E05-x10d11-v1",
@@ -257,10 +257,10 @@ def _exercise_examples(window, app, folder, report):
     if missing := required.difference(TITLES):
         raise ValueError(f"Missing presets: {sorted(missing)}")
     links = _GuideLink()
-    links.check(actions["共用基础与离线教程"].trigger, path, "model")
+    links.check(window.help_action.trigger, path, "model")
     links.check(window.gpu_guide_action.trigger, path, "gpuWindows")
     window.set_language("en")
-    links.check(actions["共用基础与离线教程"].trigger, alternate, "model")
+    links.check(window.help_action.trigger, alternate, "model")
     links.check(window.gpu_guide_action.trigger, alternate, "gpuWindows")
     window.set_language("zh-CN")
     report["guide_links"] = ["model", "gpuWindows"]
@@ -317,15 +317,23 @@ def _exercise_panel(window, app, folder, report):
     window.show()
     window.load_project(EXAMPLES / "fixed_power.json")
     editor = window.editor
-    if float(editor.edits["d2"].text()) != 24 or float(editor.normal["detuning"].text()) != -2:
+    if float(editor.edits["d2"].text()) != 24 or float(editor.edits["detuning"].text()) != -200:
         raise ValueError("The engineering panel does not match the example")
-    editor.locks["detuning"].setChecked(True)
+    window.switch_system(True)
+    if float(editor.edits["detuning"].text()) != -2 or float(editor.edits["d2"].text()) != .12:
+        raise ValueError("The initial normalized copy does not match the example")
+    window.switch_system(False)
     editor.edits["kappa0"].setText("300")
-    if float(editor.edits["detuning"].text()) != -400:
-        raise ValueError("Normalized detuning lock failed")
+    window.switch_system(True, choice="keep")
+    if float(editor.edits["detuning"].text()) != -2:
+        raise ValueError("Editing the device mutated the independent draft")
+    window.switch_system(False)
+    window.switch_system(True, choice="convert")
+    if float(editor.edits["detuning"].text()) != -1:
+        raise ValueError("Reconversion ignored the updated linewidth")
     window.new_project(True, 97, True)
-    editor.normal["stop_s"].setText("0.05")
-    editor.normal["finish_s"].setText("0.1")
+    editor.edits["stop_s"].setText("0.05")
+    editor.edits["finish_s"].setText("0.1")
     editor.edits["samples"].setText("21")
     _run(window, app, "completed")
     runtime = dict(window.result.runtime)
@@ -337,7 +345,7 @@ def _exercise_panel(window, app, folder, report):
     if (window.project.physical or not np.array_equal(saved, window.result.amplitudes)
             or runtime["backend"] != window.backend.currentData()):
         raise ValueError("Inconsistent normalized project or backend")
-    window.grid_button.click()
+    window.grid_action.trigger()
     d = window.grid
 
     def wait():

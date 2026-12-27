@@ -149,6 +149,13 @@ def _from_dimensionless(data):
     return Project.from_json(json.dumps(params, allow_nan=False))
 
 
+def exchange_coordinates(project):
+    """Re-express a fixed-X reference in the same coordinates as a normalized import."""
+    if not project.normalized:
+        raise ValueError("expected normalized parameters")
+    return _from_dimensionless(_dimensionless(project))
+
+
 def load_parameters(path, *, normalized):
     """Require the destination representation explicitly. Never invert a normalized file."""
     data = load_json(path)

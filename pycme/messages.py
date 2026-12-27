@@ -19,6 +19,19 @@ def translate_error(error):
 
 
 ZH_ERRORS = {
+    "open this file with Import dispersion, not Open project": "请使用“文件 → 导入色散 JSON”打开这条曲线。",
+    "open this file with Import parameters": "请使用“文件 → 导入参数 JSON”打开这组参数。",
+    "expected pycme-parameters version 1": "需要 pycme-parameters 第 1 版参数 JSON。",
+    "wrong dispersion representation for this project": "色散体系与当前参数不符。Hz 表请在工程侧导入，无量纲表请在归一化侧导入。",
+    "wrong parameter representation or units": "参数体系或单位不符。请切换到文件对应的工程或归一化参数页。",
+    "expected pycme-dispersion version 1": "需要 pycme-dispersion 第 1 版色散 JSON。",
+    "dispersion representation and unit must match": "必须使用 physical 与 Hz，或 dimensionless 与 1 的组合。",
+    "dispersion needs one finite real offset per mode and zero at μ=0": "每模需要一个有限的实数色散值，零模处必须严格为 0。",
+    "active_window must contain two integer endpoints spanning mode zero": "active_window 的两个整数端点必须包含零模。",
+    "{0} covers μ={1}…{2}, need μ={3}…{4} (missing left {5}, right {6})":
+        "{0} 覆盖 μ={1}…{2}，当前需 μ={3}…{4}，左缺 {5} 模，右缺 {6} 模。请缩窗或补充数据。",
+    "dispersion, d1 and omega0 must give finite, positive, increasing cold-cavity frequencies":
+        "请检查参考频率 omega0、自由光谱范围 d1 与色散 d2…d5。冷腔频率必须为有限正值且严格递增。",
     "through power requires positive reference frequencies": "参考频率必须为正，无法换算波导功率。",
     "relative output requires uniform linewidth and coupling": "相对输出要求各模线宽和外耦合占比一致。",
     "relative output requires a nonzero normalized drive": "没有入射泵浦，无法计算相对输出光子流。",
