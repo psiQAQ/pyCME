@@ -17,10 +17,13 @@ class Segment:
     start_s: float
     detuning: float  # angular frequency in the protocol's specified reference
     shifts_hz: tuple[tuple[int, float], ...] = ()
+    drive_x: float | None = None
 
     def __post_init__(self):
         object.__setattr__(self, "start_s", scalar(self.start_s, "segment start"))
         object.__setattr__(self, "detuning", scalar(self.detuning, "segment detuning"))
+        if self.drive_x is not None:
+            object.__setattr__(self, "drive_x", scalar(self.drive_x, "X", nonnegative=True))
         if not isinstance(self.shifts_hz, (list, tuple)) or len(self.shifts_hz) > 2:
             raise ValueError("expected at most two mode shifts")
         shifts = {}
@@ -34,6 +37,17 @@ class Segment:
         object.__setattr__(self, "shifts_hz", tuple(sorted(shifts.items())))
 
     def effective(self, model, reference):
+        if model.fixed_x:
+            if self.shifts_hz:
+                raise ValueError("frequency shifts require a physical device")
+            # The equivalent watts change with photon energy even at constant X.
+            from .normalized import scales
+            rate, factor = scales(model)
+            drive = model.drive if self.drive_x is None else math.sqrt(self.drive_x)*rate/factor
+            power = model.pump_power(drive, detuning=self.detuning)
+            return replace(model, detuning=self.detuning, power=power)
+        if self.drive_x is not None:
+            raise ValueError("X steps require a normalized project")
         if not self.shifts_hz:
             return replace(model, detuning=self.detuning)
         offsets = np.zeros(model.mu.size)
@@ -69,7 +83,8 @@ class Protocol:
     def to_dict(self):
         return dict(reference=self.reference, rows=[
             dict(start_s=r.start_s, detuning=r.detuning,
-                 shifts_hz=[list(pair) for pair in r.shifts_hz]) for r in self.rows])
+                 shifts_hz=[list(pair) for pair in r.shifts_hz], drive_x=r.drive_x)
+            for r in self.rows])
 
     @classmethod
     def from_dict(cls, data):
@@ -78,7 +93,7 @@ class Protocol:
         if not isinstance(rows, list) or len(rows) not in (2, 3):
             raise ValueError("expected two or three segments")
         for row in rows:
-            check_keys(row, "segment", ("start_s", "detuning", "shifts_hz"))
+            check_keys(row, "segment", ("start_s", "detuning", "shifts_hz", "drive_x"))
         return cls(tuple(Segment(**row) for row in rows), data["reference"])
 
     def prepare(self, model, requested, solver):

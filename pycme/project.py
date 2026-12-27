@@ -204,7 +204,7 @@ class Project:
 
     def power_at(self, t):
         """Input watts at this sample, on the equivalent scale if uncalibrated."""
-        model = self.model
+        model = self.model_at(t)
         if self.normalized and self.scan is not None:
             return model.power * (model.pump_omega(self.detuning_at(t)) / model.pump_omega())
         return model.power
