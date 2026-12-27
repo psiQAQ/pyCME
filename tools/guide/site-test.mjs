@@ -13,8 +13,13 @@ const read = file => readFileSync(resolve(output, file), 'utf8');
 const solver = JSON.parse(read('../sweep.json'));
 
 test('ring animation follows the solver from a CW state to the held pulse', () => {
+  assert.equal(solver.algorithm, 'PCG64-center-out-v2');
+  assert.equal(solver.seed, 42);
+  assert.equal(solver.regions[406] === 1, false);
+  assert.ok(solver.regions.slice(407).every(n => n === 1));
   for (const [index, expected] of [[120, 0], [240, 5], [640, 1]]) {
     const frame = formation(solver, index);
+    assert.equal(solver.regions[index], expected);
     assert.equal(frame.core.length / 2, expected);
     assert.equal(frame.lines.length, 97);
     assert.equal(frame.lines.filter(v => v > 0).length, solver.db[index].filter(v => v > 0).length);
@@ -69,10 +74,14 @@ for (const lang of ['en', 'zh']) {
     assert.equal(data.sweep.steps, 32000);
     assert.equal(data.sweep.time.length, 641);
     assert.equal(data.sweep.stop, 240);
+    assert.deepEqual(data.stairs.frames.map(({sample, count}) => [sample, count]), [
+      [481, 15], [721, 6], [769, 6], [817, 5], [865, 2], [961, 2], [1001, 1],
+    ]);
+    assert.ok(data.stairs.energy[816] < data.stairs.energy[768]);
     assert.equal(data.map.length, 289);
-    assert.equal(data.map.filter(p => p.x > 0 && p.candidate === '?').length, 67);
+    assert.equal(data.map.filter(p => p.x > 0 && p.candidate === '?').length, 69);
     assert.equal(data.histograms['2.00'].counts.reduce((a,b)=>a+b), 1000);
-    assert.equal(data.histograms['2.00'].counts[1], 11);
+    assert.equal(data.histograms['2.00'].counts[1], 10);
     assert.equal(data.scaling.length, 6);
   });
 }

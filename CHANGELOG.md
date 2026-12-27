@@ -9,14 +9,16 @@ The first pyCME release series covers a single pumped Kerr mode family. Check [G
 ### Desktop and data
 
 - Use the File, Edit, View, Simulation, Examples, Settings and Help menus in English or Simplified Chinese. Change language during a run. Open a project with Ctrl+O, start with F5, stop with Shift+F5 and open the guide with F1.
-- Link engineering and normalized inputs, or create an independent normalized model at fixed X. Keep separate defaults. Preview measured mode tables before creating a project. Save JSON projects, HDF5 fields and scan reviews, or export the selected spectrum as CSV.
+- Keep device and normalized inputs separate. Convert a device once with X fixed at the initial pump frequency. Import or export dispersion JSON, edit D₂ to D₅ and preview the active mode window. Four-column CSV remains available for measured devices.
+- Use up to ten project and example tabs alongside three research tabs. Run jobs one at a time, withdraw a queued job or duplicate locked inputs. Save JSON projects, HDF5 fields, scan reviews and selected spectra.
+- New random fields draw from the pump outward. Changing the window preserves common initial values for a fixed noise band. Stored older inputs retain their ascending-order recipe.
 - Run a two-dimensional scan, compare forward and reverse paths, then hold selected points at fixed detuning. For E03 and E04, save the replay manifest and export statistics before closing the batch.
 
 ### Science and learning
 
 - Use double-precision direct summation or dealiased FFT on the CPU with RK4 or DOP853. The optional Windows GPU backend uses CuPy and precompiled CUDA kernels for selected RK4 windows on the RTX 4070 Ti SUPER. E02 retains its CPU DOP853 reference and adds a 101-mode CPU/GPU RK4 sweep. Open **Help → GPU mode counts and FFT** to compare measured costs.
 - Work through [32 chapters, five literature studies and ten appendices](examples/guide/README.md) with equations, interactive data, exercises and A4 printing. The two self-contained editions live in `examples/guide/en/` and `examples/guide/zh/` after building.
-- The [fixed-power sweep](docs/en/fixed-power.md) ends with a single pulse for the specified seed 42 run. Thermal effects are outside this model. In a [32-seed CPU/GPU comparison](docs/en/cuda.md), all final peak counts matched. None of the 32 full complex trajectories passed the relative 10⁻⁶ check. E03 still has individual time-step and mode-window convergence failures. E04 retains unresolved points.
+- The [fixed-power sweep](docs/en/fixed-power.md) ends with a single pulse for the specified seed 42 run. Thermal effects are outside this model. In a [32-seed E02 RK4 comparison](docs/en/cuda.md#e02), all final peak counts matched. None of the 32 full complex trajectories passed the relative 10⁻⁶ check. E03 trajectories remain sensitive to time step and mode count. E04 retains unresolved points.
 
 ### Distribution
 
@@ -30,14 +32,16 @@ The first pyCME release series covers a single pumped Kerr mode family. Check [G
 ### 桌面与数据
 
 - 文件、编辑、视图、仿真、示例、设置和帮助七个菜单支持中英文即时切换。Ctrl+O 打开工程，F5 运行，Shift+F5 取消，F1 打开教材。
-- 工程单位和归一化参数可以双列联动，也可以独立建立保持 X 的归一化模型。两类工程分别保存默认值。先预览实测模式表，再新建工程。支持保存 JSON 工程、HDF5 复场与扫描复核，以及导出指定时刻的 CSV 频谱。
+- 工程与归一化参数独立保存。从工程单向转换时按起始泵频固定 X。可导入导出色散 JSON，编辑 D₂ 至 D₅ 并预览当前计算窗口。实测器件仍可用四列 CSV 新建。
+- 支持 10 个工程或案例页和 3 个研究页。任务统一排队，可撤回或复制锁定的输入。支持保存 JSON 工程、HDF5 复场与扫描复核、导出选定帧的频谱。
+- 新建工程从泵浦模向外生成微扰，固定微扰范围时，改变模式窗保留公共模式的初值。历史输入保留原有升序抽样规则。
 - 二维扫描可比较正反向路径，在选定工作点停扫验证。E03 与 E04 默认保留复算清单。需要保留统计结果时，请在关闭批次前导出。
 
 ### 数值研究与学习
 
 - CPU 支持双精度直接求和、去混叠 FFT、RK4 和 DOP853。Windows GPU 版使用 CuPy 和预编译 CUDA 核，覆盖 RTX 4070 Ti SUPER 上的指定 RK4 模式窗口。E02 保留 CPU DOP853 参考，新增 101 模 CPU/GPU RK4 扫频。“帮助 → GPU 模式数与 FFT”提供模式选择和实测对照。
 - [32 章、五组文献实验和十份附录](examples/guide/README_zh.md)包含推导、交互数据、练习与 A4 打印。中英文离线教材分别生成到 `examples/guide/zh/` 和 `examples/guide/en/`，可以单独复制使用。
-- [固定功率扫频](docs/fixed-power.md)的种子 42 案例在末段出现单脉冲。模型不含热效应。[32 个种子的 CPU/GPU 对照](docs/cuda.md)中，末态峰数全部相同，逐条全程复场均未通过相对误差 10⁻⁶ 的检查。E03 仍有个别轨迹未通过时间步长和模式窗口收敛检查。E04 保留未定工作点。
+- [固定功率扫频](docs/fixed-power.md)的种子 42 案例在末段出现单脉冲。模型不含热效应。[E02 的 32 个种子 CPU/GPU RK4 对照](docs/cuda.md#e02)中，末态峰数全部相同，逐条全程复场均未通过相对误差 10⁻⁶ 的检查。E03 的逐条结果仍对时间步长和模式窗口敏感。E04 保留未定工作点。
 
 ### 分发
 

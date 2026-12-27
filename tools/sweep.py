@@ -28,6 +28,7 @@ def sample(project, result):
         raise ValueError("Stop point must be sample 241")
     data = {
         "steps": result.steps, "stop": stop, "seed": 42, "modes": model.mu.tolist(),
+        "algorithm": project.perturbation.algorithm,
         "time": (result.time * 1e9).round(6).tolist(),
         "detuning": [round(project.detuning_at(t) / (2*np.pi*1e6), 5) for t in result.time],
         "energy": (cavity_energy(model, result.amplitudes) * 1e12).round(7).tolist(),
@@ -90,7 +91,7 @@ def animation(data):
 
 def capture_desktop():
     from PySide6 import QtGui, QtTest, QtWidgets
-    from pycme.desktop import Window
+    from pycme.workspace import Workspace
 
     directory = ROOT / "docs/assets"
     directory.mkdir(exist_ok=True)
@@ -99,16 +100,17 @@ def capture_desktop():
     if os.name == "nt" and app.platformName() == "offscreen" and not fonts.families():
         for name in ("msyh.ttc", "msyhbd.ttc", "segoeui.ttf", "segoeuib.ttf", "consola.ttf"):
             fonts.addApplicationFont(str(Path(os.environ["SystemRoot"]) / "Fonts" / name))
-    window = Window(PROJECT, language="en")
+    window = Workspace(PROJECT, language="en")
     window.resize(1460, 942)
     window.show()
-    window.splitter.setSizes([590, 814])
-    window.run_button.click()
-    window.worker.wait()
+    page = window.current
+    page.splitter.setSizes([485, 937])
+    page.run_button.click()
+    page.worker.wait()
     app.processEvents()
-    if window.status != "completed":
-        raise RuntimeError(window.message.text())
-    window.scale.setCurrentIndex(1)
+    if page.status != "completed":
+        raise RuntimeError(page.message.text())
+    page.scale.setCurrentIndex(1)
     for language, name in (("en", "en"), ("zh-CN", "zh")):
         window.set_language(language)
         QtTest.QTest.qWait(150)
@@ -116,8 +118,9 @@ def capture_desktop():
         app.processEvents()
         if not window.grab().save(str(directory / f"desktop-{name}.png")):
             raise OSError("Unable to save desktop screenshot")
+    project, result = page.project, page.result
     window.close()
-    return window.project, window.result
+    return project, result
 
 
 def main():

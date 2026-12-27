@@ -39,7 +39,7 @@
   "readings": ["Slow time", "Detuning", "Energy", "Regions above half maximum"],
   "plots": ["Intracavity spectrum", "One round trip", "Intracavity energy"],
   "axes": ["Mode index μ", "Fast time τ (ps)", "Slow time t (ns)"],
-  "sweepNote": "CPU · 97 modes · seed 42 · 24.16785585 mW · RK4 · 32,000 steps · 641 samples. The plot shows every fourth fast-time point. Counts use all 1,024 points on the periodic grid. The spectrum has a −60 dB display floor relative to one photon.",
+  "sweepNote": "CPU · 97 modes · seed 42, center-out draws · 24.16785585 mW · RK4 · 32,000 steps · 641 samples. The plot shows every fourth fast-time point. Counts use all 1,024 points on the periodic grid. The spectrum has a −60 dB display floor relative to one photon.",
   "sweepLink": "Repeat this experiment",
   "theoryLabel": "Inside the model",
   "theoryTitle": "One field, two ways to describe it",
@@ -61,7 +61,7 @@
     ["Repeat across seeds", "Run a double-precision CPU reference or batch supported RK4 problems on CUDA. Keep the input and environment for replay, or export full single-run fields."]
   ],
   "workLink": "Open the parameter guide",
-  "screen": "pyCME in English showing a fixed-power sweep with the final spectrum, waveform and energy history",
+  "screen": "pyCME in English showing a fixed-power sweep with the final spectrum, waveform and circulating power history",
   "studiesLabel": "Five literature experiments",
   "studiesTitle": "What can a simulation establish?",
   "studiesIntro": "Choose a question. Each plot uses a specific protocol, with its own observable and limits. Follow the case link for the paper, derivation, inputs and checks.",
@@ -79,7 +79,7 @@
       "title": "Energy steps",
       "question": "What changes at an energy step?",
       "level": "Qualitative reproduction",
-      "explain": "In this CPU run with seed 42, the count of regions above half maximum falls from five to four between samples 769 and 817. The same step need not occur at the same time for another initial field.",
+      "explain": "In this CPU DOP853 run with seed 42, the count of regions above half maximum falls from six to five between samples 769 and 817. The same step need not occur at the same time for another initial field.",
       "axis": "Stored sample",
       "y": "Energy (pJ)",
       "x": "Normalized time T"
@@ -88,7 +88,7 @@
       "title": "Capture statistics",
       "question": "How often is one peak left?",
       "level": "Discrepancy study",
-      "explain": "Out of 1,000 GPU runs, 11 had one region above half maximum at 2 µs. A similar histogram can hide large trajectory differences. Step and window changes failed the trajectory checks.",
+      "explain": "Out of 1,000 GPU runs, 10 had one region above half maximum at 2 µs. A similar histogram can hide large trajectory differences. Step and window changes failed the trajectory checks.",
       "axis": "Observation time (µs)",
       "y": "Number of runs",
       "x": "Regions above half maximum"
@@ -97,7 +97,7 @@
       "title": "Operating map",
       "question": "Where can we identify a state?",
       "level": "Partial reproduction",
-      "explain": "The 17 × 17 GPU scan starts from a common prepared field. Of 272 driven points, 67 remain undetermined. A question mark means the evidence is insufficient. No boundary is interpolated.",
+      "explain": "The 17 × 17 GPU scan starts from a common prepared field. Of 272 driven points, 69 remain undetermined. A question mark means the evidence is insufficient. No boundary is interpolated.",
       "axis": "Normalized detuning Δ",
       "y": "Drive X",
       "x": "Detuning Δ"
@@ -121,7 +121,7 @@
     "states": "CW · continuous wave, SMI/UMI · steady/varying patterns, SCS/UCS · steady/varying localized states."
   },
   "limits": "A peak count cannot certify a soliton.",
-  "caution": "Across 32 fixed-power sweeps, CPU and GPU agreed on every final peak count. None of the 32 complex-field trajectories agreed to 10⁻⁶ throughout. Test step size, mode window and initial perturbations against the observable that matters to your experiment.",
+  "caution": "Across 32 E02 sweeps with 101 modes and RK4, CPU and GPU agreed on every final peak count. None of the 32 complex-field trajectories agreed to 10⁻⁶ throughout. Test step size, mode window and initial perturbations against the observable that matters to your experiment.",
   "scope": "The classical single-family model omits thermal drift, Raman response, mode crossings and continuous quantum noise. The experiments here describe the optical field in that model.",
   "limitsLink": "Study numerical sensitivity",
   "applications": "Where microcombs are used",

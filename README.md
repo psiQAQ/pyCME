@@ -112,17 +112,18 @@ print(result.steps, len(result.time), pulse.count, pulse.fwhm_s)
 
 ## Interface
 
-In the [source build](#installation-from-source), use two power panels to compare the total and pump-filtered traces at each location. Older builds show the stored energy. Multiply that value in joules by the FSR in hertz to obtain mean circulating power in watts. The total energy alone cannot recover the comb or through-port traces.
+The [source desktop](#installation-from-source) holds up to ten project or example tabs and one tab for each research tool. Each project keeps its own edits, results and time cursor. Click a section header to collapse it, or drag the header to reorder the controls.
 
 | Task | Control |
 |---|---|
-| Load or create inputs | **File** opens a JSON project or single-run HDF5, and previews a measured CSV. **Edit** restores the loaded inputs. |
-| Relate units to the model | **View** selects linked columns, engineering units or normalized variables. A lock selects which quantity stays fixed as the device changes. |
-| Run and inspect | **Simulation** or **F5** runs the current inputs. **Shift+F5** requests cancellation. All plots share one timeline. Edited inputs leave the last result labeled as such. |
+| Load or create inputs | **File** opens projects (JSON) and trajectories (HDF5). Import a four-column measured mode table (CSV) to create a device, or exchange [parameters and dispersion](docs/en/projects.md) in separate JSON files. **Edit** restores the loaded inputs. |
+| Switch models | **Device → Normalized** copies the inputs once. The detuning still sweeps, with drive X fixed at the initial pump frequency. Keep the draft or convert again on a later visit. Switching back leaves the device unchanged. Save each side separately. |
+| Inspect dispersion | Select **Polynomial** (D₂ to D₅), import JSON, or use the preset curve in a literature case. Plot **Integrated dispersion** to preview edits. Narrowing a 101-mode table to 97 uses μ = −48…48 and keeps the outer rows. |
+| Run and compare | **F5** submits to one application-wide queue. **Shift+F5** withdraws a queued job or requests cancellation. Calculation inputs lock on submission. Use **Ctrl+Shift+D** to edit a copy. Each tab labels results from earlier inputs. |
 | Choose plots | Use **+ Add plot** or **−** for one to three panels. Select each plot independently, scroll to zoom, drag to pan and click **Reset zoom** on just that panel. |
 | Read power | Compare total and pump-filtered traces in **Cavity power** (W) or **Through power** (mW). [Uncalibrated models](docs/en/projects.md#reading-power-and-saving-eta) give relative output flux after you supply η. |
-| Compare many runs | Use **Two-dimensional scan** for your device. **Examples** includes the E03 and E04 literature protocols with their own review windows. |
-| Customize and learn | **Settings → Show hover help** explains fields, axes and options by default. **Settings** stores language, display preferences and separate new-project defaults. **Help** opens the book, version and a manual update check. No automatic updates or telemetry. |
+| Compare many runs | **Simulation → Two-dimensional scan** opens your device scan. Return to an existing scan without resetting it. To replace its inputs, use **Replace scan inputs from this tab…**. Open E03 statistics and E04 review separately from **Examples**. |
+| Customize and learn | **Settings** stores language, hover help, plot layouts and separate new-project defaults. Press **F1** or use the bottom-right button for the current topic. **Help** also offers a source guide build, version information and a manual update check. No automatic updates or telemetry. |
 
 ## Scientific examples
 
@@ -131,9 +132,9 @@ Each case links to its derivation, controls and evidence. The stated scope appli
 | Study | What the calculation tests | Evidence and limits |
 |---|---|---|
 | [E01 · Sideband gain](https://psiqaq.github.io/pyCME/guide/en/#E01) | Which pair grows first? | Quantitative small-signal check. The prepared ±8 mode pair grows at about 0.193985 per normalized time unit. |
-| [E02 · Energy steps](https://psiqaq.github.io/pyCME/guide/en/#E02) | How do steps relate to the waveform? | Qualitative reproduction. The original CPU reference drops from five regions above half maximum to four. Run the separate 101-mode RK4 preset to compare CPU and GPU sweeps. |
-| [E03 · Capture statistics](https://psiqaq.github.io/pyCME/guide/en/#E03) | How often does one peak remain at 2 µs? | Discrepancy study. In the GPU ensemble 11 of 1,000 runs had one peak. Step and window checks failed to establish trajectory convergence. |
-| [E04 · Operating map](https://psiqaq.github.io/pyCME/guide/en/#E04) | How does the prepared state evolve after the pump changes? | Partial reproduction and independent review. On the 17 × 17 GPU map, 67 of 272 driven points remained undetermined. |
+| [E02 · Energy steps](https://psiqaq.github.io/pyCME/guide/en/#E02) | How do steps relate to the waveform? | Qualitative association. The 101-mode CPU DOP853 trajectory (seed 42) drops from six half-height regions to five between samples 769 and 817. Use the RK4 preset for CPU/GPU comparisons. |
+| [E03 · Capture statistics](https://psiqaq.github.io/pyCME/guide/en/#E03) | How often does one peak remain at 2 µs? | Discrepancy study. In the GPU ensemble 10 of 1,000 runs had one peak. Step and window checks failed to establish trajectory convergence. |
+| [E04 · Operating map](https://psiqaq.github.io/pyCME/guide/en/#E04) | How does the prepared state evolve after the pump changes? | Partial reproduction. On the 17 × 17 GPU map, 69 of 272 driven points remained undetermined. |
 | [E05 · Pulse scaling](https://psiqaq.github.io/pyCME/guide/en/#E05) | How does detuning affect a prepared single pulse? | Quantitative comparison at six points. Width decreases with detuning. This protocol does not measure capture probability. |
 
 ## Theory and tutorials
@@ -168,7 +169,7 @@ flowchart LR
 
 The model assumes one pumped mode family and a classical Kerr response. It omits thermal feedback, Raman response, mode crossings and continuously injected quantum noise. A single peak does not prove soliton stability. Check the measurement definition, preparation, observation interval, integration step and retained modes before drawing a conclusion.
 
-In the [32-seed comparison](docs/en/cuda.md), CPU and GPU agreed on all final peak counts. **None of the 32 runs met the full-trajectory complex-field tolerance of $10^{-6}$.** Use short controlled comparisons for numerical verification. For sensitive trajectories, report the measured observable and the variability across the ensemble. Hardware outside the tested GPU configuration remains unverified.
+For [E02 with 101 modes](docs/en/cuda.md#e02), both RK4 backends ended with one half-height region for each of 32 center-out seeds. **None of the 32 pairs met the full-trajectory complex-field tolerance of $10^{-6}$.** Use short controlled comparisons for numerical verification. For sensitive trajectories, report the measured observable and its variability across the ensemble. Hardware outside the tested GPU configuration remains unverified.
 
 ## License and references
 
