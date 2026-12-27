@@ -10,7 +10,8 @@ from PySide6 import QtCore as Qt, QtWidgets as W
 
 from .controls import Section, Segments, Selector
 from .cuda_plan import RADICES
-from .dispersion import ModalData, configure_modes, mode_limits
+from .dispersion import ModalData, _configure_modes, mode_limits
+from .herr import D2_HZ, D3_HZ
 from .hints import bind
 from .literature import HERR_PRESETS, TITLES, example
 from .messages import tr, translate_error
@@ -19,7 +20,7 @@ from .normalized import from_device
 from .parameters import exchange_coordinates
 from .project import CENTER_NOISE, MAX_JSON_BYTES, check_budget
 from .solve import DEFAULT_ATOL, DEFAULT_RTOL
-from .units import engineering_input, engineering_text, normalized_factors, scalar
+from .units import change_parameter, engineering_input, engineering_text, normalized_factors, scalar
 
 
 FIELDS = {
@@ -242,6 +243,8 @@ class Editor(W.QWidget):
 
     def restore_loaded(self):
         self.load(self.loaded)
+        eta = self.loaded.postprocess_eta
+        self.eta_edit.setText("" if eta is None else str(eta))
         self.edited.emit()
 
     def load(self, project, *, path=None):
@@ -271,7 +274,7 @@ class Editor(W.QWidget):
             # may have a different internal linewidth while retaining d_j = D_j/κ.
             original = example(project.preset).model
             ratio = m.kappa[m.pump_index]/original.kappa[original.pump_index] if project.normalized else 1.
-            self.known = (math.tau*1e4*ratio, -math.tau*130*ratio, 0., 0.)
+            self.known = (math.tau*D2_HZ*ratio, math.tau*D3_HZ*ratio, 0., 0.)
         manual = polynomial(m) if self.modal.source == "polynomial" else self.known
         self.values = dict(zip(COEFFICIENTS, manual, strict=True))
         self.values.update(step=project.solver.get("step"), rtol=project.solver.get("rtol", DEFAULT_RTOL),
@@ -536,11 +539,10 @@ class Editor(W.QWidget):
                 value = scalar(value, key)
             if self.base.normalized and key == "detuning":
                 # Keep X fixed even when changing the initial detuning.
-                old = self.values["omega0"] - self.values["detuning"]
-                new = self.values["omega0"] - value
-                if new <= 0:
+                if self.values["omega0"] <= value:
                     raise ValueError("pump frequency must be positive")
-                self.values["power"] *= new/old
+                locked = {"power"} if "power" in factors else set()
+                self.values = change_parameter(self.values, 0, locked, key, value)
         except (ValueError, ArithmeticError) as error:
             self.invalid[key] = str(error)
         else:
@@ -550,7 +552,7 @@ class Editor(W.QWidget):
         self.edited.emit()
 
     def invalid_detail(self, key=None):
-        key = key or next(iter(self.invalid))
+        key = key or next(k for k in self.edits if k in self.invalid and not self.rows[k].isHidden())
         caption = NORMAL.get(key, self.captions[key]) if self.base.normalized else self.captions[key]
         reason = self.invalid[key]
         return lambda: tr("{0} 输入无效 · {1}", f"{tr(caption)} ({key})", translate_error(reason))
@@ -613,10 +615,6 @@ class Editor(W.QWidget):
         if self.modal.losses:
             for key in RATES:
                 changes.pop(key)
-        if m.mode_table_csv:
-            changes.update(mu=None, kappa0=None, kappa_ex=None, d2=None)
-        draft.model = replace(m, **changes)
-
         data = self.modal
         source = "file" if curve is not None else self.source.currentData()
         retained = curve if curve is not None else self.curve
@@ -643,8 +641,10 @@ class Editor(W.QWidget):
         if source in ("file", "table") and (source != data.source or retained is not self.modal.curve):
             choice = dict(source=source)
         if choice or bounds != limits(m.mu):
-            return configure_modes(draft, bounds=bounds, **choice)
-        result = draft.with_model(draft.model)
+            return _configure_modes(draft, changes, bounds=bounds, **choice)
+        if m.mode_table_csv:
+            changes.update(mu=None, kappa0=None, kappa_ex=None, d2=None)
+        result = draft.with_model(replace(m, **changes))
         if len(result.to_json(include_analysis=True).encode("utf-8")) > MAX_JSON_BYTES:
             raise ValueError("project JSON exceeds 16 MiB")
         return result

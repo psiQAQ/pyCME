@@ -7,6 +7,9 @@ from .model import CME, Scan
 from .project import CENTER_NOISE, Perturbation, Project
 from .units import scalar
 
+D2_HZ = 10_000
+D3_HZ = -130
+
 
 def herr(*, seed=42, radius=50, duration=240., rtol=1e-9, algorithm=CENTER_NOISE):
     """Ramp from zeta=-10 to +35. Duration is in units of 2/kappa."""
@@ -18,7 +21,7 @@ def herr(*, seed=42, radius=50, duration=240., rtol=1e-9, algorithm=CENTER_NOISE
     g0 = hbar*omega**2*c*.9e-20/(1.37**2*5.6e-13)
     rows = ["mu,dint_rad_s,kappa0_s_inv,kappa_ex_s_inv"]
     for mu in range(-radius, radius+1):
-        dint = 2*np.pi*(10000*mu**2/2 - 130*mu**3/6)
+        dint = 2*np.pi*(D2_HZ*mu**2/2 + D3_HZ*mu**3/6)
         rows.append(f"{mu},{dint},{kappa/2},{kappa/2}")
     model = CME(mode_table_csv="\n".join(rows), omega0=omega, d1=2*np.pi*35.2e9,
                 detuning=-10*kappa/2, power=.1, g0=g0)

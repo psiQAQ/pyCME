@@ -346,3 +346,37 @@ def test_file_open_recognizes_exchange_files_without_the_suffix(page, tmp_path, 
     assert not page.open_path(path)
     assert action in page.message.text()
     assert page.editor.snapshot().to_json() == snapshot
+
+
+def test_preflight_applies_only_the_final_window_and_fsr(page, tmp_path):
+    from pycme import Project
+
+    page.display_project(Project.load("examples/fixed_power.json"))
+    page.edits["d2"].setText("0.1")
+    page.edits["d1"].setText("1")
+    p = page.editor.snapshot()
+    assert np.diff(p.model.omega[:2])[0]/(2*np.pi*1e6) == pytest.approx(995.25)
+    page.save_file(tmp_path/"fsr.json", "json")
+    assert Project.load(tmp_path/"fsr.json").same_calculation(p)
+    page.edits["d2"].setText("24")
+    assert page.preview is None
+    page.editor.modes.setText("65")
+    page.editor.modes.editingFinished.emit()
+    assert page.editor.snapshot().model.mu.size == 65
+
+
+def test_undo_restores_eta_and_a_disabled_field_cannot_steal_the_error(page):
+    from pycme.normalized import normalized_project
+
+    p = normalized_project().with_analysis_eta(.3)
+    page.display_project(p)
+    page.eta_edit.setText(".6")
+    page.editor.reset_button.click()
+    assert page.eta_value() == .3 and not page.eta_changed
+    page.load_example("E02-rk4-v1")
+    page.editor.source.select("polynomial")
+    page.edits["d3"].setText("1e-")
+    page.editor.source.select("builtin")
+    page.edits["phase"].setText("1e-")
+    page.start()
+    assert page.status == "failed" and "phase" in page.message.text() and "d3" not in page.message.text()

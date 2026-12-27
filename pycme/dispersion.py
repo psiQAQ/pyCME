@@ -289,6 +289,13 @@ def mode_limits(modes):
 
 def configure_modes(project, *, modes=None, bounds=None, source=None, curve=None, coefficients=None):
     """Change one modal input, reselecting every array by μ. Coefficients are in rad/s."""
+    return _configure_modes(project, {}, modes=modes, bounds=bounds, source=source,
+                            curve=curve, coefficients=coefficients)
+
+
+def _configure_modes(project, device, *, modes=None, bounds=None, source=None,
+                     curve=None, coefficients=None):
+    """Construct the final frequency grid and device in one validation step."""
     m = project.model
     data = ModalData.from_project(project)
     if modes is not None and bounds is not None:
@@ -313,9 +320,11 @@ def configure_modes(project, *, modes=None, bounds=None, source=None, curve=None
         data = replace(data, source=source)
     params = dict(omega0=m.omega0, d1=m.d1, detuning=m.detuning, g0=m.g0, power=m.power,
                   phase=m.phase, fixed_x=m.fixed_x)
+    params.update((key, device[key]) for key in params if key in device)
     losses = data.losses
     if losses is None:
-        k0, kex = m.kappa0[0], m.kappa_ex[0]
+        k0 = device.get("kappa0", m.kappa0[0])
+        kex = device.get("kappa_ex", m.kappa_ex[0])
     else:
         sel = _indices(losses.mu, lo, hi, "loss table")
         k0, kex = losses.intrinsic[sel], losses.external[sel]
