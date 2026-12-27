@@ -380,3 +380,56 @@ def test_undo_restores_eta_and_a_disabled_field_cannot_steal_the_error(page):
     page.edits["phase"].setText("1e-")
     page.start()
     assert page.status == "failed" and "phase" in page.message.text() and "d3" not in page.message.text()
+
+
+def test_both_textbooks_exchange_the_five_mode_curve_in_the_correct_units(page, tmp_path):
+    import re
+    from pycme import Project
+    from pycme.dispersion import Dispersion, dispersion_curve
+    from pycme.mode_import import ModeImport
+
+    def inputs(language):
+        path = Path("examples/guide")/language/"chapters/03.md"
+        return re.findall(r"```(?:csv|json)\n([\s\S]*?)\n```", path.read_text(encoding="utf-8"))
+
+    csv, device, normalized = inputs("")
+    assert inputs("") == inputs("en")
+    paths = [tmp_path/name for name in ("器件.csv", "工程.json", "无量纲.json")]
+    for path, content in zip(paths, (csv, device, normalized), strict=True):
+        path.write_text(content+"\n", encoding="utf-8")
+    modal = ModeImport(page, paths[0])
+    modal.validate()
+    assert modal.project is not None, modal.notice.text()
+    page.display_project(modal.project)
+    losses = page.project.model.kappa.copy()
+    np.testing.assert_allclose(losses/(2*np.pi*1e6), 200)
+    for index in (1, 2):
+        if index == 2:
+            assert page.switch_system(True)
+        before = page.editor.snapshot()
+        expected = Dispersion.load(paths[index], normalized=index==2)
+        np.testing.assert_allclose(dispersion_curve(before).values, expected.values, rtol=2e-15)
+        assert not page.import_curve(paths[3-index], confirm=False)
+        assert page.editor.snapshot().same_calculation(before)
+        assert page.import_curve(paths[index], confirm=False)
+        np.testing.assert_array_equal(page.editor.snapshot().model.kappa, losses)
+        page.save_file(tmp_path/f"export{index}.json", "dispersion")
+        loaded = Dispersion.load(tmp_path/f"export{index}.json", normalized=index==2)
+        np.testing.assert_array_equal(loaded.values, expected.values)
+
+    assert page.switch_system(False)
+    page.editor.modes.setText("3")
+    page.editor.modes.editingFinished.emit()
+    for kind, rows in (("active", 3), ("dispersion", 5)):
+        path = tmp_path/f"{kind}.json"
+        page.save_file(path, kind)
+        curve = Dispersion.load(path, normalized=False)
+        assert len(curve.values) == rows and curve.active_window == (-1, 1)
+    path = tmp_path/"project.json"
+    page.save_file(path, "json")
+    page.display_project(Project.load(path))
+    page.editor.modes.setText("5")
+    page.editor.modes.editingFinished.emit()
+    p = page.editor.snapshot()
+    np.testing.assert_array_equal(p.model.kappa, losses)
+    np.testing.assert_allclose(p.model.dint/(2*np.pi), [48e6, 12e6, 0., 12e6, 48e6], rtol=2e-15)
