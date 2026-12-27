@@ -471,6 +471,7 @@ EN = {
     "E01   小噪声起振": "E01   Growth from weak noise",
     "E02   扫频中的功率台阶 · DOP853 (CPU)": "E02   Power steps during a sweep · DOP853 (CPU)",
     "E02   扫频中的功率台阶 · RK4 (CPU 或 GPU)": "E02   Power steps during a sweep · RK4 (CPU or GPU)",
+    "E02 · 功率台阶 · {0}": "E02 · Power steps · {0}",
     "E03   固定功率扫频 · 单条": "E03   Fixed-power sweep · Single trajectory",
     "E04   跳变前的制备态": "E04   Preparation before the jump",
     "E05   单脉冲   X = {0}，Δ = {1}": "E05   Single pulse   X = {0}, Δ = {1}",

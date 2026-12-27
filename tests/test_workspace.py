@@ -568,3 +568,20 @@ def test_overflowing_perturbation_cannot_stick_the_global_queue(desk):
     b.start()
     wait(lambda: not desk.queue.active)
     assert b.status == "completed"
+
+def test_heading_fits_the_editor_and_preserves_the_case_after_conversion(desk, qt_app):
+    page = desk.current.load_example("E02-rk4-v1")
+    desk.resize(1000, 680)
+    page.splitter.setSizes([315, 660])
+    page.edits["power"].setText("120")
+    desk.set_language("en")
+    qt_app.processEvents()
+    heading = page.filename
+    assert "E02" in heading.text() and "RK4" in heading.text()
+    assert heading.fontMetrics().horizontalAdvance(heading.text()) <= heading.contentsRect().width()
+    assert page.switch_system(True)
+    qt_app.processEvents()
+    assert "E02" in heading.text() and "X" in heading.text()
+    assert "E02" in desk.tabs.tabText(desk.tabs.indexOf(page))
+    desk.set_language("zh-CN")
+    assert "E02" in heading.text() and "X" in heading.text()

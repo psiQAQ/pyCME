@@ -153,6 +153,31 @@ def label(text, role="muted"):
     return item
 
 
+class DocumentTitle(W.QLabel):
+    """Keep the full name independent of the splitter width and tab caption."""
+
+    caption = ""
+
+    def __init__(self):
+        super().__init__()
+        self.setTextFormat(Qt.Qt.PlainText)
+        self.setObjectName("title")
+        self.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
+
+    def show_name(self, name):
+        self.caption = name
+        self.setAccessibleName(name)
+        self.fit()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit()
+
+    def fit(self):
+        width = self.contentsRect().width()
+        self.setText(self.fontMetrics().elidedText(self.caption, Qt.Qt.ElideMiddle, width))
+
+
 def button(text, action):
     item = W.QPushButton(text)
     item.clicked.connect(action)
@@ -514,8 +539,7 @@ class Window(DesktopHost):
         left = W.QVBoxLayout(pane)
         left.setContentsMargins(0, 0, 0, 0)
         body.addWidget(pane)
-        self.filename = label("", "title")
-        self.filename.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Preferred)
+        self.filename = DocumentTitle()
         left.addWidget(self.filename)
         self.system = Segments([(False, "工程参数"), (True, "归一化参数")], "systems")
         self.system.changed.connect(self.switch_system)
@@ -633,10 +657,6 @@ class Window(DesktopHost):
         self.editor.translate_controls()
         self.update_eta(redraw=False)
         self.change_units()
-        if self.project_title in TITLES:
-            self.display_title(preset_title(self.project_title))
-        elif self.project_title:
-            self.display_title(tr(self.project_title))
         if self.status == "running":
             self.update_guide(self.worker.project, self.changed)
         elif self.result is not None:
@@ -915,14 +935,19 @@ class Window(DesktopHost):
         self.exploring = preset is not None and (self.preview is None
             or (self.preview.normalized and self.preview.scan is not None)
             or not self.preview.same_calculation(preset))
-        name = Path(self.title_path).name
         if self.project_title in TITLES:
-            name = preset_title(self.project_title)
+            self.title_path = name = preset_title(self.project_title)
+            if self.project_title in HERR_PRESETS:
+                name = tr("E02 · 功率台阶 · {0}", self.editor.base.solver["method"])
         elif self.project_title:
-            name = tr(self.project_title)
+            self.title_path = name = tr(self.project_title)
+            if preset is not None and self.project_title == "工程转换 · 固定 X":
+                name = preset.preset[:3] + " · " + name
+        else:
+            name = Path(self.title_path).name
         if self.exploring:
             name = tr("探索 · {0}", name)
-        self.filename.setText(self.fontMetrics().elidedText(name, Qt.Qt.ElideMiddle, 345))
+        self.filename.show_name(name)
         self.filename.setToolTip(self.title_path)
         if self.workspace:
             self.workspace.label_page(self)
@@ -939,11 +964,12 @@ class Window(DesktopHost):
                 return
         # Preserve the original document as the independent reset target.
         loaded = self.editor.loaded
-        self.display_project(preset, preset_title(preset.preset), keep_other=True)
+        self.display_project(preset, title=preset.preset, keep_other=True)
         self.editor.loaded = loaded
-        self.project_title = preset.preset
         self.saved_project = loaded
         self.dirty = loaded.to_json() != preset.to_json()
+        if self.workspace:
+            self.workspace.label_page(self)
 
     def capture_state(self):
         self.remember_panels()
@@ -1109,8 +1135,7 @@ class Window(DesktopHost):
             return self.workspace.add_document(example(preset), title=preset)
         if not self.confirm_changes():
             return
-        self.display_project(example(preset), preset_title(preset))
-        self.project_title = preset
+        self.display_project(example(preset), title=preset)
 
     def open_hold(self):
         if self.workspace:
@@ -1353,16 +1378,10 @@ class Window(DesktopHost):
         self.dirty = False
         self.change_units()
         self.project_title = title
-        self.display_title(tr(title) if title else path or "pyCME")
+        self.title_path = str(path or "pyCME")
         self.changed = changed_conditions(project, project)
         self.update_exploration()
         self.ready_summary(project)
-
-    def display_title(self, path):
-        self.title_path = str(path)
-        self.filename.setText(self.fontMetrics().elidedText(
-            Path(path).name, Qt.Qt.TextElideMode.ElideMiddle, 245))
-        self.filename.setToolTip(str(path))
 
     def ready_summary(self, project):
         self.update_guide(project, changed_conditions(project, project))
@@ -1617,7 +1636,7 @@ class Window(DesktopHost):
             self.saved_project = project
             self.dirty = False
             self.project_title = None
-            self.display_title(path)
+            self.title_path = str(path)
             self.update_exploration()
         elif kind == "h5":
             project = self.project.with_analysis_eta(self.eta_value())

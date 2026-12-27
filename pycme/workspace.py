@@ -161,10 +161,13 @@ class Workspace(DesktopHost):
         if index < 0:
             return
         if isinstance(page, Window):
-            name = page.filename.text()
+            name = page.filename.caption
             key = page.editor.base.preset
-            if key in TITLES and page.project_title in TITLES:
-                name = key[:3] + " · " + page.editor.base.solver["method"] if key.startswith("E02") else name
+            if key in TITLES:
+                if page.project_title == "工程转换 · 固定 X":
+                    name = key[:3] + " · " + tr("工程转换 · 固定 X")
+                elif key.startswith("E02") and page.project_title in TITLES:
+                    name = "E02 · " + page.editor.base.solver["method"]
             dirty = page.dirty or page.eta_changed or any(state.unsaved for state in page.drafts.values())
             detail = page.title_path
             status = getattr(page, "status", "ready")
@@ -209,9 +212,8 @@ class Workspace(DesktopHost):
         page.initial_size = page.size()
         if title:
             page.project_title = title
-            page.display_title(preset_title(title) if title in TITLES else tr(title))
         elif path:
-            page.display_title(path)
+            page.title_path = str(path)
         page.update_exploration()
         return self.attach(page)
 
