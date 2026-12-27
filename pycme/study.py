@@ -12,6 +12,7 @@ import numpy as np
 from .archive import load_result
 from .ensemble import Plan, _json, iter_records, load_plan, process_bytes, read_record, run_batch
 from .jaramillo import KAPPA, TARGETS, fixed_power, prepare, jump, validate_targets
+from .jsonio import MAX_JSON_BYTES
 from .output import new_file
 from .project import CENTER_NOISE, LEGACY_NOISE, Project
 from .research import Diagnosis, Distribution, FIGURE_COUNTS, LABELS, WINDOW_S, diagnose, distribution
@@ -130,11 +131,38 @@ class Report:
     spatial: bool
     distribution: Distribution | None
     seed_identity: str | None = None
+    archive_identity: str | None = None
 
 
 def seed_identity(data):
     """Bind explicit annotations to the complete ordered input, not just a row number."""
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def archive_identity(folder, *, cancelled=None):
+    """Bind reviews to the ordered project files and their shared preparation.
+
+    Input bytes, not the directory name, identify a study. Task HDF5 files are
+    separately checked against those inputs by read_record.
+    """
+    folder = Path(folder)
+    plan = load_plan(folder)
+    digest = hashlib.sha256()
+    paths = [folder/"batch.json", folder/"preparation.h5"]
+    paths.extend(folder/f"{i:06d}.json" for i in range(plan.tasks))
+    for path in paths:
+        if cancelled and cancelled():
+            raise InterruptedError("已停止读取，原始记录保留")
+        digest.update(path.name.encode())
+        try:
+            if path.suffix == ".json" and path.stat().st_size > MAX_JSON_BYTES:
+                digest.update(b"oversized")
+                continue
+            with path.open("rb") as stream:
+                digest.update(hashlib.file_digest(stream, "sha256").digest())
+        except FileNotFoundError:
+            digest.update(b"missing")
+    return digest.hexdigest()
 
 
 def _human(folder, index, *, binding=""):
@@ -148,11 +176,14 @@ def _human(folder, index, *, binding=""):
         return value
 
 
-def review(folder, index, value):
+def review(folder, index, value, *, expected=None):
     """Append a new independent human decision. Never change the simulation."""
     folder = Path(folder)
+    identity = archive_identity(folder)
+    if expected is not None and identity != expected:
+        raise ValueError("批次输入已更改，请重新打开")
     r = read_record(folder, index)
-    _save_review(folder, index, r, value)
+    _save_review(folder, index, r, value, binding=identity+"-")
 
 
 def _save_review(folder, index, r, value, *, binding=""):
@@ -169,6 +200,7 @@ def summarize(folder, *, recommend=True, cancelled=None):
     """Rebuild from files, never from the current GUI settings."""
     folder = Path(folder)
     plan = load_plan(folder)
+    identity = archive_identity(folder, cancelled=cancelled)
     spatial = plan.prepared or (folder/"preparation.h5").exists()
     source_seed = None
     if spatial:
@@ -178,7 +210,7 @@ def summarize(folder, *, recommend=True, cancelled=None):
                 source_seed = source.perturbation.seed
         except (OSError, ValueError, KeyError):
             return Report([Row(i, "damaged", "制备档损坏或缺失") for i in range(plan.tasks)],
-                          True, None)
+                          True, None, archive_identity=identity)
     rows, counts, seeds = [], [], set()
     algorithms = set()
     comparable = not spatial
@@ -200,7 +232,7 @@ def summarize(folder, *, recommend=True, cancelled=None):
         delta = round(float(2*p.detuning_at(p.time_s[-1])/KAPPA), 10)
         x = round(float(8*m.g0*abs(m.drive)**2/KAPPA**3), 10)
         paper = TARGETS.get((delta, x)) if recommend and spatial else None
-        human = _human(folder, i) if spatial else None
+        human = _human(folder, i, binding=identity+"-") if spatial else None
         diagnosis = None
         if status == "completed":
             diagnosis = diagnose(m, record.time, record.energy, record.fields[-1],
@@ -217,7 +249,7 @@ def summarize(folder, *, recommend=True, cancelled=None):
                         float(record.time[-1]) if record else None,
                         len(record.time) if record else 0, len(record.indices) if record else 0,
                         paper, human, diagnosis))
-    return Report(rows, spatial, distribution(counts) if comparable else None)
+    return Report(rows, spatial, distribution(counts) if comparable else None, archive_identity=identity)
 
 
 def export(path, report):
@@ -255,6 +287,8 @@ def export_chart_data(folder, destination, report, layer):
         raise ValueError("请在原批次目录内新建图表目录")
     if report.seed_identity and seed_identity(_json(folder/"seeds.json")) != report.seed_identity:
         raise ValueError("原种子记录已更改，无法关联图表")
+    if report.archive_identity and archive_identity(folder) != report.archive_identity:
+        raise ValueError("批次输入已更改，请重新打开")
     destination.mkdir()
     export(destination/"tasks.csv", report)
     info = dict(layer=layer, observation_window_s=WINDOW_S, input_folder="..",
@@ -263,6 +297,8 @@ def export_chart_data(folder, destination, report, layer):
     if report.seed_identity:
         info.update(input_file="../seeds.json", seed_identity=report.seed_identity,
                     input_index="CSV index = one-based replay --task number")
+    if report.archive_identity:
+        info["archive_identity"] = report.archive_identity
     if report.spatial:
         summary = audit(report)
         with (destination/"review.csv").open("x", encoding="utf-8-sig", newline="") as out:

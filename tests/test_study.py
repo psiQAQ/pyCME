@@ -86,3 +86,32 @@ def test_histogram_and_review_audit_are_separate_from_the_paper_targets():
     assert check["coverage"] == .75 and check["undecided"] == 1
     assert check["confusion"] == {("SCS", "SCS"): 1, ("SMI", "?"): 1, ("SMI", "CW"): 1}
     assert check["agreements"] == 1 and check["disagreements"] == 1
+
+
+def test_archived_review_is_bound_to_the_ordered_projects_and_preparation(tmp_path):
+    from pycme.ensemble import run_batch
+    from pycme.jaramillo import jump, prepare
+    from pycme.study import summarize, review, export_chart_data
+
+    source = prepare(radius=3, step=2e-11)
+    prepared = source.run()
+    jobs = [jump(source, prepared, d, x, times=[2.001e-7]) for d, x in [(0., 6.3), (4.8, 6.3)]]
+    path = tmp_path/"batch"
+    run_batch(path, jobs, window_s=0, preparation=(source, prepared))
+    review(path, 0, "SMI")
+    original = summarize(path)
+    assert original.rows[0].human == "SMI"
+    replacement = tmp_path/"other"
+    run_batch(replacement, jobs[::-1], window_s=0, preparation=(source, prepared))
+    for i in (0, 1):
+        for extension in ["json", "h5"]:
+            name = f"{i:06d}.{extension}"
+            (path/name).write_bytes((replacement/name).read_bytes())
+    changed = summarize(path)
+    assert all(row.status == "completed" for row in changed.rows)
+    assert changed.rows[0].human is None and changed.rows[1].human is None
+    with pytest.raises(ValueError, match="输入"):
+        review(path, 0, "UMI", expected=original.archive_identity)
+    with pytest.raises(ValueError, match="输入"):
+        export_chart_data(path, path/"changed", original, "label")
+    assert not (path/"changed").exists()
