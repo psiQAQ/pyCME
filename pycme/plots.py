@@ -8,6 +8,8 @@ from .messages import tr, translate_error
 from .hints import bind, plot_topics, source
 from .localization import translate_widgets
 from .normalized import scales
+from .dark import notches
+from .literature import CONVERSION, EXCITATION, FRONTS
 from .observables import (ModalTotals, circulating_trace, mean_intensity, reference_frequencies,
                           relative_output, through_power, waveform)
 
@@ -272,7 +274,8 @@ class PlotPanel(W.QFrame):
         plot_topics(self.plot, source(self.frequency.currentText()), "积分色散", "积分色散")
         bind(self.info, "积分色散")
         context = tr("当前输入 · 初始失谐") if frame is None else tr("计算结果 · 第 {0} 帧", frame+1)
-        if preset is not None and np.array_equal(preset.model.mu, m.mu):
+        if (preset is not None and preset.time_s[0] <= t <= preset.time_s[-1]
+                and np.array_equal(preset.model.mu, m.mu)):
             ref = preset.model_at(t)
             baseline = ref.dint/(scales(ref)[0] if normalized else 2*np.pi*(1e6 if unit == "MHz" else 1e3))
             if not np.array_equal(values, baseline):
@@ -333,7 +336,20 @@ class PlotPanel(W.QFrame):
         if pulse.fwhm_s is not None:
             width = f"{m.d1*pulse.fwhm_s:.5g} rad" if normalized else width_text(pulse.fwhm_s)
         peak = f"≈ {values.max():.6g} W" if unit == "watts" else f"{values.max():.6g}"
-        text = tr("半高峰区 {0}  ·  宽度 {1}  ·  峰值 {2}", pulse.count, width, peak)
+        key = project.preset
+        if key in FRONTS or key in EXCITATION or (key in CONVERSION and not CONVERSION[key][0]):
+            profile = notches(pulse.intensity)
+            if profile.count:
+                widths = " / ".join(f"{2*np.pi*w:.4g} rad" if normalized else width_text(2*np.pi*w/m.d1)
+                                    for w in profile.widths[:3])
+                if profile.count > 3:
+                    widths += " …"
+                text = tr("暗谷 {0}  ·  宽度 {1}  ·  谷底 {2:.5g}", profile.count, widths, values.min())
+            else:
+                text = tr("连续波") if profile.kind == "cw" else tr("未分辨出高背景上的暗谷")
+            bind(self.info, "dips")
+        else:
+            text = tr("半高峰区 {0}  ·  宽度 {1}  ·  峰值 {2}", pulse.count, width, peak)
         if not valid:
             text += tr("  ·  归一化需要正的 g₀ 和线宽")
         elif unit != self.preferred_wave:

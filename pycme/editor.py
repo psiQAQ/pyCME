@@ -13,12 +13,13 @@ from .cuda_plan import RADICES
 from .dispersion import ModalData, _configure_modes, mode_limits
 from .herr import D2_HZ, D3_HZ
 from .hints import bind
-from .literature import HERR_PRESETS, TITLES, example
+from .literature import EXCITATION, HERR_PRESETS, TITLES, example
 from .messages import tr, translate_error
 from .model import Scan
 from .normalized import from_device
 from .parameters import exchange_coordinates
 from .project import CENTER_NOISE, MAX_JSON_BYTES, check_budget
+from .segment_editor import SegmentTable
 from .solve import DEFAULT_ATOL, DEFAULT_RTOL
 from .units import change_parameter, engineering_input, engineering_text, normalized_factors, scalar
 
@@ -53,9 +54,16 @@ def preset_for(project):
         return None
     rule = project.perturbation.algorithm if project.perturbation else CENTER_NOISE
     original = example(project.preset, algorithm=rule)
+    if project.preset in EXCITATION:
+        if (project.protocol is None or project.protocol.reference != original.protocol.reference
+                or len(project.protocol.rows) != len(original.protocol.rows)
+                or project.protocol.rows[0].start_s != 0.
+                or any(tuple(dict(row.shifts_hz)) != tuple(dict(original.protocol.rows[0].shifts_hz))
+                       for row in project.protocol.rows)):
+            raise ValueError(tr("E07 需要与预设一致的段数、参照和模号。"))
     if not project.normalized:
         return original
-    normalized = from_device(original)
+    normalized = original if original.normalized else from_device(original)
     m = project.model
     if not project.calibrated and m.g0 == 1. and m.kappa[m.pump_index] == 2.:
         return exchange_coordinates(normalized)
@@ -144,6 +152,14 @@ class Editor(W.QWidget):
         self.eta_notice.setObjectName("warning")
         self.eta_notice.setWordWrap(True)
         self.form.addRow(self.eta_notice)
+        self.timeline = SegmentTable()
+        self.timeline.edited.connect(self.edited)
+        self.form.addRow(self.timeline)
+        self.step_note = W.QLabel()
+        self.step_note.setWordWrap(True)
+        self.step_note.setObjectName("muted")
+        bind(self.step_note, "E06")
+        self.form.addRow(self.step_note)
         self.card("scan", "扫频与采样")
         self.row("end_rad_s", "终点 Δ₁/2π · MHz")
         self.row("start_s", "起扫时刻 · μs")
@@ -248,7 +264,6 @@ class Editor(W.QWidget):
 
     def load(self, project, *, path=None):
         self.base = self.loaded = project
-        self.edits["power"].setReadOnly(False)
         self.invalid.clear()
         self.preset = preset_for(project)
         self.modal = ModalData.from_project(project)
@@ -278,7 +293,7 @@ class Editor(W.QWidget):
         self.values = dict(zip(COEFFICIENTS, manual, strict=True))
         self.values.update(step=project.solver.get("step"), rtol=project.solver.get("rtol", DEFAULT_RTOL),
                            atol=project.solver.get("atol", DEFAULT_ATOL),
-                           finish_s=float(project.time_s[-1]), samples=len(project.time_s))
+                           finish_s=float(project.time_s[-1]), samples=len(project.requested_time_s))
         for key in ("start_s", "stop_s", "end_rad_s"):
             self.show_row(key, project.scan is not None)
             if project.scan is not None:
@@ -297,15 +312,22 @@ class Editor(W.QWidget):
             self.show_row(key, not project.normalized)
         self.drive.setVisible(project.normalized)
         self.cards["pump"].form.setRowVisible(self.eta_edit, not project.physical)
-        for key in RATES:
-            self.edits[key].setReadOnly(self.modal.losses is not None or project.normalized)
         for key, unit in self.units.items():
             unit.setVisible(not project.normalized)
         with Qt.QSignalBlocker(self.source), Qt.QSignalBlocker(self.method), Qt.QSignalBlocker(self.drive):
             self.source.select(selected)
             self.method.select(project.solver["method"])
             self.drive.select("X")
-        self.modes.setEnabled(self.preset is None)
+        timeline = project.preset in EXCITATION
+        segmented = project.protocol is not None
+        self.timeline.load(project.protocol if timeline else None)
+        self.show_row("detuning", not timeline)
+        self.source.setEnabled(not segmented)
+        self.export_button.setEnabled(not segmented)
+        self.modes.setEnabled(self.preset is None and not segmented)
+        for key in ("power", "phase", "detuning", *DEVICE):
+            self.edits[key].setReadOnly(segmented or (key in RATES and (
+                self.modal.losses is not None or project.normalized)))
         self.set_bounds(self.retained)
         with Qt.QSignalBlocker(self):
             self.method_changed()
@@ -320,7 +342,8 @@ class Editor(W.QWidget):
                     text={k: edit.text() for k, edit in self.edits.items()}, path=self.file_path,
                     curve=self.curve, source=self.source.currentData(), drive=self.drive.currentData(),
                     method=self.method.currentData(), units={k: self.units[k].currentText() for k in COEFFICIENTS},
-                    modes=self.modes.text(), exact=self.exact, layout=self.layout_state())
+                    modes=self.modes.text(), exact=self.exact, layout=self.layout_state(),
+                    schedule=self.timeline.capture())
 
     def restore(self, state):
         with Qt.QSignalBlocker(self):
@@ -340,6 +363,7 @@ class Editor(W.QWidget):
             self.exact = state["exact"]
             with Qt.QSignalBlocker(self.modes):
                 self.modes.setText(state["modes"])
+            self.timeline.restore(state["schedule"])
             self.restore_layout(state["layout"])
             self.select_source()
             self.translate_controls()
@@ -382,7 +406,7 @@ class Editor(W.QWidget):
         self.refresh_modes()
 
     def refresh_modes(self):
-        editable = self.preset is None
+        editable = self.preset is None and self.base.protocol is None
         use_menu = self.gpu and editable
         self.modes.setVisible(not use_menu)
         self.gpu_modes.setVisible(use_menu)
@@ -426,7 +450,7 @@ class Editor(W.QWidget):
         manual = self.source.currentData() == "polynomial"
         for key in COEFFICIENTS:
             self.show_row(key, manual)
-            self.edits[key].setReadOnly(not manual)
+            self.edits[key].setReadOnly(not manual or self.base.protocol is not None)
         self.show_file()
         self.refresh_modes()
         self.show_invalid()
@@ -464,6 +488,8 @@ class Editor(W.QWidget):
 
     def translate_controls(self):
         norm = self.base.normalized
+        self.timeline.translate()
+        self.describe_segments()
         bind(self.cards["noise"].header, "norm.rms" if norm else "rms")
         bind(self.cards["device"].header, "modes" if norm else "omega0")
         bind(self.cards["dispersion"].header, "norm.d2" if norm else "source.curve")
@@ -484,6 +510,21 @@ class Editor(W.QWidget):
         self.show_file()
         self.refresh_modes()
         self.show_invalid()
+
+    def describe_segments(self):
+        p = self.base
+        self.step_note.setVisible(p.protocol is not None and p.preset not in EXCITATION)
+        if p.protocol is None or p.preset in EXCITATION:
+            return
+        if p.normalized:
+            from .normalized import scales
+            rate, factor = scales(p.model)
+            text = [f"T = {p.time_s[i]*rate:.6g}   α = {m.detuning/rate:.6g}   "
+                    f"X = {abs(m.drive*factor/rate)**2:.6g}" for i, _, m in p.parts]
+        else:
+            text = [f"{p.time_s[i]*1e6:.6g} µs   Δ₀/2π = {m.detuning/(math.tau*1e6):.6g} MHz"
+                    for i, _, m in p.parts]
+        self.step_note.setText(tr("分段时序") + "\n" + "\n".join(text))
 
     def display_value(self, key):
         edit = self.edits[key]
@@ -581,7 +622,7 @@ class Editor(W.QWidget):
 
     def time_grid(self, size):
         finish, samples = self.value("finish_s"), self.value("samples")
-        times = self.base.time_s
+        times = self.base.requested_time_s
         check_budget(size, samples)
         if samples != len(times):
             if samples < 2:
@@ -610,10 +651,15 @@ class Editor(W.QWidget):
         # the new fields, time grid, scan, solver and stability at their final size.
         draft = copy(base)
         draft.solver = solver
-        draft.time_s = self.time_grid(bounds[1]-bounds[0]+1)
+        draft.time_s = draft.requested_time_s = self.time_grid(bounds[1]-bounds[0]+1)
         if base.scan is not None:
             draft.scan = Scan(**{k: self.value(k) for k in ("start_s", "stop_s", "end_rad_s")})
         changes = {key: self.value(key) for key in FIELDS if key != "d2"}
+        if self.timeline.protocol is not None:
+            draft.protocol = self.timeline.read()
+            changes["detuning"] = draft.protocol.rows[0].detuning
+        if draft.protocol is not None and draft.protocol.rows[-1].start_s >= draft.time_s[-1]:
+            raise ValueError(tr("最后一段起点必须早于仿真结束时刻。"))
         if self.modal.losses:
             for key in RATES:
                 changes.pop(key)

@@ -2,7 +2,9 @@
 
 import numpy as np
 
+from .dark import conversion, efficiency, fronts, notches, observe_tail
 from .messages import tr, translate_error
+from .xue import comb_spacing, excitation
 from .herr import herr, herr_rk4
 from .instability import dominant_pairs, first_sidebands, gain, godey, pair_slope
 from .jaramillo import fixed_power, prepare
@@ -20,6 +22,22 @@ SCALED_CPU = {
     (10, 11): (1.63793768, 2.27660582), (30, 24): (1.91429443, 1.66017506),
     (30, 30): (1.73582278, 2.03937630), (30, 33): (1.66393880, 2.22811816),
 }
+FRONTS = {
+    "E06-w6-v1": (6, "none"), "E06-w4-v1": (4, "none"), "E06-w2-v1": (2, "none"),
+    "E06-detune-v1": (2, "detune"), "E06-drive-v1": (2, "drive"),
+    "E06-w4detune-v1": (4, "detune"), "E06-w4drive-v1": (4, "drive"),
+}
+EXCITATION = {"E07-two-v1": (2, "bare"), "E07-one-v1": (1, "bare"),
+              "E07-shifted-v1": (1, "shifted")}
+CONVERSION = {
+    "E08-bright-v1": (True, 257, False), "E08-dark-v1": (False, 257, False),
+    "E08-widebright-v1": (True, 513, False), "E08-widedark-v1": (False, 513, False),
+    "E08-samplebright-v1": (True, 513, True), "E08-sampledark-v1": (False, 513, True),
+}
+DARK_PRESETS = FRONTS.keys() | EXCITATION.keys() | CONVERSION.keys()
+FRONT_MEASUREMENTS = FRONTS.keys() | EXCITATION.keys()
+DARK_GROUPS = {"E06": "暗脉冲的维持与呼吸", "E07": "分段频移辅助激发", "E08": "亮暗脉冲的转换效率"}
+
 TITLES = {
     "E01-pair-v1": "E01   小信号增益",
     "E01-noise-v1": "E01   小噪声起振",
@@ -28,6 +46,22 @@ TITLES = {
     "E03-ramp-v1": "E03   固定功率扫频 · 单条",
     "E04-prep-v1": "E04   跳变前的制备态",
     **{key: f"E05   单脉冲   X = {x}，Δ = {d}" for key, (x, d) in SCALING.items()},
+    "E06-w6-v1": "E06   初宽 6 · 前沿锁定",
+    "E06-w4-v1": "E06   初宽 4 · 前沿振荡",
+    "E06-w2-v1": "E06   初宽 2 · 无干预",
+    "E06-detune-v1": "E06   初宽 2 · 升失谐",
+    "E06-drive-v1": "E06   初宽 2 · 降泵幅",
+    "E06-w4detune-v1": "E06   教学对照 · 宽 4 升失谐",
+    "E06-w4drive-v1": "E06   教学对照 · 宽 4 降泵幅",
+    "E07-two-v1": "E07   2 FSR · 泵模未移动",
+    "E07-one-v1": "E07   1 FSR · 裸泵模参照",
+    "E07-shifted-v1": "E07   1 FSR · 移频泵模参照",
+    "E08-bright-v1": "E08   亮脉冲 · 257 模",
+    "E08-dark-v1": "E08   暗脉冲 · 257 模",
+    "E08-widebright-v1": "E08   亮脉冲 · 513 模对照",
+    "E08-widedark-v1": "E08   暗脉冲 · 513 模对照",
+    "E08-samplebright-v1": "E08   采样矩形 · 亮 · 513 模",
+    "E08-sampledark-v1": "E08   采样矩形 · 暗 · 513 模",
 }
 
 
@@ -38,6 +72,19 @@ def preset_title(preset):
 
 
 def example(preset, *, algorithm=CENTER_NOISE):
+    if preset in DARK_PRESETS:
+        if preset in FRONTS:
+            width, change = FRONTS[preset]
+            project = fronts(width, change=change)
+        elif preset in EXCITATION:
+            spacing, reference = EXCITATION[preset]
+            project = excitation(spacing, reference=reference, algorithm=algorithm)
+        else:
+            bright, modes, sampled = CONVERSION[preset]
+            project = conversion(bright, modes=modes, sampled=sampled,
+                                 step=.00125 if modes == 513 else .0025)
+        project.preset = preset
+        return project
     if preset == "E03-ramp-v1":
         return fixed_power(algorithm=algorithm)
     if preset == "E04-prep-v1":
@@ -53,6 +100,31 @@ def example(preset, *, algorithm=CENTER_NOISE):
 
 def references(preset):
     """Published target, analytic expectation and checks on the unmodified preset."""
+    if preset in FRONTS:
+        if FRONTS[preset][0] == 4 and FRONTS[preset][1] != "none":
+            return (tr("教学对照 · 图 S11 在初宽 2 干预。这里对本机出现呼吸的初宽 4 做相同干预。"),
+                    tr("T = 33 前保持同一复场，分别升失谐至 5.5 或降泵幅至 2.45。"),
+                    tr("比较宽 4 的无干预和两条干预轨迹，检查末段振荡是否消失。"))
+        return (tr("Xue 等，图 S11。原文初宽 6 和 4 锁定，初宽 2 呼吸并可转稳。"),
+                tr("α = 5，S = 2.55。连续波强度 0.27925、4.27919、5.44156。初场保留两支的相位差。"),
+                tr("差异对照 · W = 32，129 模。宽 6 平稳，宽 4 呼吸，宽 2 回到连续波。"))
+    if preset in EXCITATION:
+        spacing, reference = EXCITATION[preset]
+        predicted = .22546427 if spacing == 2 else (1.11600334 if reference == "bare" else 1.72440892)
+        return (tr("Xue 等，图 5。局域移频辅助激发 {0} FSR 暗脉冲梳。", spacing),
+                tr("首段 μ = ±{0} 的场幅增长率约 {1:.5f} / T。初始增益不能判定末态。", spacing, predicted),
+                tr("种子 42，129 模。末段主间距 {0} FSR，每圈 {0} 个暗谷。核对整圈与奇数模占比。", spacing))
+    if preset in CONVERSION:
+        _, modes, sampled = CONVERSION[preset]
+        if sampled:
+            measured = tr("513 模采样矩形，亮、暗组外效率约 2.50% 和 50.30%。")
+        elif modes == 513:
+            measured = tr("513 模连续投影，亮组回到连续波，暗组外效率约 50.30%。")
+        else:
+            measured = tr("257 模连续投影，亮、暗组外效率约 2.53% 和 50.31%。")
+        return (tr("Xue 等，图 2。亮、暗组腔内非泵占比 69.2%、51.7%。外效率 2.5%、48.9%。"),
+                tr("η = 1 且达到稳态时，外效率与残余泵之和为 1。泵模振幅须相干相加。"),
+                measured)
     if preset == "E01-pair-v1":
         return (tr("Godey 等，式 (32)\n核对连续波两侧弱边带的场幅增长率。"),
                 tr("Γ = −1 + Re √[ρ² − (α−2ρ−βμ²/2)²]\n代入 μ = ±8，Γ = {0:.12f}。", PAIR_GAIN),
@@ -87,10 +159,52 @@ def references(preset):
     raise ValueError("unknown literature preset")
 
 
-def observation(project, result, index=-1):
+def _dark_frame(project, result, index):
+    frame = index % len(result.time) + 1
+    a = result.amplitudes[index]
+    if project.preset in CONVERSION:
+        values = efficiency(project, a)
+        text = tr("第 {0} 帧 · 腔内非泵 {1:.3%}", frame, values.internal)
+        if values.external is None:
+            return text + tr(" · 需填写 η 才能解释输出")
+        text += tr(" · 外效率 {0:.3%} · 残余泵 {1:.3%}", values.external, values.residual)
+        if project.postprocess_eta != 1.:
+            return text + tr(" · η 已改变，零内损耗判据不适用")
+        return text + tr(" · 仅瞬时值，需另查稳态")
+    m = project.model_at(result.time[index])
+    profile = notches(pulse_metrics(m, a).intensity)
+    if profile.count:
+        description = tr("暗谷 {0} · 总占空比 {1:.2%}", profile.count, sum(profile.widths))
+    else:
+        description = {"cw": tr("连续波"), "low_background": tr("低背景"),
+                       "unresolved": tr("未分辨")}[profile.kind]
+    text = tr("第 {0} 帧 · {1}", frame, description)
+    if project.preset in EXCITATION:
+        lines = comb_spacing(m, a)
+        text += " · " + (f"{lines.fsr} FSR" if lines.fsr else tr("未确认间距"))
+        if lines.odd_fraction is not None:
+            text += " · " + tr("奇数模占非泵 {0:.3%}", lines.odd_fraction)
+    return text
+
+
+def tail_description(tail):
+    if tail.kind == "breathing":
+        return tr("呼吸候选 · 周期 {0:.3g} T", tail.period)
+    return {"steady": tr("末段平稳候选"), "cw": tr("末段连续波"),
+            "undetermined": tr("末段未定")}[tail.kind]
+
+
+def observation(project, result, index=-1, *, include_tail=True):
     """Measure the actual run without attaching a preset's published claim."""
     if result.status != "completed":
         raise ValueError(tr("轨迹未完成"))
+    if project.preset in DARK_PRESETS:
+        if result.project_json != project.to_json():
+            raise ValueError(tr("参考轨迹与当前工程不匹配"))
+        text = _dark_frame(project, result, index)
+        if project.preset in CONVERSION or not include_tail:
+            return text
+        return text + "\n" + tail_description(observe_tail(project, result))
     if project.preset in ("E03-ramp-v1", "E04-prep-v1"):
         state = result.amplitudes[-1]
         count = pulse_metrics(project.model, state).count
@@ -135,6 +249,14 @@ def observation(project, result, index=-1):
 def reading(project, result=None, index=-1):
     """Compact guidance next to the parameter editor."""
     preset = project.preset
+    if preset in DARK_PRESETS:
+        if result is not None:
+            return observation(project, result, index, include_tail=False)
+        if preset in FRONTS:
+            return tr("图 S11 · 对照初宽 6、4、2，干预从 T = 33 开始。")
+        if preset in EXCITATION:
+            return tr("图 5 · 看首对边带、主间距和全环凹口。频移逐段给定。")
+        return tr("图 2 · 腔内非泵占比和波导输出效率的分母不同。")
     if preset == "E03-ramp-v1":
         target = tr("图 1 · 180 mW，约数分钟。单次不代表概率。")
     elif preset == "E04-prep-v1":

@@ -636,7 +636,7 @@ def test_references_keep_the_published_target_separate_from_each_run(window):
         fields = comparison_fields(window)
         assert preset in fields["标题"] and "尚未计算" in fields["本次输出"]
         assert fields["文献目标"] and fields["解析预期"] and "CPU" in fields["本地基准"]
-        both_devices = preset in ("E02-rk4-v1", "E03-ramp-v1")
+        both_devices = preset in ("E02-rk4-v1", "E03-ramp-v1") or preset[:3] in ("E06", "E07", "E08")
         assert ("GPU" in fields["本地基准"].splitlines()[0]) == both_devices
         assert window.editor.snapshot().to_json() == initial
     window.load_example("E05-x10d10-v1")

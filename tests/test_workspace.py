@@ -690,3 +690,53 @@ def test_dispersion_ordinate_keeps_its_unit_when_the_plot_is_short(desk):
     page.remove_panel(page.panels[-1])
     QtTest.QTest.qWait(75)
     assert "Dᵢₙₜ" in axis.labelText and "kHz" in axis.labelText
+
+
+def test_segment_schedule_is_locked_and_submitted_as_one_job_per_tab(desk):
+    from dataclasses import replace
+    from pycme import Project, example
+
+    p = example("E07-one-v1")
+    rows = tuple(replace(row, start_s=row.start_s/1000) for row in p.protocol.rows)
+    brief = Project(p.model, p.perturbation, np.linspace(0., 180.e-12, 10),
+                    protocol=replace(p.protocol, rows=rows), preset=p.preset,
+                    pump_background=p.pump_background, **p.solver)
+    a = desk.add_document(brief)
+    entered, release = Event(), Event()
+
+    def checkpoint(*args):
+        entered.set()
+        release.wait(12)
+
+    order = []
+    desk.queue.started.connect(order.append)
+    a.worker.progress.connect(checkpoint, QtCore.Qt.DirectConnection)
+    a.start()
+    wait(entered.is_set)
+    try:
+        b = desk.duplicate()
+        field = b.editor.timeline.cells[-1][-1]
+        assert field.isEnabled()
+        field.setText("52")
+        b.start()
+        desk.set_language("en")
+        assert desk.queue.waiting == [b] and order == [a]
+        assert not field.isEnabled() and not a.editor.timeline.isEnabled()
+        b.cancel_button.click()
+        assert not desk.queue.waiting and field.isEnabled()
+        assert field.text() == "52"
+        b.start()
+        assert desk.queue.waiting == [b] and not field.isEnabled()
+    finally:
+        release.set()
+    wait(lambda: desk.queue.active is None)
+    assert order == [a, b] and a.status == b.status == "completed"
+    assert a.project.same_calculation(brief)
+    assert b.project.protocol.rows[-1].shifts_hz[-1] == (1, 52.e6)
+    assert b.project.same_calculation(b.editor.snapshot())
+    shared = brief.time_s <= rows[-1].start_s
+    np.testing.assert_equal(a.result.amplitudes[shared], b.result.amplitudes[shared])
+    assert not np.array_equal(a.result.amplitudes[-1], b.result.amplitudes[-1])
+    field.setText("54")
+    assert not b.pending.isHidden() and a.pending.isHidden()
+    assert b.project.protocol.rows[-1].shifts_hz[-1] == (1, 52.e6)

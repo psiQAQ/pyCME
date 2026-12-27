@@ -11,7 +11,7 @@ from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 
 from . import preferences, messages
 from .hints import HoverHelp, bind
-from .menus import main_menu
+from .menus import case_items, main_menu
 from .plots import PlotPanel, SlowTraces, width_text
 from .localization import StatusLabel, default_config, install_language, system_language, translate_widgets
 from .messages import tr, translate_error
@@ -19,12 +19,14 @@ from . import Project, run_project, spectrum
 from .archive import export_spectrum, load_result, save_result
 from .controls import Segments, Selector
 from .cuda_plan import RADICES
+from .dark import Tail, observe_tail
 from .dispersion import Dispersion, dispersion_curve
 from .editor import Editor, preset_for
 from .normalized import from_device, normalized_project, scales
 from .parameters import load_parameters, save_parameters
 from .run_queue import RunQueue
-from .literature import HERR_PRESETS, TITLES, example, observation, preset_title, reading, references
+from .literature import (CONVERSION, DARK_PRESETS, FRONT_MEASUREMENTS, HERR_PRESETS, TITLES,
+                         example, observation, preset_title, reading, references, tail_description)
 from .observables import HoldStatistics, hold_statistics, pulse_metrics
 from .solve import Trajectory
 from .version import __version__
@@ -52,6 +54,9 @@ def guide_build_reason(path):
 
 def diagnostic(error, project):
     text = str(error)
+    prefix, separator, cause = text.partition(": ")
+    if separator and prefix.startswith("segment ") and prefix[8:].isdigit():
+        return tr("第 {0} 段 · {1}", prefix[8:], diagnostic(cause, project))
     if text.startswith("CUDA requires centered modes, N in "):
         return tr("{0}。如要保留当前窗口，请选 CPU。详见“帮助 → GPU 模式数与 FFT”。", translate_error(text))
     # Solver messages may contain the equivalent cavity's internal seconds.
@@ -97,6 +102,8 @@ def changed_fields(project, base):
         for key in sorted(left.keys() | right.keys()):
             if left.get(key) != right.get(key):
                 changed.append(key)
+    if project.protocol != base.protocol:
+        changed.append("分段时序")
     if a["time_s"] != b["time_s"]:
         changed.append("time_s")
     if not np.array_equal(project.initial, base.initial):
@@ -200,6 +207,16 @@ def backend_selector():
     return picker
 
 
+def _tail_measurement(project, result, cancelled):
+    if result.status != "completed":
+        return None
+    if project.scan is not None:
+        return hold_statistics(project, result, cancelled=cancelled)
+    if project.preset in FRONT_MEASUREMENTS:
+        return observe_tail(project, result, cancelled=cancelled)
+    return None
+
+
 class Worker(Qt.QThread):
     backend = "cpu"
     progress = Qt.Signal(int, int)
@@ -220,9 +237,7 @@ class Worker(Qt.QThread):
         try:
             self.result = run_project(self.project, backend=self.backend,
                                       cancelled=self.isInterruptionRequested, progress=report)
-            if self.result.status == "completed" and self.project.scan is not None:
-                self.hold = hold_statistics(self.project, self.result,
-                                            cancelled=self.isInterruptionRequested)
+            self.hold = _tail_measurement(self.project, self.result, self.isInterruptionRequested)
         except Exception as error:
             self.error = str(error) or type(error).__name__
 
@@ -238,7 +253,7 @@ class ArchivedHold(Qt.QThread):
 
     def run(self):
         try:
-            self.hold = hold_statistics(self.project, self.result, cancelled=self.isInterruptionRequested)
+            self.hold = _tail_measurement(self.project, self.result, self.isInterruptionRequested)
         except Exception as error:
             self.error = str(error) or type(error).__name__
 
@@ -486,7 +501,7 @@ class Draft:
     preview: Project | None
     changed: tuple[str, ...]
     pending: bool
-    hold: HoldStatistics | None
+    hold: HoldStatistics | Tail | None
     error: str
     failure: tuple | None
     reading: bool
@@ -547,8 +562,8 @@ class Window(DesktopHost):
             action.triggered.connect(lambda checked=False, file=source: self.open_path(EXAMPLES / file))
         menu.addSeparator()
         self.presets = {}
-        for key, title in TITLES.items():
-            action = menu.addAction(title)
+        for target, key, title in case_items(menu):
+            action = target.addAction(title)
             bind(action, key[:3])
             self.presets[key] = action
             action.triggered.connect(lambda checked=False, preset=key: self.load_example(preset))
@@ -797,7 +812,7 @@ class Window(DesktopHost):
             return
         t = result.time[index]
         self.draw(self.project, result.amplitudes[index], t)
-        if self.project.preset in HERR_PRESETS and result.status == "completed":
+        if (self.project.preset in HERR_PRESETS or self.project.preset in DARK_PRESETS) and result.status == "completed":
             self.update_guide(self.project, self.changed, result, index)
         if self.normalized_view(self.project):
             rate, _ = scales(self.project.model)
@@ -860,6 +875,19 @@ class Window(DesktopHost):
                     if panel.kind == "port":
                         panel.draw_power(self.project, self.traces, True, self.sample_slider.value())
 
+        if redraw and self.project.preset in CONVERSION:
+            self.update_exploration()
+            if self.result is not None:
+                self.update_guide(self.project, self.changed, self.result, self.sample_slider.value())
+
+    def analysis_view(self, project):
+        if project.preset not in CONVERSION:
+            return project
+        try:
+            return project.with_analysis_eta(self.eta_value())
+        except ValueError:
+            return project.with_analysis_eta(None)
+
     def reset_plots(self):
         for panel in self.panels:
             panel.reset_zoom()
@@ -883,6 +911,15 @@ class Window(DesktopHost):
         for item in (self.backend, self.default_action, self.save_action, self.editor, self.system,
                      self.parameters_in, self.parameters_out, self.curve_in, self.curve_out):
             item.setEnabled(not busy)
+        if self.editor.base.protocol is not None:
+            for item in (self.default_action, self.system, self.curve_in, self.curve_out, self.parameters_out):
+                item.setEnabled(False)
+                bind(item, "cut.lock")
+        else:
+            bind(self.system, "systems")
+            bind(self.default_action, "将当前参数设为新建工程默认值…")
+            bind(self.curve_out, "导出色散 JSON…")
+            bind(self.parameters_out, "导出参数 JSON…")
         self.update_run_actions()
         for item in (self.h5_action, self.csv_action):
             item.setEnabled(not busy and self.result is not None)
@@ -893,7 +930,9 @@ class Window(DesktopHost):
         valid = self.backend.currentIndex() >= 0
         self.run_button.setEnabled(valid and self.status not in ("running", "queued"))
         for command in (self.grid_action, self.hold_action):
-            command.setEnabled(valid and (self.workspace is not None or self.run_button.isEnabled()))
+            segmented = hasattr(self.editor, "base") and self.editor.base.protocol is not None
+            command.setEnabled(valid and not segmented and (self.workspace is not None or self.run_button.isEnabled()))
+            bind(command, "cut.lock" if segmented else ("二维扫描" if command == self.grid_action else "固定失谐续算…"))
         if not valid:
             self.message.report("已保存的后端在此版本不可用，请重新选择。")
 
@@ -913,8 +952,9 @@ class Window(DesktopHost):
             self.display_project(project, path)
             self.worker.result = result
             self.changed = changed_conditions(project, project)
-            if (result.status == "completed" and project.scan is not None
-                    and result.time[-2] >= project.scan.stop_s):
+            if result.status == "completed" and (
+                    (project.scan is not None and result.time[-2] >= project.scan.stop_s)
+                    or (project.scan is None and project.preset in FRONT_MEASUREMENTS)):
                 self.read_hold(project, result)
             self.show_result()
         else:
@@ -959,7 +999,8 @@ class Window(DesktopHost):
         preset = self.editor.preset
         self.exploring = preset is not None and (self.preview is None
             or (self.preview.normalized and self.preview.scan is not None)
-            or not self.preview.same_calculation(preset))
+            or not self.preview.same_calculation(preset)
+            or (preset.preset in CONVERSION and self.analysis_view(self.preview).postprocess_eta != 1.))
         if self.project_title in TITLES:
             self.title_path = name = preset_title(self.project_title)
             if self.project_title in HERR_PRESETS:
@@ -992,7 +1033,9 @@ class Window(DesktopHost):
         self.display_project(preset, title=preset.preset, keep_other=True)
         self.editor.loaded = loaded
         self.saved_project = loaded
-        self.dirty = loaded.to_json() != preset.to_json()
+        self.saved_eta = loaded.postprocess_eta
+        self.update_eta(redraw=False)
+        self.dirty = loaded.to_json(include_analysis=True) != preset.to_json(include_analysis=True)
         if self.workspace:
             self.workspace.label_page(self)
 
@@ -1203,6 +1246,8 @@ class Window(DesktopHost):
         if self.preferences is None:
             raise ValueError(tr("缺少有效的用户配置目录。"))
         project = self.editor.snapshot()
+        if project.protocol is not None:
+            raise ValueError(tr("请将分段时序另存为完整工程。"))
         # A template retains the actual field but makes no literature claim.
         data = project.to_dict()
         data.pop("preset", None)
@@ -1285,7 +1330,8 @@ class Window(DesktopHost):
         preset = self.editor.base.preset
         published, analytic, benchmark = references(preset)
         note = tr("前三栏对应原始预设。修改条件后需独立核对收敛。")
-        devices = "CPU / GPU" if preset in ("E02-rk4-v1", "E03-ramp-v1") else "CPU"
+        dual = preset in DARK_PRESETS or preset in ("E02-rk4-v1", "E03-ramp-v1")
+        devices = "CPU / GPU" if dual else "CPU"
         benchmark = f"{devices} · complex128\n{benchmark}"
         if self.status == "failed":
             current = tr("本次运行失败，暂无可对照的结果。请查看主窗口的错误提示。")
@@ -1298,7 +1344,9 @@ class Window(DesktopHost):
         else:
             index = self.sample_slider.value()
             try:
-                current = observation(self.project, self.result, index)
+                current = observation(self.analysis_view(self.project), self.result, index, include_tail=False)
+                if isinstance(self.hold, Tail):
+                    current += "\n" + tail_description(self.hold)
             except (ValueError, ArithmeticError) as error:
                 current = tr("读数不适用 · {0}", translate_error(error))
             backend = self.result.runtime["backend"]
@@ -1352,7 +1400,7 @@ class Window(DesktopHost):
         panel.open()
 
     def update_guide(self, project, changed, result=None, index=-1):
-        self.guide_info.setVisible(project.preset in TITLES and result is not None)
+        self.guide_info.setVisible(project.preset in TITLES and (result is not None or project.preset in DARK_PRESETS))
         self.compare_action.setVisible(project.preset in TITLES)
         self.restore_action.setVisible(project.preset in TITLES)
         self.guide_button.setText(tr("离线教程") + (" · "+project.preset[:3] if project.preset in TITLES else ""))
@@ -1363,7 +1411,7 @@ class Window(DesktopHost):
             if changed:
                 text += tr("探索 · 已改变 ") + changed_names(changed) + " · "
             try:
-                text += reading(project, result, index)
+                text += reading(self.analysis_view(project), result, index)
             except (ValueError, ArithmeticError) as error:
                 text += tr("本次读数不适用 · {0}", translate_error(error))
             self.guide_info.setText(text.replace("\n", "    "))
@@ -1399,7 +1447,7 @@ class Window(DesktopHost):
         self.saved_eta = project.postprocess_eta
         with Qt.QSignalBlocker(self.eta_edit):
             self.eta_edit.setText("" if self.saved_eta is None else str(self.saved_eta))
-        self.update_eta()
+        self.update_eta(redraw=False)
         self.saved_project = project
         self.dirty = False
         self.change_units()
@@ -1537,7 +1585,10 @@ class Window(DesktopHost):
     def show_hold(self):
         hold = self.hold
         if self.hold_reader is not None:
-            self.hold_text.setText(tr("正在从存档复场计算停扫统计…"))
+            self.hold_text.setText(tr("正在从存档复场分析暗谷…") if self.project.scan is None
+                                   else tr("正在从存档复场计算停扫统计…"))
+        elif isinstance(hold, Tail):
+            self.hold_text.setText(tail_description(hold))
         elif hold is not None and self.normalized_view(self.project):
             intensity = self.traces.get("cavity", True).total
             self.hold_text.setText(tr(

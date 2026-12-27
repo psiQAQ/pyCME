@@ -2,6 +2,38 @@
 
 # Names shared with the editor refer to the device draft by default.
 TOPICS = {
+    "dips": (
+        "暗谷宽度取两侧前沿经过高、低平台强度中点的间隔，跨周期边界连续计算。谷底与纵轴同单位。宽度不代表长期稳定性。",
+        "Measure the circular distance between the two crossings of the midpoint intensity of the plateaus. The minimum uses the vertical axis units. Width alone does not establish stability.",
+    ),
+    "E06": (
+        "高、低连续波平台之间的两个前沿界定暗谷。观察宽度和非泵强度是否持续振荡。",
+        "A pair of fronts between high and low CW plateaus bounds a dip. Check its width and the non-pump intensity for persistent oscillations.",
+    ),
+    "E07": (
+        "指定局域共振频移，仍只计算一套模场。用非泵梳线间隔和全环暗谷交叉判断。",
+        "Prescribed resonance shifts act on a single mode family. Cross-check sideband spacing against dips around the full ring.",
+    ),
+    "E08": (
+        "腔内占比以腔内总量为分母。波导输出效率以入射泵为分母，直通泵与泄漏场相干相加。",
+        "The internal fraction uses the intracavity total. The output efficiency uses the input pump. Combine the bus and leakage fields coherently.",
+    ),
+    "cut.time": (
+        "各段起点用 μs 表示，首行固定为 0。新参数从切换时刻起生效，原复场连续传递。",
+        "Enter start times in µs. The first is fixed at zero. Coefficients change at the exact switch while the field stays continuous.",
+    ),
+    "cut.detuning": (
+        "表中 Δ₀/2π 用 MHz 表示。裸泵模参照还要加泵模频移，移频泵模参照直接采用表内值。",
+        "Enter Δ₀/2π in MHz. Add the pump shift for the bare reference. The shifted reference already includes it.",
+    ),
+    "cut.shift": (
+        "相对裸共振的绝对频移，单位 MHz。各行不累加。μ = 0 表示泵模。",
+        "Absolute shift from the bare resonance in MHz. Values do not accumulate across rows. μ = 0 is the pumped mode.",
+    ),
+    "cut.lock": (
+        "分段协议包含多个失谐、泵幅或色散状态。请另存完整工程，单段操作无法保留这些变化。",
+        "Several detunings, drives or resonances are set by this schedule. Save the full project to keep these changes.",
+    ),
     "duplicate": (
         "将本页复制为独立可编辑的标签页。保留两套草稿、已有结果和选定帧，不复制正在运行或排队的任务。",
         "Create an editable tab with both drafts, available results and the selected frame. Running or queued jobs stay in the original tab.",

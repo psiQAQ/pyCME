@@ -10,7 +10,7 @@ from .grid_ui import GridDialog
 from .hints import HoverHelp, bind
 from .literature import TITLES, example, preset_title
 from .localization import translate_widgets
-from .menus import command, hover_action
+from .menus import case_items, command, hover_action
 from .messages import tr, translate_error
 from .run_queue import RunQueue
 from .study_ui import StudyDialog
@@ -116,8 +116,8 @@ class Workspace(DesktopHost):
 
     def add_research_menu(self, page):
         menu = page.bar.addMenu("示例")
-        for key, label in TITLES.items():
-            action = command(menu, label, lambda name=key: self.add_document(example(name), title=name))
+        for target, key, label in case_items(menu):
+            action = command(target, label, lambda name=key: self.add_document(example(name), title=name))
             bind(action, key[:3])
             page.case_actions[key] = action
         menu.addSeparator()
@@ -259,6 +259,8 @@ class Workspace(DesktopHost):
             return None
         try:
             project = source.editor.snapshot()
+            if project.protocol is not None:
+                raise ValueError(tr("分段工程不适用于二维扫描或停扫验证。"))
             backend = source.backend.currentData()
             if backend is None:
                 raise ValueError(tr("请明确选择可用的计算后端。"))

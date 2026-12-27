@@ -109,6 +109,19 @@ def edit_menu(menu, window):
     ButtonAction(menu, "恢复载入的参数与初态", window.editor.reset_button)
 
 
+def case_items(menu):
+    """Group several preparations for one question under a single entry."""
+    from .hints import bind
+    from .literature import DARK_GROUPS, TITLES
+    groups = {}
+    for key, title in TITLES.items():
+        case = key[:3]
+        if case in DARK_GROUPS and case not in groups:
+            groups[case] = menu.addMenu(case+" · "+DARK_GROUPS[case])
+            bind(groups[case].menuAction(), case)
+        yield groups.get(case, menu), key, title
+
+
 def main_menu(window, examples):
     host = window.workspace or window
     window.bar = bar = window.menuBar()

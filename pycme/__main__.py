@@ -102,6 +102,11 @@ def main(argv=None):
     parser.add_argument("--version", action="version", version=f"pyCME {__version__}",
                         help=text("show version and exit", "显示版本并退出"))
     sub = parser.add_subparsers(dest="action", required=True)
+    preset = sub.add_parser("example", help=text("save a literature preset as a new project",
+                                                  "将文献预设另存为新工程"))
+    preset.add_argument("preset", help=text("versioned preset ID, e.g. E07-two-v1",
+                                            "带版本的预设名称，例如 E07-two-v1"))
+    preset.add_argument("project", type=Path, help=text("new JSON file", "新的 JSON 工程文件"))
     gui = sub.add_parser("gui", help=text("open the local desktop application", "打开桌面程序"))
     gui.add_argument("project", nargs="?")
     sub.add_parser("validate", help=text("check a project without integrating", "检查工程，不执行积分")).add_argument("project")
@@ -119,6 +124,12 @@ def main(argv=None):
     replay.add_argument("--csv", type=Path, help=text("explicitly save a new table of task results", "将统计结果另存为新表"))
     args = parser.parse_args(arguments)
     try:
+        if args.action == "example":
+            from .literature import example
+            project = example(args.preset)
+            project.save(args.project)
+            print(json.dumps(dict(status="saved", preset=project.preset, samples=len(project.time_s))))
+            return 0
         if args.action == "cuda-info":
             from . import cuda
             print(json.dumps(cuda.info()))

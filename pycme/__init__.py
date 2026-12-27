@@ -3,6 +3,7 @@
 from .dynamics import kerr_direct, rhs
 from .dispersion import Dispersion, configure_modes, dispersion_curve
 from .fourier import kerr_fft, reconstruct
+from .literature import example
 from .model import CME, Scan
 from .observables import spectrum, through_port
 from .parameters import load_parameters, save_parameters
