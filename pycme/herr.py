@@ -4,11 +4,11 @@ import numpy as np
 from scipy.constants import c, hbar
 
 from .model import CME, Scan
-from .project import Perturbation, Project
+from .project import CENTER_NOISE, Perturbation, Project
 from .units import scalar
 
 
-def herr(*, seed=42, radius=50, duration=240., rtol=1e-9):
+def herr(*, seed=42, radius=50, duration=240., rtol=1e-9, algorithm=CENTER_NOISE):
     """Ramp from zeta=-10 to +35. Duration is in units of 2/kappa."""
     if type(radius) is not int or not 50 <= radius <= 16383:
         raise ValueError("need the full initial band ±50 within the project budget")
@@ -24,15 +24,15 @@ def herr(*, seed=42, radius=50, duration=240., rtol=1e-9):
                 detuning=-10*kappa/2, power=.1, g0=g0)
     scan = Scan(start_s=0, stop_s=duration*2/kappa, end_rad_s=35*kappa/2)
     times = np.r_[np.linspace(0, duration, 961), duration + np.linspace(.25, 10, 40)]
-    noise = Perturbation(seed=seed, rms=np.sqrt(.5), mu_min=-50, mu_max=50)
+    noise = Perturbation(seed=seed, rms=np.sqrt(.5), mu_min=-50, mu_max=50, algorithm=algorithm)
     return Project(model, noise, times*2/kappa, scan=scan, preset="E02-ramp-v1",
                    nonlinear="fft-split", rtol=rtol, atol=1e-10)
 
 
-def herr_rk4(*, seed=42, radius=50, duration=240., normalized_step=.005):
+def herr_rk4(*, seed=42, radius=50, duration=240., normalized_step=.005, algorithm=CENTER_NOISE):
     """Use the same physical ramp and noise band with fixed RK4 steps in T = κt/2."""
     h = scalar(normalized_step, "normalized_step", positive=True)
-    reference = herr(seed=seed, radius=radius, duration=duration)
+    reference = herr(seed=seed, radius=radius, duration=duration, algorithm=algorithm)
     model = reference.model
     return Project(model, reference.perturbation, reference.time_s, scan=reference.scan,
                    preset="E02-rk4-v1", nonlinear="fft-split", method="RK4",

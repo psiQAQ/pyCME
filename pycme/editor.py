@@ -8,7 +8,7 @@ from PySide6 import QtCore as Qt, QtWidgets as W
 
 from .messages import tr, translate_error
 from .hints import bind
-from .project import MAX_JSON_BYTES, Perturbation, Project, check_budget
+from .project import MAX_JSON_BYTES, Project, check_budget
 from .solve import DEFAULT_ATOL, DEFAULT_RTOL
 from .units import change_parameter, engineering_input, engineering_text, normalized_factors, scalar
 
@@ -368,18 +368,10 @@ class Editor(W.QWidget):
             scaled[-1] = finish
             data["time_s"] = scaled.tolist()
         if self.base.perturbation is not None:
-            original = self.base.perturbation
             seed, rms = self.value("seed"), self.value("rms")
-            noise = Perturbation(seed=seed, rms=rms, mu_min=original.mu_min, mu_max=original.mu_max)
-            if noise.seed != original.seed or noise.rms != original.rms:
-                if seed == original.seed and original.numpy_version != np.__version__ and original.rms:
-                    field = self.base.initial * (rms / original.rms)
-                    version = original.numpy_version
-                else:
-                    field = noise.field(self.base.model.mu)
-                    version = np.__version__
-                data["initial"].update(real=field.real.tolist(), imag=field.imag.tolist())
-                data["initial"]["perturbation"].update(seed=seed, rms=rms, numpy_version=version)
+            edited = self.base.with_noise(seed=seed, rms=rms)
+            if edited is not self.base:
+                data["initial"] = edited.to_dict()["initial"]
         method = self.method.currentText()
         solver = dict(method=method, nonlinear=self.base.solver["nonlinear"])
         data["solver"] = solver

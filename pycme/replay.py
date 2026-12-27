@@ -66,7 +66,7 @@ def _protocol(study, radius, step):
     if type(study.count) is not int or not 1 <= study.count <= 10000:
         raise ValueError("样本数超出范围")
     factory = prepare if study.targets else fixed_power
-    p = factory(study.seed, radius=radius, step=step)
+    p = factory(study.seed, radius=radius, step=step, algorithm=study.algorithm)
     m, noise = p.model, p.perturbation
     protocol = dict(preset=p.preset, radius=radius, fft_length=next_fast_len(4*radius+1),
                     rng=noise.algorithm, rms_sqrt_photon=noise.rms,
@@ -159,9 +159,9 @@ class SeedBatch:
                 or not all(isinstance(t, list) and len(t) == 2 for t in data["targets"])):
             raise ValueError("种子记录缺少坐标")
         try:
-            study = Study(seed=data["seed"], count=data["count"], workers=data["workers"],
-                          targets=tuple(tuple(t) for t in data["targets"]))
             protocol = data["protocol"]
+            study = Study(seed=data["seed"], count=data["count"], workers=data["workers"],
+                          targets=tuple(tuple(t) for t in data["targets"]), algorithm=protocol["rng"])
             expected = _protocol(study, protocol["radius"], protocol["solver"]["step"])
         except (KeyError, TypeError, OverflowError) as exc:
             raise ValueError("无效的种子记录") from exc
@@ -235,7 +235,8 @@ class SeedBatch:
                     if source:
                         p = jump(*source, *self.study.targets[i])
                     else:
-                        p = fixed_power(self.study.seed+i, radius=self.radius, step=self.step)
+                        p = fixed_power(self.study.seed+i, radius=self.radius, step=self.step,
+                                        algorithm=self.study.algorithm)
                     inputs.append((i, p))
                 for i, _ in inputs:
                     self._rows[i] = replace(self._rows[i], status="running")

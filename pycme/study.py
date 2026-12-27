@@ -13,7 +13,7 @@ from .archive import load_result
 from .ensemble import Plan, _json, iter_records, load_plan, process_bytes, read_record, run_batch
 from .jaramillo import KAPPA, TARGETS, fixed_power, prepare, jump, validate_targets
 from .output import new_file
-from .project import Project
+from .project import CENTER_NOISE, LEGACY_NOISE, Project
 from .research import Diagnosis, Distribution, FIGURE_COUNTS, LABELS, WINDOW_S, diagnose, distribution
 from .units import scalar
 
@@ -27,8 +27,11 @@ class Study:
     full: bool = False
     keep: tuple = ()
     workers: int = 1
+    algorithm: str = CENTER_NOISE
 
     def __post_init__(self):
+        if self.algorithm not in (CENTER_NOISE, LEGACY_NOISE):
+            raise ValueError("unknown perturbation algorithm")
         if type(self.seed) is not int or self.seed < 0:
             raise ValueError("种子须为非负整数")
         Plan(self.tasks, WINDOW_S, self.keep, self.full, workers=self.workers)
@@ -66,7 +69,7 @@ class Study:
         return ram, disk
 
     def preparation(self, cancelled, progress, *, radius=256, step=2.5e-12):
-        p = prepare(self.seed, radius=radius, step=step)
+        p = prepare(self.seed, radius=radius, step=step, algorithm=self.algorithm)
         validate_targets(p, self.targets)
         callback = None if progress is None else lambda n, total: progress(-1, n, total)
         result = p.run(cancelled=cancelled, progress=callback)
@@ -86,7 +89,7 @@ class Study:
                 return
             jobs = [jump(*source, d, x) for d, x in self.targets]
         else:
-            jobs = [fixed_power(seed) for seed in self.seeds]
+            jobs = [fixed_power(seed, algorithm=self.algorithm) for seed in self.seeds]
         run_batch(folder, jobs, window_s=WINDOW_S, keep=self.retained, full=self.full,
                   workers=self.workers, cancelled=cancelled, progress=progress, completed=completed,
                   preparation=source)
@@ -177,6 +180,7 @@ def summarize(folder, *, recommend=True, cancelled=None):
             return Report([Row(i, "damaged", "制备档损坏或缺失") for i in range(plan.tasks)],
                           True, None)
     rows, counts, seeds = [], [], set()
+    algorithms = set()
     comparable = not spatial
     for i, (status, record) in enumerate(iter_records(folder)):
         if cancelled and cancelled():
@@ -202,8 +206,10 @@ def summarize(folder, *, recommend=True, cancelled=None):
             diagnosis = diagnose(m, record.time, record.energy, record.fields[-1],
                                  recommend=spatial and recommend)
             if not spatial:
-                if (seed is None or seed in seeds
-                        or p.to_dict() != fixed_power(seed).to_dict()):
+                algorithm = p.perturbation.algorithm if p.perturbation else None
+                algorithms.add(algorithm)
+                if (seed is None or seed in seeds or len(algorithms) != 1
+                        or p.to_dict() != fixed_power(seed, algorithm=algorithm).to_dict()):
                     comparable = False
                 seeds.add(seed)
                 counts.append(diagnosis.peaks)

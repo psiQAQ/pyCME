@@ -95,10 +95,10 @@ class CudaBatch(SeedBatch):
         frames = 721 if study.targets else 801
         # Bound the actual step table including all output-interval remainders.
         if study.targets:
-            p = prepare(study.seed, radius=radius, step=step)
+            p = prepare(study.seed, radius=radius, step=step, algorithm=study.algorithm)
             grid = validate_targets(p, ())
         else:
-            p = fixed_power(study.seed, radius=radius, step=step)
+            p = fixed_power(study.seed, radius=radius, step=step, algorithm=study.algorithm)
             grid = p.time_s
         _, shape = schedule_layout(grid, p.scan, step)
         table = math.prod(shape)*8
@@ -128,9 +128,9 @@ class CudaBatch(SeedBatch):
         saved = data.get("environment")
         _validate_environment(saved)
         try:
-            study = Study(seed=data["seed"], count=data["count"],
-                          targets=tuple(tuple(t) for t in data["targets"]))
             protocol = data["protocol"]
+            study = Study(seed=data["seed"], count=data["count"], algorithm=protocol["rng"],
+                          targets=tuple(tuple(t) for t in data["targets"]))
             radius, step = protocol["radius"], protocol["solver"]["step"]
             expected = _manifest(study, radius, step, saved)
         except (KeyError, TypeError, OverflowError) as error:
@@ -162,7 +162,7 @@ class CudaBatch(SeedBatch):
         expected = self._data["environment"]
         source = None
         if self.study.targets:
-            p = prepare(self.study.seed, radius=self.radius, step=self.step)
+            p = prepare(self.study.seed, radius=self.radius, step=self.step, algorithm=self.study.algorithm)
             callback = None if progress is None else lambda n, total: progress(-1, n, total)
             result = cuda.run(p, cancelled=cancelled, progress=callback, expected_device=expected)
             if result.status == "cancelled":
@@ -180,7 +180,8 @@ class CudaBatch(SeedBatch):
                     if source:
                         p = jump(*source, *self.study.targets[i])
                     else:
-                        p = fixed_power(self.study.seed+i, radius=self.radius, step=self.step)
+                        p = fixed_power(self.study.seed+i, radius=self.radius, step=self.step,
+                                        algorithm=self.study.algorithm)
                     projects.append(p)
                     self._rows[i] = replace(self._rows[i], status="running")
                 callback = None if progress is None else lambda n, total: progress(group[0], n, total)

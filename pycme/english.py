@@ -384,8 +384,9 @@ EN = {
     "Godey 等，图 8(d)\n主梳线间距 8 FSR。": "Godey et al., Fig. 8(d)\nPrimary comb spacing of 8 FSR.",
     "μ² ≈ 2(α−2ρ)/β = 70。比较整数模，±8 模增益最大。末态形态另测。":
         "μ² ≈ 2(α−2ρ)/β = 70. The largest gain occurs at the integer modes ±8. Inspect the final state separately.",
-    "种子 42 在 T = 51 首次越过幅度阈值。末帧最强三对镜像模为 8、16、24。":
-        "Seed 42 first crosses the amplitude threshold at T = 51. The strongest final symmetric pairs are 8, 16 and 24.",
+    "种子 42 从中心向外抽样，T = 49 首次越线。旧顺序为 T = 51。末帧最强三对镜像模均为 8、16、24。":
+        "With seed 42 the first threshold crossing is at T = 49 for center-out draws and T = 51 "
+        "for the legacy order. The strongest final pairs in both runs are 8, 16 and 24.",
     "Herr 等，图 3(a–c) 蓝线\n定性核对功率台阶与同帧脉冲变化。":
         "Herr et al., Fig. 3(a–c), blue trace\nCompare steps with simultaneous pulse changes qualitatively.",
     "归一化平均强度 = (2g₀/κ) Σ|aμ|²。台阶高度还受背景和脉冲形状影响。":

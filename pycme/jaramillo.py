@@ -6,7 +6,7 @@ import numpy as np
 from scipy.constants import hbar
 
 from .model import CME, Scan
-from .project import Perturbation, Project
+from .project import CENTER_NOISE, Perturbation, Project
 from .solve import solver_options
 from .units import scalar
 
@@ -31,19 +31,19 @@ def cavity(radius, detuning, watts):
                detuning=detuning*KAPPA/2, power=watts)
 
 
-def noise(seed, radius):
+def noise(seed, radius, algorithm=CENTER_NOISE):
     """Mean per mode -150 dBm, converted to RMS in sqrt(photons)."""
-    return Perturbation(seed=seed, rms=1e-9*np.sqrt(ROUND_TRIP/(hbar*OMEGA)),
+    return Perturbation(seed=seed, algorithm=algorithm, rms=1e-9*np.sqrt(ROUND_TRIP/(hbar*OMEGA)),
                         mu_min=-radius, mu_max=radius)
 
 
-def fixed_power(seed=42, *, end=12.42, radius=256, step=2.5e-12):
+def fixed_power(seed=42, *, end=12.42, radius=256, step=2.5e-12, algorithm=CENTER_NOISE):
     """Fig. 1: fixed watts. The 0.7 µs final hold is a local assumption."""
     model = cavity(radius, 0., .18)
     ramp = Scan(start_s=1e-6, stop_s=1.3e-6, end_rad_s=scalar(end, "end")*KAPPA/2)
     times = np.linspace(0, 2e-6, 801)
     times[400], times[520] = ramp.start_s, ramp.stop_s
-    return Project(model, noise(seed, min(radius, 256)), times, scan=ramp,
+    return Project(model, noise(seed, min(radius, 256), algorithm), times, scan=ramp,
                    method="RK4", step=step, nonlinear="fft-split", preset="E03-ramp-v1")
 
 
@@ -52,9 +52,9 @@ def _watts(delta, x):
     return x*KAPPA**3*hbar*(OMEGA-delta*KAPPA/2)/(8*G0*COUPLING)
 
 
-def prepare(seed=42, *, radius=256, step=2.5e-12):
+def prepare(seed=42, *, radius=256, step=2.5e-12, algorithm=CENTER_NOISE):
     model = cavity(radius, 0., _watts(0., 6.3))
-    return Project(model, noise(seed, min(radius, 256)), np.linspace(0, 2e-7, 81),
+    return Project(model, noise(seed, min(radius, 256), algorithm), np.linspace(0, 2e-7, 81),
                    method="RK4", step=step, nonlinear="fft-split", preset="E04-prep-v1")
 
 

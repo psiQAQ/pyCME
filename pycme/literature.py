@@ -7,6 +7,7 @@ from .herr import herr, herr_rk4
 from .instability import dominant_pairs, first_sidebands, gain, godey, pair_slope
 from .jaramillo import fixed_power, prepare
 from .observables import pulse_metrics
+from .project import CENTER_NOISE
 from .scaling import FIGURE, coen, stationary_shape
 
 
@@ -36,17 +37,17 @@ def preset_title(preset):
     return tr(TITLES[preset])
 
 
-def example(preset):
+def example(preset, *, algorithm=CENTER_NOISE):
     if preset == "E03-ramp-v1":
-        return fixed_power()
+        return fixed_power(algorithm=algorithm)
     if preset == "E04-prep-v1":
-        return prepare()
+        return prepare(algorithm=algorithm)
     if preset in HERR_PRESETS:
-        return HERR_PRESETS[preset]()
+        return HERR_PRESETS[preset](algorithm=algorithm)
     if preset in SCALING:
         return coen(*SCALING[preset])
     if preset in ("E01-pair-v1", "E01-noise-v1"):
-        return godey(noise=preset == "E01-noise-v1")
+        return godey(noise=preset == "E01-noise-v1", algorithm=algorithm)
     raise ValueError("unknown literature preset")
 
 
@@ -59,7 +60,7 @@ def references(preset):
     if preset == "E01-noise-v1":
         return (tr("Godey 等，图 8(d)\n主梳线间距 8 FSR。"),
                 tr("μ² ≈ 2(α−2ρ)/β = 70。比较整数模，±8 模增益最大。末态形态另测。"),
-                tr("种子 42 在 T = 51 首次越过幅度阈值。末帧最强三对镜像模为 8、16、24。"))
+                tr("种子 42 从中心向外抽样，T = 49 首次越线。旧顺序为 T = 51。末帧最强三对镜像模均为 8、16、24。"))
     if preset in HERR_PRESETS:
         benchmark = (tr("RK4，种子 42，第 913 至 961 帧\n平均强度 1.716 → 0.628，半高峰区 3 → 1。")
                      if preset == "E02-rk4-v1" else

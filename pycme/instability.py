@@ -4,7 +4,7 @@ import numpy as np
 from scipy.constants import hbar
 
 from .model import CME, complex_state
-from .project import Perturbation, Project
+from .project import CENTER_NOISE, Perturbation, Project
 from .units import numeric_array, scalar
 
 
@@ -39,7 +39,8 @@ def equivalent_cavity(mu, alpha, beta, f2, kappa):
                detuning=detuning, power=power)
 
 
-def godey(*, rho=1.2, beta=-.04, kappa=2*np.pi*200e6, radius=48, dt=.01, noise=False):
+def godey(*, rho=1.2, beta=-.04, kappa=2*np.pi*200e6, radius=48, dt=.01, noise=False,
+          seed=42, algorithm=CENTER_NOISE):
     """E01: controlled eigenmode experiment or the noise protocol of Fig. 8."""
     if type(noise) is not bool:
         raise ValueError("noise must be boolean")
@@ -51,7 +52,7 @@ def godey(*, rho=1.2, beta=-.04, kappa=2*np.pi*200e6, radius=48, dt=.01, noise=F
     model = equivalent_cavity(modes, 1, beta, f2, kappa)
     scale = np.sqrt(kappa/(2*model.g0))
     if noise:
-        initial = Perturbation(seed=42, rms=1e-6*scale, mu_min=-32, mu_max=32)
+        initial = Perturbation(seed=seed, rms=1e-6*scale, mu_min=-32, mu_max=32, algorithm=algorithm)
         times = np.linspace(0, 100, 201)
     else:
         pump = np.sqrt(f2)/(1 + 1j*(1-rho))

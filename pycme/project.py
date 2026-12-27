@@ -9,7 +9,7 @@ from types import MappingProxyType
 
 import numpy as np
 
-from .model import CME, Scan, complex_state
+from .model import CME, Scan, complex_state, mode_numbers
 from .output import new_file
 from .solve import sample_times, solve, solver_options
 from .units import analysis_eta, numeric_array, scalar
@@ -18,6 +18,8 @@ from .version import runtime_info
 
 MAX_JSON_BYTES = 16 * 2**20
 MAX_RUN_BYTES = 256 * 2**20
+LEGACY_NOISE = "PCG64-normal-pairs-v1"
+CENTER_NOISE = "PCG64-center-out-v2"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -29,7 +31,7 @@ class Perturbation:
     mu_min: int
     mu_max: int
     numpy_version: str = np.__version__
-    algorithm: str = "PCG64-normal-pairs-v1"
+    algorithm: str = CENTER_NOISE
 
     def __post_init__(self):
         if type(self.seed) is not int or self.seed < 0:
@@ -37,16 +39,20 @@ class Perturbation:
         if type(self.mu_min) is not int or type(self.mu_max) is not int or self.mu_min > self.mu_max:
             raise ValueError("mu_min and mu_max must specify an ordered integer range")
         object.__setattr__(self, "rms", scalar(self.rms, "rms", nonnegative=True))
-        if (self.algorithm != "PCG64-normal-pairs-v1" or not isinstance(self.numpy_version, str)
+        if (self.algorithm not in (LEGACY_NOISE, CENTER_NOISE) or not isinstance(self.numpy_version, str)
                 or not self.numpy_version.strip()):
             raise ValueError("unknown perturbation algorithm or invalid numpy_version")
 
     def field(self, mu):
         if not mu[0] <= self.mu_min <= self.mu_max <= mu[-1]:
             raise ValueError("perturbation range exceeds the retained modes")
-        selected = (mu >= self.mu_min) & (mu <= self.mu_max)
+        selected = np.flatnonzero((mu >= self.mu_min) & (mu <= self.mu_max))
+        if self.algorithm == CENTER_NOISE:
+            # Order by distance, breaking ties in favour of +mu (independent draws).
+            modes = mu[selected]
+            selected = selected[np.lexsort((-modes, np.abs(modes)))]
         rng = np.random.Generator(np.random.PCG64(self.seed))
-        draws = rng.standard_normal((int(selected.sum()), 2))
+        draws = rng.standard_normal((selected.size, 2))
         a = np.zeros(mu.size, dtype=np.complex128)
         a[selected] = self.rms*(draws[:,0] + 1j*draws[:,1])/np.sqrt(2)
         return a
@@ -81,6 +87,13 @@ def _check_keys(value, name, required, optional=()):
         raise ValueError(f"unknown {name} fields: {sorted(unknown)}")
 
 
+def _band(mu, values, active):
+    if active[0] < mu[0] or active[-1] > mu[-1]:
+        raise ValueError(f"initial field covers μ={mu[0]}…{mu[-1]}, need μ={active[0]}…{active[-1]}")
+    start = int(active[0]-mu[0])
+    return values[start:start+len(active)]
+
+
 class Project:
     """A snapshot of the model, actual initial amplitudes and output grid."""
 
@@ -110,11 +123,51 @@ class Project:
             self.perturbation = replace(initial, numpy_version=np.__version__)
             initial = self.perturbation.field(model.mu)
         self.initial = complex_state(initial, model.mu.size).copy()
+        self.initial_mu = model.mu
+        self.initial_full = self.initial
         self.time_s = sample_times(time_s)
         self.initial.flags.writeable = self.time_s.flags.writeable = False
         self.estimated_bytes = check_budget(model.mu.size, self.time_s.size)
         self.scan = scan
         self.solver = MappingProxyType(solver_options(model, self.time_s, scan=scan, **solver))
+
+    def with_model(self, model):
+        """Select the actual initial field by mode number, retaining any outer samples."""
+        mu, values = self.initial_mu, self.initial_full
+        active = model.mu
+        if self.perturbation and (active[0] < mu[0] or active[-1] > mu[-1]):
+            # Beyond a recorded noise band the field is exactly zero by definition.
+            full = np.arange(min(mu[0], active[0]), max(mu[-1], active[-1])+1)
+            values = np.pad(values, (mu[0]-full[0], full[-1]-mu[-1]))
+            mu = full
+            values.flags.writeable = mu.flags.writeable = False
+        result = Project(model, _band(mu, values, active), self.time_s, scan=self.scan,
+                         normalized=self.normalized, calibrated=self.calibrated,
+                         locks=self.locks, preset=self.preset, **self.solver)
+        result.perturbation = self.perturbation
+        result.initial_mu, result.initial_full = mu, values
+        result._postprocess_eta = self.postprocess_eta
+        return result
+
+    def with_noise(self, *, seed, rms):
+        """Edit a seeded band on its original support, even while viewing a subwindow."""
+        old = self.perturbation
+        if old is None:
+            raise ValueError("cannot reseed an explicit initial field")
+        noise = replace(old, seed=seed, rms=rms)
+        if noise == old:
+            return self
+        if seed == old.seed and old.numpy_version != np.__version__ and old.rms:
+            values = self.initial_full * (noise.rms / old.rms)
+        else:
+            noise = replace(noise, numpy_version=np.__version__)
+            values = noise.field(self.initial_mu)
+        result = copy(self)
+        result.perturbation = noise
+        result.initial_full = complex_state(values, self.initial_mu.size)
+        result.initial_full.flags.writeable = False
+        result.initial = _band(self.initial_mu, result.initial_full, self.model.mu)
+        return result
 
     def detuning_at(self, t):
         if self.scan is None:
@@ -178,13 +231,16 @@ class Project:
         data = {
             "version": 1,
             "model_si": params,
-            "initial": {"real": self.initial.real.tolist(), "imag": self.initial.imag.tolist()},
+            "initial": {"real": self.initial_full.real.tolist(), "imag": self.initial_full.imag.tolist()},
             "time_s": self.time_s.tolist(),
             "solver": dict(self.solver),
         }
-        if self.normalized or self.calibrated or self.locks:
-            data.update(version=2, normalized=self.normalized, calibrated=self.calibrated,
+        cropped = self.initial_mu.size != self.model.mu.size
+        if self.normalized or self.calibrated or self.locks or cropped:
+            data.update(version=3 if cropped else 2, normalized=self.normalized, calibrated=self.calibrated,
                         locks=list(self.locks))
+        if cropped:
+            data["initial"]["mu"] = self.initial_mu.tolist()
         if self.preset is not None:
             data["preset"] = self.preset
         if self.scan is not None:
@@ -214,16 +270,17 @@ class Project:
             raise ValueError("project JSON exceeds 16 MiB")
         data = json.loads(text, object_pairs_hook=_unique_fields)
         if (not isinstance(data, dict) or type(data.get("version")) is not int
-                or data["version"] not in (1, 2)):
+                or data["version"] not in (1, 2, 3)):
             raise ValueError("unsupported project version")
-        flags = ("normalized", "calibrated", "locks") if data["version"] == 2 else ()
+        flags = ("normalized", "calibrated", "locks") if data["version"] >= 2 else ()
         optional = ("scan", "preset", "postprocess") if flags else ("scan", "preset")
         _check_keys(data, f"project version {data['version']}",
                     ("version", "model_si", "initial", "time_s", "solver", *flags),
                     optional)
         if "preset" in data and data["preset"] is None:
             raise ValueError("preset cannot be null")
-        _check_keys(data["initial"], "initial", ("real", "imag"), ("perturbation",))
+        initial_keys = ("perturbation", "mu") if data["version"] == 3 else ("perturbation",)
+        _check_keys(data["initial"], "initial", ("real", "imag"), initial_keys)
         params = data["model_si"]
         table = isinstance(params, dict) and "mode_table_csv" in params
         required = ("mode_table_csv",) if table else ("mu", "kappa0", "kappa_ex")
@@ -238,29 +295,36 @@ class Project:
             if value is None:
                 raise ValueError(f"solver.{key} cannot be null")
         model = CME(**data["model_si"])
-        state = np.empty(model.mu.size, dtype=np.complex128)
+        mu = mode_numbers(data["initial"]["mu"]) if "mu" in data["initial"] else model.mu
+        if mu.size > 32768:
+            raise ValueError("initial field exceeds 32768 modes")
+        state = np.empty(mu.size, dtype=np.complex128)
         for name in ("real", "imag"):
             values = numeric_array(data["initial"][name], "initial." + name)
-            if values.shape != model.mu.shape or values.dtype.kind not in "iuf":
+            if values.shape != mu.shape or values.dtype.kind not in "iuf":
                 raise ValueError(f"initial.{name} requires one real value per mode")
             getattr(state, name)[:] = values
         scan = None
         if "scan" in data:
             _check_keys(data["scan"], "scan", ("start_s", "stop_s", "end_rad_s"))
             scan = Scan(**data["scan"])
-        project = cls(model, state, data["time_s"], scan=scan, preset=data.get("preset"),
+        state = complex_state(state, mu.size)
+        state.flags.writeable = mu.flags.writeable = False
+        project = cls(model, _band(mu, state, model.mu), data["time_s"], scan=scan, preset=data.get("preset"),
                       **{key: data[key] for key in flags}, **data["solver"])
+        if mu.size != model.mu.size:
+            project.initial_mu, project.initial_full = mu, state
         if "perturbation" in data["initial"]:
             noise = data["initial"]["perturbation"]
             _check_keys(noise, "perturbation", [f.name for f in fields(Perturbation)])
             source = Perturbation(**noise)
-            if not model.mu[0] <= source.mu_min <= source.mu_max <= model.mu[-1]:
+            if not mu[0] <= source.mu_min <= source.mu_max <= mu[-1]:
                 raise ValueError("perturbation range exceeds the retained modes")
-            outside = (model.mu < source.mu_min) | (model.mu > source.mu_max)
+            outside = (mu < source.mu_min) | (mu > source.mu_max)
             if np.any(state[outside]) or (source.rms == 0 and np.any(state)):
                 raise ValueError("initial amplitudes contradict perturbation support or RMS")
             # The recorded complex vector is authoritative across NumPy versions.
-            if source.numpy_version == np.__version__ and not np.array_equal(source.field(model.mu), state):
+            if source.numpy_version == np.__version__ and not np.array_equal(source.field(mu), state):
                 raise ValueError("seeded perturbation does not match initial amplitudes")
             project.perturbation = source
         if "postprocess" in data:

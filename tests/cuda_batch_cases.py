@@ -11,6 +11,7 @@ from pycme.study import Study
 
 
 @pytest.mark.parametrize("study", [Study(count=3, seed=30000),
+                                   Study(count=2, seed=31000, algorithm="PCG64-normal-pairs-v1"),
                                    Study(targets=((0., 6.3), (3.9, 10.5)), seed=32001)])
 def test_seed_only_roundtrip_and_isolation(tmp_path, study):
     path = tmp_path / "输入 程序"
@@ -25,11 +26,17 @@ def test_seed_only_roundtrip_and_isolation(tmp_path, study):
     with pytest.raises(ValueError):
         SeedBatch.open(path)
     other = open_seed_batch(path)
+    assert other.study == study
     assert isinstance(other, CudaBatch) and other.record(1) is None
     assert other.last_status == "inputs_only" and not other.differences()
     other.run(1)
     assert other.record(0) is None
     np.testing.assert_array_equal(saved, other.record(1).fields)
+    if not study.targets:
+        from pycme.jaramillo import fixed_power
+
+        p = fixed_power(study.seed+1, radius=3, step=5e-10, algorithm=study.algorithm)
+        np.testing.assert_array_equal(p.initial, other.record(1).fields[0])
     assert other.report().rows[1].diagnosis == batch.report().rows[1].diagnosis
 
 
@@ -51,6 +58,10 @@ def test_drift_and_accidental_cpu_mix(tmp_path):
     assert other.differences() == ["cuda_driver"]
     with pytest.raises(ValueError, match="cuda_driver"):
         other.run(0)
+    data["protocol"]["rng"] = "unknown"
+    file.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="algorithm"):
+        open_seed_batch(path)
 
 def test_overwritten_kernel_after_first_group_is_not_accepted(tmp_path, monkeypatch):
     import os

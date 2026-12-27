@@ -77,12 +77,14 @@ def test_si_scales_recover_cw_and_pair_growth_on_either_side_of_threshold():
             assert (measured > 0) == grows
 
 
-def test_noise_project_reopens_with_its_protocol_and_measured_lines(tmp_path):
+@pytest.mark.parametrize("algorithm,crossing", [("PCG64-normal-pairs-v1", 51.),
+                                                ("PCG64-center-out-v2", 49.)])
+def test_noise_project_reopens_with_its_protocol_and_measured_lines(tmp_path, algorithm, crossing):
     from pycme.archive import load_result, save_result
     import h5py
     from pycme.instability import godey, dominant_pairs, first_sidebands
 
-    p = godey(noise=True)
+    p = godey(noise=True, algorithm=algorithm)
     path = tmp_path / "小噪声.h5"
     save_result(path, p, p.run())
     replay, result = load_result(path)
@@ -90,7 +92,9 @@ def test_noise_project_reopens_with_its_protocol_and_measured_lines(tmp_path):
     np.testing.assert_array_equal(result.time, p.time_s)
     with h5py.File(path, "r") as f:
         assert f.attrs["fft_length"] >= 193 and f.attrs["fft_norm"] == "backward"
-    assert first_sidebands(replay, result) == (51., (-8, 8))
+    when, modes = first_sidebands(replay, result)
+    assert when == pytest.approx(crossing, abs=1e-13) and modes == (-8, 8)
+    assert replay.perturbation.algorithm == algorithm
     assert replay.preset == "E01-noise-v1"
     assert replay.perturbation.seed == 42
     assert dominant_pairs(replay.model, result.amplitudes[-1]) == (8, 16, 24)

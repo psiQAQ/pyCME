@@ -21,7 +21,7 @@ def test_thousand_seed_batch_is_one_recipe_without_numerical_results(tmp_path):
     assert meta["environment"]["numpy"] == np.__version__
     assert meta["environment"]["dtype"] == "complex128"
     assert meta["protocol"]["fft_length"] == 1029
-    assert meta["protocol"]["rng"] == "PCG64-normal-pairs-v1"
+    assert meta["protocol"]["rng"] == "PCG64-center-out-v2"
     reopened = SeedBatch.open(path)
     assert reopened.study == job
     assert reopened.report().distribution is None
@@ -31,6 +31,28 @@ def test_thousand_seed_batch_is_one_recipe_without_numerical_results(tmp_path):
     with pytest.raises(FileExistsError):
         SeedBatch.create(path, Study())
     assert SeedBatch.open(path).study == job
+
+
+def test_pre_migration_seed_manifest_keeps_its_draw_order(tmp_path):
+    from pycme.replay import SeedBatch
+
+    path = tmp_path/"legacy"
+    SeedBatch.create(path, Study(seed=42, count=1), radius=3, step=2.5e-10)
+    file = path/"seeds.json"
+    data = json.loads(file.read_text(encoding="utf-8"))
+    data["protocol"]["rng"] = "PCG64-normal-pairs-v1"
+    file.write_text(json.dumps(data), encoding="utf-8")
+    legacy = SeedBatch.open(path)
+    legacy.run()
+    noise = legacy.record(0).project.perturbation
+    draws = np.random.Generator(np.random.PCG64(42)).standard_normal((7, 2))
+    expected = noise.rms*(draws[:, 0]+1j*draws[:, 1])/np.sqrt(2)
+    np.testing.assert_array_equal(legacy.record(0).fields[0], expected)
+    data["environment"]["implementation"] = "source:old"
+    file.write_text(json.dumps(data), encoding="utf-8")
+    readonly = SeedBatch.open(path)
+    with pytest.raises(ValueError, match="implementation"):
+        readonly.run()
 
 
 def test_e03_replay_reconstructs_selected_seed_in_memory_only(tmp_path):

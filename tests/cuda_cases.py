@@ -80,11 +80,13 @@ def test_cuda_sideband_gain_and_growth_from_noise():
     print("Measured and predicted growth", slope, PAIR_GAIN)
     assert abs(slope - PAIR_GAIN) <= 1e-6
 
-    noise = example("E01-noise-v1")
-    comb = cuda.run(noise)
-    check_literature_trajectory(noise, comb)
-    assert first_sidebands(noise, comb) == (51., (-8, 8))
-    assert dominant_pairs(noise.model, comb.amplitudes[-1]) == (8, 16, 24)
+    for algorithm, crossing in (("PCG64-normal-pairs-v1", 51.), ("PCG64-center-out-v2", 49.)):
+        noise = example("E01-noise-v1", algorithm=algorithm)
+        comb = cuda.run(noise)
+        check_literature_trajectory(noise, comb)
+        when, modes = first_sidebands(noise, comb)
+        assert when == pytest.approx(crossing, abs=1e-13) and modes == (-8, 8)
+        assert dominant_pairs(noise.model, comb.amplitudes[-1]) == (8, 16, 24)
 
 
 def test_cuda_scaling_sweep_preserves_stationary_single_pulses():

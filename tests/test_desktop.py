@@ -421,7 +421,7 @@ def test_noise_readings_export_and_guide_url(window, tmp_path, monkeypatch, guid
     assert window.worker.wait(15000)
     wait_until(lambda: window.status != "running")
     assert window.status == "completed", window.message.text()
-    for item in ("E01-noise-v1", "8 FSR", "T=51", "8, 16, 24"):
+    for item in ("E01-noise-v1", "8 FSR", "T=49", "8, 16, 24"):
         assert item in window.guide_info.text()
     path = tmp_path / "复算.csv"
     window.save_file(path, "csv")
