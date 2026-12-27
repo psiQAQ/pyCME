@@ -214,6 +214,21 @@
           "id": "E05",
           "label": "E05",
           "file": "chapters/cases/E05.md"
+        },
+        {
+          "id": "E06",
+          "label": "E06",
+          "file": "chapters/cases/E06.md"
+        },
+        {
+          "id": "E07",
+          "label": "E07",
+          "file": "chapters/cases/E07.md"
+        },
+        {
+          "id": "E08",
+          "label": "E08",
+          "file": "chapters/cases/E08.md"
         }
       ]
     },
@@ -283,7 +298,8 @@
     "sidebands",
     "staircase",
     "staircase-rk4",
-    "windows"
+    "windows",
+    "darkCases"
   ],
   "scripts": [
     "frequencyCheck",
@@ -300,6 +316,7 @@
     "ringPhysics",
     "roundTrip",
     "meanField",
+    "darkLabs",
     "laboratory",
     "reader"
   ],
@@ -307,6 +324,7 @@
     "book",
     "experiments",
     "ikeda",
+    "darkLabs",
     "print"
   ],
   "required": [
@@ -429,6 +447,16 @@
     "E05",
     "quantity",
     "points",
+    "E06",
+    "front-path",
+    "front-frame",
+    "E07",
+    "shift-path",
+    "shift-frame",
+    "E08",
+    "port-path",
+    "data-darkCases",
+    "darkLabs",
     "replay",
     "evidence",
     "claim",
@@ -475,6 +503,9 @@
     "scope": "固定参考腔的两个时间尺度。快时间沿一圈展开，慢时间记录连续多圈的包络变化。",
     "mismatch": "简并四波混频的冷腔失配。正负模相加会消去奇阶项，单个模的频率仍受影响。",
     "transform": "从两套物理描述到同一包络。下方的双向箭头要求使用相同的模式窗、参考系和物理近似。",
-    "existence": "估计存在范围和验证保持是两种不同的操作。圆点限于给定的初场和观察窗口，空白处没有归类。"
+    "existence": "估计存在范围和验证保持是两种不同的操作。圆点限于给定的初场和观察窗口，空白处没有归类。",
+    "darkFront": "固定快时间坐标，滑动慢时间观察两道前沿。下图含全部 801 帧，圆点对应上图的选帧。",
+    "darkShift": "选段阴影跟随时间。上图为相对本帧最强线的模功率，下图为同一帧的一整圈，坐标原点固定。",
+    "darkPort": "末帧的两种分母。腔内份额与输出效率分开计算，残余泵由直通场独立求得。"
   }
 }

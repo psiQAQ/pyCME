@@ -1,0 +1,41 @@
+<div class="dl-lab">
+  <div class="dl-head"><span>CPU 复算 · 选取已保存的帧</span><b id="front-settings">c = 1 · W = 32 · N = 129</b></div>
+  <label>制备和干预 <select id="front-path">
+    <optgroup label="原预设与拓展 · W = 32">
+      <option value="E06-w6-v1">初宽 6</option>
+      <option value="E06-w4-v1">初宽 4</option>
+      <option value="E06-w2-v1">初宽 2</option>
+      <option value="E06-detune-v1">初宽 2 · 升失谐</option>
+      <option value="E06-drive-v1">初宽 2 · 降泵幅</option>
+      <option value="E06-w4detune-v1">初宽 4 · 升失谐</option>
+      <option value="E06-w4drive-v1">初宽 4 · 降泵幅</option>
+      <option value="E06-extra-8">拓展 · 初宽 8</option>
+      <option value="E06-extra-10">拓展 · 初宽 10</option>
+      <option value="E06-extra-12">拓展 · 初宽 12</option>
+    </optgroup>
+    <optgroup label="同窗原式 · c = 1">
+      <option value="E06-match6-v1">同窗 · 初宽 6</option>
+      <option value="E06-match4-v1">同窗 · 初宽 4</option>
+      <option value="E06-match2-v1">同窗 · 初宽 2</option>
+      <option value="E06-matchdetune-v1">同窗 · 初宽 2 · 升失谐</option>
+      <option value="E06-matchdrive-v1">同窗 · 初宽 2 · 降泵幅</option>
+    </optgroup>
+    <optgroup label="图轴对照 · c = 1/2">
+      <option value="E06-axis6-v1">图轴 · 初宽 6</option>
+      <option value="E06-axis4-v1">图轴 · 初宽 4</option>
+      <option value="E06-axis2-v1">图轴 · 初宽 2</option>
+      <option value="E06-axisdetune-v1">图轴 · 初宽 2 · 升失谐</option>
+      <option value="E06-axisdrive-v1">图轴 · 初宽 2 · 降泵幅</option>
+    </optgroup>
+  </select></label>
+  <label class="dl-frame">选帧<input type="range" id="front-frame" min="0" max="1" value="1" step="1"><output id="front-clock" for="front-frame"></output></label>
+  <label>上图 <select id="front-axis"><option value="power">归一化强度 |ψ|²</option><option value="amplitude">场模长 |ψ| · 图 S11</option><option value="spectrum">相对泵模的频谱 · S11d、f</option></select></label>
+  <svg id="front-profile" role="img" aria-label="快时间波形与平台中点" viewBox="0 0 600 182"></svg>
+  <p class="dl-read" id="front-values" aria-live="polite"></p>
+  <label>慢时间读数 <select id="front-signal">
+    <option value="1">非泵模平均强度</option>
+    <option value="2">可分辨暗谷总宽</option>
+    <option value="3">谷底强度</option>
+  </select></label>
+  <svg id="front-trace" role="img" aria-label="慢时间曲线与选帧位置" viewBox="0 0 600 182"></svg>
+</div>

@@ -10,6 +10,8 @@
   :root{--header:0}
   html,body{background:white;color:#111;font-size:11.3pt;line-height:1.68}
   *{print-color-adjust:exact}
+  :focus{outline:none!important}
+  :is(#E06,#E07,#E08) .table-wrap{break-inside:avoid}
   .mast,.skip,.actions,.progress,#catalog,#catalog.visible,.pager,.copy,button,select,input,
   .chain-select,#chain-explain,#announcement,.colophon,.route{display:none!important}
   .page,main,article.single section:not(.current),.print-only,.frontispiece,.interior .frontispiece{

@@ -174,10 +174,12 @@ test('complete book preserves the original experiments and can be printed offlin
   const english = readFileSync(join(f.dir, 'en', 'index.html'), 'utf8');
   const book = JSON.parse(readFileSync(join(root, 'examples/guide/book.json'), 'utf8'));
   const [zh, en] = validatePair(html, english, book);
-  assert.equal(en.pages, 47);
+  assert.equal(en.pages, 50);
   assert.deepEqual(en, zh);
   // A blank line after a Markdown table header can leave both translations as plain text.
   for (const guide of [html, english]) {
+    const cases = [...guide.matchAll(/<section id="(E\d+)"/g)].map(m => m[1]);
+    assert.deepEqual(cases, ['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08']);
     assert.doesNotMatch(guide, /<p>\s*\|(?:\s*:?-{3,}:?\s*\|){2,}/);
   }
   assert.match(english, /<html lang="en">/);
@@ -191,7 +193,7 @@ test('complete book preserves the original experiments and can be printed offlin
   assert.match(english, /Search the book/);
   const { required } = book;
   assert.ok(required.length >= 107);
-  assert.equal(validate(html, book).pages, 47);
+  assert.equal(validate(html, book).pages, 50);
   for (const [pattern, replacement, reason] of [
     ['id="resetField"', 'id="wrong"', /resetField/],
     ['data:font/woff2;base64,', 'data:wrong,', /font/i],
@@ -201,7 +203,7 @@ test('complete book preserves the original experiments and can be printed offlin
     assert.throws(() => validate(html.replace(pattern, replacement), book), reason);
   }
   for (const name of required) assert.ok(html.includes('id="' + name + '"'), name);
-  assert.equal(html.match(/<section id=/g).length, 47);
+  assert.equal(html.match(/<section id=/g).length, 50);
   assert.ok(html.includes('id="search"') && html.includes('id="printBook"'));
   assert.ok(html.includes('id="fig-causal"') && html.includes('id="fig-waveform"'));
   assert.ok(html.includes('@page') && html.includes('beforeprint'));
@@ -235,4 +237,84 @@ test('refuse a colliding staging file without deleting its contents', t => {
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /EEXIST/);
   assert.equal(readFileSync(f.output + '.' + r.pid + '.tmp', 'utf8'), 'unrelated');
+});
+
+test('dark-comb examples preserve switch times, spectral evidence and port normalization', () => {
+  const data = JSON.parse(readFileSync(join(root, 'examples/guide/data/darkCases.json'), 'utf8'));
+  assert.equal(Object.keys(data).length, 32);
+  for (const key of Object.keys(data).filter(key => key.startsWith('E06-'))) {
+    const { trace, frames } = data[key];
+    assert.equal(trace.length, 801);
+    assert.equal(frames.length, 31);
+    for (const frame of frames) {
+      assert.equal(trace[frame.traceIndex][0], frame.time);
+      assert.equal(frame.wave.length, data[key].modes === 257 ? 512 : 256);
+      assert.equal(frame.db.length, 121);
+      assert.equal(frame.db[60], 0);
+      assert.ok(frame.db.every(value => value >= -160 && value <= 0));
+    }
+    assert.ok(frames.some(f => f.time === 33));
+  }
+  const widths = ['w6-v1', 'extra-8', 'extra-10', 'extra-12'].map(name => {
+    const tail = data['E06-' + name].trace.slice(400).map(sample => sample[2]);
+    assert.ok(tail.every(value => value !== null && value > 0));
+    const mean = tail.reduce((sum, value) => sum + value, 0) / tail.length;
+    assert.ok(Math.max(...tail) - Math.min(...tail) <= mean * 0.01);
+    return mean.toFixed(3);
+  });
+  assert.deepEqual(widths, ['5.873', '5.873', '8.678', '11.456']);
+  for (const id of ['6', '4', '2', 'detune', 'drive']) {
+    const axis = data[`E06-axis${id}-v1`];
+    const matched = data[`E06-match${id}-v1`];
+    assert.equal(axis.coefficient, 0.5);
+    assert.equal(matched.coefficient, 1);
+    assert.ok(Math.abs(axis.period - 100/3) < 1e-10);
+    assert.ok(Math.abs(matched.period - axis.period) < 1e-10);
+    assert.equal(axis.modes, 257);
+    assert.equal(matched.modes, 257);
+    assert.deepEqual(axis.frames[0].wave, matched.frames[0].wave);
+    const tail = axis.trace.slice(565).map(sample => sample[2]);
+    assert.ok(tail.every(value => value > 0));
+    assert.equal(Math.max(...tail) - Math.min(...tail) > 0.01 * Math.max(...tail), id === '2');
+    if (id === 'detune' || id === 'drive') {
+      assert.deepEqual(axis.trace.slice(0, 331), data['E06-axis2-v1'].trace.slice(0, 331));
+    }
+  }
+  for (const [width, name] of [[2, ''], [4, 'w4']]) {
+    const initial = data[`E06-w${width}-v1`].trace.slice(0, 331);
+    for (const intervention of ['detune', 'drive']) {
+      const trace = data[`E06-${name}${intervention}-v1`].trace;
+      assert.deepEqual(trace.slice(0, 331), initial);
+      assert.equal(trace[330][0], 33);
+    }
+  }
+  const paths = { 'E07-one-v1': 1, 'E07-shifted-v1': 1, 'E07-two-v1': 2,
+    delayed: 1, laser: null, detuning: null };
+  for (const [path, fsr] of Object.entries(paths)) {
+    const { rows, frames } = data[path];
+    const cuts = fsr === 2 ? [0, 200] : [0, 45, path === 'delayed' ? 120 : 105];
+    assert.deepEqual(rows.map(r => r.start), cuts);
+    assert.equal(frames.length, fsr === 2 ? 20 : 24);
+    for (const t of cuts) assert.equal(frames.filter(f => f.time === t).length, 1);
+    for (const frame of frames) {
+      assert.equal(frame.row, cuts.filter(t => t <= frame.time).length - 1);
+      assert.equal(frame.db.length, 129);
+      assert.equal(Math.max(...frame.db), 0);
+      assert.equal(frame.wave.length, 256);
+    }
+    if (fsr === null) assert.ok(rows.every(r => r.shifts.every(([, hz]) => hz === 0)));
+    assert.equal(frames.at(-1).fsr, fsr);
+    assert.equal(frames.at(-1).count, fsr ?? 0);
+  }
+  for (const prefix of ['', 'wide', 'sample']) {
+    const bright = data[`E08-${prefix}bright-v1`];
+    const dark = data[`E08-${prefix}dark-v1`];
+    for (const sample of [bright, dark]) {
+      assert.equal(sample.wave.length, 512);
+      assert.ok(Math.abs(sample.external + sample.residual - 1) <= 1e-4);
+    }
+    assert.ok(dark.external > bright.external);
+    if (prefix === 'wide') assert.ok(bright.external < 1e-8);
+    else assert.ok(bright.internal > dark.internal);
+  }
 });

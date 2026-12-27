@@ -1,0 +1,10 @@
+<div class="dl-lab">
+  <div class="dl-head"><span>CPU 复算 · 最后一帧</span><b>η = 1 · T = 80</b></div>
+  <label>初场投影 <select id="port-path"><option value="">257 模 · 连续投影</option><option value="wide">513 模 · 连续投影</option><option value="sample">513 模 · 1024 点采样</option></select></label>
+  <div class="dl-pair">
+    <div><b>亮脉冲初态</b><svg id="port-bright" role="img" aria-label="亮初态的末帧强度" viewBox="0 0 600 182"></svg></div>
+    <div><b>暗脉冲初态</b><svg id="port-dark" role="img" aria-label="暗初态的末帧强度" viewBox="0 0 600 182"></svg></div>
+  </div>
+  <div id="port-shares" aria-live="polite"></div>
+  <p id="port-check" class="dl-read"></p>
+</div>

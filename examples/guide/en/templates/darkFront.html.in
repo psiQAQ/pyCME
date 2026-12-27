@@ -1,0 +1,41 @@
+<div class="dl-lab">
+  <div class="dl-head"><span>CPU replay · selected frames</span><b id="front-settings">c = 1 · W = 32 · N = 129</b></div>
+  <label>Preparation and intervention <select id="front-path">
+    <optgroup label="Main and extended runs · W = 32">
+      <option value="E06-w6-v1">Width 6</option>
+      <option value="E06-w4-v1">Width 4</option>
+      <option value="E06-w2-v1">Width 2</option>
+      <option value="E06-detune-v1">Width 2 · raise detuning</option>
+      <option value="E06-drive-v1">Width 2 · lower drive</option>
+      <option value="E06-w4detune-v1">Width 4 · raise detuning</option>
+      <option value="E06-w4drive-v1">Width 4 · lower drive</option>
+      <option value="E06-extra-8">Extra · width 8</option>
+      <option value="E06-extra-10">Extra · width 10</option>
+      <option value="E06-extra-12">Extra · width 12</option>
+    </optgroup>
+    <optgroup label="Matched · c = 1">
+      <option value="E06-match6-v1">Matched · Width 6</option>
+      <option value="E06-match4-v1">Matched · Width 4</option>
+      <option value="E06-match2-v1">Matched · Width 2</option>
+      <option value="E06-matchdetune-v1">Matched · Width 2 · raise detuning</option>
+      <option value="E06-matchdrive-v1">Matched · Width 2 · lower drive</option>
+    </optgroup>
+    <optgroup label="Axis check · c = 1/2">
+      <option value="E06-axis6-v1">Axis · Width 6</option>
+      <option value="E06-axis4-v1">Axis · Width 4</option>
+      <option value="E06-axis2-v1">Axis · Width 2</option>
+      <option value="E06-axisdetune-v1">Axis · Width 2 · raise detuning</option>
+      <option value="E06-axisdrive-v1">Axis · Width 2 · lower drive</option>
+    </optgroup>
+  </select></label>
+  <label class="dl-frame">Frame<input type="range" id="front-frame" min="0" max="1" value="1" step="1"><output id="front-clock" for="front-frame"></output></label>
+  <label>Upper plot <select id="front-axis"><option value="power">Normalized intensity |ψ|²</option><option value="amplitude">Field modulus |ψ| · Fig. S11</option><option value="spectrum">Pump-relative spectrum · S11d, f</option></select></label>
+  <svg id="front-profile" role="img" aria-label="Fast-time profile and mid-level crossings" viewBox="0 0 600 182"></svg>
+  <p class="dl-read" id="front-values" aria-live="polite"></p>
+  <label>Slow-time observable <select id="front-signal">
+    <option value="1">Mean comb intensity</option>
+    <option value="2">Total resolved width</option>
+    <option value="3">Minimum intensity</option>
+  </select></label>
+  <svg id="front-trace" role="img" aria-label="Slow-time trace and selected frame" viewBox="0 0 600 182"></svg>
+</div>

@@ -1,0 +1,10 @@
+<div class="dl-lab">
+  <div class="dl-head"><span>CPU replay · final frame</span><b>η = 1 · T = 80</b></div>
+  <label>Initial field <select id="port-path"><option value="">257 modes · continuous projection</option><option value="wide">513 modes · continuous projection</option><option value="sample">513 modes · 1024 samples</option></select></label>
+  <div class="dl-pair">
+    <div><b>Bright preparation</b><svg id="port-bright" role="img" aria-label="Final intensity, bright preparation" viewBox="0 0 600 182"></svg></div>
+    <div><b>Dark preparation</b><svg id="port-dark" role="img" aria-label="Final intensity, dark preparation" viewBox="0 0 600 182"></svg></div>
+  </div>
+  <div id="port-shares" aria-live="polite"></div>
+  <p id="port-check" class="dl-read"></p>
+</div>

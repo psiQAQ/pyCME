@@ -2,7 +2,7 @@
 
 [English](README.md) · [在线阅读中文版](https://psiqaq.github.io/pyCME/guide/zh/)
 
-《耦合模方程理论与 pyCME 数值实验》的章节、插图和离线实验都在这里维护。**阅读便携版**时，在 pyCME 的“示例”菜单点“共用基础与离线教程”，或直接用浏览器打开解压目录中的 `_internal\examples\guide\zh\index.html`。中文与英文教材分别是单个文件，可独立复制。保留相邻的 zh 和 en 两个目录时，可以在同一章节或公式之间切换。打开它不需要联网、Node.js、TeX、Python 或本地服务器。主动打开论文链接才需要网络。
+《耦合模方程理论与 pyCME 数值实验》的章节、插图和离线实验都在这里维护。**阅读便携版**时，在 pyCME 的“帮助”菜单点“离线教程”，或直接用浏览器打开解压目录中的 `_internal\examples\guide\zh\index.html`。中文与英文教材分别是单个文件，可独立复制。保留相邻的 zh 和 en 两个目录时，可以在同一章节或公式之间切换。打开它不需要联网、Node.js、TeX、Python 或本地服务器。主动打开论文链接才需要网络。
 
 按 `/` 查找中文术语、作者或 LaTeX 片段，例如 `\kappa`。点击式号可定位公式，鼠标移入公式或用 Tab 聚焦后可复制源码。文献表的“引用位置”可返回正文。按 Esc 清空搜索。选择“展开全书”连续阅读。“打印整书”按 A4 输出，自动展开推导和书末选答，交互图打印当前选择及读数。纸版定位使用章节、图表和公式号。
 
@@ -45,9 +45,13 @@ npm.cmd --prefix tools/guide test
 
 也可直接运行 `node tools/guide/build.mjs`。要检查从 ZIP 解出的教材，运行 `node tools/guide/validate.mjs "解压目录/pyCME/_internal/examples/guide"`，将解压目录替换为实际路径。
 
-源码桌面版可选择“示例 → 构建并打开离线教程”。打开普通教程和案例时遇到文件缺失或发现源文件比预览新，会先提示。切换源码版本、删除文件或更换排版工具后请主动重建。若出现模块缺失提示，确认 `node --version` 和当前环境的模块位置，按上面的方法准备。若提示具体章节、公式或链接，修正后重试。构建失败不会打开旧文件冒充本次结果。
+源码桌面版可选择“帮助 → 构建并打开离线教程”。打开普通教程和案例时遇到文件缺失或发现源文件比预览新，会先提示。切换源码版本、删除文件或更换排版工具后请主动重建。若出现模块缺失提示，确认 `node --version` 和当前环境的模块位置，按上面的方法准备。若提示具体章节、公式或链接，修正后重试。构建失败不会打开旧文件冒充本次结果。
 
 指定 `--out build/guide` 可以单独生成到构建目录。Windows 打包走相同入口，每次从受版本控制的源文件生成，保留当次 `guide.log`。便携版只携带校验过的 HTML。依赖故障或内容不一致会中止打包。
+
+## 暗脉冲复算
+
+[E06](chapters/cases/E06.md)、[E07](chapters/cases/E07.md) 和 [E08](chapters/cases/E08.md) 各配一份同目录的 `-lab.md`。在已配置的 CPU 环境中，从仓库根目录运行 `python -m examples.guide.data.dark_cases`，只覆盖 [darkCases.json](data/darkCases.json)。生成程序积分 21 个预设、5 条 E06 同窗原式对照、3 条 E06 初宽拓展和 3 条 E07 对照。离线阅读不需要 Python，图中切换已保存的波形和读数。E08 的 1024 点指初始矩形的采样数，与 RK4 使用的去混叠 FFT 分开设置。
 
 ## 写作约定
 
@@ -65,3 +69,5 @@ npm.cmd --prefix tools/guide test
 - 更新配对表时运行 `python -m examples.guide.data.histograms --paired 1000 --save-pairs`。这条命令只替换 `seed-transitions.json`。每行三个数依次是旧顺序的峰区数、新顺序的峰区数和该组合的种子对数。重新构建前，按新顺序汇总，与 2.00 µs 直方图逐项核对。
 - 复算时从仓库根目录运行 `python -m examples.guide.data.sidebands`、`python -m examples.guide.data.staircase`、`python -m examples.guide.data.controlled` 或 `python -m examples.guide.data.atlas`，使用已准备好的 pyCME 环境。重算可能得到不同的末态，先对照正文中的输入、频数和未定点再决定是否采用新数据。不要把新结果写回原论文的读数栏。
 - 生成器会内嵌 KaTeX 的 CSS、数学字体和许可文本。页面底部“数学排版与字体许可”保留再分发说明。
+
+E07 的[图 S10 敏感性复核](data/s10.py)用的是另一只微环。执行 `python -m examples.guide.data.s10 --seed 42`，仅在 CPU 上比较同一后端的初场微扰。已有可用 GPU 环境时加 `--compare-cuda` 核查教材的两列差异。加 `--branches` 从同一份 60 ns 复场分别保留或撤去频移、保留或增加失谐，再与全程未移频比较。用 `--modes 257 --step-ps 0.5` 做细化。脚本只打印读数，长时结果对浮点环境敏感。

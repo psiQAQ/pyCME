@@ -1,0 +1,58 @@
+.dl-lab {
+  --dl-blue: #14665f;
+  --dl-clay: #a74521;
+  --dl-line: #c4d8d6;
+  font: 15px/1.52 var(--ui);
+  color: #193949;
+  border-top: 2px solid var(--dl-blue);
+  background: #f4f9f8;
+  padding: 1.1em 1.3em;
+}
+.dl-lab .dl-head, .dl-lab label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45em .9em;
+  flex-wrap: wrap;
+  margin: 0 0 .65em;
+}
+.dl-lab .dl-head { color: #446162; font-size: .9em; }
+.dl-lab select {
+  min-width: 0;
+  max-width: 100%;
+  color: #153645;
+  font: inherit;
+  border: 1px solid #97b8b4;
+  border-radius: 4px;
+  background: white;
+  padding: .35em .65em;
+}
+.dl-lab input[type="range"] { min-width: 4em; flex: 1; accent-color: var(--dl-blue); }
+.dl-lab output { font-variant-numeric: tabular-nums; min-width: 5.5em; text-align: right; }
+.dl-lab svg { width: 100%; height: auto; max-width: none; display: block; margin: .35em 0; background: white; }
+.dl-lab text { font: 14px var(--ui); fill: #324e59; }
+.dl-lab .dl-read { font: inherit; margin: .7em 0; color: #173f47; }
+.dl-lab .dl-rows { font-size: .92em; font-variant-numeric: tabular-nums; }
+.dl-lab .dl-rows div { padding: .3em .6em; border-left: 3px solid transparent; }
+.dl-lab .dl-rows [aria-current] { color: #134340; background: #deeeeb; border-color: var(--dl-blue); font-weight: 600; }
+.dl-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .8em; }
+.dl-pair svg { margin-top: .3em; }
+.dl-share { padding-top: .65em; }
+.dl-share div { display: grid; align-items: center; grid-template-columns: 4em 1fr 6em; gap: .8em; }
+.dl-share i { height: .6em; background: #dce6e6; }
+.dl-share i span { display: block; background: var(--dl-clay); height: 100%; }
+.dl-share div + div i span { background: var(--dl-blue); }
+.dl-share strong { text-align: right; font-variant-numeric: tabular-nums; }
+@media(max-width: 650px) {
+  .dl-lab { font-size: 14px; padding: .65em; }
+  .dl-lab select { width: 100%; white-space: normal; }
+  .dl-pair { grid-template-columns: minmax(0,1fr); }
+  .dl-lab .dl-head { font-size: .95em; }
+}
+@media print {
+  .dl-lab { font-size: 9pt; padding: 2mm; }
+  .dl-lab svg { max-height: 49mm; }
+  .dl-lab .dl-head, .dl-lab label { margin: 0 0 1mm; }
+  .dl-lab .dl-read { margin: 1mm 0; }
+  .dl-share { padding-top: 2mm; }
+}

@@ -1,0 +1,9 @@
+<div class="dl-lab">
+  <div class="dl-head"><span>CPU replay · selected frames</span><b>N = 129 · seed 42</b></div>
+  <label>Excitation path <select id="shift-path"><option value="E07-two-v1">2 FSR · pump unshifted</option><option value="E07-one-v1">1 FSR · bare pump</option><option value="E07-shifted-v1">1 FSR · shifted pump</option><option value="delayed">1 FSR · final switch at 120 ns</option><option value="laser">1 FSR · no shifts, same laser</option><option value="detuning">1 FSR · no shifts, same effective detuning</option></select></label>
+  <label class="dl-frame">Frame<input type="range" id="shift-frame" min="0" max="1" value="1" step="1"><output id="shift-clock" for="shift-frame"></output></label>
+  <div class="dl-rows" id="shift-rows"></div>
+  <svg id="shift-lines" role="img" aria-label="Relative line powers including the pump" viewBox="0 0 600 182"></svg>
+  <svg id="shift-wave" role="img" aria-label="Normalized intensity over one round trip" viewBox="0 0 600 182"></svg>
+  <p class="dl-read" id="shift-values" aria-live="polite"></p>
+</div>

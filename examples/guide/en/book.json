@@ -44,6 +44,9 @@
     "scope": "Two time scales in the same reference cavity. Fast time spans one round trip. Slow time tracks the envelope over many trips.",
     "mismatch": "Cold-cavity mismatch in degenerate four-wave mixing. Odd-order terms cancel in the sum over opposite modes while still shifting the individual frequencies.",
     "transform": "Two descriptions of one envelope. The two-way arrow assumes a common mode window, reference frame and physical approximations.",
-    "existence": "An existence estimate and a numerical hold test answer different questions. Dots refer to the specified initial field and observation window. Blank regions remain unclassified."
+    "existence": "An existence estimate and a numerical hold test answer different questions. Dots refer to the specified initial field and observation window. Blank regions remain unclassified.",
+    "darkFront": "Track both fronts at fixed fast-time coordinates. The lower trace contains all 801 outputs. The marker selects the frame above.",
+    "darkShift": "The active row follows the clock. Modal power is relative to the strongest line in this frame. The full round trip below retains a fixed origin.",
+    "darkPort": "Two denominators at the final frame. The intracavity share and output efficiency are distinct. Residual pump power is measured independently from the through field."
   }
 }

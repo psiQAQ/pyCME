@@ -230,11 +230,12 @@ class _GuideLink(QtCore.QObject):
 
 def _check_book(path):
     guide = path.read_text(encoding="utf-8")
-    for section in ("E01", "E02", "E03", "E04", "E05", "model", "units",
+    for section in ("E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "model", "units",
                     "panel", "drive", "noise", "grid", "hold", "storage", "gpuWindows",
                     "numerics", "observations", "replay", "evidence", "search", "printBook",
                     "fig-causal", "fig-steps", "fig-waveform", "answers", "J",
-                    "windowModes", "data-staircase-rk4", "data-windows"):
+                    "windowModes", "data-staircase-rk4", "data-windows",
+                    "data-darkCases", "front-path", "shift-path", "port-path"):
         if f'id="{section}"' not in guide:
             raise ValueError(f"Missing offline chapter {section}")
     if "<math " not in guide or "data:font/woff2;base64," not in guide:
@@ -251,13 +252,28 @@ def _exercise_examples(window, app, folder, report):
     host = window.workspace
     host.show()
     app.processEvents()
-    actions = {a.text(): a for a in window.examples_button.menu().actions()}
+
+    def commands(menu):
+        for action in menu.actions():
+            if action.menu():
+                yield from commands(action.menu())
+            elif not action.isSeparator():
+                yield action
+
+    actions = {a.text(): a for a in commands(window.examples_button.menu())}
     if any("教程" in name for name in actions) or not window.help_action.isEnabled():
         raise ValueError("The Help menu must own the guide commands")
     required = {"E01-pair-v1", "E01-noise-v1", "E02-ramp-v1", "E02-rk4-v1",
                 "E03-ramp-v1", "E04-prep-v1",
                 "E05-x10d8-v1", "E05-x10d10-v1", "E05-x10d11-v1",
-                "E05-x30d24-v1", "E05-x30d30-v1", "E05-x30d33-v1"}
+                "E05-x30d24-v1", "E05-x30d30-v1", "E05-x30d33-v1",
+                "E06-w6-v1", "E06-w4-v1", "E06-w2-v1", "E06-detune-v1", "E06-drive-v1",
+                "E06-w4detune-v1", "E06-w4drive-v1",
+                "E06-axis6-v1", "E06-axis4-v1", "E06-axis2-v1",
+                "E06-axisdetune-v1", "E06-axisdrive-v1",
+                "E07-two-v1", "E07-one-v1", "E07-shifted-v1",
+                "E08-bright-v1", "E08-dark-v1", "E08-widebright-v1", "E08-widedark-v1",
+                "E08-samplebright-v1", "E08-sampledark-v1"}
     if missing := required.difference(TITLES):
         raise ValueError(f"Missing presets: {sorted(missing)}")
     links = _GuideLink()
@@ -275,7 +291,9 @@ def _exercise_examples(window, app, folder, report):
     for name, title in TITLES.items():
         # Only the original adaptive ramp requires CPU. Exercise RK4 on the chosen device.
         backend = "cpu" if name == "E02-ramp-v1" else chosen
-        actions[title].trigger()
+        if actions.get(title) is not home.presets[name]:
+            raise ValueError(f"Missing preset menu item for {name}")
+        home.presets[name].trigger()
         app.processEvents()
         window = host.current
         if len(host.documents) != 2 or window is home:
