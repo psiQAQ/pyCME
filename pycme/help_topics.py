@@ -284,12 +284,12 @@ TOPICS = {
         "10 log₁₀(|uμ|²). The 0 dB reference is |uμ|² = 1 for every frame.",
     ),
     "fast": (
-        "一圈内的快时间 τ = θ/D₁，单位 ps。首尾周期相接，末点不重复第一点。",
-        "Fast time τ = θ/D₁ in ps over one round trip. The endpoints wrap around and the first point is not duplicated.",
+        "一圈内的快时间 τ = θ/D₁，单位 ps。首尾相接，末点不重复第一点。E06–E08 将固定零点画在中央，负坐标加一个周期仍指同一帧的同一位置。",
+        "Fast time τ = θ/D₁ in ps over one round trip. The ends wrap without duplicating a sample. E06–E08 center the fixed origin. Negative coordinates wrap to the end of the period.",
     ),
     "angle": (
-        "方位角 θ = D₁τ，单位 rad。0 与 2π 是同一位置。",
-        "Azimuth θ = D₁τ in rad. Angles 0 and 2π denote the same point on the ring.",
+        "方位角 θ = D₁τ，单位 rad。E06–E08 从 −π 画到 π，其余案例从 0 画到 2π。两端是环上同一点，零点不跟随脉冲移动。",
+        "Azimuth θ = D₁τ in rad. E06–E08 span −π to π. Other cases span 0 to 2π. The endpoints meet on the ring and the origin stays fixed as the pulse moves.",
     ),
     "归一化强度 |u|²": (
         "归一化强度 |u|² = (2g₀/κ)|A|²。这里用固定的物理尺度归一化，可直接比较不同帧的峰高。",

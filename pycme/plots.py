@@ -9,7 +9,7 @@ from .hints import bind, plot_topics, source
 from .localization import translate_widgets
 from .normalized import scales
 from .dark import notches
-from .literature import CONVERSION, EXCITATION, FRONTS
+from .literature import CONVERSION, DARK_PRESETS, EXCITATION, FRONTS
 from .observables import (ModalTotals, circulating_trace, mean_intensity, reference_frequencies,
                           relative_output, through_power, waveform)
 
@@ -324,11 +324,16 @@ class PlotPanel(W.QFrame):
                 box.setCurrentIndex(box.findData(unit))
         values = waveform(project, pulse, unit, time=time)
         x = pulse.time_s * (m.d1 if normalized else 1e12)
+        centered = project.preset in DARK_PRESETS
+        if centered:
+            # The guide cuts the ring opposite zero. Never track a peak or dip.
+            x = x - x[len(x)//2]
+            values = np.fft.fftshift(values)
         self.curve.setData(x, values)
         y_label = {"normalized": tr("归一化强度 |u|²"), "envelope": tr("包络强度 |A|²"),
                    "watts": tr("循环功率 / W")}[unit]
         short = {"normalized": "|u|²", "envelope": "|A|²", "watts": "P / W"}
-        self.axes((normalized, unit), tr("方位角 θ / rad") if normalized else tr("快时间 τ / ps"),
+        self.axes((normalized, unit, centered), tr("方位角 θ / rad") if normalized else tr("快时间 τ / ps"),
                   y_label, short[unit])
         plot_topics(self.plot, "angle" if normalized else "fast", source(box.currentText()), "快时间波形")
         bind(self.info, "peaks")

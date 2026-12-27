@@ -204,3 +204,29 @@ def test_cached_power_traces_use_each_active_segment():
     traces.set_eta(.6)
     expected = relative_output(p, result.amplitudes, .6, times=result.time)
     np.testing.assert_equal(traces.get("port", True).total, expected.total)
+
+
+@pytest.mark.parametrize("key", ["E06-axis6-v1", "E07-one-v1", "E08-samplebright-v1", "E08-dark-v1"])
+def test_wave_plot_uses_the_fixed_guide_origin_for_each_dark_lab(window, key):
+    from pycme.dark import profile_size
+    from pycme.fourier import reconstruct
+    from pycme.normalized import scales
+    from pycme.observables import pulse_metrics
+
+    p = example(key)
+    window.display_project(p)
+    wave = window.panels[1]
+    m = p.model_at(0.)
+    n = profile_size(m)
+    # The same screen coordinate must still denote the same mode phase after a shift.
+    for displacement in (0, n//7):
+        a = p.initial*np.exp(-2j*np.pi*displacement*m.mu/n)
+        pulse = pulse_metrics(m, a, n)
+        before = pulse.intensity.copy()
+        wave.draw_wave(p, pulse, p.normalized, time=0.)
+        x, y = wave.curve.getData()
+        assert len(x) == n and x[n//2] == 0 and np.all(np.diff(x) > 0)
+        assert x[0] == pytest.approx(-np.pi if p.normalized else -np.pi/m.d1*1e12)
+        _, field = reconstruct(m, a, size=n)
+        np.testing.assert_allclose(y, np.fft.fftshift(abs(field)**2)*scales(m)[1]**2, rtol=1e-12)
+        np.testing.assert_array_equal(pulse.intensity, before)
