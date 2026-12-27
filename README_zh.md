@@ -34,7 +34,7 @@ pyCME 求解单模式族、单泵浦的经典 Kerr 耦合模方程（CME）。Py
 
 | Windows x64 压缩包 | 适用场景 |
 |---|---|
-| `-cpu.zip` | 建议首次使用时选择。包含桌面程序、双语教材和全部五组研究，不需要系统 Python 或 CUDA。 |
+| `-cpu.zip` | 建议首次使用时选择。包含桌面程序、双语教材和 E01–E05 文献实验，不需要系统 Python 或 CUDA。 |
 | `-gpu.zip` | 同时包含 CPU 和可选 GPU 后端。实测目标为第 0 号 NVIDIA RTX 4070 Ti SUPER，计算能力 8.9。E02 提供 CPU DOP853 和 [CPU 或 GPU RK4](docs/cuda.md#e02)。 |
 
 在下载目录打开 PowerShell，按实际文件名修改第一行。若校验不一致，请停止使用这份文件。SHA-256 用于检查文件完整性，无法证明发布者身份。
@@ -125,7 +125,7 @@ print(result.steps, len(result.time), pulse.count, pulse.fwhm_s)
 | 多次计算 | **仿真 → 二维扫描** 打开自定义器件扫描，再次打开会回到原页。要替换扫描输入，可选 **用本页参数更新二维扫描…**。**示例** 可分别打开 E03 多种子统计和 E04 工作区间与复核。 |
 | 设置与帮助 | **设置** 记住语言、悬停说明、图表布局和两套新建工程默认值。按 **F1** 或点右下角按钮进入对应章节。**帮助** 提供源码版教材构建、版本和手动更新检查。不自动更新，不发送遥测。 |
 
-## 五组文献实验
+## 文献实验
 
 各案例均链接到推导、操作步骤和现有证据。验证范围只覆盖表中注明的观测量与操作协议。
 
@@ -136,6 +136,16 @@ print(result.steps, len(result.time), pulse.count, pulse.fwhm_s)
 | [E03 · 捕获统计](https://psiqaq.github.io/pyCME/guide/zh/#E03) | 到 2 µs 时，出现单峰的频率是多少？ | 差异研究。GPU 的 1,000 条轨迹中 10 条为单峰。步长和模式窗口对照未能证明逐条轨迹收敛。 |
 | [E04 · 工作区间](https://psiqaq.github.io/pyCME/guide/zh/#E04) | 制备好的场在改变泵浦后如何演化？ | 局部复现。GPU 的 17 × 17 网格中，272 个非零驱动点有 69 个未定。 |
 | [E05 · 脉宽标度](https://psiqaq.github.io/pyCME/guide/zh/#E05) | 预制单脉冲的宽度如何随失谐变化？ | 六个工作点定量对照。红失谐增大时脉宽减小。该协议无法测量从噪声起算的捕获概率。 |
+
+### 源码版新增暗脉冲实验
+
+以下三例从当前源码运行。构建[离线教材](examples/guide/README_zh.md)后可查看交互图。此前的便携包包含 E01–E05。
+
+| 案例 | 操作 | 证据 |
+|---|---|---|
+| [E06 · 前沿锁定](examples/guide/chapters/cases/E06.md) | [改变初宽，干预呼吸](examples/guide/chapters/cases/E06-lab.md) | 连续波根一致。按印刷方程复算有差异。单列快时间图轴对照，可得到图 S11 的五种演化。 |
+| [E07 · 局域频移](examples/guide/chapters/cases/E07.md) | [编辑分段表，对比 1 和 2 FSR](examples/guide/chapters/cases/E07-lab.md) | 核查首段增益和最终间隔。仅用给定的频移表示另一模族的影响。 |
+| [E08 · 泵浦转换](examples/guide/chapters/cases/E08.md) | [比较腔内份额与直通端外效率](examples/guide/chapters/cases/E08-lab.md) | 两种指标的亮暗排序反转。暗组外效率约 50.3%，图 2 为 48.9%。 |
 
 ## 理论与教程
 

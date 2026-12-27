@@ -34,7 +34,7 @@ Read the [Windows component terms](tools/windows-components.txt) before using or
 
 | Windows x64 ZIP | When to choose it |
 |---|---|
-| `-cpu.zip` | Start here. Includes the desktop application, both books and all five studies. No system Python or CUDA installation required. |
+| `-cpu.zip` | Start here. Includes the desktop application, both books and the E01–E05 studies. No system Python or CUDA installation required. |
 | `-gpu.zip` | Includes CPU plus the optional GPU backend. The tested target is an NVIDIA RTX 4070 Ti SUPER, device 0, compute capability 8.9. E02 offers CPU DOP853 and [CPU or GPU RK4](docs/en/cuda.md#e02). |
 
 In PowerShell, run the following from the folder containing both files. Change the filename if needed. Stop if the checksum differs. SHA-256 checks file integrity. It does not establish the identity of the publisher.
@@ -136,6 +136,16 @@ Each case links to its derivation, controls and evidence. The stated scope appli
 | [E03 · Capture statistics](https://psiqaq.github.io/pyCME/guide/en/#E03) | How often does one peak remain at 2 µs? | Discrepancy study. In the GPU ensemble 10 of 1,000 runs had one peak. Step and window checks failed to establish trajectory convergence. |
 | [E04 · Operating map](https://psiqaq.github.io/pyCME/guide/en/#E04) | How does the prepared state evolve after the pump changes? | Partial reproduction. On the 17 × 17 GPU map, 69 of 272 driven points remained undetermined. |
 | [E05 · Pulse scaling](https://psiqaq.github.io/pyCME/guide/en/#E05) | How does detuning affect a prepared single pulse? | Quantitative comparison at six points. Width decreases with detuning. This protocol does not measure capture probability. |
+
+### Dark pulses in the source version
+
+Run these examples from the current source tree and build the [offline book](examples/guide/README.md) for the interactive figures. Earlier portable builds contain E01–E05.
+
+| Study | Experiment | Evidence |
+|---|---|---|
+| [E06 · Front locking](examples/guide/en/chapters/cases/E06.md) | [Vary the initial width or perturb a breathing state](examples/guide/en/chapters/cases/E06-lab.md) | CW levels agree. The printed equation gives different outcomes. A separate fast-time scale check recovers the five behaviors in Fig. S11. |
+| [E07 · Local mode shifts](examples/guide/en/chapters/cases/E07.md) | [Edit the segment table and compare 1 and 2 FSR](examples/guide/en/chapters/cases/E07-lab.md) | Initial gain and final spacing checked. The second family enters only through prescribed frequency shifts. |
+| [E08 · Pump conversion](examples/guide/en/chapters/cases/E08.md) | [Compare cavity and through-port comb fractions](examples/guide/en/chapters/cases/E08-lab.md) | The ranking reverses. Dark-pulse efficiency is about 50.3%, compared with 48.9% in Fig. 2. |
 
 ## Theory and tutorials
 

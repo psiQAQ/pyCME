@@ -2,7 +2,7 @@
 
 [English](en/theory.md) · **简体中文**
 
-初次使用可先打开[共用基础](../examples/guide/chapters/01.md)或[在线教材](https://psiqaq.github.io/pyCME/guide/zh/)。用三条谱线观察一圈波形，再把下文的方程换成无量纲形式。教材里的 E01–E05 分别给出原文目标、参数换算、手动复算和结论的适用范围。
+初次使用可先打开[共用基础](../examples/guide/chapters/01.md)或[在线教材](https://psiqaq.github.io/pyCME/guide/zh/)。用三条谱线观察一圈波形，再把下文的方程换成无量纲形式。教材里的 E01–E05 分别给出原文目标、参数换算、手动复算和结论的适用范围。源码版新增[暗脉冲的前沿](../examples/guide/chapters/cases/E06.md)、[给定模式频移下的激发](../examples/guide/chapters/cases/E07.md)与[亮暗脉冲的转换效率](../examples/guide/chapters/cases/E08.md)。
 
 ## 从模号到复振幅
 

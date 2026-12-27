@@ -17,6 +17,21 @@ The current kernels target NVIDIA device 0 with compute capability 8.9. Earlier 
 | Saving multiple complete trajectories or a tiered archive | CPU batch. Select the storage mode explicitly |
 | Reading existing HDF5 files and analyzing observables | A CPU environment suffices |
 
+### Dark pulses in the source edition
+
+[The current source tree](projects.md#read-a-frame-from-a-segmented-project) includes E06, E07 and E08. Earlier portable builds retain their original presets. In E07 the host passes the complex field between segments with prescribed shifts of the same modes. There is no evolution equation for a second mode family. Across the 21 new presets (including five axis checks) the largest framewise relative L² field difference between CPU and RTX 4070 Ti SUPER was below 1.36 × 10⁻¹² without position or phase alignment.
+
+Wall times on an i5-13600KF and RTX 4070 Ti SUPER include all segments and result readback from prepared inputs. They exclude plotting and file I/O. Each run used double-precision RK4 with a separate pump term in the FFT calculation. After the first run and one more warm-up, we recorded the median of three runs with one numerical library thread per CPU process. Speedup divides serial CPU time by GPU time for the same row.
+
+| Source preset | N / M | Steps per trajectory | Trajectories | Serial CPU s | GPU s | Speedup |
+|---|---|---:|---:|---:|---:|---:|
+| E06-w4drive-v1 | 129 / 264 | 32000 | 1 | 3.441 | 1.437 | 2.39 |
+| E07-one-v1 | 129 / 264 | 90000 | 1 | 10.196 | 4.013 | 2.54 |
+| E08-dark-v1 | 257 / 525 | 32000 | 1 | 4.363 | 2.707 | 1.61 |
+| E07-one-v1, seeds 42–49 | 129 / 264 | 90000 | 8 | 78.454 | 4.229 | 18.55 |
+
+The last row uses the batch API. A reused pool of eight CPU processes took 12.756 s, giving the GPU a 3.02× advantage. Desktop tabs still share a single queue. The [supplementary Fig. S10 experiment](../../examples/guide/en/chapters/cases/E07-lab.md) uses a different resonator. Its long trajectories failed the 10⁻⁶ field check. An initial change of one floating-point interval also grew on a single GPU. Check step size, mode window and physical observables separately from backend agreement.
+
 ### Mode windows and algorithms
 
 The GPU uses `complex128`, fixed-step RK4 and either `fft` or `fft-split`, which separates the pumped mode. The pump must be at the center of the mode window. M in the table is the grid length used to de-alias the cubic term. Increasing M leaves the number of retained physical modes unchanged. Use the CPU for windows outside the table.
