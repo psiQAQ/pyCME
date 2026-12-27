@@ -1,4 +1,4 @@
-"""HDF5 format 1 (SI) and 2 (dimensionless with a lossless internal field)."""
+"""HDF5 format 1 (SI), 2 (dimensionless) and 3 (segmented in either representation)."""
 
 import csv
 from types import MappingProxyType
@@ -21,7 +21,27 @@ NORMALIZED_UNITS = {"mu": "1", "time": "T", "amplitudes": "internal_field",
                     "project_json": "UTF-8"}
 
 
+def _units(project):
+    units = UNITS if project.physical else NORMALIZED_UNITS
+    if project.protocol is not None:
+        units = dict(units, segment_index="1")
+        if not project.physical:
+            units["drive_x"] = "1"
+    return units
+
+
 def _axes(project, times):
+    if project.protocol is not None:
+        models = [m for _, _, m in project.parts]
+        common = dict(mu=project.model.mu, initial=project.initial,
+                      segment_index=project.segment_indices(times))
+        if project.physical:
+            return dict(common, time=times, cold_omega=np.array([m.omega for m in models]),
+                        reference_omega=np.array([reference_frequencies(m, m.detuning) for m in models]))
+        rate, factor = scales(project.model)
+        return dict(common, time=times*rate, alpha=np.array([m.detuning/rate for m in models]),
+                    dint_normalized=np.array([m.dint/rate for m in models]),
+                    drive_x=np.array([abs(m.drive*factor/rate)**2 for m in models]))
     if not project.physical:
         rate, _ = scales(project.model)
         return dict(mu=project.model.mu, initial=project.initial, time=times*rate,
@@ -48,12 +68,15 @@ def _metadata(project):
         rate, factor = scales(project.model)
         metadata.update(format_version=2, representation="dimensionless",
                         project_scale="internal_only", time_to_T=rate, amplitude_to_u=factor)
+    if project.protocol is not None:
+        metadata.update(format_version=3, segment_reference=project.protocol.reference,
+                        segment_count=len(project.parts))
+        if project.normalized:
+            metadata["pump_control"] = "piecewise_X"
     return metadata
 
 
 def _check_origin(project, result):
-    if project.protocol is not None:
-        raise ValueError("segmented results require per-segment axes")
     if result.project_json != project.to_json() or not result.runtime:
         raise ValueError("result does not belong to this project. Use Project.run()")
 
@@ -63,7 +86,7 @@ def save_result(path, project, result):
     _check_origin(project, result)
     with new_file(path) as temp:
         with h5py.File(temp, "w") as f:
-            units = UNITS if project.physical else NORMALIZED_UNITS
+            units = _units(project)
             f.attrs.update(_metadata(project))
             f.attrs.update(result.runtime)
             if project.postprocess_eta is not None:
@@ -106,9 +129,11 @@ def load_result(path):
     """Read and check state layout, axes and status before exposing the data."""
     with h5py.File(path, "r") as f:
         meta = f.attrs
-        if not isinstance(meta.get("format_version"), np.integer) or meta["format_version"] not in (1, 2):
+        if not isinstance(meta.get("format_version"), np.integer) or meta["format_version"] not in (1, 2, 3):
             raise ValueError("unsupported result version")
-        units = UNITS if meta["format_version"] == 1 else NORMALIZED_UNITS
+        text = _read(f, "project_json", None, "u1").tobytes().decode()
+        project = Project.from_json(text)
+        units = _units(project)
         if meta.get("dtype") != "complex128" or meta.get("backend") not in ("cpu", "cuda"):
             raise ValueError("unsupported dtype or backend")
         if set(f) != set(units):
@@ -130,17 +155,13 @@ def load_result(path):
         if status == "failed" and not meta["message"]:
             raise ValueError("missing failure message")
         steps = meta.get("steps")
-        suffix = "_s" if meta["format_version"] == 1 else "_internal"
+        suffix = "_s" if project.physical else "_internal"
         low, high = meta.get("min_step"+suffix), meta.get("max_step"+suffix)
         if (not isinstance(steps, np.integer) or steps < 0
                 or not all(isinstance(h, np.floating) and np.isfinite(h) for h in (low, high))
                 or not 0 <= low <= high or (steps and not low)
                 or (not steps and (high or status == "completed"))):
             raise ValueError("invalid step statistics")
-        text = _read(f, "project_json", None, "u1").tobytes().decode()
-        project = Project.from_json(text)
-        if project.protocol is not None:
-            raise ValueError("segmented results require per-segment axes")
         if project.postprocess_eta is not None:
             raise ValueError("postprocess does not belong in the solver snapshot")
         if "postprocess_eta" in meta:
@@ -180,8 +201,8 @@ def export_spectrum(path, project, result, index=-1):
     """Export one actual sample. Phase is undefined for dark modes."""
     _check_origin(project, result)
     state = result.amplitudes[index]
-    model = project.model
     time = result.time[index]
+    model = project.model_at(time)
     detuning = project.detuning_at(time)
     with new_file(path) as temp:
         with temp.open("w", encoding="utf-8-sig", newline="") as stream:

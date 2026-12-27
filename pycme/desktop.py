@@ -768,7 +768,7 @@ class Window(DesktopHost):
             self.draw(project, project.initial, project.time_s[0], [panel])
 
     def draw(self, project, state, t, panels=None):
-        model = project.model
+        model = project.model_at(t)
         norm = self.normalized_view(project)
         spec = pulse = None
         for panel in self.panels if panels is None else panels:
@@ -779,7 +779,7 @@ class Window(DesktopHost):
             elif panel.kind == "wave":
                 if pulse is None:
                     pulse = pulse_metrics(model, state)
-                panel.draw_wave(project, pulse, norm)
+                panel.draw_wave(project, pulse, norm, time=t)
             elif panel.kind == "dispersion":
                 self.preview_dispersion(panel)
             else:
@@ -1425,7 +1425,8 @@ class Window(DesktopHost):
         try:
             backend = self.backend.currentData()
             project = self.editor.snapshot()
-            spectrum(project.model, project.initial, detuning=project.detuning_at(project.time_s[0]))
+            spectrum(project.model_at(project.time_s[0]), project.initial,
+                     detuning=project.detuning_at(project.time_s[0]))
             if backend == "cuda":
                 from .cuda import validate
                 validate(project)

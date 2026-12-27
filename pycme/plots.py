@@ -8,7 +8,7 @@ from .messages import tr, translate_error
 from .hints import bind, plot_topics, source
 from .localization import translate_widgets
 from .normalized import scales
-from .observables import (ModalTotals, circulating_power, mean_intensity, reference_frequencies,
+from .observables import (ModalTotals, circulating_trace, mean_intensity, reference_frequencies,
                           relative_output, through_power, waveform)
 
 
@@ -42,13 +42,13 @@ class SlowTraces:
         key = (kind, normalized) if kind == "cavity" else "port"
         if key not in self._traces:
             if kind == "cavity":
-                measure = mean_intensity if normalized else circulating_power
-                series = measure(p.model, r.amplitudes)
+                series = (mean_intensity(p.model, r.amplitudes) if normalized else
+                          circulating_trace(p, r.time, r.amplitudes))
             elif p.physical:
                 watts = through_power(p, r.time, r.amplitudes)
                 series = ModalTotals(watts.total*1e3, watts.comb*1e3)
             else:
-                series = relative_output(p, r.amplitudes, self.eta)
+                series = relative_output(p, r.amplitudes, self.eta, times=r.time)
             self._traces[key] = series
         return self._traces[key]
 
@@ -254,11 +254,11 @@ class PlotPanel(W.QFrame):
             self.curve.clear()
             self.info.setText(tr("输入不完整或无效，暂停色散预览。"))
             return
-        m = project.model
         normalized = project.normalized
         self.dispersion_unit.setVisible(not normalized)
         self.frequency.setEnabled(not normalized)
         t = project.time_s[0] if frame is None else project.time_s[frame]
+        m = project.model_at(t)
         reference = reference_frequencies(m, project.detuning_at(t))
         axis, x, title = self.frequency_axis(m, reference)
         unit = self.dispersion_unit.currentData()
@@ -273,7 +273,7 @@ class PlotPanel(W.QFrame):
         bind(self.info, "积分色散")
         context = tr("当前输入 · 初始失谐") if frame is None else tr("计算结果 · 第 {0} 帧", frame+1)
         if preset is not None and np.array_equal(preset.model.mu, m.mu):
-            ref = preset.model
+            ref = preset.model_at(t)
             baseline = ref.dint/(scales(ref)[0] if normalized else 2*np.pi*(1e6 if unit == "MHz" else 1e3))
             if not np.array_equal(values, baseline):
                 # Compare ordinates at identical mode numbers on the current grid.
@@ -307,8 +307,8 @@ class PlotPanel(W.QFrame):
         stems = np.column_stack((np.full_like(values, floor), values))
         self.stems.setData(np.repeat(mu, 2), stems.ravel())
 
-    def draw_wave(self, project, pulse, normalized):
-        m = project.model
+    def draw_wave(self, project, pulse, normalized, *, time=None):
+        m = project.model if time is None else project.model_at(time)
         valid = m.g0 > 0 and m.kappa[m.pump_index] > 0
         box = self.wave_unit
         for i, enabled in enumerate((valid, project.physical, project.physical)):
@@ -319,7 +319,7 @@ class PlotPanel(W.QFrame):
         if box.currentData() != unit:
             with Qt.QSignalBlocker(box):
                 box.setCurrentIndex(box.findData(unit))
-        values = waveform(project, pulse, unit)
+        values = waveform(project, pulse, unit, time=time)
         x = pulse.time_s * (m.d1 if normalized else 1e12)
         self.curve.setData(x, values)
         y_label = {"normalized": tr("归一化强度 |u|²"), "envelope": tr("包络强度 |A|²"),

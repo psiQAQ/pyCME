@@ -96,17 +96,41 @@ def circulating_power(model, amplitudes):
     return _sum_modes(photons, model.pump_index)
 
 
+def _trace(project, times, amplitudes, measure):
+    """Evaluate a whole trace with per-segment coefficients, even for reordered samples."""
+    field = _field_array(project.model, amplitudes)
+    t = numeric_array(times, "times")
+    if (field.ndim != 2 or t.shape != (len(field),) or t.dtype.kind not in "iuf"
+            or not np.isfinite(t).all()):
+        raise ValueError("expected one time per modal field")
+    if project.protocol is None:
+        return measure(project.model, t, field)
+    index = project.segment_indices(t)
+    total, comb = np.empty(len(t)), np.empty(len(t))
+    for i, (_, _, model) in enumerate(project.parts):
+        selected = index == i
+        if np.any(selected):
+            values = measure(model, t[selected], field[selected])
+            total[selected], comb[selected] = values.total, values.comb
+    return ModalTotals(total, comb)
+
+
+def circulating_trace(project, times, amplitudes):
+    """Intracavity watts using each sample's effective cold-mode energies."""
+    if not project.physical:
+        raise ValueError("circulating watts require a calibrated device")
+    return _trace(project, times, amplitudes, lambda m, t, a: circulating_power(m, a))
+
+
 @np.errstate(over="raise", invalid="raise")
 def through_power(project, times, amplitudes):
     """Through-port watts on the reference grid ωp(t) + μ D1, not instantaneous frequencies."""
     if not project.physical:
         raise ValueError("through power requires a calibrated device")
-    model = project.model
-    field = _field_array(model, amplitudes)
-    t = numeric_array(times, "times")
-    if (field.ndim != 2 or t.shape != (len(field),) or t.dtype.kind not in "iuf"
-            or not np.isfinite(t).all()):
-        raise ValueError("expected one time per modal field")
+    return _trace(project, times, amplitudes, lambda m, t, a: _through_watts(project, m, t, a))
+
+
+def _through_watts(project, model, t, field):
     total, comb = np.empty(len(t)), np.empty(len(t))
     # Bound the temporary field and frequency matrices, including on wide windows.
     rows = max(1, 131072 // model.mu.size)
@@ -133,12 +157,20 @@ def mean_intensity(model, amplitudes):
 
 
 @np.errstate(over="raise", invalid="raise", divide="raise")
-def relative_output(project, amplitudes, eta):
+def relative_output(project, amplitudes, eta, *, times=None):
     """Through-port photon flux / incident photon flux at fixed complex drive F."""
     eta = analysis_eta(eta)
     model = project.model
     if project.physical:
         raise ValueError("analysis eta requires an uncalibrated project")
+    if project.protocol is not None:
+        if times is None:
+            raise ValueError("segmented output requires sample times")
+        return _trace(project, times, amplitudes, lambda m, t, a: _relative(m, a, eta))
+    return _relative(model, amplitudes, eta)
+
+
+def _relative(model, amplitudes, eta):
     if not (np.all(model.kappa == model.kappa[0]) and np.all(model.kappa_ex == model.kappa_ex[0])):
         raise ValueError("relative output requires uniform linewidth and coupling")
     rate, factor = scales(model)
@@ -167,7 +199,7 @@ def _instantaneous_watts(model, intensity):
 
 
 @np.errstate(over="raise", invalid="raise")
-def waveform(project, pulse, unit="normalized"):
+def waveform(project, pulse, unit="normalized", *, time=None):
     """Scale the same fast-time samples without normalizing by a frame's peak."""
     if unit == "normalized":
         return pulse.intensity * scales(project.model)[1]**2
@@ -176,7 +208,10 @@ def waveform(project, pulse, unit="normalized"):
     if unit == "envelope":
         return pulse.intensity
     if unit == "watts":
-        return _instantaneous_watts(project.model, pulse.intensity)
+        if project.protocol is not None and time is None:
+            raise ValueError("segmented waveform requires a sample time")
+        model = project.model if time is None else project.model_at(time)
+        return _instantaneous_watts(model, pulse.intensity)
     raise ValueError("unknown waveform unit")
 
 
@@ -229,7 +264,7 @@ def hold_statistics(project, result, *, start_s=None, cancelled=None):
         raise ValueError("result does not belong to this project")
     if project.scan is None and start_s is None:
         return None
-    hold = project.scan.stop_s if project.scan is not None else project.time_s[0]
+    hold = project.scan.stop_s if project.scan is not None else project.time_s[project.parts[-1][0]]
     start = hold if start_s is None else start_s
     if not hold <= start <= project.time_s[-1]:
         raise ValueError("start_s must lie within the hold")
@@ -241,11 +276,11 @@ def hold_statistics(project, result, *, start_s=None, cancelled=None):
     for a in tail:
         if cancelled is not None and cancelled():
             return None
-        pulse = pulse_metrics(project.model, a)
+        pulse = pulse_metrics(project.parts[-1][2], a)
         counts.append(pulse.count)
         watts.append(pulse.peak_w)
         if pulse.fwhm_s is not None:
             widths.append(pulse.fwhm_s)
-    energy = cavity_energy(project.model, tail)
+    energy = cavity_energy(project.parts[-1][2], tail)
     return HoldStatistics(len(tail), (min(counts), max(counts)), float(np.ptp(energy)),
                           float(np.ptp(watts)), float(np.ptp(widths)) if len(widths) == len(tail) else None)

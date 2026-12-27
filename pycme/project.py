@@ -199,6 +199,11 @@ class Project:
                 return model
         return self.parts[0][2]
 
+    def segment_indices(self, times):
+        """Zero-based active segment for each sample, including a partial run."""
+        starts = [self.time_s[start] for start, _, _ in self.parts]
+        return np.searchsorted(starts[1:], times, side="right").astype(np.uint8)
+
     def detuning_at(self, t):
         if self.scan is None:
             return self.model_at(t).detuning
