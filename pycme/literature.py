@@ -22,10 +22,15 @@ SCALED_CPU = {
     (10, 11): (1.63793768, 2.27660582), (30, 24): (1.91429443, 1.66017506),
     (30, 30): (1.73582278, 2.03937630), (30, 33): (1.66393880, 2.22811816),
 }
+S11_AXIS = {
+    "E06-axis6-v1": (6, "none"), "E06-axis4-v1": (4, "none"), "E06-axis2-v1": (2, "none"),
+    "E06-axisdetune-v1": (2, "detune"), "E06-axisdrive-v1": (2, "drive"),
+}
 FRONTS = {
     "E06-w6-v1": (6, "none"), "E06-w4-v1": (4, "none"), "E06-w2-v1": (2, "none"),
     "E06-detune-v1": (2, "detune"), "E06-drive-v1": (2, "drive"),
     "E06-w4detune-v1": (4, "detune"), "E06-w4drive-v1": (4, "drive"),
+    **S11_AXIS,
 }
 EXCITATION = {"E07-two-v1": (2, "bare"), "E07-one-v1": (1, "bare"),
               "E07-shifted-v1": (1, "shifted")}
@@ -53,6 +58,11 @@ TITLES = {
     "E06-drive-v1": "E06   初宽 2 · 降泵幅",
     "E06-w4detune-v1": "E06   教学对照 · 宽 4 升失谐",
     "E06-w4drive-v1": "E06   教学对照 · 宽 4 降泵幅",
+    "E06-axis6-v1": "E06   图轴对照 · 初宽 6",
+    "E06-axis4-v1": "E06   图轴对照 · 初宽 4",
+    "E06-axis2-v1": "E06   图轴对照 · 初宽 2",
+    "E06-axisdetune-v1": "E06   图轴对照 · 宽 2 升失谐",
+    "E06-axisdrive-v1": "E06   图轴对照 · 宽 2 降泵幅",
     "E07-two-v1": "E07   2 FSR · 泵模未移动",
     "E07-one-v1": "E07   1 FSR · 裸泵模参照",
     "E07-shifted-v1": "E07   1 FSR · 移频泵模参照",
@@ -75,7 +85,11 @@ def example(preset, *, algorithm=CENTER_NOISE):
     if preset in DARK_PRESETS:
         if preset in FRONTS:
             width, change = FRONTS[preset]
-            project = fronts(width, change=change)
+            if preset in S11_AXIS:
+                project = fronts(width, change=change, period=100/3, dispersion_scale=.5,
+                                 modes=257, step=.00125)
+            else:
+                project = fronts(width, change=change)
         elif preset in EXCITATION:
             spacing, reference = EXCITATION[preset]
             project = excitation(spacing, reference=reference, algorithm=algorithm)
@@ -101,6 +115,10 @@ def example(preset, *, algorithm=CENTER_NOISE):
 def references(preset):
     """Published target, analytic expectation and checks on the unmodified preset."""
     if preset in FRONTS:
+        if preset in S11_AXIS:
+            return (tr("图轴对照 · 图 S11 原式的色散项系数为 1。此处另查横轴的可能尺度，作者程序未核实。"),
+                    tr("图轴周期 100/3，色散项系数 1/2，257 模。同一数字宽度对应原式快时间的 √2 倍。"),
+                    tr("初宽 6、4 维持两种宽度。初宽 2 呼吸，升失谐或降泵幅后转稳。仅为图轴假设下的对照。"))
         if FRONTS[preset][0] == 4 and FRONTS[preset][1] != "none":
             return (tr("教学对照 · 图 S11 在初宽 2 干预。这里对本机出现呼吸的初宽 4 做相同干预。"),
                     tr("T = 33 前保持同一复场，分别升失谐至 5.5 或降泵幅至 2.45。"),
@@ -183,7 +201,11 @@ def _dark_frame(project, result, index):
     text = tr("第 {0} 帧 · {1}", frame, description)
     if project.preset in FRONTS and profile.count == 1 and m.d2 is not None and m.d2 < 0:
         period = 2*np.pi*np.sqrt(m.kappa[m.pump_index]/-m.d2)
-        text += tr(" · 快时间宽度 w = {0:.3f}", period*profile.widths[0])
+        width = period * profile.widths[0]
+        if project.preset in S11_AXIS:
+            text += tr(" · 图轴宽度 Δy = {0:.3f}", width/np.sqrt(2))
+        else:
+            text += tr(" · 快时间宽度 w = {0:.3f}", width)
     if project.preset in EXCITATION:
         lines = comb_spacing(m, a)
         text += " · " + (f"{lines.fsr} FSR" if lines.fsr else tr("未确认间距"))
@@ -257,6 +279,8 @@ def reading(project, result=None, index=-1):
     if preset in DARK_PRESETS:
         if result is not None:
             return observation(project, result, index, include_tail=False)
+        if preset in S11_AXIS:
+            return tr("图轴对照 · 色散项系数 1/2，图示宽度 y = τ/√2。原式预设另列。")
         if preset in FRONTS:
             return tr("图 S11 · 对照初宽 6、4、2，干预从 T = 33 开始。")
         if preset in EXCITATION:

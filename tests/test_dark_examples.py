@@ -12,6 +12,7 @@ from pycme.literature import TITLES, example, observation, reading, references
 CASES = {
     "E06-w6-v1", "E06-w4-v1", "E06-w2-v1", "E06-detune-v1", "E06-drive-v1",
     "E06-w4detune-v1", "E06-w4drive-v1",
+    "E06-axis6-v1", "E06-axis4-v1", "E06-axis2-v1", "E06-axisdetune-v1", "E06-axisdrive-v1",
     "E07-two-v1", "E07-one-v1", "E07-shifted-v1",
     "E08-samplebright-v1", "E08-sampledark-v1",
     "E08-bright-v1", "E08-dark-v1", "E08-widebright-v1", "E08-widedark-v1",
@@ -83,3 +84,34 @@ def test_desktop_readings_use_the_same_grid_and_units_as_the_dark_labs():
     r = q.run()
     assert "dB" in reading(q, r)
     assert "dB" not in reading(q.with_analysis_eta(None), r)
+
+
+def test_axis_control_changes_dispersion_without_changing_rectangular_duty_or_handoff():
+    from pycme.dark import fronts, notches
+    from pycme.fourier import reconstruct
+    from pycme.normalized import scales
+
+    with pytest.raises(ValueError, match="dispersion_scale"):
+        fronts(dispersion_scale=0.)
+    period = 100/3
+    for w in (6, 4, 2):
+        control = example(f"E06-axis{w}-v1")
+        nominal = fronts(w, period=period, modes=257, step=.00125)
+        assert control.model.d2 == pytest.approx(nominal.model.d2/2, rel=1.e-14)
+        np.testing.assert_array_equal(control.initial, nominal.initial)
+        np.testing.assert_array_equal(control.time_s, nominal.time_s)
+        assert control.solver == nominal.solver
+        assert "1/2" in references(control.preset)[1]
+        assert "1/2" in reading(control)
+        short = Project(control.model, control.initial, control.time_s[:2], normalized=True,
+                        preset=control.preset, **control.solver)
+        result = short.run()
+        y = abs(reconstruct(short.model, result.amplitudes[-1], 4096)[1])**2
+        assert f"{period*notches(y).widths[0]:.3f}" in reading(short, result)
+    for kind in ("detune", "drive"):
+        branch = example(f"E06-axis{kind}-v1")
+        np.testing.assert_array_equal(branch.initial, control.initial)
+        assert branch.model.d2 == control.model.d2
+        assert branch.parts[1][0] == 330
+        assert branch.time_s[330]*scales(branch.model)[0] == pytest.approx(33)
+        assert branch.protocol == example(f"E06-{kind}-v1").protocol

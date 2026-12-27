@@ -56,12 +56,19 @@ def _rectangle(model, alpha, x, fraction, *, bright=False, sampled=False):
     return coefficients / scales(model)[1]
 
 
-def fronts(width=6, *, change="none", modes=129, period=32., step=.0025, finish=80., samples=801):
-    """Xue et al. (2015), Fig. S11. The fast-time period is a numerical choice."""
+def fronts(width=6, *, change="none", modes=129, period=32., step=.0025, finish=80., samples=801,
+           dispersion_scale=1.):
+    """Prepare a square dip of the indicated full width on one fast-time period.
+
+    The coefficient of -i times the second derivative is unity in Xue et al.
+    (2015), Eq. S2. At fixed plotted width and period, changing that coefficient
+    changes the dispersion, while the initial modal projection stays identical.
+    """
     period = scalar(period, "period", positive=True)
+    unit_period = period / np.sqrt(scalar(dispersion_scale, "dispersion_scale", positive=True))
     alpha, x = 5., 2.55**2
     mu = _grid(modes, samples)
-    m = equivalent_cavity(mu, alpha, 2*(2*np.pi/period)**2, x, 2*np.pi*200e6)
+    m = equivalent_cavity(mu, alpha, 2*(2*np.pi/unit_period)**2, x, 2*np.pi*200e6)
     field = _rectangle(m, alpha, x, scalar(width, "width", positive=True)/period)
     rate, _ = scales(m)
     times = np.linspace(0., scalar(finish, "finish", positive=True), samples)/rate

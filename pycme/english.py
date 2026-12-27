@@ -1,6 +1,16 @@
 """English equivalents of the desktop source strings. Values are formatted after lookup."""
 
 EN = {
+    "E06   图轴对照 · 初宽 6": "E06   Axis check · initial width 6",
+    "E06   图轴对照 · 初宽 4": "E06   Axis check · initial width 4",
+    "E06   图轴对照 · 初宽 2": "E06   Axis check · initial width 2",
+    "E06   图轴对照 · 宽 2 升失谐": "E06   Axis check · width 2, raise detuning",
+    "E06   图轴对照 · 宽 2 降泵幅": "E06   Axis check · width 2, reduce drive",
+    "图轴对照 · 图 S11 原式的色散项系数为 1。此处另查横轴的可能尺度，作者程序未核实。": "Axis check · Eq. S2 uses unit dispersion. This is a separate reading of the horizontal axis. The authors’ code is unverified.",
+    "图轴周期 100/3，色散项系数 1/2，257 模。同一数字宽度对应原式快时间的 √2 倍。": "Plot period 100/3, dispersion factor 1/2, 257 modes. Multiply plotted widths by √2 for the coordinate of Eq. S2.",
+    "初宽 6、4 维持两种宽度。初宽 2 呼吸，升失谐或降泵幅后转稳。仅为图轴假设下的对照。": "Widths 6 and 4 persist at distinct separations. Width 2 breathes and settles after either change. This applies only to the axis hypothesis.",
+    "图轴对照 · 色散项系数 1/2，图示宽度 y = τ/√2。原式预设另列。": "Axis check · dispersion factor 1/2, plotted coordinate y = τ/√2. The original presets are separate.",
+    " · 图轴宽度 Δy = {0:.3f}": " · Plotted width Δy = {0:.3f}",
     " · 快时间宽度 w = {0:.3f}": " · Fast-time width w = {0:.3f}",
     "暗谷 {0}  ·  宽度 {1}  ·  谷底 {2:.5g}": "Dips {0}  ·  widths {1}  ·  minimum {2:.5g}",
     "未分辨出高背景上的暗谷": "No resolved dips on a high background",
