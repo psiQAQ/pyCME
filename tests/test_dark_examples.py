@@ -64,3 +64,22 @@ def test_frame_cannot_be_relabelled_as_another_path():
     from dataclasses import replace
     with pytest.raises(ValueError):
         reading(q, replace(r, status="completed"), 0)
+
+
+def test_desktop_readings_use_the_same_grid_and_units_as_the_dark_labs():
+    from pycme.dark import notches
+    from pycme.fourier import reconstruct
+
+    p = example("E06-w4-v1")
+    q = Project(p.model, p.initial, p.time_s[:2], normalized=True, preset=p.preset, **p.solver)
+    r = q.run()
+    expected = notches(abs(reconstruct(q.model, r.amplitudes[-1], 4096)[1])**2)
+    label = reading(q, r)
+    assert f"{32*expected.widths[0]:.3f}" in label
+    assert f"{expected.widths[0]:.2%}" in label
+    p = example("E08-dark-v1")
+    q = Project(p.model, p.initial, p.time_s[:2], normalized=True, preset=p.preset,
+                **p.solver).with_analysis_eta(1.)
+    r = q.run()
+    assert "dB" in reading(q, r)
+    assert "dB" not in reading(q.with_analysis_eta(None), r)

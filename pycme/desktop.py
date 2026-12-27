@@ -19,7 +19,7 @@ from . import Project, run_project, spectrum
 from .archive import export_spectrum, load_result, save_result
 from .controls import Segments, Selector
 from .cuda_plan import RADICES
-from .dark import Tail, observe_tail
+from .dark import Tail, observe_tail, profile_size
 from .dispersion import Dispersion, dispersion_curve
 from .editor import Editor, preset_for
 from .normalized import from_device, normalized_project, scales
@@ -793,7 +793,8 @@ class Window(DesktopHost):
                 panel.draw_spectrum(model, spec, norm)
             elif panel.kind == "wave":
                 if pulse is None:
-                    pulse = pulse_metrics(model, state)
+                    size = profile_size(model) if project.preset in DARK_PRESETS else None
+                    pulse = pulse_metrics(model, state, size)
                 panel.draw_wave(project, pulse, norm, time=t)
             elif panel.kind == "dispersion":
                 self.preview_dispersion(panel)

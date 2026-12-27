@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .dark import conversion, efficiency, fronts, notches, observe_tail
+from .dark import conversion, efficiency, fronts, notches, observe_tail, profile_size
 from .messages import tr, translate_error
 from .xue import comb_spacing, excitation
 from .herr import herr, herr_rk4
@@ -168,17 +168,22 @@ def _dark_frame(project, result, index):
         if values.external is None:
             return text + tr(" · 需填写 η 才能解释输出")
         text += tr(" · 外效率 {0:.3%} · 残余泵 {1:.3%}", values.external, values.residual)
+        if values.pump_db is not None:
+            text += f" ({values.pump_db:.2f} dB)"
         if project.postprocess_eta != 1.:
             return text + tr(" · η 已改变，零内损耗判据不适用")
         return text + tr(" · 仅瞬时值，需另查稳态")
     m = project.model_at(result.time[index])
-    profile = notches(pulse_metrics(m, a).intensity)
+    profile = notches(pulse_metrics(m, a, profile_size(m)).intensity)
     if profile.count:
         description = tr("暗谷 {0} · 总占空比 {1:.2%}", profile.count, sum(profile.widths))
     else:
         description = {"cw": tr("连续波"), "low_background": tr("低背景"),
                        "unresolved": tr("未分辨")}[profile.kind]
     text = tr("第 {0} 帧 · {1}", frame, description)
+    if project.preset in FRONTS and profile.count == 1 and m.d2 is not None and m.d2 < 0:
+        period = 2*np.pi*np.sqrt(m.kappa[m.pump_index]/-m.d2)
+        text += tr(" · 快时间宽度 w = {0:.3f}", period*profile.widths[0])
     if project.preset in EXCITATION:
         lines = comb_spacing(m, a)
         text += " · " + (f"{lines.fsr} FSR" if lines.fsr else tr("未确认间距"))

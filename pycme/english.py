@@ -1,6 +1,7 @@
 """English equivalents of the desktop source strings. Values are formatted after lookup."""
 
 EN = {
+    " · 快时间宽度 w = {0:.3f}": " · Fast-time width w = {0:.3f}",
     "暗谷 {0}  ·  宽度 {1}  ·  谷底 {2:.5g}": "Dips {0}  ·  widths {1}  ·  minimum {2:.5g}",
     "未分辨出高背景上的暗谷": "No resolved dips on a high background",
     "裸泵模": "bare pump mode",

@@ -91,6 +91,11 @@ class Notches:
         return len(self.widths)
 
 
+def profile_size(model):
+    """Resolve edges on the same fast-time grid as the teaching data, at least 4096 points."""
+    return max(4096, 8*(model.mu.size-1))
+
+
 def notches(intensity):
     """Locate low intervals on a high background without interpreting them as solitons.
 
@@ -210,7 +215,7 @@ def observe_tail(project, result, *, part=-1, size=None, cancelled=None):
     for state in fields:
         if cancelled and cancelled():
             return None
-        intensity = abs(reconstruct(model, state, size or max(1024, 8*model.mu.size))[1])**2
+        intensity = abs(reconstruct(model, state, profile_size(model) if size is None else size)[1])**2
         profile = notches(intensity)
         if profile.kind not in ("cw", "notches") or (widths and profile.count != len(widths[0])):
             return Tail("undetermined")
