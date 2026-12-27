@@ -1,5 +1,6 @@
-"""A local Qt client for a single CPU or CUDA simulation."""
+"""Single-project editor and commands shared by the desktop workspace."""
 
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 import sys
@@ -23,7 +24,8 @@ from .normalized import from_device, normalized_project, scales
 from .parameters import load_parameters, save_parameters
 from .run_queue import RunQueue
 from .literature import HERR_PRESETS, TITLES, example, observation, preset_title, reading, references
-from .observables import hold_statistics, pulse_metrics
+from .observables import HoldStatistics, hold_statistics, pulse_metrics
+from .solve import Trajectory
 from .version import __version__
 from .units import analysis_eta
 
@@ -215,14 +217,262 @@ class ArchivedHold(Qt.QThread):
             self.error = str(error) or type(error).__name__
 
 
-class Window(W.QMainWindow):
-    def __init__(self, path, *, config_path=None, language=None, queue=None):
-        super().__init__()
+class DesktopHost(W.QMainWindow):
+    """The source build and file pickers belong to the application window."""
+
+    guide_job = None
+    guide_closing = False
+
+    def init_settings(self, config_path, language):
         self.preferences = Qt.QSettings(str(config_path), Qt.QSettings.IniFormat) if config_path else None
         preferred = self.preferences.value("language") if self.preferences else "zh-CN"
         if preferred not in ("en", "zh-CN"):
             preferred = system_language()
         install_language(language or preferred)
+
+    def set_language(self, language, *, remember=True):
+        self.hints.hide()
+        install_language(language)
+        if self.preferences and remember:
+            self.preferences.setValue("language", language)
+            self.preferences.sync()
+
+    def confirm_guide_build(self, reason):
+        dialog = W.QMessageBox(self)
+        dialog.setWindowTitle(tr("离线教程"))
+        dialog.setText(reason)
+        dialog.setInformativeText(tr("使用本机 Node.js 和已安装的教材构建工具。不会自动下载依赖。"))
+        build = dialog.addButton(tr("构建并打开"), W.QMessageBox.AcceptRole)
+        dialog.addButton(tr("取消"), W.QMessageBox.RejectRole)
+        dialog.exec()
+        dialog.deleteLater()
+        return dialog.clickedButton() == build
+
+    def open_guide(self, checked=False, *, section=None, rebuild=False):
+        folder = EXAMPLES / "guide"
+        fragment = section or self.guide_section()
+        path = folder / ("en" if messages.language == "en" else "zh") / "index.html"
+
+        def show_book():
+            url = Qt.QUrl.fromLocalFile(str(path))
+            url.setFragment(fragment)
+            if not path.is_file() or not QtGui.QDesktopServices.openUrl(url):
+                self.statusBar().showMessage(tr("请检查离线教程和系统浏览器    {0}", path))
+
+        if getattr(sys, "frozen", False):
+            show_book()
+            return
+        if self.guide_job is not None:
+            self.statusBar().showMessage(tr("正在构建离线教材，请稍候。"))
+            return
+        if not rebuild:
+            reason = guide_build_reason(path)
+            if not reason:
+                show_book()
+                return
+            if not self.confirm_guide_build(reason):
+                return
+
+        job = self.guide_job = Qt.QProcess(self)
+        job.setWorkingDirectory(str(EXAMPLES.parent))
+        bar = self.statusBar()
+        bar.setToolTip("")
+        bar.showMessage(tr("正在构建离线教材…"))
+
+        def finished(code, status):
+            if self.guide_job is not job:
+                return
+            self.guide_job = None
+            error = bytes(job.readAllStandardError()).decode("utf-8", errors="replace").strip()
+            job.deleteLater()
+            if self.guide_closing:
+                Qt.QTimer.singleShot(0, self.close)
+                return
+            if code or status != Qt.QProcess.NormalExit or not path.is_file():
+                bar.showMessage(tr("教材构建失败。请检查 Node.js 24 和构建依赖，见 examples/guide/README.md。"))
+                bar.setToolTip(error or job.errorString())
+                return
+            bar.showMessage(tr("离线教材已更新。"), 6000)
+            show_book()
+
+        def failed(error):
+            if error == Qt.QProcess.FailedToStart:
+                finished(1, Qt.QProcess.CrashExit)
+
+        job.errorOccurred.connect(failed)
+        job.finished.connect(finished)
+        job.start("node", ["tools/guide/build.mjs"])
+
+    def stop_guide(self):
+        job = self.guide_job
+        if job is not None and not self.guide_closing:
+            self.guide_closing = True
+            self.statusBar().showMessage(tr("正在停止教材构建…"))
+
+            def stop_builder():
+                # This QProcess owns the specific builder started by this window.
+                if self.guide_job is job and job.state() == Qt.QProcess.Running:
+                    job.terminate()
+                    Qt.QTimer.singleShot(1500, lambda: self.guide_job is job and job.kill())
+
+            if job.state() == Qt.QProcess.Starting:
+                job.started.connect(stop_builder)
+            else:
+                stop_builder()
+
+    def project_defaults(self, normalized):
+        try:
+            return preferences.load_template(self.preferences, normalized)
+        except (ValueError, TypeError, ArithmeticError, RecursionError):
+            self.statusBar().showMessage(tr("该默认工程已损坏，请重新保存。"), 6000)
+            return None
+
+    @staticmethod
+    def initial_project(normalized, modes, sweep):
+        if not 1 <= modes <= 32767:
+            raise ValueError(tr("请输入 1 至 32767 的模式数，偶数会加一。"))
+        modes += int(modes % 2 == 0)
+        # Start within the linear RK4 limit of the default dispersion window.
+        step = .005
+        while step*.12*(modes//2)**2 > 2.5:
+            step /= 2
+        p = normalized_project(modes=modes, end_alpha=3.1 if sweep else None, step=step)
+        if not normalized:
+            p = Project(p.model, p.perturbation, p.time_s, scan=p.scan, **p.solver)
+        return p, "新建归一化工程" if normalized else "新建器件工程"
+
+    def create_dialog(self):
+        panel = W.QDialog(self)
+        panel.setWindowTitle(tr("新建工程"))
+        layout = W.QFormLayout(panel)
+        kind = W.QComboBox()
+        kind.addItems([tr("实际器件 · 固定输入功率"), tr("独立归一化 · 固定 X")])
+        modes = W.QSpinBox()
+        modes.setRange(1, 32767)
+        modes.editingFinished.connect(lambda: modes.setValue(modes.value() | 1))
+        modes.setSingleStep(2)
+        modes.setValue(97)
+        protocol = W.QComboBox()
+        protocol.addItems([tr("线性扫频与停扫"), tr("固定工作点")])
+        use_defaults = W.QCheckBox(tr("使用已保存的默认参数"))
+        defaults = [self.project_defaults(False), self.project_defaults(True)]
+
+        def show_defaults():
+            template = defaults[kind.currentIndex()]
+            active = template is not None and use_defaults.isChecked()
+            modes.setEnabled(not active)
+            protocol.setEnabled(not active)
+            if active:
+                modes.setValue(template.model.mu.size)
+                protocol.setCurrentIndex(int(template.scan is None))
+
+        def change_model():
+            available = defaults[kind.currentIndex()] is not None
+            use_defaults.setEnabled(available)
+            use_defaults.setChecked(available)
+            modes.setValue(97)
+            protocol.setCurrentIndex(0)
+            show_defaults()
+
+        kind.currentIndexChanged.connect(change_model)
+        use_defaults.toggled.connect(show_defaults)
+        change_model()
+        layout.addRow(tr("模型"), kind)
+        layout.addRow(use_defaults)
+        layout.addRow(tr("物理模式数"), modes)
+        bind(modes, "物理模式数")
+        layout.addRow(tr("演化"), protocol)
+        bind(layout.labelForField(protocol), "new.protocol")
+        layout.addRow(label(tr("仅在新建工程时选用，已有工程和文献预设保持不变。")))
+        layout.addRow(button(tr("新建"), panel.accept))
+        if panel.exec():
+            try:
+                if use_defaults.isChecked():
+                    self.receive_project(defaults[kind.currentIndex()], title="新建工程")
+                else:
+                    project, title = self.initial_project(kind.currentIndex() == 1, modes.value(),
+                                                          protocol.currentIndex() == 0)
+                    self.receive_project(project, title=title)
+            except (ValueError, ArithmeticError) as error:
+                self.statusBar().showMessage(tr("新建失败 · {0}", translate_error(str(error))), 8000)
+        panel.deleteLater()
+
+    def import_modes(self):
+        from .mode_import import ModeImport
+
+        path, _ = W.QFileDialog.getOpenFileName(self, tr("导入模式表 CSV…"),
+                                               preferences.folder(self.preferences, "open"), "CSV (*.csv)")
+        if not path:
+            return
+        dialog = ModeImport(self, Path(path))
+        if dialog.exec() and dialog.project is not None and self.receive_project(dialog.project, path):
+            preferences.remember_folder(self.preferences, "open", path)
+        dialog.deleteLater()
+
+    def open_dialog(self):
+        path, _ = W.QFileDialog.getOpenFileName(self, tr("打开项目或单次结果"),
+                                               preferences.folder(self.preferences, "open"),
+                                               "pyCME (*.json *.h5 *.hdf5)")
+        if path:
+            if self.open_path(path):
+                preferences.remember_folder(self.preferences, "open", path)
+
+
+@dataclass(frozen=True, kw_only=True, eq=False)
+class Draft:
+    """One parameter system on one page, independent of its sibling and worker."""
+
+    editor: dict
+    title_path: str
+    title: str | None
+    saved: Project | None
+    dirty: bool
+    backend: str | None
+    eta: str
+    saved_eta: float | None
+    eta_changed: bool
+    project: Project
+    result: Trajectory | None
+    frame: int
+    preview: Project | None
+    changed: tuple[str, ...]
+    pending: bool
+    hold: HoldStatistics | None
+    error: str
+    failure: tuple | None
+    reading: bool
+    panels: list
+    views: list
+    scroll: int
+
+    @property
+    def unsaved(self):
+        return self.dirty or self.eta_changed
+
+    def duplicate(self):
+        # The editor makes fresh copies of all editable values on restore.
+        result = self.result
+        if result is not None:
+            result.time.flags.writeable = result.amplitudes.flags.writeable = False
+            result = replace(result, runtime=dict(result.runtime or {}))
+        return replace(self, editor=self.editor.copy(), result=result)
+
+    def save_as(self, path):
+        value = self.eta.strip()
+        saved = self.preview.with_analysis_eta(float(value) if value else None)
+        saved.save(path)
+        return replace(self, saved=saved, dirty=False, eta_changed=False,
+                       saved_eta=saved.postprocess_eta, title=None, title_path=str(path))
+
+
+class Window(DesktopHost):
+    def __init__(self, path, *, config_path=None, language=None, queue=None, workspace=None):
+        super().__init__()
+        self.workspace = workspace
+        if workspace:
+            self.preferences = workspace.preferences
+        else:
+            self.init_settings(config_path, language)
         self.setWindowTitle("pyCME  |  微腔光频梳")
         self.setStyleSheet(STYLE)
         available = self.screen().availableGeometry()
@@ -230,7 +480,7 @@ class Window(W.QMainWindow):
         self.worker = Worker(self)
         self.hold_reader = None
         self.closing = False
-        self.queue = queue or RunQueue(self)
+        self.queue = workspace.queue if workspace else queue or RunQueue(self)
         canvas = W.QWidget()
         canvas.setObjectName("canvas")
         self.setCentralWidget(canvas)
@@ -343,10 +593,15 @@ class Window(W.QMainWindow):
         self.statusBar().setSizeGripEnabled(False)
         self.statusBar().hide()
         self.statusBar().messageChanged.connect(lambda s: self.statusBar().setVisible(bool(s)))
-        self.hints = HoverHelp(self)
+        self.hints = workspace.hints if workspace else HoverHelp(self)
         main_menu(self, menu)
-        self.load_project(path)
+        if isinstance(path, Project):
+            self.display_project(path)
+        else:
+            self.load_project(path)
         body.setSizes([374, max(self.width()-405, 400)])
+        body.setStretchFactor(0, 0)
+        body.setStretchFactor(1, 1)
         preferences.restore(self)
         self.editor.set_backend(self.backend.currentData())
         translate_widgets(self)
@@ -355,19 +610,23 @@ class Window(W.QMainWindow):
 
     def showEvent(self, event):
         super().showEvent(event)
-        W.QApplication.instance().installEventFilter(self.hints)
+        if not self.workspace:
+            W.QApplication.instance().installEventFilter(self.hints)
 
     def hideEvent(self, event):
         self.hints.hide()
-        W.QApplication.instance().removeEventFilter(self.hints)
+        if not self.workspace:
+            W.QApplication.instance().removeEventFilter(self.hints)
         super().hideEvent(event)
 
     def set_language(self, language, *, remember=True):
-        self.hints.hide()
-        install_language(language)
-        if self.preferences and remember:
-            self.preferences.setValue("language", language)
-            self.preferences.sync()
+        if self.workspace:
+            self.workspace.set_language(language, remember=remember)
+            return
+        super().set_language(language, remember=remember)
+        self.translate_page()
+
+    def translate_page(self):
         translate_widgets(self)
         for key, action in self.presets.items():
             action.setText(preset_title(key))
@@ -548,6 +807,8 @@ class Window(W.QMainWindow):
             self.eta_changed = True
             self.eta_notice.setText(str(error))
         self.editor.cards["pump"].form.setRowVisible(self.eta_notice, bool(self.eta_notice.text()))
+        if self.workspace:
+            self.workspace.label_page(self)
         if self.traces and not self.project.physical:
             self.traces.set_eta(eta)
             if redraw:
@@ -571,19 +832,23 @@ class Window(W.QMainWindow):
         self.cancel_button.setEnabled(busy)
         self.restore_action.setEnabled(not busy and self.editor.preset is not None)
         self.compare_action.setEnabled(not busy and self.editor.preset is not None)
-        for item in (self.backend, self.examples_button,
-                     self.new_action, self.open_action, self.import_action,
-                     self.default_action, self.save_action, self.editor, self.system,
+        if not self.workspace:
+            for item in (self.examples_button, self.new_action, self.open_action, self.import_action):
+                item.setEnabled(not busy)
+        for item in (self.backend, self.default_action, self.save_action, self.editor, self.system,
                      self.parameters_in, self.parameters_out, self.curve_in, self.curve_out):
             item.setEnabled(not busy)
         self.update_run_actions()
         for item in (self.h5_action, self.csv_action):
             item.setEnabled(not busy and self.result is not None)
+        if self.workspace:
+            self.workspace.label_page(self)
 
     def update_run_actions(self):
         valid = self.backend.currentIndex() >= 0
-        for command in (self.run_button, self.grid_action, self.hold_action):
-            command.setEnabled(valid and self.status not in ("running", "queued"))
+        self.run_button.setEnabled(valid and self.status not in ("running", "queued"))
+        for command in (self.grid_action, self.hold_action):
+            command.setEnabled(valid and (self.workspace is not None or self.run_button.isEnabled()))
         if not valid:
             self.message.report("已保存的后端在此版本不可用，请重新选择。")
 
@@ -605,13 +870,16 @@ class Window(W.QMainWindow):
             self.changed = changed_conditions(project, project)
             if (result.status == "completed" and project.scan is not None
                     and result.time[-2] >= project.scan.stop_s):
-                reader = self.hold_reader = ArchivedHold(project, result, self)
-                reader.finished.connect(self.restore_hold)
-                reader.finished.connect(reader.deleteLater)
-                reader.start()
+                self.read_hold(project, result)
             self.show_result()
         else:
             self.display_project(Project.load(path), path)
+
+    def read_hold(self, project, result):
+        reader = self.hold_reader = ArchivedHold(project, result, self)
+        reader.finished.connect(self.restore_hold)
+        reader.finished.connect(reader.deleteLater)
+        reader.start()
 
     @Qt.Slot()
     def restore_hold(self):
@@ -619,7 +887,7 @@ class Window(W.QMainWindow):
         if reader is None or reader is not self.hold_reader:
             return
         self.hold_reader = None
-        self.worker.hold, self.worker.error = reader.hold, reader.error
+        self.hold, self.hold_error = reader.hold, reader.error
         self.show_hold()
         self.hold_text.setVisible(bool(self.hold_text.text()))
 
@@ -656,6 +924,8 @@ class Window(W.QMainWindow):
             name = tr("探索 · {0}", name)
         self.filename.setText(self.fontMetrics().elidedText(name, Qt.Qt.ElideMiddle, 345))
         self.filename.setToolTip(self.title_path)
+        if self.workspace:
+            self.workspace.label_page(self)
 
     def restore_preset(self, *, confirm=True):
         preset = self.editor.preset
@@ -677,58 +947,65 @@ class Window(W.QMainWindow):
 
     def capture_state(self):
         self.remember_panels()
+        failure = None
+        if self.status == "failed" and self.message.source != self.result_summary:
+            failure = self.message.source, self.message.values
         views = [(panel.plot.viewRange(), panel.plot.getViewBox().autoRangeEnabled())
                  for panel in self.panels]
-        return dict(editor=self.editor.capture(), title_path=self.title_path, title=self.project_title,
-                    saved=self.saved_project, dirty=self.dirty, backend=self.backend.currentData(),
-                    eta=self.eta_edit.text(), saved_eta=self.saved_eta, eta_changed=self.eta_changed,
-                    project=self.project, result=self.result, frame=self.sample_slider.value(),
-                    preview=self.preview, changed=self.changed, pending=not self.pending.isHidden(),
-                    hold=self.worker.hold, error=self.worker.error, status=self.status,
-                    panels=self.layouts[self.plot_protocol], views=views,
-                    scroll=self.scroll.verticalScrollBar().value())
+        return Draft(editor=self.editor.capture(), title_path=self.title_path, title=self.project_title,
+                     saved=self.saved_project, dirty=self.dirty, backend=self.backend.currentData(),
+                     eta=self.eta_edit.text(), saved_eta=self.saved_eta, eta_changed=self.eta_changed,
+                     project=self.project, result=self.result, frame=self.sample_slider.value(),
+                     preview=self.preview, changed=tuple(self.changed), pending=not self.pending.isHidden(),
+                     hold=self.hold, error=self.hold_error, failure=failure,
+                     reading=self.hold_reader is not None,
+                     panels=self.layouts[self.plot_protocol], views=views,
+                     scroll=self.scroll.verticalScrollBar().value())
 
     def restore_state(self, state):
         self.cancel_hold_reader()
-        self.editor.restore(state["editor"])
-        self.project = self.worker.project = state["project"]
-        self.result = self.worker.result = state["result"]
-        self.worker.hold, self.worker.error = state["hold"], state["error"]
-        self.changed, self.preview = state["changed"], state["preview"]
-        self.saved_project, self.dirty = state["saved"], state["dirty"]
-        self.project_title, self.title_path = state["title"], state["title_path"]
+        self.editor.restore(state.editor)
+        self.project = self.worker.project = state.project
+        self.result = self.worker.result = state.result
+        self.hold, self.hold_error = state.hold, state.error
+        if state.reading:
+            self.read_hold(self.project, self.result)
+        self.changed, self.preview = state.changed, state.preview
+        self.saved_project, self.dirty = state.saved, state.dirty
+        self.project_title, self.title_path = state.title, state.title_path
         self.plot_protocol = self.editor.base.normalized
         with Qt.QSignalBlocker(self.system), Qt.QSignalBlocker(self.backend):
             self.system.select(self.plot_protocol)
-            self.backend.setCurrentIndex(self.backend.findData(state["backend"]))
+            self.backend.setCurrentIndex(self.backend.findData(state.backend))
         self.editor.set_backend(self.backend.currentData())
         with Qt.QSignalBlocker(self.eta_edit):
-            self.eta_edit.setText(state["eta"])
-        self.saved_eta = state["saved_eta"]
+            self.eta_edit.setText(state.eta)
+        self.saved_eta = state.saved_eta
         self.traces = SlowTraces(self.project, self.result) if self.result is not None else None
         self.update_eta(redraw=False)
         with Qt.QSignalBlocker(self.sample_slider):
             self.sample_slider.setRange(0, len(self.result.time)-1 if self.result is not None else 0)
-            self.sample_slider.setValue(state["frame"])
-        self.set_panels(state["panels"])
-        for panel, (ranges, auto) in zip(self.panels, state["views"], strict=True):
+            self.sample_slider.setValue(state.frame)
+        self.set_panels(state.panels)
+        for panel, (ranges, auto) in zip(self.panels, state.views, strict=True):
             if not auto[0]:
                 panel.plot.setXRange(*ranges[0], padding=0)
             if not auto[1]:
                 panel.plot.setYRange(*ranges[1], padding=0)
         self.hold_text.clear()
         if self.result is not None:
-            self.select_sample(state["frame"])
-            self.update_guide(self.project, self.changed, self.result, state["frame"])
+            self.select_sample(state.frame)
+            self.update_guide(self.project, self.changed, self.result, state.frame)
             self.show_hold()
             self.show_status(self.result.status, self.result_summary)
         else:
             self.ready_summary(self.project)
-            if state["status"] == "failed":
-                self.show_status("failed", "请检查参数    {0}", self.editor.summary.text())
-        self.pending.setVisible(state["pending"])
+        if state.failure is not None:
+            message, values = state.failure
+            self.show_status("failed", message, *values)
+        self.pending.setVisible(state.pending)
         self.update_exploration()
-        self.scroll.verticalScrollBar().setValue(state["scroll"])
+        self.scroll.verticalScrollBar().setValue(state.scroll)
 
     def ask_conversion(self):
         box = W.QMessageBox(self)
@@ -741,6 +1018,7 @@ class Window(W.QMainWindow):
         box.addButton(tr("取消"), box.RejectRole)
         box.setDefaultButton(keep)
         box.exec()
+        box.deleteLater()
         return {keep: "keep", convert: "convert", default: "default"}.get(box.clickedButton(), "cancel")
 
     def switch_system(self, normalized, *, choice=None):
@@ -782,7 +1060,7 @@ class Window(W.QMainWindow):
                     return self.switch_system(True, choice="default")
             return False
         self.drafts[active] = self.capture_state()
-        if old and (target is None or old["dirty"] or old["eta_changed"]):
+        if old and (target is None or old.unsaved):
             self.restore_state(old)
             if target is not None and not self.confirm_active():
                 self.restore_state(self.drafts.pop(active))
@@ -797,25 +1075,46 @@ class Window(W.QMainWindow):
             return False
         other = not self.editor.base.normalized
         draft = self.drafts.get(other)
-        if not draft or not (draft["dirty"] or draft["eta_changed"]):
+        if not draft or not draft.unsaved:
             return True
-        current = self.capture_state()
-        self.restore_state(draft)
+        # A worker may complete while a modal file picker is open. The hidden
+        # draft must never take ownership of that worker or its result.
+        project = draft.preview
+        if (not draft.eta_changed and project is not None and draft.saved is not None
+                and project.to_json() == draft.saved.to_json()):
+            return True
+        box = W.QMessageBox
+        side = tr("归一化参数" if other else "工程参数")
+        choice = box.question(self, tr("保存修改"), tr("另一套草稿“{0}”已修改，是否另存？", side),
+                              box.Save | box.Discard | box.Cancel, box.Cancel)
+        if choice != box.Save:
+            return choice == box.Discard
+        if project is None:
+            self.message.report("请先切换到“{0}”修正输入。", side)
+            return False
+        path = self.export_destination("json")
+        if not path:
+            return False
         try:
-            if not self.confirm_active():
-                return False
-            self.drafts[other] = self.capture_state()
-            return True
-        finally:
-            self.restore_state(current)
+            check_output_path(path)
+            self.drafts[other] = draft.save_as(path)
+        except (ArithmeticError, OSError, ValueError, RecursionError) as error:
+            self.message.report("保存失败    {0}", partial(translate_error, str(error)))
+            return False
+        preferences.remember_folder(self.preferences, "export", path)
+        return True
 
     def load_example(self, preset):
+        if self.workspace:
+            return self.workspace.add_document(example(preset), title=preset)
         if not self.confirm_changes():
             return
         self.display_project(example(preset), preset_title(preset))
         self.project_title = preset
 
     def open_hold(self):
+        if self.workspace:
+            return self.workspace.open_grid(self, hold=True)
         self.open_grid()
         if getattr(self, "grid", None) and self.grid.isVisible():
             if self.grid.result is None and not self.grid.busy:
@@ -824,7 +1123,7 @@ class Window(W.QMainWindow):
 
     def restore_layout(self):
         available = self.screen().availableGeometry()
-        self.resize(min(1180, available.width() - 24), min(812, available.height() - 48))
+        self.window().resize(min(1180, available.width() - 24), min(812, available.height() - 48))
         self.splitter.setSizes([374, 785])
         self.editor.restore_layout()
         self.set_panels(preferences.plot_layout(None, self.plot_protocol))
@@ -877,14 +1176,9 @@ class Window(W.QMainWindow):
         except (OSError, ValueError, ArithmeticError, RecursionError) as error:
             self.message.report("保存失败    {0}", partial(diagnostic, str(error), self.editor.base))
 
-    def project_defaults(self, normalized):
-        try:
-            return preferences.load_template(self.preferences, normalized)
-        except (ValueError, TypeError, ArithmeticError, RecursionError):
-            self.statusBar().showMessage(tr("该默认工程已损坏，请重新保存。"), 6000)
-            return None
-
     def open_grid(self):
+        if self.workspace:
+            return self.workspace.open_grid(self)
         from .grid_ui import GridDialog
 
         previous = getattr(self, "grid", None)
@@ -904,74 +1198,20 @@ class Window(W.QMainWindow):
         self.grid.show()
 
     def new_project(self, normalized, modes, sweep):
-        if not 1 <= modes <= 32767:
-            raise ValueError(tr("请输入 1 至 32767 的模式数，偶数会加一。"))
-        modes += int(modes % 2 == 0)
-        # Start within the linear RK4 limit of the default dispersion window.
-        step = .005
-        while step*.12*(modes//2)**2 > 2.5:
-            step /= 2
-        p = normalized_project(modes=modes, end_alpha=3.1 if sweep else None, step=step)
-        if not normalized:
-            p = Project(p.model, p.perturbation, p.time_s, scan=p.scan, **p.solver)
-        self.display_project(p, title="新建归一化工程" if normalized else "新建器件工程")
+        project, title = self.initial_project(normalized, modes, sweep)
+        self.display_project(project, title=title)
 
-    def create_dialog(self):
-        panel = W.QDialog(self)
-        panel.setWindowTitle(tr("新建工程"))
-        layout = W.QFormLayout(panel)
-        kind = W.QComboBox()
-        kind.addItems([tr("实际器件 · 固定输入功率"), tr("独立归一化 · 固定 X")])
-        modes = W.QSpinBox()
-        modes.setRange(1, 32767)
-        modes.editingFinished.connect(lambda: modes.setValue(modes.value() | 1))
-        modes.setSingleStep(2)
-        modes.setValue(97)
-        protocol = W.QComboBox()
-        protocol.addItems([tr("线性扫频与停扫"), tr("固定工作点")])
-        use_defaults = W.QCheckBox(tr("使用已保存的默认参数"))
-        defaults = [self.project_defaults(False), self.project_defaults(True)]
-
-        def show_defaults():
-            template = defaults[kind.currentIndex()]
-            active = template is not None and use_defaults.isChecked()
-            modes.setEnabled(not active)
-            protocol.setEnabled(not active)
-            if active:
-                modes.setValue(template.model.mu.size)
-                protocol.setCurrentIndex(int(template.scan is None))
-
-        def change_model():
-            available = defaults[kind.currentIndex()] is not None
-            use_defaults.setEnabled(available)
-            use_defaults.setChecked(available)
-            modes.setValue(97)
-            protocol.setCurrentIndex(0)
-            show_defaults()
-
-        kind.currentIndexChanged.connect(change_model)
-        use_defaults.toggled.connect(show_defaults)
-        change_model()
-        layout.addRow(tr("模型"), kind)
-        layout.addRow(use_defaults)
-        layout.addRow(tr("物理模式数"), modes)
-        bind(modes, "物理模式数")
-        layout.addRow(tr("演化"), protocol)
-        bind(layout.labelForField(protocol), "new.protocol")
-        layout.addRow(label(tr("仅在新建工程时选用，已有工程和文献预设保持不变。")))
-        layout.addRow(button(tr("新建"), panel.accept))
-        if panel.exec() and self.confirm_changes():
-            try:
-                if use_defaults.isChecked():
-                    self.display_project(defaults[kind.currentIndex()], title="新建工程")
-                else:
-                    self.new_project(kind.currentIndex() == 1, modes.value(), protocol.currentIndex() == 0)
-                self.saved_project = None
-                self.dirty = True
-            except (ValueError, ArithmeticError) as error:
-                self.message.report("新建失败 · {0}", partial(translate_error, str(error)))
+    def receive_project(self, project, path=None, *, title=None):
+        if not self.confirm_changes():
+            return False
+        self.display_project(project, path, title=title)
+        self.saved_project = None
+        self.dirty = True
+        return True
 
     def open_study(self, mode):
+        if self.workspace:
+            return self.workspace.open_study(mode)
         from .study_ui import StudyDialog
 
         if getattr(self, "study", None) is not None:
@@ -982,73 +1222,14 @@ class Window(W.QMainWindow):
         self.study = StudyDialog(self, mode)
         self.study.open()
 
-    def confirm_guide_build(self, reason):
-        dialog = W.QMessageBox(self)
-        dialog.setWindowTitle(tr("离线教程"))
-        dialog.setText(reason)
-        dialog.setInformativeText(tr("使用本机 Node.js 和已安装的教材构建工具。不会自动下载依赖。"))
-        build = dialog.addButton(tr("构建并打开"), W.QMessageBox.AcceptRole)
-        dialog.addButton(tr("取消"), W.QMessageBox.RejectRole)
-        dialog.exec()
-        return dialog.clickedButton() == build
+    def guide_section(self):
+        return self.editor.base.preset[:3] if self.editor.base.preset else "model"
 
     def open_guide(self, checked=False, *, section=None, rebuild=False):
-        folder = EXAMPLES / "guide"
-        fragment = section or (self.editor.base.preset[:3] if self.editor.base.preset else "model")
-
-        def book_path():
-            return folder / ("en" if messages.language == "en" else "zh") / "index.html"
-
-        def show_book():
-            path = book_path()
-            url = Qt.QUrl.fromLocalFile(str(path))
-            url.setFragment(fragment)
-            if not path.is_file() or not QtGui.QDesktopServices.openUrl(url):
-                self.statusBar().showMessage(tr("请检查离线教程和系统浏览器    {0}", path))
-
-        if getattr(sys, "frozen", False):
-            show_book()
-            return
-        if self.guide_job is not None:
-            self.statusBar().showMessage(tr("正在构建离线教材，请稍候。"))
-            return
-        if not rebuild:
-            reason = guide_build_reason(book_path())
-            if not reason:
-                show_book()
-                return
-            if not self.confirm_guide_build(reason):
-                return
-
-        job = self.guide_job = Qt.QProcess(self)
-        job.setWorkingDirectory(str(EXAMPLES.parent))
-        bar = self.statusBar()
-        bar.setToolTip("")
-        bar.showMessage(tr("正在构建离线教材…"))
-
-        def finished(code, status):
-            if self.guide_job is not job:
-                return
-            self.guide_job = None
-            error = bytes(job.readAllStandardError()).decode("utf-8", errors="replace").strip()
-            job.deleteLater()
-            if self.guide_closing:
-                Qt.QTimer.singleShot(0, self.close)
-                return
-            if code or status != Qt.QProcess.NormalExit or not book_path().is_file():
-                bar.showMessage(tr("教材构建失败。请检查 Node.js 24 和构建依赖，见 examples/guide/README.md。"))
-                bar.setToolTip(error or job.errorString())
-                return
-            bar.showMessage(tr("离线教材已更新。"), 6000)
-            show_book()
-
-        def failed(error):
-            if error == Qt.QProcess.FailedToStart:
-                finished(1, Qt.QProcess.CrashExit)
-
-        job.errorOccurred.connect(failed)
-        job.finished.connect(finished)
-        job.start("node", ["tools/guide/build.mjs"])
+        if self.workspace:
+            self.workspace.open_guide(section=section or self.guide_section(), rebuild=rebuild)
+        else:
+            super().open_guide(section=section, rebuild=rebuild)
 
     def compare_example(self):
         preset = self.editor.base.preset
@@ -1142,6 +1323,7 @@ class Window(W.QMainWindow):
         self.project = self.worker.project = project
         self.result = self.worker.result = None
         self.worker.hold, self.worker.error = None, ""
+        self.hold, self.hold_error = None, ""
         self.traces = None
         self.hold_text.clear()
         self.reset_plots()
@@ -1198,11 +1380,12 @@ class Window(W.QMainWindow):
         try:
             backend = self.backend.currentData()
             project = self.editor.snapshot()
+            spectrum(project.model, project.initial, detuning=project.detuning_at(project.time_s[0]))
             if backend == "cuda":
                 from .cuda import validate
                 validate(project)
         except (ValueError, ArithmeticError, RecursionError, OSError) as error:
-            detail = self.editor.invalid_detail() if self.editor.invalid else partial(
+            detail = self.editor.invalid_detail() if self.editor.summary.text() else partial(
                 diagnostic, str(error), self.editor.base)
             self.show_status("failed", "请检查参数    {0}", detail)
             return
@@ -1221,9 +1404,8 @@ class Window(W.QMainWindow):
     def begin(self):
         project, self.worker.backend = self.submission
         self.submission = None
-        self.cancel_hold_reader()
         self.worker.project = project
-        if self.result is None or not self.project.same_calculation(project):
+        if self.result is None or (not self.workspace and not self.project.same_calculation(project)):
             self.reset_result(project)
             self.change_units()
         else:
@@ -1243,7 +1425,19 @@ class Window(W.QMainWindow):
                 "正在计算    ·    {0}    ·    已采样 {1} / {2}",
                 self.backend.currentText, done, total)
 
+    def task_failed(self, message):
+        self.submission = None
+        if self.result is not None:
+            self.pending.show()
+        self.show_status("failed", "运行失败    {0}", partial(diagnostic, message, self.worker.project))
+
     def finish(self):
+        if self.worker.result is None and self.result is not None:
+            self.task_failed(self.worker.error)
+            if self.closing:
+                self.close()
+            return
+        self.cancel_hold_reader()
         self.changed = changed_conditions(self.worker.project, self.editor.base)
         self.update_guide(self.worker.project, self.changed)
         self.pending.hide()
@@ -1260,6 +1454,7 @@ class Window(W.QMainWindow):
 
     def show_result(self):
         self.project = self.worker.project
+        self.hold, self.hold_error = self.worker.hold, self.worker.error
         self.reset_plots()
         self.result = self.worker.result
         if self.result is None:
@@ -1294,7 +1489,7 @@ class Window(W.QMainWindow):
             text, len(result.time), result.steps, result.runtime['backend'].upper(), result.runtime['device'], diagnostic(result.message, self.project))
 
     def show_hold(self):
-        hold = self.worker.hold
+        hold = self.hold
         if self.hold_reader is not None:
             self.hold_text.setText(tr("正在从存档复场计算停扫统计…"))
         elif hold is not None and self.normalized_view(self.project):
@@ -1309,8 +1504,8 @@ class Window(W.QMainWindow):
                     "停扫后 {0} 点 · 峰区 {1}–{2} · 峰峰差  平均循环功率 {3:.4g} W  瞬时峰值 {4:.4g} W  半高宽 {5}",
                     hold.samples, *hold.count_range, hold.circulating_span(self.project.model),
                     hold.peak_span_w, width))
-        elif self.worker.error:
-            self.hold_text.setText(tr("统计失败    {0}", translate_error(self.worker.error)))
+        elif self.hold_error:
+            self.hold_text.setText(tr("统计失败    {0}", translate_error(self.hold_error)))
         else:
             self.hold_text.clear()
 
@@ -1375,29 +1570,9 @@ class Window(W.QMainWindow):
             return True
         return False
 
-    def import_modes(self):
-        from .mode_import import ModeImport
-
-        path, _ = W.QFileDialog.getOpenFileName(self, tr("导入模式表 CSV…"),
-                                               preferences.folder(self.preferences, "open"), "CSV (*.csv)")
-        if not path:
-            return
-        dialog = ModeImport(self, Path(path))
-        if dialog.exec() and dialog.project is not None and self.confirm_changes():
-            self.display_project(dialog.project, path)
-            self.saved_project = None
-            self.dirty = True
-            preferences.remember_folder(self.preferences, "open", path)
-
-    def open_dialog(self):
-        path, _ = W.QFileDialog.getOpenFileName(self, tr("打开项目或单次结果"),
-                                               preferences.folder(self.preferences, "open"),
-                                               "pyCME (*.json *.h5 *.hdf5)")
-        if path:
-            if self.open_path(path):
-                preferences.remember_folder(self.preferences, "open", path)
-
     def open_path(self, path):
+        if self.workspace:
+            return self.workspace.open_path(path)
         if not self.confirm_changes():
             return
         try:
@@ -1406,13 +1581,17 @@ class Window(W.QMainWindow):
         except (ValueError, ArithmeticError, OSError, RecursionError) as error:
             self.message.report("读取失败    {0}", partial(translate_error, str(error)))
 
-    def save_dialog(self, kind):
+    def export_destination(self, kind):
         documents = preferences.folder(self.preferences, "export")
         ext = {"parameters": "parameters.json", "dispersion": "dispersion.json",
                "active": "dispersion.json"}.get(kind, kind)
         path, _ = W.QFileDialog.getSaveFileName(
             self, tr("保存到新文件"), documents, f"pyCME (*.{ext})",
             options=W.QFileDialog.Option.DontConfirmOverwrite)
+        return path
+
+    def save_dialog(self, kind):
+        path = self.export_destination(kind)
         if not path:
             return False
         try:
@@ -1476,21 +1655,7 @@ class Window(W.QMainWindow):
         self.cancel_hold_reader()
         self.dirty = False
         self.eta_changed = False
-        job = self.guide_job
-        if job is not None and not self.guide_closing:
-            self.guide_closing = True
-            self.statusBar().showMessage(tr("正在停止教材构建…"))
-
-            def stop_builder():
-                # This QProcess owns the specific builder started by this window.
-                if self.guide_job is job and job.state() == Qt.QProcess.Running:
-                    job.terminate()
-                    Qt.QTimer.singleShot(1500, lambda: self.guide_job is job and job.kill())
-
-            if job.state() == Qt.QProcess.Starting:
-                job.started.connect(stop_builder)
-            else:
-                stop_builder()
+        self.stop_guide()
         if getattr(self, "grid", None) is not None and self.grid.busy:
             event.ignore()
             if not getattr(self, "waiting_grid", False):
@@ -1517,11 +1682,13 @@ class Window(W.QMainWindow):
 
 
 def launch(path=None, *, language=None):
+    from .workspace import Workspace
+
     app = W.QApplication.instance() or W.QApplication(sys.argv)
     app.setApplicationName("pyCME")
     app.setApplicationVersion(__version__)
     app.setWindowIcon(QtGui.QIcon(str(Path(__file__).with_name("icon.svg"))))
     example = EXAMPLES / "seven_modes.json"
-    win = Window(path or example, config_path=default_config(), language=language)
+    win = Workspace(path or example, config_path=default_config(), language=language)
     win.show()
     return app.exec()

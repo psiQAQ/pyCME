@@ -151,8 +151,9 @@ class GridView(pg.ViewBox):
 
 
 class GridDialog(W.QDialog):
-    def __init__(self, project, backend="cpu", parent=None):
+    def __init__(self, project, backend="cpu", parent=None, *, workspace=None, origin=""):
         super().__init__(parent)
+        self.workspace = workspace
         self.preferences = getattr(parent, "preferences", None)
         self.setWindowTitle("pyCME  |  失谐与驱动二维扫描")
         self.setObjectName("canvas")
@@ -166,6 +167,9 @@ class GridDialog(W.QDialog):
         self.step_scale = 1e12 if self.physical else self.scale
         self.worker = GridWorker(self)
         self.queue = getattr(parent, "queue", None) or RunQueue(self)
+        self.io_queue = RunQueue(self)
+        if workspace:
+            self.io_queue.changed.connect(workspace.update_tabs)
         self.finished.connect(self.release)
         self.busy = self.closing = False
         self.result = None
@@ -188,6 +192,11 @@ class GridDialog(W.QDialog):
         self.content = W.QVBoxLayout()
         root.addLayout(self.content, 1)
 
+        if workspace:
+            self.origin_info = origin
+            self.origin = label(self.origin_text(), "title")
+            self.origin.setWordWrap(True)
+            self.settings.addWidget(self.origin)
         self.settings.addWidget(label("演化路径", "title"))
         self.mode = picker(MODES)
         self.direction = picker(DIRECTIONS)
@@ -255,7 +264,8 @@ class GridDialog(W.QDialog):
         self.toolbar.addWidget(self.save_button)
         self.status = StatusLabel("按左侧条件新建扫描。原项目的器件和初场保持不变。")
         self.status.setWordWrap(True)
-        self.toolbar.addWidget(self.status, 1)
+        if not workspace:
+            self.toolbar.addWidget(self.status, 1)
         self.content.addLayout(self.toolbar)
         self.estimate = label("")
         self.estimate.setWordWrap(True)
@@ -265,6 +275,12 @@ class GridDialog(W.QDialog):
         self.setup_review()
         self.setup_hold()
         self.setup_help()
+        if workspace:
+            footer = W.QHBoxLayout()
+            self.guide_button = button("离线教程", lambda: workspace.open_guide(section="grid"))
+            footer.addWidget(self.status, 1)
+            footer.addWidget(self.guide_button)
+            self.content.addLayout(footer)
         for item in self.findChildren(W.QPushButton):
             item.setAutoDefault(False)
         self.mode.currentIndexChanged.connect(self.profile)
@@ -304,14 +320,24 @@ class GridDialog(W.QDialog):
             if caption is not None:
                 bind(caption, control.property("helpTopic"))
 
+    def origin_text(self):
+        from .literature import TITLES, preset_title
+        number, key, filename, modified = self.origin_info
+        title = preset_title(key) if key in TITLES else tr(key) if key else filename
+        if modified:
+            title = tr("探索 · {0}", title)
+        return f"{number}  {title}"
+
     def translate_results(self):
+        if self.workspace:
+            self.origin.setText(self.origin_text())
         solver = self.project.solver
         self.solver_caption.setText(tr("{0} 模  ·  {1}  ·  {2}", self.project.model.mu.size,
                                        solver["method"], solver["nonlinear"]))
         self.times.labelForField(self.pre).setText(tr("制备时长 / {0}", self.time_unit))
         self.axis_captions()
         self.profile()
-        if self.busy or self.result is None:
+        if self.result is None:
             return
         with Qt.QSignalBlocker(self.dataset):
             for i in range(self.dataset.count()):
@@ -684,12 +710,19 @@ class GridDialog(W.QDialog):
     def launch(self, task, *args, **options):
         if self.busy:
             return
+        replacing = (task in (grid.load_grid, grid.run_grid, grid.replay_grid) and self.unsaved
+                     or task is grid.hold_points and "hold" in self.unsaved)
+        if self.workspace and replacing:
+            box = W.QMessageBox
+            if box.question(self, tr("二维扫描"), tr("继续会替换尚未保存的结果和复核记录。继续吗？"),
+                            box.Yes | box.Cancel, box.Cancel) != box.Yes:
+                return
         self.worker.task = task
         self.worker.args = args
         self.worker.options = options
         self.busy = True
         self.inputs.setEnabled(False)
-        self.panel.setEnabled(False)
+        self.lock_commands(True)
         self.run_button.setEnabled(False)
         self.open_button.setEnabled(False)
         self.save_button.setEnabled(False)
@@ -700,19 +733,31 @@ class GridDialog(W.QDialog):
             self.timing_key = (spec, project.solver.get("step"))
         elif task is grid.hold_points:
             self.timing_key = (args[1], options)
-        self.queue.submit(self, self.worker.progress)
+        target = self.io_queue if task in (grid.save_grid, grid.load_grid) else self.queue
+        target.submit(self, self.worker.progress)
 
     def queued(self, position):
         self.stop_button.setEnabled(True)
         self.status.report("排队中 · 第 {0} 项", position)
 
+    def lock_commands(self, locked):
+        # Browsing points and frames must not retarget a submitted hold.
+        for control in (self.dataset, self.hold_panel, self.replay_button):
+            control.setEnabled(not locked)
+        review = (not locked and len(self.selected) == 1 and self.result is not None
+                  and self.result.points[self.selected[0]].status == "completed")
+        self.manual.setEnabled(review)
+        self.review_button.setEnabled(review)
+
     def withdrawn(self):
+        self.last_status = "withdrawn"
         self.worker.args = self.worker.options = None
         self.busy = False
         self.inputs.setEnabled(True)
         self.open_button.setEnabled(True)
         self.stop_button.setEnabled(False)
         self.panel.setEnabled(self.result is not None)
+        self.lock_commands(False)
         self.save_button.setEnabled(self.result is not None)
         self.preview()
         self.status.report("已撤回，未启动计算。")
@@ -743,6 +788,9 @@ class GridDialog(W.QDialog):
         self.queue.cancel(self)
 
     def reject(self):
+        if self.workspace:
+            self.workspace.close_page(self)
+            return
         if self.busy:
             self.closing = True
             if self.stop_button.isEnabled():
@@ -759,7 +807,13 @@ class GridDialog(W.QDialog):
         for plot in (self.proposal, self.overview, self.spectrum, self.wave):
             plot.clear()
 
+    def task_failed(self, message):
+        self.withdrawn()
+        self.last_status = "failed"
+        self.status.report("操作失败  ·  {0}", partial(translate_error, message))
+
     def finish(self):
+        self.last_status = "failed" if self.worker.error else "completed"
         self.busy = False
         self.inputs.setEnabled(True)
         self.open_button.setEnabled(True)
@@ -777,6 +831,7 @@ class GridDialog(W.QDialog):
             self.describe_result()
         else:
             result = self.worker.result
+            self.last_status = result.status
             self.worker.result = None
             if result.kind == "grid" or self.worker.task is grid.load_grid:
                 self.maps.clear()
@@ -806,6 +861,7 @@ class GridDialog(W.QDialog):
                 self.status.report(partial(self.result_caption, result.differences))
         self.preview()
         self.panel.setEnabled(self.result is not None)
+        self.lock_commands(False)
         self.save_button.setEnabled(self.result is not None)
 
     def describe_result(self):
@@ -948,7 +1004,7 @@ class GridDialog(W.QDialog):
         dynamic = self.result.spec.mode == "scan"
         self.manual.setVisible(not dynamic)
         self.review_button.setVisible(not dynamic)
-        review = len(indices) == 1 and self.result.points[indices[0]].status == "completed"
+        review = not self.busy and len(indices) == 1 and self.result.points[indices[0]].status == "completed"
         self.manual.setEnabled(review)
         self.review_button.setEnabled(review)
         if not indices:
@@ -1046,3 +1102,5 @@ class GridDialog(W.QDialog):
         self.describe_result()
         self.redraw()
         self.status.report("编号 {0} 已记录  ·  未保存，请另存结果", self.current + 1)
+        if self.workspace:
+            self.workspace.label_page(self)

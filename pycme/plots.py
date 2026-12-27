@@ -8,8 +8,8 @@ from .messages import tr, translate_error
 from .hints import bind, plot_topics, source
 from .localization import translate_widgets
 from .normalized import scales
-from .observables import (ModalTotals, circulating_power, mean_intensity, relative_output,
-                          through_power, waveform)
+from .observables import (ModalTotals, circulating_power, mean_intensity, reference_frequencies,
+                          relative_output, through_power, waveform)
 
 
 def width_text(seconds):
@@ -119,6 +119,9 @@ class PlotPanel(W.QFrame):
         self.plot.showGrid(x=False, y=True, alpha=.16)
         self.y_labels = None
         self.plot.getAxis("left").geometryChanged.connect(self.fit_y_label)
+        # Reserve enough space for signed exponents even on the first paint.
+        self.plot.getAxis("left").setStyle(
+            autoExpandTextSpace=False, tickTextWidth=self.plot.fontMetrics().horizontalAdvance("-1.5e-100"))
         for side in ("left", "bottom"):
             axis = self.plot.getAxis(side)
             axis.enableAutoSIPrefix(False)
@@ -256,7 +259,7 @@ class PlotPanel(W.QFrame):
         self.dispersion_unit.setVisible(not normalized)
         self.frequency.setEnabled(not normalized)
         t = project.time_s[0] if frame is None else project.time_s[frame]
-        reference = m.pump_omega(project.detuning_at(t)) + m.d1*m.mu
+        reference = reference_frequencies(m, project.detuning_at(t))
         axis, x, title = self.frequency_axis(m, reference)
         unit = self.dispersion_unit.currentData()
         if normalized:

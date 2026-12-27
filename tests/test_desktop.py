@@ -3,6 +3,7 @@
 from pathlib import Path
 import os
 import sys
+from time import sleep
 
 import numpy as np
 import pytest
@@ -31,13 +32,16 @@ def window(qt_app, monkeypatch):
     win.close()
     qt_app.processEvents()
     assert not win.worker.isRunning()
+    win.deleteLater()
+    qt_app.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
 
 
 def wait_until(check, milliseconds=5000):
     deadline = QtCore.QDeadlineTimer(milliseconds)
     while not check():
         assert not deadline.hasExpired(), "timed out waiting for Qt signal"
-        QtTest.QTest.qWait(10)
+        QtWidgets.QApplication.processEvents()
+        sleep(.005)
 
 
 def test_small_desktop_keeps_the_decibel_label_inside_the_axis(window):
@@ -794,7 +798,10 @@ def test_close_cancels_a_slow_guide_build_and_running_solver(window, tmp_path, m
         release.set()
         if window.guide_job and not window.worker.isInterruptionRequested():
             window.guide_job.kill()
-    wait_until(lambda: window.guide_job is None and not window.worker.isRunning())
+    # A finished process posts the close event. The process exiting alone
+    # cannot tell us whether the window handled it.
+    wait_until(lambda: window.guide_job is None and not window.worker.isRunning()
+               and not window.isVisible())
     assert not window.isVisible() and not opened
     assert window.status == "cancelled"
 

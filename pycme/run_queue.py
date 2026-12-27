@@ -13,14 +13,17 @@ class _Submission(Qt.QObject):
         self.worker = page.worker
         self.progress = progress
         self.cancelling = False
+        self.connections = []
 
     def start(self):
-        self.page.begin()
-        self.connections = (
-            self.progress.connect(self.report, Qt.Qt.QueuedConnection),
-            self.worker.finished.connect(self.complete, Qt.Qt.QueuedConnection),
-        )
-        self.worker.start()
+        try:
+            self.page.begin()
+            self.connections.append(self.progress.connect(self.report, Qt.Qt.QueuedConnection))
+            self.connections.append(self.worker.finished.connect(self.complete, Qt.Qt.QueuedConnection))
+            self.worker.start()
+        except Exception as error:
+            self.settle(error)
+            return
         self.queue.started.emit(self.page)
 
     @Qt.Slot(int, int)
@@ -34,11 +37,20 @@ class _Submission(Qt.QObject):
         if self.queue.current is not self:
             return
         self.worker.wait()
+        self.settle()
+
+    def settle(self, failure=None):
         for connection in self.connections:
             Qt.QObject.disconnect(connection)
         self.queue.current = None
         try:
-            self.page.finish()
+            if failure is None:
+                try:
+                    self.page.finish()
+                except Exception as error:
+                    failure = error
+            if failure is not None:
+                self.page.task_failed(str(failure) or type(failure).__name__)
         finally:
             self.queue.settled.emit(self.page)
             self.deleteLater()

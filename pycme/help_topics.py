@@ -2,6 +2,10 @@
 
 # Names shared with the editor refer to the device draft by default.
 TOPICS = {
+    "duplicate": (
+        "将本页复制为独立可编辑的标签页。保留两套草稿、已有结果和选定帧，不复制正在运行或排队的任务。",
+        "Create an editable tab with both drafts, available results and the selected frame. Running or queued jobs stay in the original tab.",
+    ),
     "section": (
         "单击展开或收起这组设置。按住标题上下拖动可调整顺序，输入保持不变。",
         "Click to expand or collapse. Drag the heading up or down to reorder without changing inputs.",

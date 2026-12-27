@@ -1,13 +1,13 @@
 """Each request has a page, fixed inputs and an identity independent of tab order."""
 import os
 from threading import Event
-from time import monotonic
+from time import monotonic, sleep
 
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6", reason="requires GUI")
-from PySide6 import QtCore, QtTest, QtWidgets
+from PySide6 import QtCore, QtWidgets
 
 from pycme.desktop import Window
 from pycme.replay import SeedBatch
@@ -18,7 +18,8 @@ def until(predicate, seconds=12):
     end = monotonic() + seconds
     while not predicate():
         assert monotonic() < end
-        QtTest.QTest.qWait(5)
+        QtWidgets.QApplication.processEvents()
+        sleep(.005)
 
 
 def block(page):

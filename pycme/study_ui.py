@@ -4,6 +4,7 @@ from collections import Counter
 from dataclasses import replace
 from functools import partial
 from math import ceil
+import os
 from pathlib import Path
 import time
 
@@ -49,6 +50,7 @@ class StudyWorker(Qt.QThread):
     def run(self):
         self.error = ""
         self.report = None
+        self.loaded_manifest = None
         self.stopped = False
         self.changed = []
         last = -1.
@@ -128,6 +130,10 @@ class StudyWorker(Qt.QThread):
                 self.notify(partial(tr, "正在逐条核对输入、峰数与复场…"))
                 self.report = summarize(self.path, recommend=self.suggest,
                                         cancelled=self.isInterruptionRequested)
+                self.loaded_manifest = manifest_snapshot(self.path)
+                if self.manifest is not None and self.manifest != self.loaded_manifest:
+                    self.report = None
+                    raise ValueError(tr("批次输入已更改，请重新打开"))
                 if self.spatial is not None and self.report.spatial != self.spatial:
                     self.report = None
                     raise ValueError(tr("批次与本页不符，请在对应的 E03 或 E04 页重开。"))
@@ -151,7 +157,18 @@ def manifest_snapshot(folder):
         raw = stream.read(1024**2 + 1)
     if len(raw) > 1024**2:
         raise ValueError("invalid batch metadata size")
-    return path.name, raw
+    if path.name == "seeds.json":
+        return path.name, raw
+    # Include the ordered input files, not just batch size and storage policy.
+    # The worker binds review files to the full input bytes after dispatch.
+    records = {}
+    with os.scandir(folder) as entries:
+        for entry in entries:
+            name = entry.name
+            if name == "preparation.h5" or (name[:6].isdigit() and name[6:] in (".json", ".h5")):
+                stat = entry.stat()
+                records[name] = stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+    return path.name, raw, records
 
 
 def chart(title, x, y):
@@ -178,8 +195,9 @@ def number(low, high, value, integer=False):
 
 
 class StudyDialog(W.QDialog):
-    def __init__(self, parent, mode=0):
+    def __init__(self, parent, mode=0, *, workspace=None):
         super().__init__(parent)
+        self.workspace = workspace
         self.preferences = getattr(parent, "preferences", None)
         self.setWindowTitle("pyCME  |  多种子与工作区间")
         self.resize(1140, 780)
@@ -188,9 +206,15 @@ class StudyDialog(W.QDialog):
         self.finished.connect(self.release_results)
         self.closing = False
         self.report = self.path = self.record = self.batch = None
+        self.loaded_manifest = None
         root = W.QVBoxLayout(self)
         self.mode = W.QComboBox()
-        self.mode.addItems(["E03  快速教学", "E03  科研规模", "E04  四个代表点", "E04  二维扫描"])
+        if workspace:
+            self.worker.spatial = mode >= 2
+        modes = ("E03  快速教学", "E03  科研规模", "E04  四个代表点", "E04  二维扫描")
+        for key, title in enumerate(modes):
+            if not workspace or (key >= 2) == self.worker.spatial:
+                self.mode.addItem(title, key)
         self.seed = number(0, 2**31-1, 42, True)
         self.count = number(1, 1000, 2, True)
         self.keep = W.QLineEdit()
@@ -206,7 +230,8 @@ class StudyDialog(W.QDialog):
                      self.storage, self.keep_label, self.keep, self.suggest):
             top.addWidget(item)
         top.addStretch()
-        top.addWidget(self.help)
+        if not workspace:
+            top.addWidget(self.help)
         root.addLayout(top)
 
         self.axes = W.QWidget()
@@ -255,7 +280,10 @@ class StudyDialog(W.QDialog):
         self.status.setWordWrap(True)
         for item in (self.run_button, self.stop_button, self.open_button, self.export_button):
             actions.addWidget(item)
-        actions.addWidget(self.status, 1)
+        if not workspace:
+            actions.addWidget(self.status, 1)
+        else:
+            actions.addStretch()
         root.addLayout(actions)
         self.replay_bar = W.QWidget()
         replay = W.QHBoxLayout(self.replay_bar)
@@ -343,12 +371,20 @@ class StudyDialog(W.QDialog):
         self.frame.setWordWrap(True)
         right.addWidget(self.slider)
         right.addWidget(self.frame)
-        self.show_trajectory(False)
         self.overview.hide()
         self.layer.hide()
         self.legend.hide()
         content.addLayout(right, 4)
         root.addLayout(content, 1)
+        # Showing an unparented placeholder would create a top-level window
+        # and steal keyboard focus from the workspace.
+        self.show_trajectory(False)
+        if workspace:
+            self.guide_button = self.help
+            footer = W.QHBoxLayout()
+            footer.addWidget(self.status, 1)
+            footer.addWidget(self.help)
+            root.addLayout(footer)
 
         self.mode.currentIndexChanged.connect(self.profile)
         for box in (self.seed, self.count, *self.bounds):
@@ -361,7 +397,7 @@ class StudyDialog(W.QDialog):
         self.table.currentCellChanged.connect(self.select_row)
         self.slider.valueChanged.connect(self.show_frame)
         self.layer.currentIndexChanged.connect(self.redraw)
-        self.mode.setCurrentIndex(mode)
+        self.mode.setCurrentIndex(self.mode.findData(mode))
         self.profile()
         research_menu(self, scan=False)
         translate_widgets(self)
@@ -375,7 +411,7 @@ class StudyDialog(W.QDialog):
         self.display(self.table.currentRow(), translating=True)
 
     def profile(self):
-        mode = self.mode.currentIndex()
+        mode = self.mode.currentData()
         self.axes.setVisible(mode == 3)
         self.count.setValue([2, 1000, 4, 9][mode])
         self.seed.setValue(10000 if mode == 1 else 42)
@@ -386,9 +422,9 @@ class StudyDialog(W.QDialog):
             int(v)-1 for v in self.keep.text().replace("，", ",").split(",") if v.strip())
         options = dict(seed=self.seed.value(), full=self.storage.currentIndex() == 2, keep=keep,
                        workers=1 if self.backend.currentData() == "cuda" else int(self.workers.currentText()))
-        if self.mode.currentIndex() == 2:
+        if self.mode.currentData() == 2:
             return representatives(**options)
-        if self.mode.currentIndex() == 3:
+        if self.mode.currentData() == 3:
             return grid(*(b.value() for b in self.bounds), **options)
         return Study(count=self.count.value(), **options)
 
@@ -406,7 +442,7 @@ class StudyDialog(W.QDialog):
         if gpu:
             self.storage.setCurrentIndex(0)
             self.workers.setCurrentIndex(0)
-        self.count.setEnabled(self.mode.currentIndex() < 2)
+        self.count.setEnabled(self.mode.currentData() < 2)
         layered = self.storage.currentIndex() == 1
         self.keep.setEnabled(layered)
         self.keep.setVisible(layered)
@@ -451,8 +487,8 @@ class StudyDialog(W.QDialog):
             self.run_button.setEnabled(False)
 
     def open_guide(self):
-        spatial = self.report.spatial if self.report else self.mode.currentIndex() >= 2
-        self.parent().open_guide(section="E04" if spatial else "E03")
+        spatial = self.report.spatial if self.report else self.mode.currentData() >= 2
+        (self.workspace or self.parent()).open_guide(section="E04" if spatial else "E03")
 
     def progress(self, _caption):
         if not self.closing:
@@ -524,6 +560,7 @@ class StudyDialog(W.QDialog):
         self.status.report("排队中 · 第 {0} 项", position)
 
     def withdrawn(self):
+        self.last_status = "withdrawn"
         self.worker.batch = self.batch
         self.worker.manifest = self.worker.job = None
         self.busy(False)
@@ -539,24 +576,42 @@ class StudyDialog(W.QDialog):
         self.status.report("正在停止…")
         self.queue.cancel(self)
 
+    def task_failed(self, message):
+        self.last_status = "failed"
+        self.busy(False)
+        self.status.report("操作失败 · {0}", partial(translate_error, message))
+
     def finish(self):
+        self.last_status = "cancelled" if self.worker.stopped else "completed"
         if self.closing:
             super().reject()
             return
         if self.worker.report is not None:
             self.batch = self.worker.batch
             self.report, self.path = self.worker.report, self.worker.path
+            self.loaded_manifest = self.worker.loaded_manifest
             self.replay_bar.setVisible(self.batch is not None)
             if self.batch is not None:
                 self.replay_one.setEnabled(not self.worker.changed)
                 self.replay_all.setEnabled(not self.worker.changed)
                 self.replay_caption()
-            prefix = "已取消 · " if self.worker.stopped else "显示 · "
+                if self.batch.last_status == "inputs_only":
+                    self.last_status = "ready"
+                elif not self.worker.stopped:
+                    self.last_status = self.batch.last_status
+            elif not self.worker.stopped:
+                statuses = {r.status for r in self.report.rows}
+                if statuses & {"failed", "damaged"}:
+                    self.last_status = "failed"
+                elif statuses != {"completed"}:
+                    self.last_status = "cancelled"
+            prefix = {"failed": "失败 · ", "cancelled": "已取消 · "}.get(self.last_status, "显示 · ")
             self.status.report(lambda: tr(prefix) + str(self.path))
             self.display(self.worker.task)
         elif self.worker.stopped:
             self.status.report("已取消，已写入的任务可重开 · {0}", self.worker.path)
         if self.worker.error:
+            self.last_status = "failed"
             self.status.report("操作失败 · {0}", partial(translate_error, self.worker.error))
         self.busy(False)
 
@@ -580,6 +635,9 @@ class StudyDialog(W.QDialog):
             plot.clear()
 
     def reject(self):
+        if self.workspace:
+            self.workspace.close_page(self)
+            return
         if self.queue.busy(self):
             self.closing = True
             self.stop()
@@ -778,6 +836,8 @@ class StudyDialog(W.QDialog):
             return
         else:
             try:
+                if self.loaded_manifest is not None and manifest_snapshot(self.path) != self.loaded_manifest:
+                    raise ValueError(tr("批次输入已更改，请重新打开"))
                 r = read_record(self.path, index)
             except (ValueError, OSError, KeyError) as error:
                 self.frame.setText(translate_error(error))
@@ -818,7 +878,7 @@ class StudyDialog(W.QDialog):
         try:
             check_output_path(self.path)
             if self.batch is None:
-                review(self.path, index, value)
+                review(self.path, index, value, expected=self.report.archive_identity)
             else:
                 self.batch.review(index, value)
             self.report.rows[index] = replace(self.report.rows[index], human=value)

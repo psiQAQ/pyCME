@@ -110,13 +110,17 @@ def edit_menu(menu, window):
 
 
 def main_menu(window, examples):
-    bar = window.menuBar()
+    host = window.workspace or window
+    window.bar = bar = window.menuBar()
     file = bar.addMenu("文件")
-    window.new_action = command(file, "新建工程", window.create_dialog, "Ctrl+N")
-    window.open_action = command(file, "打开项目", window.open_dialog, "Ctrl+O")
+    window.new_action = command(file, "新建工程", host.create_dialog, "Ctrl+N")
+    window.open_action = command(file, "打开项目", host.open_dialog, "Ctrl+O")
     window.save_action = command(file, "另存项目", lambda: window.save_dialog("json"), "Ctrl+Shift+S")
+    if window.workspace:
+        command(file, "复制标签页", host.duplicate, "Ctrl+Shift+D")
+        command(file, "关闭标签页", host.close_current, "Ctrl+W")
     file.addSeparator()
-    window.import_action = command(file, "导入模式表 CSV…", lambda: window.import_modes())
+    window.import_action = command(file, "导入模式表 CSV…", lambda: host.import_modes())
     window.parameters_in = command(file, "导入参数 JSON…", window.import_parameters)
     window.parameters_out = command(file, "导出参数 JSON…", lambda: window.save_dialog("parameters"))
     window.curve_in = command(file, "导入色散 JSON…", window.choose_curve)
@@ -124,7 +128,7 @@ def main_menu(window, examples):
     window.h5_action = command(file, "导出 HDF5", lambda: window.save_dialog("h5"))
     window.csv_action = command(file, "导出频谱", lambda: window.save_dialog("csv"))
     file.addSeparator()
-    command(file, "退出", window.close, "Ctrl+Q")
+    command(file, "退出", host.close, "Ctrl+Q")
     edit_menu(bar.addMenu("编辑"), window)
     view = bar.addMenu("视图")
     command(view, "工程参数", lambda: window.system.buttons[False].click())
@@ -137,6 +141,8 @@ def main_menu(window, examples):
     ButtonAction(simulation, "取消", window.cancel_button, "Shift+F5")
     choices(simulation, "计算后端", window.backend)
     window.grid_action = command(simulation, "二维扫描", window.open_grid)
+    if window.workspace:
+        command(simulation, "用本页参数更新二维扫描…", lambda: host.open_grid(window, refresh=True))
     window.hold_action = command(simulation, "固定失谐续算…", window.open_hold)
     examples.setTitle("示例")
     examples.addSeparator()
@@ -145,11 +151,8 @@ def main_menu(window, examples):
     window.examples_button = bar.addMenu(examples)
     settings = bar.addMenu("设置")
     language_menu(settings, window)
-    window.hover_action = settings.addAction("显示悬停说明")
-    window.hover_action.setCheckable(True)
-    saved = window.preferences.value("help/hover", True) if window.preferences else True
-    window.hover_action.setChecked(str(saved).lower() != "false")
-    window.hover_action.toggled.connect(window.hints.toggle)
+    window.hover_action = host.hover_action if window.workspace else hover_action(window)
+    settings.addAction(window.hover_action)
     command(settings, "全局偏好…", lambda: window.show_preferences(), "Ctrl+,")
     window.default_action = command(settings, "将当前参数设为新建工程默认值…", lambda: window.save_defaults())
     command(settings, "恢复默认设置…", lambda: window.reset_preferences())
@@ -167,18 +170,36 @@ def main_menu(window, examples):
     command(help_menu, "关于 pyCME", lambda: about.about(window))
 
 
+def hover_action(host):
+    action = QtGui.QAction("显示悬停说明", host)
+    action.setCheckable(True)
+    saved = host.preferences.value("help/hover", True) if host.preferences else True
+    action.setChecked(str(saved).lower() != "false")
+    action.toggled.connect(host.hints.toggle)
+    return action
+
+
 def research_menu(dialog, *, scan):
     """Keep the archive operations in the window that owns their data."""
-    bar = W.QMenuBar(dialog)
+    host = dialog.parentWidget()
+    workspace = dialog.workspace
+    dialog.bar = bar = W.QMenuBar(dialog)
     dialog.layout().setMenuBar(bar)
     file = bar.addMenu("文件")
+    if workspace:
+        command(file, "新建工程", workspace.create_dialog, "Ctrl+N")
+        command(file, "打开项目", workspace.open_dialog)
     ButtonAction(file, "打开结果" if scan else "重开批次", dialog.open_button, "Ctrl+O")
     if scan:
         ButtonAction(file, "另存结果", dialog.save_button, "Ctrl+Shift+S")
     else:
         ButtonAction(file, "导出", dialog.export_button)
     file.addSeparator()
-    command(file, "关闭窗口", dialog.close, "Ctrl+W")
+    if workspace:
+        command(file, "关闭标签页", workspace.close_current, "Ctrl+W")
+        command(file, "退出", workspace.close, "Ctrl+Q")
+    else:
+        command(file, "关闭窗口", dialog.close, "Ctrl+W")
     run = bar.addMenu("仿真")
     ButtonAction(run, "运行扫描" if scan else "新建批次并运行", dialog.run_button, "F5")
     ButtonAction(run, "取消", dialog.stop_button, "Shift+F5")
@@ -190,12 +211,19 @@ def research_menu(dialog, *, scan):
         ButtonAction(run, "复算选中", dialog.replay_one)
         ButtonAction(run, "整批复算", dialog.replay_all)
         ButtonAction(run, "保存人工复核", dialog.review_button)
-    host = dialog.parentWidget()
     if hasattr(host, "set_language"):
-        language_menu(bar, host)
-        bar.addMenu("设置").addAction(host.hover_action)
+        if workspace:
+            dialog.case_actions = {}
+            workspace.add_research_menu(dialog)
+        settings = bar.addMenu("设置")
+        language_menu(settings if workspace else bar, host)
+        settings.addAction(host.hover_action)
+        if workspace:
+            command(settings, "全局偏好…", workspace.show_preferences, "Ctrl+,")
         help_menu = bar.addMenu("帮助")
         if scan:
             command(help_menu, "离线教程", lambda: host.open_guide(section="grid"), "F1")
         else:
             command(help_menu, "离线教程", dialog.open_guide, "F1")
+        if workspace and not getattr(sys, "frozen", False):
+            command(help_menu, "构建并打开离线教程", lambda: host.open_guide(rebuild=True))

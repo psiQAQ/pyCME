@@ -118,7 +118,7 @@ def persist(window):
     if settings is None:
         return
     if enabled(settings, "view/geometry"):
-        settings.setValue("view/size", window.size())
+        settings.setValue("view/size", window.window().size())
         settings.setValue("view/divider", window.splitter.saveState())
     settings.setValue("view/sections", json.dumps(window.editor.layout_state()))
     window.remember_panels()
@@ -129,9 +129,10 @@ def persist(window):
 
 
 def edit_preferences(window):
+    host = getattr(window, "workspace", None) or window
     settings = window.preferences
     if settings is None:
-        window.message.report("缺少有效的用户配置目录。")
+        host.statusBar().showMessage(tr("缺少有效的用户配置目录。"), 8000)
         return
     dialog = W.QDialog(window)
     dialog.setWindowTitle(tr("全局偏好"))
@@ -181,7 +182,9 @@ def edit_preferences(window):
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
     form.addRow(buttons)
-    if not dialog.exec():
+    accepted = dialog.exec()
+    dialog.deleteLater()
+    if not accepted:
         return
     settings.setValue(backend_key(), backend.currentData())
     settings.setValue("files/remember", remember.isChecked())
@@ -195,9 +198,9 @@ def edit_preferences(window):
         else:
             settings.remove("files/" + name)
     code = language.currentData()
-    window.set_language(code or system_language(), remember=bool(code))
+    host.set_language(code or system_language(), remember=bool(code))
     if not code:
         settings.remove("language")
     settings.sync()
     if settings.status() != Qt.QSettings.NoError:
-        window.message.report("设置未能写入，请检查配置目录。")
+        host.statusBar().showMessage(tr("设置未能写入，请检查配置目录。"), 8000)
