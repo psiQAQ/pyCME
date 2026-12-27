@@ -49,6 +49,8 @@ def schedule_layout(times, scan, step):
 
 def schedule(p, *, initial_only=False):
     """Mirror the CPU interval remainders and scan corners, including sub-ulp tails."""
+    if p.protocol is not None:
+        raise ValueError("build one CUDA schedule per segment")
     if initial_only:
         rows = np.zeros((1, 11 if p.scan else 2))
         if p.scan:

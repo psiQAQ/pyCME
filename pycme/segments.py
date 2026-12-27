@@ -126,28 +126,55 @@ class Protocol:
         return times, tuple(parts), options
 
 
-def run_segments(project, run, cancelled, progress):
-    """One task and one output grid. Never expose a child snapshot as the result."""
-    snapshot = project.to_json()
-    times = project.time_s
-    field = np.empty((times.size, project.initial.size), np.complex128)
-    field[0] = project.initial
-    steps, shortest, longest = 0, math.inf, 0.
-    for start, end, model in project.parts:
-        child = type(project)(model, field[start], times[start:end+1],
-                              normalized=project.normalized, **project.solver)
+def segment_project(project, index, initial):
+    """Use the regular single-interval solver, starting from the exact previous field."""
+    start, end, model = project.parts[index]
+    return type(project)(model, initial, project.time_s[start:end+1],
+                         normalized=project.normalized, **project.solver)
+
+
+def run_segment_group(projects, run, cancelled, progress):
+    """One job, with completed members carrying their fields into the next interval."""
+    times = projects[0].time_s
+    snapshots = [p.to_json() for p in projects]
+    fields = [np.empty((len(times), len(p.initial)), np.complex128) for p in projects]
+    for field, p in zip(fields, projects, strict=True):
+        field[0] = p.initial
+    outputs = [None]*len(projects)
+    remaining = list(range(len(projects)))
+    for part, (start, _, _) in enumerate(projects[0].parts):
+        children = [segment_project(projects[i], part, fields[i][start]) for i in remaining]
 
         def notify(count, total):
             progress(start + count, len(times))
 
-        result = run(child, cancelled=cancelled, progress=notify if progress else None)
-        count = start + len(result.time)
-        field[start+1:count] = result.amplitudes[1:]
-        steps += result.steps
-        if result.steps:
-            shortest = min(shortest, result.min_step)
-            longest = max(longest, result.max_step)
-        if result.status != "completed":
+        batch = run(children, cancelled=cancelled, progress=notify if progress else None)
+        active = []
+        for i, result in zip(remaining, batch, strict=True):
+            count = start + len(result.time)
+            fields[i][start+1:count] = result.amplitudes[1:]
+            previous = outputs[i]
+            steps, low, high = result.steps, result.min_step, result.max_step
+            if previous is not None:
+                if previous.runtime != result.runtime:
+                    raise RuntimeError("solver runtime changed between segments")
+                if previous.steps:
+                    low = min(previous.min_step, low) if steps else previous.min_step
+                    high = max(previous.max_step, high)
+                    steps += previous.steps
+            outputs[i] = Trajectory(times[:count], fields[i][:count], result.status, result.message,
+                                    steps, low, high, snapshots[i], result.runtime)
+            if result.status == "completed":
+                active.append(i)
+        if not active:
             break
-    return Trajectory(times[:count], field[:count], result.status, result.message, steps,
-                      shortest if steps else 0., longest, snapshot, result.runtime)
+        remaining = active
+    return outputs
+
+
+def run_segments(project, run, cancelled, progress):
+    def cpu(children, **kwargs):
+        return [run(children[0], **kwargs)]
+
+    snapshot = type(project).from_json(project.to_json())
+    return run_segment_group([snapshot], cpu, cancelled, progress)[0]

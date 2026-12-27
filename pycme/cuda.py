@@ -15,7 +15,8 @@ from scipy.linalg import norm
 
 from .fourier import FFT_METHODS, fft_length
 from .project import Project
-from .cuda_plan import RADICES, field_order, inputs_for_device, schedule
+from .cuda_plan import RADICES, field_order, inputs_for_device, schedule, schedule_layout
+from .segments import run_segment_group, segment_project
 from .solve import Trajectory
 from .version import runtime_info
 
@@ -100,8 +101,6 @@ def _kernel_name(n):
 def validate(project):
     if not isinstance(project, Project):
         raise TypeError("CUDA requires a Project")
-    if project.protocol is not None:
-        raise ValueError("CUDA requires individual segments")
     n = project.model.mu.size
     if project.solver["method"] != "RK4" or project.solver["nonlinear"] not in FFT_METHODS:
         raise ValueError("CUDA requires RK4 and fft or fft-split. Select CPU for other solvers.")
@@ -116,7 +115,8 @@ def _validate_group(projects):
     for q in projects:
         validate(q)
         if (q.model.mu.size != p.model.mu.size or q.solver != p.solver or q.scan != p.scan
-                or not np.array_equal(q.time_s, p.time_s)):
+                or not np.array_equal(q.time_s, p.time_s)
+                or [a for a, _, _ in p.parts] != [a for a, _, _ in q.parts]):
             raise ValueError("CUDA batch requires one common window and integration schedule")
         if p.scan and any(getattr(q.model, k) != getattr(p.model, k)
                           for k in ("detuning", "power", "omega0", "phase", "fixed_x")):
@@ -253,7 +253,28 @@ def run_group(projects, *, cancelled=None, progress=None, memory_bytes=MAX_STORA
     _validate_group(projects)
     # Callback code can edit the caller's project during a synchronized transfer.
     projects = tuple(Project.from_json(p.to_json()) for p in projects)
-    return _compute(projects, Operation.EVOLVE, cancelled, progress, memory_bytes, expected_device)
+    if projects[0].protocol is None:
+        return _compute(projects, Operation.EVOLVE, cancelled, progress, memory_bytes, expected_device)
+
+    first = projects[0]
+    batch, n = len(projects), len(first.initial)
+    if batch*len(first.time_s)*n*16 > MAX_STORAGE:
+        raise MemoryError("segmented CUDA batch exceeds 1 GiB of host fields")
+    # Preflight *every* table and the largest device allocation before segment one.
+    for start, end, _ in first.parts:
+        _, (steps, columns) = schedule_layout(first.time_s[start:end+1], None, first.solver["step"])
+        required = (16*batch*(end-start)*n + batch*(32*n+28)
+                    + math.prod(RADICES[n])*16 + steps*columns*8)
+        if required > memory_bytes:
+            raise MemoryError(f"CUDA segment requires {required} bytes, only {memory_bytes} allowed.")
+
+    def evolve(children, *, cancelled, progress):
+        nonlocal expected_device
+        results = _compute(children, Operation.EVOLVE, cancelled, progress, memory_bytes, expected_device)
+        expected_device = results[0].runtime
+        return results
+
+    return run_segment_group(projects, evolve, cancelled, progress)
 
 
 def run(project, **options):
@@ -265,4 +286,6 @@ def evaluate(project, operator):
     validate(project)
     if operator not in ("field", "kerr", "rhs"):
         raise ValueError("Expected field, kerr or rhs")
+    if project.protocol is not None:
+        project = segment_project(project, 0, project.initial)
     return _compute([project], Operation[operator.upper()], None, None, MAX_STORAGE)
