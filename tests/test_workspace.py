@@ -670,3 +670,23 @@ def test_new_tab_mode_control_tracks_its_backend_and_preserves_templates(desk, q
     q = desk.current.editor.snapshot()
     assert desk.current.backend.currentData() == "cpu"
     assert not q.normalized and q.model.mu.size == 101
+
+
+def test_dispersion_ordinate_keeps_its_unit_when_the_plot_is_short(desk):
+    desk.resize(1000, 680)
+    page = desk.current
+    page.start()
+    wait(lambda: page.status == "completed")
+    panel = page.panels[0]
+    panel.content.setCurrentIndex(panel.content.findData("dispersion"))
+    axis = panel.plot.getAxis("left")
+    for language, unit in [("zh-CN", "MHz"), ("en", "kHz")]:
+        desk.set_language(language)
+        panel.dispersion_unit.setCurrentIndex(panel.dispersion_unit.findData(unit))
+        QtTest.QTest.qWait(75)
+        assert unit in axis.labelText
+        assert axis.label.sceneBoundingRect().height() <= axis.geometry().height()
+    page.remove_panel(page.panels[-1])
+    page.remove_panel(page.panels[-1])
+    QtTest.QTest.qWait(75)
+    assert "Dᵢₙₜ" in axis.labelText and "kHz" in axis.labelText

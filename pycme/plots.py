@@ -267,8 +267,8 @@ class PlotPanel(W.QFrame):
             y = "qμ"
         else:
             values = m.dint/(2*np.pi*(1e6 if unit == "MHz" else 1e3))
-            y = f"Dᵢₙₜ/2π / {unit}"
-        self.axes((axis, normalized, unit), title, y, y)
+            y = f"Dᵢₙₜ/(2π) [{unit}]"
+        self.axes((axis, normalized, unit), title, y, "qμ" if normalized else unit)
         plot_topics(self.plot, source(self.frequency.currentText()), "积分色散", "积分色散")
         bind(self.info, "积分色散")
         context = tr("当前输入 · 初始失谐") if frame is None else tr("计算结果 · 第 {0} 帧", frame+1)
