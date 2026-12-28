@@ -53,6 +53,7 @@ def test_copy_preserves_both_drafts_result_view_and_independent_edits(desk, qt_a
     wait(lambda: source.status == "completed")
     source.sample_slider.setValue(14)
     source.panels[0].plot.setXRange(-1., 1., padding=0)
+    source.panels[2].right.view.setYRange(.21, .43, padding=0)
     source.edits["d5"].setText("4e-")
     source.switch_system(True, choice="default")
     source.edits["d2"].setText(".09")
@@ -62,6 +63,9 @@ def test_copy_preserves_both_drafts_result_view_and_independent_edits(desk, qt_a
     assert desk.current is duplicate and len(desk.documents) == 2
     assert duplicate.edits["d5"].text() == "4e-" and duplicate.sample_slider.value() == 14
     assert duplicate.panels[0].plot.viewRange()[0] == pytest.approx([-1, 1])
+    assert duplicate.panels[2].right.view.viewRange()[1] == pytest.approx([.21, .43])
+    duplicate.panels[2].reset.click()
+    assert source.panels[2].right.view.viewRange()[1] == pytest.approx([.21, .43])
     duplicate.edits["d5"].setText("0")
     duplicate.sample_slider.setValue(42)
     assert source.edits["d5"].text() == "4e-" and source.sample_slider.value() == 14

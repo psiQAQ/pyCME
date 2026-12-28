@@ -59,7 +59,7 @@ def topic_for(control, pos):
             point = parent.mapToScene(pos)
             for side, topic in zip(("bottom", "left", "right"), axes):
                 axis = parent.getAxis(side)
-                if topic and axis.isVisible() and axis.sceneBoundingRect().contains(point):
+                if topic and axis.isVisible() and axis.rect().contains(axis.mapFromScene(point)):
                     return topic
         return parent.property("helpTopic")
     if isinstance(control, (W.QMenuBar, W.QMenu)):

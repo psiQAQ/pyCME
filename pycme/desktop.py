@@ -1045,8 +1045,7 @@ class Window(DesktopHost):
         failure = None
         if self.status == "failed" and self.message.source != self.result_summary:
             failure = self.message.source, self.message.values
-        views = [(panel.plot.viewRange(), panel.plot.getViewBox().autoRangeEnabled())
-                 for panel in self.panels]
+        views = [panel.manual_ranges() for panel in self.panels]
         return Draft(editor=self.editor.capture(), title_path=self.title_path, title=self.project_title,
                      saved=self.saved_project, dirty=self.dirty, backend=self.backend.currentData(),
                      eta=self.eta_edit.text(), saved_eta=self.saved_eta, eta_changed=self.eta_changed,
@@ -1082,11 +1081,8 @@ class Window(DesktopHost):
             self.sample_slider.setRange(0, len(self.result.time)-1 if self.result is not None else 0)
             self.sample_slider.setValue(state.frame)
         self.set_panels(state.panels)
-        for panel, (ranges, auto) in zip(self.panels, state.views, strict=True):
-            if not auto[0]:
-                panel.plot.setXRange(*ranges[0], padding=0)
-            if not auto[1]:
-                panel.plot.setYRange(*ranges[1], padding=0)
+        for panel, ranges in zip(self.panels, state.views, strict=True):
+            panel.restore_ranges(*ranges)
         self.hold_text.clear()
         if self.result is not None:
             self.select_sample(state.frame)

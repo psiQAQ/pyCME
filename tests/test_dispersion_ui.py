@@ -66,6 +66,30 @@ def test_axes_and_independent_dispersion_units(page):
     assert "Hz" not in a.plot.getAxis("left").labelText
 
 
+def test_dispersion_comparison_only_shows_distinct_curves_on_identical_modes(page):
+    other = page.project
+    p = herr()
+    page.display_project(p, "E02")
+    panel = page.panels[0]
+    choose(panel.content, "dispersion")
+    right = panel.plot.getAxis("right")
+    assert not right.isVisible() and panel.link_axes.isHidden()
+    page.editor.source.buttons["polynomial"].click()
+    page.edits["d2"].setText(".011")
+    assert right.isVisible() and panel.link_axes.isChecked()
+    assert right.linkedView() is panel.plot.getViewBox()
+    np.testing.assert_array_equal(panel.curve.getData()[0], panel.original.getData()[0])
+    np.testing.assert_allclose(panel.original.getData()[1], p.model.dint/(2*np.pi*1e6))
+    panel.link_axes.click()
+    assert right.linkedView() is panel.right.view
+    assert panel.original.getViewBox() is panel.right.view
+    panel.draw_dispersion(p, preset=p)
+    assert not right.isVisible() and panel.link_axes.isHidden()
+    assert panel.original.getData()[0] is None
+    panel.draw_dispersion(p, preset=other)
+    assert not right.isVisible()
+
+
 def test_dispersion_uses_current_input_not_a_stale_result(page):
     p = page.project
     page.worker.result = p.run()

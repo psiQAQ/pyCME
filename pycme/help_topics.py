@@ -303,6 +303,10 @@ TOPICS = {
         "10 log₁₀(|uμ|²)，以 |uμ|² = 1 为 0 dB。各帧共享同一参考。",
         "10 log₁₀(|uμ|²). The 0 dB reference is |uμ|² = 1 for every frame.",
     ),
+    "同刻度": (
+        "勾选后两侧使用同一纵轴范围。取消勾选后，可在左右刻度处分别滚动缩放。独立刻度时请按轴读数比较，不能直接比较两条曲线的高度。",
+        "Check to use one vertical range. Uncheck to zoom each side by scrolling over its ticks. With independent scales, compare readings rather than curve heights.",
+    ),
     "fast": (
         "快时间 τ = θ/D₁，单位 ps。零点固定居中，一圈为 2π/D₁ 秒，首尾相接。宽度以 ps 或 fs 显示。",
         "Fast time τ = θ/D₁ in ps, centered at a fixed origin. Each turn spans 2π/D₁ seconds. Widths are in ps or fs.",

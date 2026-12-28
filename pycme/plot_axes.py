@@ -8,13 +8,13 @@ class OrdinateView(pg.ViewBox):
     """Only a gesture on the right scale targets this view."""
 
     def wheelEvent(self, event, axis=None):
-        if axis == 1:
+        if axis == 1 and self.mouseEnabled()[1]:
             super().wheelEvent(event, axis)
         else:
             event.ignore()
 
     def mouseDragEvent(self, event, axis=None):
-        if axis == 1:
+        if axis == 1 and self.mouseEnabled()[1]:
             super().mouseDragEvent(event, axis)
         else:
             event.ignore()
@@ -42,11 +42,43 @@ class RightAxis(Qt.QObject):
         self.hide()
 
     def align(self):
-        self.view.setGeometry(self.main.geometry())
-        self.sync_x()
+        if self.view.isVisible():
+            self.view.setGeometry(self.main.geometry())
+            self.sync_x()
 
     def sync_x(self):
-        self.view.setXRange(*self.main.viewRange()[0], padding=0)
+        if self.view.isVisible():
+            self.view.setXRange(*self.main.viewRange()[0], padding=0)
+
+    def attach(self, view):
+        if self.axis.linkedView() is not view:
+            self.axis.linkToView(view)
+            self.axis.linkedViewChanged(view)
+
+    def compare(self, item, title, color, *, linked, left=True):
+        """A common scale includes both series in the primary data bounds."""
+        independent = left and not linked
+        target = self.view if independent else self.main
+        if item not in target.addedItems:
+            if independent:
+                self.plot.removeItem(item)
+                self.view.addItem(item)
+            else:
+                self.view.removeItem(item)
+                self.plot.addItem(item)
+        self.plot.showAxis("left", left)
+        self.plot.showAxis("right")
+        self.view.setVisible(independent)
+        self.view.setMouseEnabled(x=False, y=independent)
+        self.attach(target)
+        self.axis.setTextPen(color)
+        if self.axis.labelText != title:
+            self.axis.setLabel(title, color=color)
+        self.align()
+
+    def reset(self):
+        if self.view.isVisible() and self.view.mouseEnabled()[1]:
+            self.view.enableAutoRange(axis="y")
 
     def hide(self):
         self.view.hide()
@@ -55,6 +87,8 @@ class RightAxis(Qt.QObject):
         self.plot.getAxis("left").setTextPen("#456078")
 
     def phase(self, visible, intensity_visible):
+        self.attach(self.view)
+        self.view.setMouseEnabled(x=False, y=False)
         self.plot.showAxis("left", intensity_visible)
         self.plot.getAxis("left").setTextPen("#087970")
         self.plot.showAxis("right", visible)

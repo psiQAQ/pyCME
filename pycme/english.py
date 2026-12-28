@@ -229,6 +229,7 @@ EN = {
         "Hold · {0} samples · {1}–{2} regions · Peak-to-peak changes in mean power {3:.4g} W, instantaneous peak {4:.4g} W, FWHM {5}",
     "快时间纵轴": "Waveform scale",
     "快时间横轴": "Waveform axis",
+    "同刻度": "Link scales",
     "{0:.5g} 圈": "{0:.5g} turns",
     "归一化强度 |u|²": "Normalized |u|²",
     "瞬时循环功率 · W": "Instantaneous power · W",

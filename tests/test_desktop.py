@@ -342,6 +342,53 @@ def test_selecting_a_sample_updates_power_fields_and_export(window, tmp_path):
     assert float(row["time_s"]) == .2 and float(row["reference_rad_s"]) == 89
 
 
+def test_power_axes_zoom_independently_or_share_one_scale(window, qt_app):
+    from PySide6.QtGui import QWheelEvent
+    window.run_button.click()
+    wait_until(lambda: window.status == "completed")
+    panel = window.panels[2]
+    plot = panel.plot
+    qt_app.processEvents()
+    right = plot.getAxis("right")
+    left = plot.getAxis("left")
+    assert right.isVisible() and left.isVisible()
+    assert right.linkedView() is panel.right.view
+    assert panel.comb.getViewBox() is panel.right.view
+    plot.setXRange(.1, .25, padding=0)
+    np.testing.assert_allclose(panel.right.view.viewRange()[0], [.1, .25])
+
+    def zoom(axis):
+        pos = plot.mapFromScene(axis.mapToScene(axis.rect().center()))
+        viewport = plot.viewport()
+        wheel = QWheelEvent(pos, viewport.mapToGlobal(pos), QtCore.QPoint(), QtCore.QPoint(0, 120),
+                            QtCore.Qt.NoButton, QtCore.Qt.NoModifier, QtCore.Qt.NoScrollPhase, False)
+        qt_app.sendEvent(viewport, wheel)
+        qt_app.processEvents()
+
+    a, b = tuple(left.range), tuple(right.range)
+    zoom(right)
+    assert tuple(right.range) != b and tuple(left.range) == a
+    b = tuple(right.range)
+    zoom(left)
+    assert tuple(right.range) == b and tuple(left.range) != a
+    panel.reset.click()
+    qt_app.processEvents()
+    assert plot.getViewBox().autoRangeEnabled()[1] and panel.right.view.autoRangeEnabled()[1]
+    panel.link_axes.click()
+    assert right.linkedView() is plot.getViewBox()
+    plot.setYRange(.02, .04, padding=0)
+    np.testing.assert_array_equal(left.range, right.range)
+    assert panel.comb.getViewBox() is plot.getViewBox()
+    panel.lines.setCurrentIndex(panel.lines.findData("comb"))
+    assert right.isVisible() and not left.isVisible() and panel.link_axes.isHidden()
+    panel.lines.setCurrentIndex(panel.lines.findData("total"))
+    assert not right.isVisible() and left.isVisible()
+    panel.content.setCurrentIndex(panel.content.findData("spectrum"))
+    assert right.linkedView() is panel.right.view
+    np.testing.assert_allclose(right.range, [-.5, .5])
+    assert len(panel.right.view.addedItems) == 1
+
+
 def test_switching_to_through_port_shows_coherent_pump_and_weak_comb(window):
     from scipy.constants import hbar
     window.run_button.click()
@@ -1099,9 +1146,12 @@ def test_replacing_or_removing_panels_does_not_own_the_timeline_or_hold(window):
     assert window.frequency is None
     window.sample_slider.setValue(5)
     assert all(panel.cursor.value() == pytest.approx(.025) for panel in window.panels)
-    assert all(len(panel.plot.listDataItems()) == 2 for panel in window.panels)
+    for panel in window.panels:
+        assert panel.plot.listDataItems() == [panel.curve]
+        assert panel.right.view.addedItems == [panel.comb]
     window.panels[1].content.setCurrentIndex(window.panels[1].content.findData("wave"))
     assert len(window.panels[1].plot.listDataItems()) == 1
+    assert not window.panels[1].right.view.addedItems
     assert first.info.text() and window.sample_slider.value() == 5
     window.set_language("zh-CN")
 
@@ -1118,6 +1168,13 @@ def test_small_english_workspace_keeps_units_on_each_visible_axis(window):
         for panel in window.panels:
             axis = panel.plot.getAxis("left")
             assert axis.label.sceneBoundingRect().height() <= axis.geometry().height(), axis.labelText
+            for box in (panel.content, panel.scale, panel.frequency, panel.wave_unit, panel.lines):
+                if box.isVisible():
+                    style = QtWidgets.QStyle
+                    option = QtWidgets.QStyleOptionComboBox()
+                    box.initStyleOption(option)
+                    area = box.style().subControlRect(style.CC_ComboBox, option, style.SC_ComboBoxEditField, box)
+                    assert box.fontMetrics().horizontalAdvance(box.currentText()) <= area.width(), box.currentText()
         assert "mW" in last.plot.getAxis("left").labelText
         assert "μs" in last.plot.getAxis("bottom").labelText
         assert window.panels[1].plot.getAxis("bottom").labelText == "θ/2π"

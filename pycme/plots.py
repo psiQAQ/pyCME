@@ -141,6 +141,14 @@ class PlotPanel(W.QFrame):
         for box in (self.frequency, self.scale, self.wave_axis, self.wave_unit, self.lines, self.dispersion_unit):
             self.tools.addWidget(box)
             box.currentIndexChanged.connect(self.option_changed)
+        self.link_axes = W.QCheckBox("同刻度")
+        self.link_axes.clicked.connect(self.change_link)
+        self.tools.addWidget(self.link_axes)
+        self.linked = {"cavity": False, "port": False, "dispersion": True}
+        for key in self.linked:
+            value = (saved or {}).get(key + "_linked")
+            if isinstance(value, bool):
+                self.linked[key] = value
         self.tools.addStretch()
         layout.addLayout(self.tools)
         self.info = W.QLabel()
@@ -241,6 +249,10 @@ class PlotPanel(W.QFrame):
     def remember_frequency(self):
         self.preferred_frequency = self.frequency.currentData()
 
+    def change_link(self, checked):
+        self.linked[self.kind] = checked
+        self.option_changed()
+
     def choices(self):
         visible = "both"
         if not self.show_phase.isChecked():
@@ -252,7 +264,8 @@ class PlotPanel(W.QFrame):
                     gate=self.gate.isChecked(), threshold=self.threshold.value(),
                     wave_axis=self.wave_axis.currentData(), wave_unit=self.preferred_wave,
                     lines=self.lines.currentData(),
-                    dispersion_unit=self.dispersion_unit.currentData())
+                    dispersion_unit=self.dispersion_unit.currentData(),
+                    **{key + "_linked": value for key, value in self.linked.items()})
 
     def toggle_spectrum(self):
         if not self.show_intensity.isChecked() and not self.show_phase.isChecked():
@@ -274,9 +287,14 @@ class PlotPanel(W.QFrame):
         self.plot.clear()
         self.right.view.clear()
         self.right.hide()
+        self.link_axes.hide()
+        self.link_axes.setChecked(self.linked.get(self.kind, False))
         self.spectral_data = None
         self.curve = self.comb = self.stems = self.cursor = self.series = self.times = None
         self.units = None
+        self.y_labels = None
+        self.y_color = {"spectrum": "#087970", "dispersion": "#087970", "wave": "#305bb2"}.get(
+            self.kind, "#a25612")
         self.info.setTextFormat(Qt.Qt.PlainText)
         spectrum = self.kind == "spectrum"
         self.frequency.setVisible(spectrum or self.kind == "dispersion")
@@ -296,7 +314,7 @@ class PlotPanel(W.QFrame):
             self.curve = self.plot.plot(pen=pg.mkPen("#305bb2", width=2), fillLevel=0,
                                         antialias=True, brush=(64, 111, 203, 24))
         elif self.kind == "dispersion":
-            self.original = self.plot.plot(pen=pg.mkPen("#7c8fbd", width=1.6, style=Qt.Qt.DashLine))
+            self.original = self.plot.plot(pen=pg.mkPen("#5169a3", width=1.6, style=Qt.Qt.DashLine))
             self.curve = self.plot.plot(pen=pg.mkPen("#087970", width=2), antialias=True,
                                         symbolBrush="#087970", symbolPen="w", symbolSize=5)
         else:
@@ -318,11 +336,30 @@ class PlotPanel(W.QFrame):
 
     def reset_zoom(self):
         self.plot.enableAutoRange()
+        self.right.reset()
         if self.kind == "wave":
             self.plot.setXRange(-self.wave_half_range, self.wave_half_range, padding=0)
         if self.kind == "spectrum":
             self.right.phase(self.show_phase.isChecked(), self.show_intensity.isChecked())
             self.fit_spectrum_x()
+
+    def manual_ranges(self):
+        main = self.plot.getViewBox()
+        x, y = main.viewRange()
+        auto_x, auto_y = main.autoRangeEnabled()
+        view = self.right.view
+        right = None
+        if view.isVisible() and view.mouseEnabled()[1] and not view.autoRangeEnabled()[1]:
+            right = view.viewRange()[1]
+        return None if auto_x else x, None if auto_y else y, right
+
+    def restore_ranges(self, x, y, right):
+        if x is not None:
+            self.plot.setXRange(*x, padding=0)
+        if y is not None:
+            self.plot.setYRange(*y, padding=0)
+        if right is not None and self.right.view.mouseEnabled()[1]:
+            self.right.view.setYRange(*right, padding=0)
 
     def fit_spectrum_x(self):
         # Phase lives in the second view. With no intensity points the main
@@ -344,7 +381,7 @@ class PlotPanel(W.QFrame):
         axis = self.plot.getAxis("left")
         label = full if length <= axis.geometry().height() else compact
         if axis.labelText != label:
-            axis.setLabel(label, color="#395671")
+            axis.setLabel(label, color=self.y_color)
 
     def axes(self, key, x, y, compact):
         if self.plot.getAxis("bottom").labelText != x:
@@ -352,7 +389,7 @@ class PlotPanel(W.QFrame):
         if self.y_labels is None or self.y_labels[:2] != (y, compact):
             self.y_labels = None
             axis = self.plot.getAxis("left")
-            axis.setLabel(y, color="#395671")
+            axis.setLabel(y, color=self.y_color)
             self.y_labels = (y, compact, axis.label.sceneBoundingRect().height())
             self.fit_y_label()
         if key != self.units:
@@ -375,8 +412,10 @@ class PlotPanel(W.QFrame):
         return axis, mu, title
 
     def draw_dispersion(self, project, frame=None, preset=None):
-        self.original.clear()
         if project is None:
+            self.original.clear()
+            self.right.hide()
+            self.link_axes.hide()
             self.curve.clear()
             self.info.setText(tr("输入不完整或无效，暂停色散预览。"))
             return
@@ -394,18 +433,27 @@ class PlotPanel(W.QFrame):
         else:
             values = m.dint/(2*np.pi*(1e6 if unit == "MHz" else 1e3))
             y = f"Dᵢₙₜ/(2π) [{unit}]"
-        self.axes((axis, normalized, unit), title, y, "qμ" if normalized else unit)
-        plot_topics(self.plot, source(self.frequency.currentText()), "积分色散", "积分色散")
+        compact = "qμ" if normalized else unit
+        plot_topics(self.plot, source(self.frequency.currentText()), "积分色散", "积分色散", "积分色散")
         bind(self.info, "积分色散")
         context = tr("当前输入 · 初始失谐") if frame is None else tr("计算结果 · 第 {0} 帧", frame+1)
+        compare = False
         if (preset is not None and preset.time_s[0] <= t <= preset.time_s[-1]
                 and np.array_equal(preset.model.mu, m.mu)):
             ref = preset.model_at(t)
             baseline = ref.dint/(scales(ref)[0] if normalized else 2*np.pi*(1e6 if unit == "MHz" else 1e3))
             if not np.array_equal(values, baseline):
                 # Compare ordinates at identical mode numbers on the current grid.
+                compare = True
+                self.right.compare(self.original, compact, "#5169a3", linked=self.link_axes.isChecked())
                 self.original.setData(x, baseline)
                 context += tr(" · 虚线为内置值（同模）")
+        if not compare:
+            self.original.clear()
+            self.right.hide()
+        self.link_axes.setVisible(compare)
+        self.plot.getAxis("left").setTextPen(self.y_color)
+        self.axes((axis, normalized, unit, compare, self.link_axes.isChecked()), title, y, compact)
         self.info.setText(f"{context}    ·    μ = {m.mu[0]} … {m.mu[-1]}")
         self.curve.setData(x, values, symbol="o" if len(x) <= 129 else None)
 
@@ -546,9 +594,8 @@ class PlotPanel(W.QFrame):
             y = "Σ|uμ|²" if normalized else tr("循环功率 / W")
         x = tr("慢时间 T") if normalized else tr("慢时间 t / μs")
         compact = ("P/" + unit) if unit else ("R" if port else "Σ|uμ|²")
-        self.axes((self.kind, normalized, unit, self.lines.currentData()), x, y, compact)
         topic = source(self.content.currentText())
-        plot_topics(self.plot, "T" if normalized else "slow", topic, "plot")
+        plot_topics(self.plot, "T" if normalized else "slow", topic, "plot", topic)
         bind(self.info, topic)
         self.unit = unit
         self.series = self.times = None
@@ -564,6 +611,15 @@ class PlotPanel(W.QFrame):
             except (ArithmeticError, ValueError) as error:
                 unavailable = translate_error(error)
         self.lines.setEnabled(not unavailable)
+        which = self.lines.currentData()
+        linked = self.link_axes.isChecked()
+        self.link_axes.setVisible(which == "both" and not unavailable)
+        if which == "total" or unavailable:
+            self.right.hide()
+        else:
+            self.right.compare(self.comb, compact, "#00776c", linked=linked, left=which == "both")
+        self.plot.getAxis("left").setTextPen("#a25612")
+        self.axes((self.kind, normalized, unit, which, linked), x, y, compact)
         if unavailable:
             self.curve.clear()
             self.comb.clear()
@@ -575,8 +631,8 @@ class PlotPanel(W.QFrame):
         single = len(self.times) == 1
         self.curve.setData(self.times, self.series.total, symbol="o" if single else None)
         self.comb.setData(self.times, self.series.comb, symbol="d" if single else None)
-        self.curve.setVisible(self.lines.currentData() != "comb")
-        self.comb.setVisible(self.lines.currentData() != "total")
+        self.curve.setVisible(which != "comb")
+        self.comb.setVisible(which != "total")
         self.cursor.show()
         self.mark_sample(index)
 

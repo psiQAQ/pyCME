@@ -96,6 +96,8 @@ def translate_widgets(window):
                 for i in range(control.count()):
                     _caption(control, f"item{i}", control.itemText(i),
                              lambda text: control.setItemText(i, text))
+            # Blocking index changes also suppresses the plot selectors' size update.
+            control.updateGeometry()
         elif isinstance(control, W.QTabWidget):
             for i in range(control.count()):
                 _caption(control, f"tab{i}", control.tabText(i),
