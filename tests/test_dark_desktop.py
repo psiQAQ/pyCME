@@ -238,3 +238,31 @@ def test_wave_plot_uses_the_fixed_guide_origin_for_each_dark_lab(window, key):
         _, field = reconstruct(m, a, size=n)
         np.testing.assert_allclose(y, np.fft.fftshift(abs(field)**2)*scales(m)[1]**2, rtol=1e-12)
         np.testing.assert_array_equal(pulse.intensity, before)
+
+
+def test_zoomed_wave_does_not_keep_parts_of_the_previous_frame(window, qt_app):
+    project = example("E06-axis2-v1")
+    window.display_project(project)
+    wave = window.panels[1]
+    view = wave.plot.getViewBox()
+    view.setRange(xRange=(-.15, .15), yRange=(1., 4.), padding=0)
+    viewport = wave.plot.viewport()
+
+    def picture():
+        qt_app.processEvents()
+        viewport.repaint()
+        qt_app.processEvents()
+        return viewport.grab().toImage()
+
+    first = picture()
+    # Translate the dip inside an unchanged viewport. The new field extends
+    # outside the visible area both above and below the selected intensity.
+    shifted = project.initial * np.exp(-2j*np.pi*.06*project.model.mu)
+    window.draw(project, shifted, 0.)
+    shown = picture()
+    assert shown != first
+    stroke = wave.curve.curve
+    mode = stroke.cacheMode()
+    stroke.setCacheMode(QtWidgets.QGraphicsItem.CacheMode.NoCache)
+    stroke.setCacheMode(mode)
+    assert shown == picture()

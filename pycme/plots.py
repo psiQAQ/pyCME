@@ -169,6 +169,9 @@ class PlotPanel(W.QFrame):
         self.plot.hideButtons()
         self.plot.showGrid(x=False, y=True, alpha=.16)
         self.right = RightAxis(self.plot)
+        self.cached_paths = ()
+        self.right.main.sigRangeChanged.connect(self.refresh_paths)
+        self.right.view.sigRangeChanged.connect(self.refresh_paths)
         self.y_labels = None
         self.plot.getAxis("left").geometryChanged.connect(self.fit_y_label)
         # Reserve enough space for signed exponents even on the first paint.
@@ -297,7 +300,17 @@ class PlotPanel(W.QFrame):
         if spectrum:
             self.right.phase(self.show_phase.isChecked(), self.show_intensity.isChecked())
 
+    @Qt.Slot()
+    def refresh_paths(self):
+        # A synchronous frame and Qt's queued paint can share the same stroke.
+        # Discard it entirely for new samples and pans: partial invalidation can
+        # leave fragments of the previous waveform in a zoomed viewport.
+        for path in self.cached_paths:
+            path.setCacheMode(W.QGraphicsItem.CacheMode.NoCache)
+            path.setCacheMode(W.QGraphicsItem.CacheMode.DeviceCoordinateCache)
+
     def setup(self):
+        self.cached_paths = ()
         self.plot.clear()
         self.right.view.clear()
         self.right.hide()
@@ -327,6 +340,7 @@ class PlotPanel(W.QFrame):
         elif self.kind == "wave":
             self.curve = self.plot.plot(pen=pg.mkPen("#305bb2", width=2), fillLevel=0,
                                         antialias=True, brush=(64, 111, 203, 24))
+            self.cached_paths = (self.curve.curve,)
         elif self.kind == "dispersion":
             self.original = self.plot.plot(pen=pg.mkPen("#5169a3", width=1.6, style=Qt.Qt.DashLine))
             self.curve = self.plot.plot(pen=pg.mkPen("#087970", width=2), antialias=True,
@@ -560,6 +574,7 @@ class PlotPanel(W.QFrame):
         period_s = 2*np.pi/m.d1
         self.wave_half_range = period_s*5e11 if ps else .5
         self.curve.setData(x, values)
+        self.refresh_paths()
         y_label = {"normalized": tr("归一化强度 |u|²"), "envelope": tr("包络强度 |A|²"),
                    "watts": tr("循环功率 / W")}[unit]
         short = {"normalized": "|u|²", "envelope": "|A|²", "watts": "P / W"}
@@ -598,6 +613,7 @@ class PlotPanel(W.QFrame):
         dashed = pg.mkPen("#00776c", width=2, style=Qt.Qt.DashLine)
         self.comb = self.plot.plot(pen=dashed, antialias=True,
                                    symbol=None, symbolBrush="#00776c", symbolPen="w", symbolSize=7)
+        self.cached_paths = (self.curve.curve, self.comb.curve)
         self.cursor = pg.InfiniteLine(angle=90, pen=pg.mkPen("#233850", width=1.5))
         self.cursor.setZValue(-1)
         self.plot.addItem(self.cursor, ignoreBounds=True)
@@ -650,6 +666,7 @@ class PlotPanel(W.QFrame):
         single = len(self.times) == 1
         self.curve.setData(self.times, self.series.total, symbol="o" if single else None)
         self.comb.setData(self.times, self.series.comb, symbol="d" if single else None)
+        self.refresh_paths()
         self.curve.setVisible(which != "comb")
         self.comb.setVisible(which != "total")
         self.cursor.show()
