@@ -4,11 +4,13 @@ Add one random perturbation to the complex CW solution. Interpret approximately 
 
 <!-- lab:darkShift -->
 
-1. In Examples open E07, 2 FSR, and press `F5`. Inspect 170, 190, 200 and 280 ns. Zoom into the spectrum around the pump, then check for two dips half a round trip apart. Combining both tests helps when weak lines are hard to resolve.
-2. Open the 1 FSR bare-pump preset. Inspect 35, 45, 75, 105 and 160 ns. Duplicate the tab and change 0.105 µs to 0.120 µs in the last row. This marks the copy as an exploration. Run again and compare frames 60 ns after each switch, at 165 and 180 ns. The field is continuous at a switch. Frequency readouts use the new row. Restoring the preset affects only the current tab.
-3. Remove all shifts in the replay. First preserve the laser trajectory, then the effective detuning. Both controls keep the actual initial field, which may no longer be stationary under the new settings. Early transients alone cannot establish sustained excitation.
+1. Under “Examples → E07”, open the 2 FSR preset with an unshifted pump and press `F5`. Inspect 170, 190, 200 and 280 ns. In this preset, 200 ns is frame 1001. Zoom into the spectrum around the pump, then check for two dips half a round trip apart. Combining both tests helps when weak lines are hard to resolve.
+2. Open the 1 FSR bare-pump preset. Inspect 35, 45, 75, 105 and 160 ns. In the original preset, frames 226 and 526 correspond to 45 and 105 ns. Pause at frame 526 and check the slow time of 0.105 µs and detuning of about 601.57 MHz. Switch the fast-time axis to ps. Half a turn spans 2.16 ps. Duplicate the tab and change 0.105 µs to 0.120 µs in the last row. This marks the copy as an exploration. Run again and compare frames 60 ns after each switch, at 165 and 180 ns. The field is continuous at a switch. Frequency readouts use the new row. Restoring the preset affects only the current tab.
+3. In the interactive figure in this chapter, select the data with all shifts removed. First preserve the laser trajectory, then the effective detuning. Both controls keep the actual initial field, which may no longer be stationary under the new settings. Early transients alone cannot establish sustained excitation.
 
-The plot sets the strongest line in each frame to 0 dB and clips at −140 dB. Spacing detection instead references the **strongest nonpump line**, requires at least three consecutive mirror pairs and checks −25, −30 and −35 dB. No spacing is assigned below a comb fraction of $10^{-8}$. With only even modes, every Fourier factor acquires $e^{i\mu\pi}=1$ over half a turn. This motivates measuring odd-mode power as well. Two dips alone cannot establish half-turn repetition.
+The plot in this chapter sets the strongest line in each frame to 0 dB and clips the display at −140 dB. Choose “dB · peak” on the desktop to match the reference. The **φ** threshold controls phase markers only. The current spectrum CSV retains the raw phase in radians for every mode.
+
+Spacing detection references the **strongest nonpump line**, requires at least three consecutive mirror pairs and checks −25, −30 and −35 dB. No spacing is assigned below a comb fraction of $10^{-8}$. With only even modes, every Fourier factor acquires $e^{i\mu\pi}=1$ over half a turn. This motivates measuring odd-mode power as well. Two dips alone cannot establish half-turn repetition.
 
 | Seed 42 | Modes first crossing amplitude 0.001 | Mean width per dip, fraction of one turn in the final tail | Odd fraction of final comb power |
 |---|---|---:|---:|

@@ -55,7 +55,7 @@ The first run should print `6 2 completed`. Change the path before saving again.
 ## Select dispersion and the mode window
 
 1. Choose **Polynomial** to set D₂ through D₅. The program evaluates Dᵢₙₜ(μ) = Σ Dⱼ μʲ/j!. In Device, enter Dⱼ/(2π) in the units on the right of each field. In Normalized, enter dⱼ = Dⱼ/κ, giving qμ = 2Σ dⱼ μʲ/j!. Set unused orders to zero.
-2. Choose **Import JSON** or **File → Import dispersion JSON**. Check the units, reference frequencies, available span and active window. The curve leaves loss rates, center frequency and FSR intact. Add an **Integrated dispersion** plot. Device offers the spectrum’s horizontal coordinates and MHz or kHz. Normalized shows μ and qμ. Check whether the plot describes the current inputs or a computed frame.
+2. Choose **Import JSON** or **File → Import → Dispersion JSON**. Check the units, reference frequencies, available span and active window. The curve leaves loss rates, center frequency and FSR intact. Add an **Integrated dispersion** plot. Device offers the spectrum’s horizontal coordinates and MHz or kHz. Normalized shows μ and qμ. Check whether the plot describes the current inputs or a computed frame.
 3. **Preset** on a literature tab restores just the original dispersion. Explore alternatives in place. Where the mode indices agree and the curves differ, a dashed line shows the preset. **Edit → Restore loaded parameters and initial state** returns to the loaded file. **Examples → Restore literature preset** restores the full reference conditions.
 4. A regular centered CPU window accepts 1 to 32767 modes. An even entry advances to the next odd count. The GPU lists only [compiled windows](cuda.md), and cases with required mode counts lock the field. Input tables, the initial field and memory can impose narrower limits. Existing asymmetric tables can keep or restore their original span.
 5. Reducing a 101-mode table to 97 modes selects −48 through 48. The full table stays available and is the default export. You can also export just the active window. A request for 129 modes would lack 14 modes on each side. Supply the missing data or reduce the window. The program never interpolates or extrapolates.
@@ -96,19 +96,35 @@ copy = load_parameters("sweep.parameters.json", normalized=True)
 print(len(copy.model.mu), dispersion_curve(copy).active_window)
 ```
 
+## Spectrum and playback
+
+Run **Examples → Fixed-power sweep**. The slider ends on frame 641. Click **First frame** to its left, press play and pause near frame 241. The pump stops sweeping here. The pulse and power can still change.
+
+| Question | What to do and what to look for |
+|---|---|
+| How do I read both traces? | Hover over a mode in **Spectrum**. Green intensity uses the left scale. Purple phase points use the right scale, fixed at ±0.5 turns. Switch off either **Intensity** or **Phase** to isolate one series. Horizontal zoom affects both. |
+| Which frames are comparable? | The default fixed dB reference is one photon in device units or unit modal intensity in normalized units. You can select a linear scale, or set 0 dB to the cavity pump mode or strongest line of the current frame. Both references use the whole spectrum even when zoomed in. |
+| How do I compare phases? | Use **φ** to choose the raw field phase or phase relative to the intracavity pump. Multiply turns by 2π to get radians. Initially all nonzero modes have phase points. Enable the threshold and enter `-40` dB to hide phases more than 40 dB below the strongest line. A line exactly at the threshold stays visible. |
+| Why is a point missing? | A zero amplitude has no phase or finite dB value. A zero pump cannot serve as a reference. Choose fixed dB and raw phase to inspect the remaining modes. Rounding can affect the phases of very weak lines. |
+| How do I follow a switch? | Enter a nonzero integer speed. The default is 20 fps. Use `-20` for reverse playback. **Every frame** displays all samples in order, slowing down when rendering takes longer. **Keep pace** follows elapsed time and may skip a switch. **Loop** resumes at the opposite end. Dragging, switching tabs and exporting pause playback. |
+
+Each frame is one retained field sample. Integration steps and physical time between samples can vary. Inspect a switch with **Every frame** or use the arrow keys on the slider. **File → Export → Current spectrum CSV** freezes the selection when the dialog opens. It includes every mode, with raw phase in radians in `phase_rad` and blanks for zero amplitudes. Display thresholds, phase references and zoom leave the file unchanged. Use **Result HDF5** for the whole computed trajectory.
+
+Scan, hold and batch tabs follow the selected record. A continuous sweep opens at the chosen crossing. Moving the cursor leaves the hold input at that point. A saved tail keeps the original frame indices and times. A single field has no playback controls. For statistics alone, rerun the task or open an archive with fields. E03 uses matching scales for computed and published distributions by default. E04 review notes stay with their operating point.
+
 ## Reading power and saving eta
 
-Compare a pulse with two measurement locations at the same frame. Set the three panels to **Fast-time waveform**, **Cavity power** and **Through power**. Select **Total and comb** on both power plots and drag the shared slider. Solid lines include every mode. Dashed lines sum only the nonzero modes. At the through port, incident light interferes with the field leaking out of the cavity, so the two totals can move in opposite directions. Compare [two frames of a fixed-power sweep](fixed-power.md) with the [equations](theory.md#reading-the-plots).
+Compare a pulse with two measurement locations at the same frame. Set the three panels to **Fast-time waveform**, **Cavity power** and **Through power**. Select **Total and comb** on both power plots and drag the shared slider. The solid line on the left includes every mode. The dashed line on the right excludes the pump. Scroll over either vertical axis to zoom it independently. Select **Link scales** before comparing heights. A dispersion curve and its reference start with linked scales. At the through port, incident light interferes with the field leaking out of the cavity, so the two totals can move in opposite directions. Compare [two frames of a fixed-power sweep](fixed-power.md) with the [equations](theory.md#reading-the-plots).
 
 | Plot | Device | Uncalibrated normalized project |
 |---|---|---|
-| Fast-time waveform | Time in ps. Start with normalized intensity or switch to envelope intensity or instantaneous circulating power in W | Angle θ in rad and normalized intensity |
+| Fast-time waveform | θ/2π in turns, with a ps option. Start with normalized intensity or switch to envelope intensity or instantaneous circulating power in W | θ/2π and normalized intensity. Only valid scales are shown |
 | Cavity | Round-trip mean power in W against time in μs. Divide by the FSR in Hz to recover energy in J | Mean normalized intensity against T |
 | Through port | Average output power in mW, using the reference frequency of each mode | Output photon flux divided by incident photon flux. Enter η first |
 
-Older calibrated normalized files retain their supplied scales and coupling. The program does not infer a device from them. Normalization is undefined if g₀ or the pump linewidth is zero.
+The fast-time axis spans −0.5 to +0.5 turns with a fixed central zero. Its ends meet on the ring. The periodic grid has no duplicate endpoint, and a pulse crossing the boundary still counts as one region. Older calibrated normalized files retain their supplied scales and coupling. The program does not infer a device from them. Normalization is undefined if g₀ or the pump linewidth is zero.
 
-Keep one to three panels with **+ Add plot** and **−**. You can display the same waveform twice at different zoom levels. **Reset zoom** at the upper right affects only its own plot. The app remembers plot types, order and options separately for physical and independently normalized projects. Adding reference scales to the latter keeps its layout. **Settings → Show hover help** is on by default. Pause over an axis, field or option to read its definition.
+Keep one to three panels with **+ Add plot** and **−**. You can display the same waveform twice at different zoom levels. **Reset zoom** at the upper right affects only its own plot. The app remembers plot types, order and options separately for physical and independently normalized projects. Adding reference scales to the latter keeps its layout. **Settings → Show hover help** is on by default. Pause over an axis, field or option to read its definition. On first loading an older layout, the spectrum keeps its horizontal axis and starts in fixed-reference dB with raw phase. Reselect a linear scale once if preferred.
 
 **Vary the coupling fraction.** In an uncalibrated project, select relative output flux and change η from 0.25 to 0.5 after a run. With fixed complex drive F, X = |F|² > 0 and uniform linewidth and coupling across modes, the pump-filtered ratio quadruples. The total also contains a coherent pump term. This change uses the stored field. A physical change of coupling at fixed incident watts would generally change the drive and require another run. Calibration activates the actual device coupling.
 
@@ -143,7 +159,7 @@ The `mu` column must contain consecutive, increasing integers including 0. The s
 
 ### Importing in the desktop application
 
-1. Save any changes you wish to keep, then choose **File → Import mode table CSV**. Compare the original SI columns with the MHz columns after division by 2π and unit conversion. Replace the example center frequency, FSR, single-photon shift and pump settings. Cold-cavity frequencies must be positive and strictly increasing.
+1. Save any changes you wish to keep, then choose **File → Import → Mode table CSV**. Compare the original SI columns with the MHz columns after division by 2π and unit conversion. Replace the example center frequency, FSR, single-photon shift and pump settings. Cold-cavity frequencies must be positive and strictly increasing.
 2. Check the PCG64 seed, RMS amplitude, sweep timing, output count and integration settings. After editing, select **Validate and preview**. The perturbation covers the modes in the table that fall within μ = −32…32. Confirm the displayed range. Desktop import uses the pump-split FFT. The five-mode Python example below illustrates the format with a specified complex field, so its initial state differs from this random perturbation.
 3. Select **Confirm and create project**, then use **File → Save project as** to write a new JSON file. Select CPU for the five-mode example. If the RK4 linear stability check fails, first verify the units and maximum detuning, then reduce the step size. A successful preflight still calls for time-step and mode-window convergence checks.
 
@@ -210,8 +226,8 @@ The optional `preset` field in a saved project identifies the original preset an
 The [E06](../../examples/guide/en/chapters/cases/E06-lab.md) interventions and [E07](../../examples/guide/en/chapters/cases/E07-lab.md) in the source edition use segments. Choose the E07 single-FSR example with the bare-pump reference. Press F5 and inspect 0.105 µs. There is one frame at the switch. The field carries over from the preceding segment, while frequencies and detuning already follow the third row. Duplicate the tab with Ctrl+Shift+D, change the last switch to 0.120 µs and run the copy for comparison.
 
 - **File → Save project as** stores the complete version 4 JSON. The requested grid in `time_s` is merged with switch times to form the output grid. The detuning reference in `protocol.reference` is `bare` or `shifted`. Each row gives `start_s` in seconds, `detuning` in rad/s and `shifts_hz` as pairs of relative mode index and absolute shift in Hz. Normalized interventions use `drive_x` for drive strength. Convert the µs and MHz shown in the editor before writing these fields.
-- **File → Export HDF5** saves the computed result. Segmented files use version 3 and a zero-based `segment_index` per frame. Device arrays `cold_omega` and `reference_omega` use one row per segment. Uncalibrated normalized results store `alpha`, `drive_x` and `dint_normalized` per segment and use T for time. After interruption check the status and the actual sample range first.
-- **File → Export spectrum** uses the selected result frame. Save the project to retain a schedule that a static dispersion or parameter file cannot express. For [E08](../../examples/guide/en/chapters/cases/E08-lab.md), changing the analysis value of η updates the readout only. Away from η = 1 the lossless through-port test no longer applies.
+- **File → Export → Result HDF5** saves the computed result. Segmented files use version 3 and a zero-based `segment_index` per frame. Device arrays `cold_omega` and `reference_omega` use one row per segment. Uncalibrated normalized results store `alpha`, `drive_x` and `dint_normalized` per segment and use T for time. After interruption check the status and the actual sample range first.
+- **File → Export → Current spectrum CSV** uses the selected result frame. Save the project to retain a schedule that a static dispersion or parameter file cannot express. For [E08](../../examples/guide/en/chapters/cases/E08-lab.md), changing the analysis value of η updates the readout only. Away from η = 1 the lossless through-port test no longer applies.
 
 ## Replaying E03 and E04 from a seed manifest
 

@@ -22,7 +22,7 @@ pyCME solves the classical coupled-mode equations (CME) for one mode family and 
 
 The desktop screenshot and interface guide show the current source tree. For a downloaded build, use the offline guide shipped in that ZIP.
 
-![English desktop showing the final spectrum, normalized waveform and mean circulating power with and without the pump](docs/assets/desktop-en.png)
+![Source desktop at the final frame. Spectrum with intensity and phase, fast-time waveform and mean circulating power](docs/assets/desktop-en.png)
 
 ![A CPU calculation of a fixed-power sweep. Left, fast-time intensity. Right, intracavity spectrum. Below, energy versus slow time.](docs/assets/sweep.svg)
 
@@ -47,10 +47,12 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { thr
 
 ## Quick start
 
+The controls below follow the [current source version](#installation-from-source). In earlier portable builds, drag the time slider to select a frame and find **Export spectrum** and **Export HDF5** directly under **File**.
+
 1. Extract the entire ZIP into a new folder. Keep `pyCME.exe` and `_internal` together. Start `pyCME\pyCME.exe`. For English, choose **设置 → 语言 → English**.
-2. Choose **Examples → Seven-mode check** and press **F5**. Check for a completed run with 81 samples. Drag the bottom slider to inspect the spectrum and waveform at the same instant.
+2. Choose **Examples → Seven-mode check** and press **F5**. Expect 81 frames. Click **First frame** to the left of the slider, then play. Watch the spectrum, waveform and slow-time cursor move together.
 3. Choose **Examples → Fixed-power sweep**. Run the supplied inputs on CPU. Compare the pulse shape and spectrum at samples 241 and 641. The sweep has stopped, but the field is still evolving.
-4. From **File**, export the selected spectrum as CSV or the computed trajectory as HDF5. Save the current project inputs separately with **Ctrl+Shift+S**. Choose new filenames outside the application folder.
+4. Choose **File → Export → Current spectrum CSV** to save one frame or **Result HDF5** to save the computed trajectory. Press **Ctrl+Shift+S** to save the current inputs separately. Use new filenames outside the application folder.
 
 Press **F1** for the matching offline book. See the [Windows guide](docs/en/windows.md) for troubleshooting and [projects and scans](docs/en/projects.md) to use your own measurements.
 
@@ -116,13 +118,14 @@ The [source desktop](#installation-from-source) holds up to ten project or examp
 
 | Task | Control |
 |---|---|
-| Load or create inputs | **File** opens projects (JSON) and trajectories (HDF5). Import a four-column measured mode table (CSV) to create a device, or exchange [parameters and dispersion](docs/en/projects.md) in separate JSON files. **Edit** restores the loaded inputs. |
+| Load or create inputs | **File** opens projects (JSON) and trajectories (HDF5). Use **File → Import** to load a four-column measured mode table (CSV) to create a device, or exchange [parameters and dispersion](docs/en/projects.md) in separate JSON files. **Edit** restores the loaded inputs. |
 | Switch models | **Device → Normalized** copies the inputs once. The detuning still sweeps, with drive X fixed at the initial pump frequency. Keep the draft or convert again on a later visit. Switching back leaves the device unchanged. Save each side separately. |
 | Inspect dispersion | Select **Polynomial** (D₂ to D₅), import JSON, or use the preset curve in a literature case. Plot **Integrated dispersion** to preview edits. Narrowing a 101-mode table to 97 uses μ = −48…48 and keeps the outer rows. |
 | Run and compare | **F5** submits to one application-wide queue. **Shift+F5** withdraws a queued job or requests cancellation. Calculation inputs lock on submission. Use **Ctrl+Shift+D** to edit a copy. Each tab labels results from earlier inputs. |
 | Choose plots | Use **+ Add plot** or **−** for one to three panels. Select each plot independently, scroll to zoom, drag to pan and click **Reset zoom** on just that panel. |
-| Read power | Compare total and pump-filtered traces in **Cavity power** (W) or **Through power** (mW). [Uncalibrated models](docs/en/projects.md#reading-power-and-saving-eta) give relative output flux after you supply η. |
-| Compare many runs | **Simulation → Two-dimensional scan** opens your device scan. Return to an existing scan without resetting it. To replace its inputs, use **Replace scan inputs from this tab…**. Open E03 statistics and E04 review separately from **Examples**. |
+| Read and replay | **Spectrum** starts with fixed-reference dB on the left and raw phase in turns on the right. **φ** selects a phase reference and threshold. Fast time uses θ/2π, with ps available for a calibrated device. Playback starts at 20 fps. Enter a negative integer to reverse. See [Spectrum and playback](docs/en/projects.md#spectrum-and-playback) for inspecting switches. |
+| Read power | Compare the total (left) and the comb excluding the pump (right) in **Cavity power** (W) or **Through power** (mW). Choose **Link scales** before comparing their heights. [Uncalibrated models](docs/en/projects.md#reading-power-and-saving-eta) give relative output flux after you supply η. |
+| Compare many runs | **Simulation → Two-dimensional scan** opens your device scan. Return to an existing scan without resetting it. To replace its inputs, use **Replace scan inputs from this tab…**. Choose a preset or study under **Examples → E03** or **Examples → E04**. |
 | Customize and learn | **Settings** stores language, hover help, plot layouts and separate new-project defaults. Press **F1** or use the bottom-right button for the current topic. **Help** also offers a source guide build, version information and a manual update check. No automatic updates or telemetry. |
 
 ## Scientific examples

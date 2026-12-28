@@ -28,13 +28,13 @@ The program weights each modal photon count by $\hbar\omega_\mu$, sums the energ
 
 ### Follow one downward step in slow time
 
-1. Select CPU and choose the E02 DOP853 preset under Examples. Run with seed 42. Number the sweep samples from j = 1, with $T=(j-1)/4$ and $\zeta_0=-10+45T/240$. Frame 721 corresponds to $T=180,\ \zeta_0=23.75$, or about 59.374 µs.
-1. Move the slow-time slider to frames 721, 769 and 817. Select “Examples → Compare readings” at each frame. The first two show six regions above half maximum as the mean intensity rises from 2.613 to 2.795. By frame 817 only five remain and the intensity has dropped to 2.496. Switch the spectrum to dB and inspect the modulation of the comb lines.
+1. Open the DOP853 preset under “Examples → E02”. Check that the new tab uses the CPU. Run with seed 42. Number the sweep samples from j = 1, with $T=(j-1)/4$ and $\zeta_0=-10+45T/240$. Frame 721 corresponds to $T=180,\ \zeta_0=23.75$, or about 59.374 µs.
+1. Move the slow-time slider to frames 721, 769 and 817. Select “Examples → Compare readings” at each frame. The first two show six regions above half maximum as the mean intensity rises from 2.613 to 2.795. By frame 817 only five remain and the intensity has dropped to 2.496. Use the fixed dB reference and inspect the modulation of the comb lines.
 1. Change only the seed to 43. Run again and switch the table to the new seed. Compare the counts at the same detuning and record which steps persist and which change position. Finally, restore the literature preset.
 
 ### Do the steps persist when you change solvers at fixed initial field?
 
-Select E02 RK4 and keep seed 42. Run 50,000 steps to obtain 1,001 frames. If you have the GPU build, change only the backend and repeat. Inspect frames 865, 913 and 961. Read the mean circulating power first, then count isolated pulses around the ring in the same frame. These dimensionless mean intensities come from the runs plotted above.
+Open the RK4 preset under “Examples → E02”. Select the CPU and keep seed 42. Run 50,000 steps to obtain 1,001 frames. If you have the GPU build, change only the backend and repeat. Inspect frames 865, 913 and 961. Play backward from 961 toward 913. Pause near frame 934 and use the arrow keys on the slider to step through the transition. Read the mean circulating power first, then count isolated pulses around the ring in the same frame. These dimensionless mean intensities come from the runs plotted above.
 
 | Solver | Frame 865 | Frame 913 | Frame 961 | Regions above half maximum |
 | --- | ---: | ---: | ---: | --- |

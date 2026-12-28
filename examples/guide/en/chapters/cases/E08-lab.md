@@ -12,7 +12,7 @@ Use the [complex rectangle projection](#E06) with low and high intensities about
 
 <!-- lab:darkPort -->
 
-1. Open the bright and dark E08 presets with 257 modes in Examples. Press `F5` for each. Check the tail for breathing and open the reading comparison. Compare bright and dark within **the same row**. Which one leaves less pump power?
+1. Open the 257-mode bright and dark presets under “Examples → E08”. Press `F5` for each. Check the tail for breathing and open the reading comparison. Compare bright and dark within **the same row**. Which one leaves less pump power? For relative output photon flux, the left axis shows the total and the right axis the comb without the pump. Choose “Link scales” before comparing heights. Changing η for analysis updates the output readings and preserves the field. The photon flux ratio is dimensionless.
 2. Switch to the continuous projection at 513 modes. Check whether the bright pulse survives. Then try the sampled rectangle. Of 1024 equidistant points around the ring, 81 lie strictly inside the bright rectangle and 409 inside the dark one. Only the preparation changes here. The integrator still uses a 1029-point FFT.
 3. Change the external coupling fraction to 0.8 in the completed normalized project. The intracavity field stays fixed. External efficiency becomes 0.64 times its previous value while interference changes the residual pump. This reinterprets the output at fixed normalized drive. Modeling a physical change in the coupling gap also requires reconsidering linewidth and input power. Restore the preset before comparing with the paper.
 

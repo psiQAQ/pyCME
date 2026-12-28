@@ -11,7 +11,7 @@ The zero mode is the weighted average of the two complex plateaus. Common modal 
 
 <!-- lab:darkFront -->
 
-1. In Examples choose E06, width 6, and press `F5`. Inspect the fast-time profile and intracavity comb intensity. The desktop readout gives the normalized fast-time width $w$ for a single resolved dip. Estimate when the two fronts stop approaching. Switch the offline plot above to the field modulus used in the paper. The dashed level always corresponds to the **intensity** midpoint.
+1. In “Examples → E06”, choose the original width 6 preset for front locking and press `F5`. Inspect the fast-time profile and intracavity comb intensity. The desktop readout gives the normalized fast-time width $w$ for a single resolved dip. Estimate when the two fronts stop approaching. Switch the offline plot above to the field modulus used in the paper. The dashed level always corresponds to the **intensity** midpoint.
 2. Try widths 4 and 2. Gaps in the total-width trace indicate that no finite dip was resolved. Compare the minimum and comb intensity to distinguish small ripples, sustained breathing and a return to CW.
 3. Open each intervention for width 2. Both share their evolution before the switch with the unchanged control. At $T=33$ one raises only detuning to 5.5. The other lowers only the field drive to 2.45, giving $X=6.0025$. Repeat with the two teaching controls at width 4.
 
@@ -39,7 +39,12 @@ Here $c$ denotes the magnitude of the dispersion coefficient in the chosen coord
 
 **Changing units alone leaves the solution invariant.** To express the same solution first in $\tau$ and then in $y$, divide both the period and the initial width by $\sqrt{2}$. This preserves $d_2$. Now ask a different question. Which coordinate do the plotted numbers 6, 4, 2 and the apparent period of about $100/3$ represent? Holding those numbers and the duty cycle fixed while changing $c$ changes $d_2$ and preserves every complex initial mode.
 
-Switch between **Matched** and **Axis** in the replay. Both use 257 modes, a 525-point de-aliased transform and a step of 0.00125. Compare the field modulus at $T=0$ and at the last frame. Run the five **Axis check** presets in Examples → E06 on the desktop. The readout gives the plotted width $\Delta y$. The fast-time chart still spans the ring in radians.
+Switch between **Matched** and **Axis** in the replay. Both use 257 modes, a 525-point de-aliased transform and a step of 0.00125. Compare the field modulus at $T=0$ and at the last frame. Run the five **Axis check** presets in Examples → E06 on the desktop. The readout gives the plotted width $\Delta y$. The fast-time axis shows $x=\theta/(2\pi)$. One turn spans $100/3$ on the plotted coordinate.
+
+### Check the reference and width on the desktop
+
+1. Under “Examples → E06”, choose “Axis check · initial width 6” and press `F5`. After the run, click “First frame”. With the fixed dB reference and raw phase, the pump mode $\mu=0$ should read about +5.555 dB and +0.05836 turns. The interactive spectrum in this chapter uses the pump reference. Choose “dB · pump” on the desktop to put the pump at 0 dB. The entire spectrum shifts and the phase markers stay in place. Then click **φ** and choose “Relative to cavity pump”. Now its phase reads zero. Set the threshold to `-40` dB, then restore all phases.
+2. Open “Axis check · initial width 2” without intervention. After the run, enter `-20`, play backward and pause near frame 331. Focus the slider and step with the arrow keys. Check $T=33$ and $\alpha=5$. The minimum is about 1.450 and the dip spans about 0.07047 turns. The same two crossings give $\Delta y=(100/3)\Delta x\approx2.349$. This width belongs to a single frame. To test for breathing, resume playback and compare widths across the entire final window.
 
 | Initial width and change | Matched equation, $c=1$ | Axis check, $c=1/2$ |
 |---|---|---|

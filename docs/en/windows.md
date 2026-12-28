@@ -65,12 +65,12 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
 
 1. Right-click the ZIP, select **Extract All** and choose a new destination. Keep `pyCME.exe` alongside its `_internal` subfolder and the runtime libraries inside it.
 2. Double-click `pyCME.exe`, choose **Examples → Seven-mode check**, then select **Run** or press F5. Expect 81 samples and 80 steps. Choose **Examples → Fixed-power sweep** to run the [full example](fixed-power.md).
-3. Use **File → Save project as** to save the current parameters and **File → Export HDF5** to save the computed trajectory. After you move the slider, **Export spectrum** writes a CSV file for the selected time. Use new filenames in a folder outside the application directory. If you stop a run, you can export samples already computed.
+3. Use **File → Save project as** for current inputs. In the source desktop, open **File → Export** and choose **Result HDF5** for the computed trajectory or **Current spectrum CSV** for the selected frame. Earlier portable builds list **Export HDF5** and **Export spectrum** directly. Use new filenames outside the application directory. After stopping a run, you can export the samples already computed.
 4. After closing the application, you can remove the extracted `pyCME` folder. Keep the projects and results you saved separately.
 
 ## Language, preferences and updates
 
-On the first launch, the application uses your system language to select the interface. Use **Settings → Language** to switch between Simplified Chinese and English. **Preferences** controls the display and computation options. **Use current parameters for new projects** saves separate defaults for physical devices and independent normalized models. For measured data, start with **File → Import mode table CSV** and see the [project and scan guide](projects.md).
+On the first launch, the application uses your system language to select the interface. Use **Settings → Language** to switch between Simplified Chinese and English. **Preferences** controls the display and computation options. **Use current parameters for new projects** saves separate defaults for physical devices and independent normalized models. In the source desktop, load measured data with **File → Import → Mode table CSV** and see the [project and scan guide](projects.md).
 
 The source workspace holds ten project or example tabs, plus one each for scans, multi-seed statistics and map review. Simulations run in submission order. Press F5 to submit or Shift+F5 to withdraw or cancel the current job. Use Ctrl+Shift+D to edit a copy. Previously extracted builds keep their original interface.
 
@@ -99,7 +99,7 @@ Open **Help → Offline guide** or press F1. Read about modal amplitudes, normal
 
 To inspect the plots without computing a trajectory, choose an observation time in E03 and select **Load counts for 1000 runs**. Switch to **Cumulative fraction** to see the maximum difference between the measured distribution and estimates read from the paper. After the classification exercise, E04 shows four cross sections with markers for regions the program left undecided. Both activities use data embedded in the guide. Opening the page starts no simulations.
 
-To compute results yourself, try two seeds in **E03 Multi-seed statistics** or the four representative points in **E04 Operating map and review**. By default, the new folder contains only `seeds.json`. Closing the window leaves a manifest of the inputs and environment. On reopening, select **Replay selected** or **Replay all**. Export the statistics before closing if you want to inspect them later without rerunning. The manifest depends on the original environment, so keep that portable build’s ZIP and checksum together. Avoid overwriting it with a newer build of the same name.
+In the source desktop, try two seeds under **Examples → E03 → Multi-seed statistics** or the four points under **Examples → E04 → Operating map and review**. By default, the new folder contains only `seeds.json`. Closing the window leaves a manifest of the inputs and environment. On reopening, select **Replay selected** or **Replay all**. Export the statistics before closing if you want to inspect them later without rerunning. The manifest depends on the original environment, so keep that portable build’s ZIP and checksum together. Avoid overwriting it with a newer build of the same name.
 
 ### Optional check of all five examples
 

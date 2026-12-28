@@ -32,10 +32,10 @@ $\Gamma$ is the logarithmic slope of the field amplitude per unit $T$. The logar
 
 ### Repeat the calculation
 
-1. Open “Examples → E01 Small-signal gain”. The preset uses the corresponding continuous wave and growing eigenvector. The normalized positive-sideband amplitude is $10^{-6}$, equivalent to $0.01\,\sqrt{\text{photons}}$. Run the calculation and compare Γ with the logarithmic slope of the combined amplitude of modes ±8 over T = 0…4.
-1. Select “E01 Growth from weak noise” and run to T = 100. Switch the vertical axis to dB and drag the slow-time slider to track modes ±8 and their harmonics. The Kerr calculation separates the pumped mode to reduce roundoff in weak sidebands in the presence of a strong background.
+1. Open “Examples → E01 → Small-signal gain”. The preset uses the corresponding continuous wave and growing eigenvector. The normalized positive-sideband amplitude is $10^{-6}$, equivalent to $0.01\,\sqrt{\text{photons}}$. Run the calculation and compare Γ with the logarithmic slope of the combined amplitude of modes ±8 over T = 0…4.
+1. Select “E01 Growth from weak noise” and run to T = 100. Keep the fixed dB reference and drag the slow-time slider to track modes ±8 and their harmonics. The Kerr calculation separates the pumped mode to reduce roundoff in weak sidebands in the presence of a strong background.
 1. In the weak-noise preset, select “Polynomial” and change D₂/2π from 4 to 8 MHz. First set β to −0.08 in the plot above and predict maximum gain at ±6. Click “Run” and inspect the final state. A normalized RMS amplitude of 10⁻⁶ per mode in this preset corresponds to $0.01\,\sqrt{\text{photons}}$ in the panel.
-1. Choose “Save project as” for the input JSON, “Export HDF5” for the complex field from the last run, and “Export spectrum” for the selected frame. Open the JSON, check E01-noise-v1 and the modified fields, then choose “Restore literature preset”. The exported results remain intact.
+1. Choose “Save project as” for the input JSON. Under “File → Export”, choose “Result HDF5” for the complex field from the last run and “Current spectrum CSV” for the selected frame. Open the JSON, check E01-noise-v1 and the edited fields, then choose “Examples → Restore literature preset”. The exported results remain intact.
 
 | Check | Reference | Local CPU calculation |
 | --- | --- | --- |
