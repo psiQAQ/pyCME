@@ -604,7 +604,7 @@ class Window(DesktopHost):
         plots = W.QWidget()
         right = W.QVBoxLayout(plots)
         right.setContentsMargins(0, 0, 0, 0)
-        right.setSpacing(5)
+        right.setSpacing(4)
         body.addWidget(plots)
 
         self.panels = []

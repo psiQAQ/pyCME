@@ -28,6 +28,7 @@ class RightAxis(Qt.QObject):
         self.axis = plot.getAxis("right")
         self.axis.enableAutoSIPrefix(False)
         self.axis.setPen("#cbd7df")
+        self.axis.geometryChanged.connect(self.fit_label)
         # Draw above dense spectrum stems. Gestures on the canvas still belong
         # to the primary view, including in phase-only mode.
         self.view = OrdinateView(enableMenu=False)
@@ -40,6 +41,13 @@ class RightAxis(Qt.QObject):
         self.main.geometryChanged.connect(self.align)
         self.main.sigXRangeChanged.connect(self.sync_x)
         self.hide()
+
+    def fit_label(self):
+        # The label is rotated by 90 degrees. In short plots let it extend
+        # into the empty bottom-right corner rather than clip its top end.
+        label = self.axis.label
+        if label is not None and label.y() < label.boundingRect().width():
+            label.setY(label.boundingRect().width())
 
     def align(self):
         if self.view.isVisible():
@@ -75,6 +83,7 @@ class RightAxis(Qt.QObject):
         if self.axis.labelText != title:
             self.axis.setLabel(title, color=color)
             self.axis.resizeEvent()
+            self.fit_label()
         self.align()
 
     def reset(self):
@@ -96,6 +105,9 @@ class RightAxis(Qt.QObject):
         self.view.setVisible(visible)
         if visible:
             self.axis.setTextPen("#99336f")
-            self.axis.setLabel("phase / 2π", color="#99336f")
+            if self.axis.labelText != "phase / 2π":
+                self.axis.setLabel("phase / 2π", color="#99336f")
+                self.axis.resizeEvent()
+                self.fit_label()
             self.view.setYRange(-.5, .5, padding=0)
             self.align()

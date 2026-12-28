@@ -94,13 +94,13 @@ class PlotPanel(W.QFrame):
         self.setStyleSheet("""
             QComboBox {padding: 3px 5px}
             QComboBox#content {font-weight: bold; color: #153d60}
-            QPushButton {padding: 2px 6px; font-size: 12px; font-weight: normal}
+            QPushButton {padding: 2px 5px; font-size: 12px; font-weight: normal}
             QPushButton#intensity:checked {color: white; background: #087970; border-color: #087970}
             QPushButton#phase:checked {color: white; background: #99336f; border-color: #99336f}
         """)
         layout = W.QVBoxLayout(self)
-        layout.setContentsMargins(12, 6, 12, 5)
-        layout.setSpacing(3)
+        layout.setContentsMargins(8, 5, 8, 4)
+        layout.setSpacing(2)
         self.tools = W.QHBoxLayout()
         self.content = selector("图表内容", [
             ("spectrum", "腔内频谱"), ("wave", "快时间波形"),

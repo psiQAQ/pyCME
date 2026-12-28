@@ -52,6 +52,26 @@ def desk(qt_app, tmp_path, monkeypatch):
     install_language(previous)
 
 
+def test_compact_three_panel_workspace_keeps_the_complete_phase_label(desk, qt_app):
+    page = desk.current
+    page.guide_info.setText("E06 · T = 33")
+    page.guide_info.show()
+    page.hold_text.setText("呼吸候选")
+    page.hold_text.show()
+    page.sample_info.setText("331 / 801")
+    page.sample_info.show()
+    page.playback.set_frames(801, 330)
+    for lang in ("zh-CN", "en"):
+        desk.set_language(lang)
+        page.guide_info.show()
+        desk.resize(1000, 680)
+        qt_app.processEvents()
+        right = page.panels[0].plot.getAxis("right")
+        assert right.isVisible() and right.labelText == "phase / 2π"
+        assert right.label.sceneBoundingRect().top() >= -1
+        assert desk.height() <= 680 and desk.width() <= 1000
+
+
 def test_file_groups_and_view_commands_follow_the_current_plot(desk):
     page = desk.current
     file = desk.menuBar().actions()[0].menu()
