@@ -143,6 +143,18 @@ def test_independent_grid_has_true_coordinates_and_keeps_its_result_on_display_c
     np.testing.assert_array_equal(positions[0], [p.detuning_mhz for p in result.points])
     np.testing.assert_array_equal(positions[1], [p.power_mw for p in result.points])
     assert positions[1, 0] != positions[1, 1]
+    assert dialog.playback.isHidden()
+    dialog.views.setCurrentIndex(1)
+    dialog.select_number(2)
+    panel = dialog.fields.spectrum
+    choose(panel.frequency, "reference")
+    point = result.points[dialog.current]
+    m = result.project.model
+    expected = (m.omega0 - 2*np.pi*1e6*point.detuning_mhz + m.d1*m.mu)/(2*np.pi*1e12)
+    np.testing.assert_allclose(panel.curve.getData()[0], expected, rtol=1e-13, atol=0)
+    dialog.select([])
+    assert dialog.fields.spectrum.spectral_data is None
+    assert dialog.fields.wave.curve.getData()[0] is None and not dialog.frame.text()
 
 
 def test_cancel_and_close_leave_no_background_task(dialog):
@@ -185,6 +197,22 @@ def test_reverse_leg_single_point_hold_keeps_the_original_dynamic_map(dialog, qt
     QtTest.QTest.mouseClick(dialog.overview.viewport(), QtCore.Qt.MouseButton.LeftButton,
                            pos=plot_pixel(dialog, 1))
     assert dialog.selected == [4]
+    dialog.views.setCurrentIndex(1)
+    run = dynamic.points[4].trajectory
+    assert dialog.slider.value() == 2
+    dialog.playback.home.click()
+    assert dialog.slider.value() == 0
+    choose(dialog.display_units, "engineering")
+    assert dialog.slider.value() == 0
+    panel = dialog.fields.spectrum
+    choose(panel.frequency, "reference")
+    p = Project.from_json(run.project_json)
+    for k in (0, 2, 4, 1):
+        dialog.slider.setValue(k)
+        expected = (p.model.omega0 - p.detuning_at(run.time[k]) + p.model.mu*p.model.d1)/(2*np.pi*1e12)
+        np.testing.assert_allclose(panel.curve.getData()[0], expected, rtol=1e-13, atol=0)
+        np.testing.assert_allclose(panel.phase_curve.getData()[1], np.angle(run.amplitudes[k])/(2*np.pi))
+    assert dialog.selected == [4] and dialog.slider.value() == 1
     dialog.hold_duration.setText("250000")
     dialog.hold_samples.setValue(11)
     dialog.hold_button.click()
@@ -313,8 +341,12 @@ def test_unscaled_dwell_displays_the_real_inherited_field_without_si_values(qt_a
     dialog.slider.setValue(0)
     previous = dialog.result.points[0].field
     factor = scales(project.model)[1]
-    np.testing.assert_allclose(dialog.spectrum.listDataItems()[0].yData, abs(previous*factor)**2)
-    assert "T" in dialog.frame.text() and "rad" in dialog.wave.getAxis("bottom").labelText
+    panel = dialog.fields.spectrum
+    np.testing.assert_allclose(panel.curve.getData()[1], 20*np.log10(abs(previous*factor)), atol=1e-12)
+    choose(panel.scale, "linear")
+    np.testing.assert_allclose(panel.curve.getData()[1], abs(previous*factor)**2)
+    assert "T" in dialog.frame.text() and dialog.fields.wave.plot.getAxis("bottom").labelText == "θ/2π"
+    assert panel.frequency.isHidden() and dialog.fields.wave.wave_unit.isHidden()
     for unit in ("MHz", "mW", "µs", "ps", "pJ", "fs", "光子"):
         assert unit not in dialog.readout.text() + dialog.frame.text()
     dialog.close()
@@ -353,6 +385,7 @@ def test_light_archive_does_not_recompute_until_requested(dialog, tmp_path):
     assert all(p.field is None for p in dialog.result.points)
     assert not dialog.hold_button.isEnabled() and "复场" in dialog.hold_estimate.text()
     assert not dialog.views.isTabEnabled(1)
+    assert dialog.playback.isHidden() and dialog.fields.spectrum.spectral_data is None
     dialog.columns.setValue(7)
     dialog.replay_button.click()
     wait_idle(dialog)

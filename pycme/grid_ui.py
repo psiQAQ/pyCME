@@ -16,7 +16,8 @@ from . import grid, preferences
 from .desktop import STYLE, diagnostic, backend_selector, button, check_output_path, label
 from .normalized import scales
 from .hints import bind, plot_topics
-from .observables import pulse_metrics, spectrum
+from .plots import FieldPlots, scrollable_plots
+from .playback import PlaybackBar
 from .project import Project
 from .run_queue import RunQueue
 from .research import LABELS
@@ -274,6 +275,7 @@ class GridDialog(W.QDialog):
         self.setup_map()
         self.setup_review()
         self.setup_hold()
+        self.views.currentChanged.connect(self.view_changed)
         self.setup_help()
         if workspace:
             footer = W.QHBoxLayout()
@@ -368,6 +370,8 @@ class GridDialog(W.QDialog):
         self.panel.setObjectName("panel")
         self.content.addWidget(self.panel, 1)
         self.results = W.QVBoxLayout(self.panel)
+        self.results.setContentsMargins(7, 5, 7, 5)
+        self.results.setSpacing(4)
         self.source = label("")
         self.source.setWordWrap(True)
         self.results.addWidget(self.source)
@@ -416,18 +420,17 @@ class GridDialog(W.QDialog):
     def setup_fields(self):
         fields = W.QWidget()
         layout = W.QVBoxLayout(fields)
-        self.wave = chart("周期波形", "", "")
-        self.spectrum = chart("腔内光谱", "模式编号 μ", "")
-        for plot in (self.spectrum, self.wave):
-            for side in ("bottom", "left"):
-                plot.getAxis(side).enableAutoSIPrefix(False)
-            layout.addWidget(plot, 1)
-        self.slider = W.QSlider(Qt.Qt.Orientation.Horizontal)
+        layout.setContentsMargins(0, 3, 0, 0)
+        self.field_point = self.field_project = None
+        self.fields = FieldPlots()
+        layout.addWidget(scrollable_plots(self.fields), 1)
+        self.playback = PlaybackBar(self.present_frame)
+        self.slider = self.playback.slider
         self.slider.setAccessibleName("留存轨迹采样帧")
         self.slider.valueChanged.connect(self.draw_field)
         self.frame = label("")
         self.frame.setWordWrap(True)
-        layout.addWidget(self.slider)
+        layout.addWidget(self.playback)
         layout.addWidget(self.frame)
         self.views.addTab(fields, "光谱与波形")
         self.metrics = W.QTableWidget(0, 2)
@@ -436,6 +439,14 @@ class GridDialog(W.QDialog):
         self.metrics.verticalHeader().hide()
         self.metrics.setEditTriggers(W.QAbstractItemView.EditTrigger.NoEditTriggers)
         self.views.addTab(self.metrics, "全部观测量")
+
+    def present_frame(self):
+        self.fields.present()
+        self.frame.repaint()
+
+    def view_changed(self, index):
+        self.legend.setVisible(index == 0)
+        self.select_all_button.setVisible(index == 0)
 
     def setup_review(self):
         controls = W.QHBoxLayout()
@@ -458,7 +469,7 @@ class GridDialog(W.QDialog):
 
     def setup_hold(self):
         self.hold_panel = W.QWidget()
-        self.results.addWidget(self.hold_panel)
+        self.settings.insertWidget(self.settings.count()-1, self.hold_panel)
         layout = W.QGridLayout(self.hold_panel)
         layout.setContentsMargins(0, 0, 0, 0)
         self.hold_estimate = label("")
@@ -469,10 +480,14 @@ class GridDialog(W.QDialog):
         self.hold_tail = count(25, 100)
         self.hold_tail.setSuffix(" %")
         self.hold_button = button("停扫续算", self.hold)
-        for col, widget in enumerate((self.hold_unit, self.hold_duration, label("采样"),
-                                      self.hold_samples, label("尾窗"), self.hold_tail, self.hold_button)):
-            layout.addWidget(widget, 0, col)
-        layout.addWidget(self.hold_estimate, 1, 0, 1, 7)
+        layout.addWidget(label("停扫续算", "group"), 0, 0, 1, 2)
+        for row, (title, edit) in enumerate(((self.hold_unit, self.hold_duration),
+                                             (label("采样"), self.hold_samples),
+                                             (label("尾窗"), self.hold_tail)), 1):
+            layout.addWidget(title, row, 0)
+            layout.addWidget(edit, row, 1)
+        layout.addWidget(self.hold_estimate, 4, 0, 1, 2)
+        layout.addWidget(self.hold_button, 5, 0, 1, 2)
         self.hold_duration.textChanged.connect(self.preview_hold)
         self.hold_samples.valueChanged.connect(self.preview_hold)
         self.hold_tail.valueChanged.connect(self.preview_hold)
@@ -487,7 +502,7 @@ class GridDialog(W.QDialog):
     def setup_axes(self):
         axes = W.QGridLayout()
         self.settings.addLayout(axes)
-        for col, title in enumerate(("下限", "上限", "点数"), 1):
+        for col, title in enumerate(("下限", "上限", "点数")):
             axes.addWidget(label(title), 0, col)
         self.detuning_label = label("")
         self.power_label = label("")
@@ -498,8 +513,11 @@ class GridDialog(W.QDialog):
             (self.detuning_label, self.detuning_min, self.detuning_max, self.columns),
             (self.power_label, self.power_min, self.power_max, self.rows),
         ), 1):
-            for col, widget in enumerate((name, low, high, size)):
-                axes.addWidget(widget, row, col)
+            axes.addWidget(name, 2*row-1, 0, 1, 3)
+            for col, widget in enumerate((low, high, size)):
+                axes.addWidget(widget, 2*row, col)
+        axes.setColumnStretch(0, 1)
+        axes.setColumnStretch(1, 1)
         model = self.project.model
         d, power, alpha, x = grid.coordinates(model)
         kappa = model.kappa[model.pump_index]
@@ -654,6 +672,7 @@ class GridDialog(W.QDialog):
         self.launch(grid.run_grid, *self.request())
 
     def open_file(self):
+        self.playback.pause()
         path, _ = W.QFileDialog.getOpenFileName(self, tr("打开二维扫描或停扫结果"),
                                                preferences.folder(self.preferences, "open"), "HDF5 (*.h5 *.hdf5)")
         if path:
@@ -664,6 +683,7 @@ class GridDialog(W.QDialog):
         self.launch(grid.load_grid, path)
 
     def save_file(self):
+        self.playback.pause()
         destination = Qt.QDir(preferences.folder(self.preferences, "export")).filePath(self.result.kind+".h5")
         path, _ = W.QFileDialog.getSaveFileName(self, tr("另存当前结果"), destination,
                                                 "HDF5 (*.h5 *.hdf5)")
@@ -708,6 +728,7 @@ class GridDialog(W.QDialog):
         self.launch(grid.replay_grid, self.result)
 
     def launch(self, task, *args, **options):
+        self.playback.pause()
         if self.busy:
             return
         replacing = (task in (grid.load_grid, grid.run_grid, grid.replay_grid) and self.unsaved
@@ -804,7 +825,8 @@ class GridDialog(W.QDialog):
         self.result = self.worker.result = None
         self.maps.clear()
         self.unsaved.clear()
-        for plot in (self.proposal, self.overview, self.spectrum, self.wave):
+        self.clear_fields()
+        for plot in (self.proposal, self.overview):
             plot.clear()
 
     def task_failed(self, message):
@@ -892,6 +914,7 @@ class GridDialog(W.QDialog):
         return text
 
     def display(self):
+        self.clear_fields()
         result = self.result = self.maps[self.dataset.currentData()]
         self.proposal.hide()
         self.panel.show()
@@ -1007,7 +1030,8 @@ class GridDialog(W.QDialog):
         review = not self.busy and len(indices) == 1 and self.result.points[indices[0]].status == "completed"
         self.manual.setEnabled(review)
         self.review_button.setEnabled(review)
-        if not indices:
+        if not visible:
+            self.clear_fields()
             self.readout.setText(tr("选区没有工作点。请点选图中的点或输入编号。"))
             self.metrics.setRowCount(0)
             self.views.setTabEnabled(1, False)
@@ -1017,7 +1041,8 @@ class GridDialog(W.QDialog):
         point = self.result.points[self.current]
         with Qt.QSignalBlocker(self.point_number):
             self.point_number.setValue(self.current + 1)
-        self.manual.setCurrentIndex(self.manual.findData(point.label))
+        if point is not self.field_point:
+            self.manual.setCurrentIndex(self.manual.findData(point.label))
         coords = []
         if point.detuning_mhz is not None:
             coords.append(f"{point.detuning_mhz:.7g} MHz，{point.power_mw:.7g} mW")
@@ -1042,6 +1067,12 @@ class GridDialog(W.QDialog):
         self.readout.setText("  ·  ".join(coords) + "\n" + "  ·  ".join(description))
         self.inspect_point(point)
 
+    def clear_fields(self):
+        self.field_point = self.field_project = None
+        self.playback.set_frames(0)
+        self.fields.clear()
+        self.frame.clear()
+
     def inspect_point(self, point):
         self.metrics.setProperty("helpMetrics", [key for key in METRICS if point.metrics.get(key) is not None])
         rows = [(title, point.metrics[key]*scale) for key, (title, scale) in METRICS.items()
@@ -1053,43 +1084,30 @@ class GridDialog(W.QDialog):
         self.views.setTabEnabled(2, bool(rows))
         self.views.setTabEnabled(1, point.field is not None)
         if point.field is None:
+            self.clear_fields()
             return
-        run = point.trajectory
-        sample = maximum = 0
-        if run is not None:
-            sample = maximum = len(run.time)-1
-            if self.result.spec.mode == "scan":
-                # The sweep includes the exact grid crossings as well as regular frame times.
-                col = point.col if point.direction == "forward" else len(self.result.spec.detunings)-1-point.col
-                local = col * self.result.spec.duration_s / (len(self.result.spec.detunings)-1)
-                sample = int(np.argmin(abs(run.time-local)))
-        with Qt.QSignalBlocker(self.slider):
-            self.slider.setRange(0, maximum)
-            self.slider.setValue(sample)
-            self.slider.setEnabled(maximum > 0)
-        self.draw_field(sample)
+        if point is not self.field_point:
+            self.clear_fields()
+            self.field_point = point
+            self.field_project, sample, self.field_detuning = grid.field_context(self.result, point)
+            count = len(point.trajectory.time) if point.trajectory is not None else 1
+            self.playback.set_frames(count, sample)
+        self.draw_field(self.slider.value())
 
     def draw_field(self, sample):
-        point = self.result.points[self.current]
-        model = self.result.project.model
+        point = self.field_point
+        if point is None:
+            return
         run = point.trajectory
         state = point.field if run is None else run.amplitudes[sample]
-        pulse = pulse_metrics(model, state)
+        # A lone field has a grid timestamp, not a time on the source project's scan.
+        t = None if run is None else run.time[sample]
         normalized = self.display_units.currentData() == "normalized"
-        scale, factor = scales(model) if normalized else (1e6, 1.)
-        plot_topics(self.spectrum, "模号 μ", "|uμ|²" if normalized else "光子数", "腔内频谱")
-        plot_topics(self.wave, "angle" if normalized else "fast",
-                    "归一化强度 |u|²" if normalized else "包络强度 |A|²", "快时间波形")
-        self.spectrum.setLabel("left", "|uμ|²" if normalized else tr("光子数"))
-        self.wave.setLabel("bottom", tr("方位角 θ / rad") if normalized else tr("快时间 τ / ps"))
-        self.wave.setLabel("left", "|u(θ)|²" if normalized else tr("包络强度 |A|²"))
-        self.spectrum.plot(model.mu, spectrum(model, state).photons*factor**2, clear=True,
-                           pen="#3e609a", symbol="o", symbolSize=4)
-        self.wave.plot(pulse.time_s*(model.d1 if normalized else 1e12), pulse.intensity*factor**2,
-                       clear=True, pen=pg.mkPen("#087970", width=1.5))
+        pulse = self.fields.draw(self.field_project, state, t, normalized, detuning=self.field_detuning)
         if run is None:
             text = tr("仅保留工作点复场")
         else:
+            scale = scales(self.field_project.model)[0] if normalized else 1e6
             text = (tr(
                 "本段第 {0}/{1} 帧  ·  {2:.7g} {3}",
                 sample + 1, len(run.time), run.time[sample] * scale, 'T' if normalized else 'µs'))

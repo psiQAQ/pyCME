@@ -226,6 +226,20 @@ def _sweep(project, spec, row, direction, initial, times):
     return _task(project, model, initial, times, scan)
 
 
+def field_context(result, point):
+    """Return the saved leg and its crossing, or the detuning of a single field."""
+    run = point.trajectory
+    if run is None:
+        model = _model(result.project, result.spec, point.row, point.col)
+        return result.project, 0, model.detuning
+    sample = len(run.time)-1
+    if result.spec.mode == "scan":
+        _, hits = _sweep_times(result.spec)
+        col = point.col if point.direction == "forward" else -1-point.col
+        sample = int(hits[col])
+    return Project.from_json(run.project_json), sample, None
+
+
 def _estimate(project, spec, tasks, points):
     samples = 0
     metadata = 0

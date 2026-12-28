@@ -12,7 +12,8 @@ from .plot_axes import RightAxis
 from .dark import notches
 from .literature import CONVERSION, EXCITATION, FRONTS
 from .observables import (ModalTotals, centered_waveform, circulating_trace, mean_intensity,
-                          reference_frequencies, relative_output, spectrum_readout, through_power)
+                          pulse_metrics, reference_frequencies, relative_output, spectrum,
+                          spectrum_readout, through_power)
 
 
 def width_text(seconds):
@@ -73,6 +74,13 @@ class SlowTraces:
             self.eta = eta
 
 
+class FieldChart(pg.PlotWidget):
+    # QGraphicsView's hint follows the previous scene size. In a resizable
+    # scroll area this can permanently lock plots to an earlier window height.
+    def sizeHint(self):
+        return self.minimumSize()
+
+
 class PlotPanel(W.QFrame):
     """One plot with a private view range, units and sample readout."""
 
@@ -80,7 +88,7 @@ class PlotPanel(W.QFrame):
     activated = Qt.Signal(object)
     removed = Qt.Signal(object)
 
-    def __init__(self, kind, saved=None):
+    def __init__(self, kind, saved=None, *, fixed=False):
         super().__init__()
         self.setObjectName("panel")
         self.setStyleSheet("""
@@ -155,7 +163,7 @@ class PlotPanel(W.QFrame):
         self.info.setObjectName("muted")
         self.info.setWordWrap(True)
         layout.addWidget(self.info)
-        self.plot = pg.PlotWidget(background="w")
+        self.plot = FieldChart(background="w") if fixed else pg.PlotWidget(background="w")
         self.plot.setMinimumSize(285, 94)
         self.plot.setMenuEnabled(False)
         self.plot.hideButtons()
@@ -171,7 +179,7 @@ class PlotPanel(W.QFrame):
             axis.enableAutoSIPrefix(False)
             axis.setTextPen("#456078")
             axis.setPen("#cbd7df")
-        layout.addWidget(self.plot)
+        layout.addWidget(self.plot, 1)
         self.reset = W.QPushButton("复位")
         self.reset.setObjectName("resetZoom")
         self.reset.setCursor(Qt.Qt.PointingHandCursor)
@@ -183,6 +191,12 @@ class PlotPanel(W.QFrame):
         self.remove.clicked.connect(self.remove_panel)
         self.tools.addWidget(self.remove)
         self.tools.addWidget(self.reset)
+        if fixed:
+            self.content.hide()
+            self.remove.hide()
+            self.plot.setMinimumHeight(132)
+            layout.setContentsMargins(5, 3, 5, 3)
+            self.setAccessibleName(self.content.currentText())
         for control in (self.content, self.frequency, self.scale, self.show_intensity,
                         self.show_phase, self.phase_options, self.plot.viewport(), self.reset):
             control.installEventFilter(self)
@@ -382,14 +396,19 @@ class PlotPanel(W.QFrame):
         label = full if length <= axis.geometry().height() else compact
         if axis.labelText != label:
             axis.setLabel(label, color=self.y_color)
+            axis.resizeEvent()
 
     def axes(self, key, x, y, compact):
         if self.plot.getAxis("bottom").labelText != x:
             self.plot.setLabel("bottom", x, color="#395671")
+            self.plot.getAxis("bottom").resizeEvent()
         if self.y_labels is None or self.y_labels[:2] != (y, compact):
             self.y_labels = None
             axis = self.plot.getAxis("left")
             axis.setLabel(y, color=self.y_color)
+            # Updating a label after a language change does not necessarily
+            # resize its axis. Recenter the text using its new measured width.
+            axis.resizeEvent()
             self.y_labels = (y, compact, axis.label.sceneBoundingRect().height())
             self.fit_y_label()
         if key != self.units:
@@ -652,3 +671,64 @@ class PlotPanel(W.QFrame):
         if self.unit == "mW":
             readings.append(tr("参考频率近似"))
         self.info.setText(" &nbsp; ".join(readings))
+
+
+def scrollable_plots(widget):
+    """Keep the timeline reachable even when the plots need more height."""
+    scroll = W.QScrollArea()
+    scroll.setFrameShape(W.QFrame.NoFrame)
+    scroll.setWidgetResizable(True)
+    scroll.setMinimumHeight(175)
+    scroll.setWidget(widget)
+    return scroll
+
+
+class FieldPlots(W.QWidget):
+    """The paired spectrum and waveform in a scan or literature study."""
+
+    def __init__(self):
+        super().__init__()
+        layout = W.QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+        self.current = None
+        self.spectrum = PlotPanel("spectrum", fixed=True)
+        self.wave = PlotPanel("wave", fixed=True)
+        for panel in (self.spectrum, self.wave):
+            layout.addWidget(panel, 1)
+            panel.changed.connect(self.refresh)
+
+    def clear(self):
+        self.current = None
+        self.spectrum.spectral_data = None
+        self.spectrum.phase_curve.clear()
+        self.spectrum.stems.clear()
+        for panel in (self.spectrum, self.wave):
+            panel.curve.clear()
+            panel.info.clear()
+            panel.units = None
+
+    def draw(self, project, state, time, normalized, *, detuning=None):
+        model = project.model if time is None else project.model_at(time)
+        if detuning is None:
+            detuning = project.detuning_at(time)
+        spec = spectrum(model, state, detuning=detuning)
+        pulse = pulse_metrics(model, state)
+        self.current = project, model, time, normalized, spec, pulse
+        self.refresh(self.spectrum)
+        self.refresh(self.wave)
+        return pulse
+
+    def refresh(self, panel):
+        if self.current is None:
+            return
+        project, model, time, normalized, spec, pulse = self.current
+        panel.update_titles(project, normalized)
+        if panel is self.spectrum:
+            panel.draw_spectrum(model, spec, normalized)
+        else:
+            panel.draw_wave(project, pulse, normalized, time=time)
+
+    def present(self):
+        self.spectrum.plot.viewport().repaint()
+        self.wave.plot.viewport().repaint()

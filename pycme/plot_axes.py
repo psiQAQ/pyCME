@@ -74,6 +74,7 @@ class RightAxis(Qt.QObject):
         self.axis.setTextPen(color)
         if self.axis.labelText != title:
             self.axis.setLabel(title, color=color)
+            self.axis.resizeEvent()
         self.align()
 
     def reset(self):

@@ -122,7 +122,7 @@ def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_pa
     assert d.replay_one.isEnabled() and d.replay_all.isEnabled()
     assert "复算" in d.frame.text()
     assert "重复" not in d.summary.text()
-    assert d.overview.isHidden() and d.wave.isHidden()
+    assert d.overview.isHidden() and d.fields.isHidden() and d.playback.isHidden()
     assert "77" in d.empty_title.text()
     d.table.selectRow(1)
     assert "78" in d.empty_title.text()
@@ -139,13 +139,33 @@ def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_pa
     d.copy_counts.trigger()
     assert copies == [str(d.report.distribution.counts.tolist())]
     assert "1/3" in d.status.text()
-    assert d.overview.isVisible() and d.wave.isVisible()
+    assert d.overview.isVisible() and d.fields.isVisible()
     expected = fixed_power(78, radius=3, step=5e-10).run()
     np.testing.assert_array_equal(d.record.fields,expected.amplitudes)
     assert d.slider.maximum() == 800 and d.export_button.isEnabled()
+    counts = d.report.distribution.counts.copy()
+    assert d.link_axes.isChecked()
+    right = d.overview.getAxis("right")
+    assert right.isVisible() and right.linkedView() is d.overview.getViewBox()
+    d.layer.setCurrentIndex(1)
+    np.testing.assert_allclose(d.overview.listDataItems()[0].getData()[1][::2], counts.cumsum())
+    d.link_axes.click()
+    assert right.linkedView() is d.comparison.view
+    d.slider.setValue(300)
+    np.testing.assert_allclose(d.fields.spectrum.phase_curve.getData()[1],
+                               np.angle(expected.amplitudes[300])/(2*np.pi))
+    assert d.marker.value() == expected.time[300]*1e6
+    d.playback.speed.setText("1")
+    d.playback.play.click()
+    window.set_language("en")
+    assert d.playback.playing and d.slider.value() == 300
+    window.set_language("zh-CN")
     d.table.selectRow(0)
     assert not d.slider.isEnabled() and d.record is None
-    assert d.overview.isVisible() and d.wave.isHidden()
+    assert d.overview.isVisible() and d.fields.isHidden()
+    assert not d.playback.playing and d.playback.isHidden()
+    assert d.fields.spectrum.spectral_data is None and d.marker is None
+    np.testing.assert_array_equal(d.report.distribution.counts, counts)
     assert [p.name for p in path.iterdir()] == ["seeds.json"]
     progress.clear()
     d.replay_all.click()
@@ -170,6 +190,42 @@ def test_seed_only_desktop_opens_without_a_solve_and_replays_selected_row(tmp_pa
     d.close()
     window.close()
     app.processEvents()
+
+
+def test_stored_tail_uses_original_time_and_statistics_when_replayed(tmp_path, qt_app):
+    import numpy as np
+    from pycme.jaramillo import fixed_power
+
+    jobs = [fixed_power(seed, radius=3, step=5e-10) for seed in (42, 43)]
+    path = tmp_path/"尾段"
+    run_batch(path, jobs, window_s=10e-9, keep=(0,))
+    window = Window("examples/seven_modes.json")
+    window.open_study(0)
+    d = window.study
+    try:
+        d.reopen(path)
+        wait_idle(d)
+        assert d.slider.maximum() == 800
+        d.table.selectRow(1)
+        r = d.record
+        assert r.indices[0] > 0 and len(r.indices) == 5
+        # Reduced mode windows are deliberately excluded from the paper statistics.
+        assert d.report.distribution is None
+        peaks = [row.diagnosis.peaks for row in d.report.rows]
+        d.playback.home.click()
+        for k in (0, 2, 4):
+            d.slider.setValue(k)
+            i = r.indices[k]
+            assert d.marker.value() == r.time[i]*1e6
+            assert str(i+1) in d.frame.text()
+            np.testing.assert_allclose(d.fields.spectrum.curve.getData()[1],
+                                       20*np.log10(abs(r.fields[k])), rtol=1e-13, atol=1e-12)
+        assert d.report.distribution is None
+        assert [row.diagnosis.peaks for row in d.report.rows] == peaks
+    finally:
+        d.close()
+        window.close()
+        qt_app.processEvents()
 
 
 def test_group_estimate_uses_parallel_rounds_and_excludes_preparation(tmp_path, qt_app, monkeypatch):
@@ -234,7 +290,7 @@ def test_seed_only_review_has_no_hidden_solve_and_close_releases_fields(tmp_path
     wait_idle(d)
     assert d.report.rows[0].paper is None
     assert not d.review_button.isEnabled()
-    assert d.overview.isVisible() and d.wave.isHidden()
+    assert d.overview.isVisible() and d.fields.isHidden()
     assert "6.3" in d.empty_title.text()
     d.replay_all.click()
     wait_idle(d)

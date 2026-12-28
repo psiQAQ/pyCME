@@ -20,7 +20,9 @@ from .messages import tr, translate_error
 from .cuda_replay import CudaBatch, GROUP_SIZE, export_tasks, open_seed_batch
 from .desktop import backend_selector, button, check_output_path, label
 from .ensemble import read_record
-from .observables import pulse_metrics
+from .playback import PlaybackBar
+from .plot_axes import RightAxis
+from .plots import FieldChart, FieldPlots, scrollable_plots
 from .output import new_file
 from .replay import SeedBatch
 from .run_queue import RunQueue
@@ -172,7 +174,7 @@ def manifest_snapshot(folder):
 
 
 def chart(title, x, y):
-    plot = pg.PlotWidget(background="w")
+    plot = FieldChart(background="w")
     plot.setTitle(title, color="#28455c", size="10pt")
     for side in ("left", "bottom"):
         axis = plot.getAxis(side)
@@ -308,9 +310,19 @@ class StudyDialog(W.QDialog):
         self.legend.setWordWrap(True)
         layers = W.QHBoxLayout()
         layers.addWidget(self.layer)
-        layers.addWidget(self.legend, 1)
+        layers.addStretch()
+        self.link_axes = W.QCheckBox("同刻度")
+        self.link_axes.setChecked(True)
+        self.link_axes.clicked.connect(self.redraw)
+        layers.addWidget(self.link_axes)
+        self.link_axes.hide()
+        self.reset_overview = button("复位", self.reset_chart)
+        self.reset_overview.hide()
+        layers.addWidget(self.reset_overview)
         left.addLayout(layers)
+        left.addWidget(self.legend)
         self.overview = chart("批次概览", "峰区数", "比率")
+        self.comparison = RightAxis(self.overview)
         left.addWidget(self.overview, 3)
         self.table = W.QTableWidget()
         self.table.setStyleSheet("QTableWidget::item { padding: 0 2px }"
@@ -352,14 +364,21 @@ class StudyDialog(W.QDialog):
         intro.addStretch()
         right.addWidget(self.empty, 1)
         self.energy = chart("全程能量", "慢时间 / µs", "pJ")
-        self.wave = chart("周期波形", "快时间 / ps", "包络强度 |A|²")
-        self.spectrum = chart("腔内光谱", "μ", "光子数")
+        self.energy.setMinimumHeight(144)
+        self.energy.getAxis("left").enableAutoSIPrefix(False)
+        self.energy.getAxis("bottom").enableAutoSIPrefix(False)
+        self.marker = None
+        self.fields = FieldPlots()
         plot_topics(self.energy, "study.time", "energy_j", "energy_j")
-        plot_topics(self.wave, "fast", "包络强度 |A|²", "快时间波形")
-        plot_topics(self.spectrum, "模号 μ", "光子数", "腔内频谱")
-        for plot in (self.energy, self.wave, self.spectrum):
-            right.addWidget(plot)
-        self.slider = W.QSlider(Qt.Qt.Orientation.Horizontal)
+        charts = W.QWidget()
+        plots = W.QVBoxLayout(charts)
+        plots.setContentsMargins(0, 0, 0, 0)
+        plots.addWidget(self.energy, 1)
+        plots.addWidget(self.fields, 3)
+        self.trajectory = scrollable_plots(charts)
+        right.addWidget(self.trajectory, 1)
+        self.playback = PlaybackBar(self.present_frame)
+        self.slider = self.playback.slider
         self.frame = label("点选左侧任务，拖动此处查看留存帧。")
         for control, topic in ((self.seed, "seed"), (self.count, "样本"), (self.keep, "额外全存编号"),
                                (self.estimate, "study.estimate"), (self.slider, "gridFrame"),
@@ -369,12 +388,12 @@ class StudyDialog(W.QDialog):
         self.table.setProperty("helpHeaders", ["task", "seed", "jobStatus", "peaks", "retained",
                                                "delta", "norm.power", "candidate", "paper", "human"])
         self.frame.setWordWrap(True)
-        right.addWidget(self.slider)
+        right.addWidget(self.playback)
         right.addWidget(self.frame)
         self.overview.hide()
         self.layer.hide()
         self.legend.hide()
-        content.addLayout(right, 4)
+        content.addLayout(right, 6)
         root.addLayout(content, 1)
         # Showing an unparented placeholder would create a top-level window
         # and steal keyboard focus from the workspace.
@@ -495,6 +514,7 @@ class StudyDialog(W.QDialog):
             self.status.report(self.worker.progress_caption)
 
     def choose(self):
+        self.playback.pause()
         path, _ = W.QFileDialog.getSaveFileName(self, tr("输入新批次文件夹名称"),
                                                preferences.folder(self.preferences, "export"))
         if path:
@@ -502,6 +522,7 @@ class StudyDialog(W.QDialog):
             self.start(Path(path))
 
     def browse(self):
+        self.playback.pause()
         folder = W.QFileDialog.getExistingDirectory(self, tr("选择含 seeds.json 或 batch.json 的目录"),
                                                     preferences.folder(self.preferences, "open"))
         if folder:
@@ -530,6 +551,9 @@ class StudyDialog(W.QDialog):
                 self.display(self.table.currentRow())
 
     def busy(self, active):
+        if active:
+            self.playback.pause()
+        self.playback.setEnabled(not active)
         for item in (self.mode, self.axes, self.seed, self.count, self.keep, self.storage, self.workers, self.backend,
                      self.open_button, self.run_button, self.suggest, self.review_panel,
                      self.table, self.replay_bar, self.layer):
@@ -631,8 +655,9 @@ class StudyDialog(W.QDialog):
     def release_results(self):
         self.worker.batch = self.worker.report = None
         self.batch = self.record = self.report = None
-        for plot in (self.energy, self.wave, self.spectrum, self.overview):
-            plot.clear()
+        self.show_trajectory(False)
+        self.overview.clear()
+        self.comparison.view.clear()
 
     def reject(self):
         if self.workspace:
@@ -683,7 +708,7 @@ class StudyDialog(W.QDialog):
         else:
             text += tr("　无可统计样本，或含重复种子及其他输入")
         has_overview = report.spatial or report.distribution is not None
-        for item in (self.overview, self.layer, self.legend):
+        for item in (self.overview, self.layer, self.legend, self.reset_overview):
             item.setVisible(has_overview)
         self.summary.setText(text)
         self.table.blockSignals(True)
@@ -727,35 +752,55 @@ class StudyDialog(W.QDialog):
                              (self.batch is None or self.batch.record(r.index) is not None)), 0)
         self.table.selectRow(selected)
 
+    def reset_chart(self):
+        self.overview.autoRange()
+        self.comparison.reset()
+        if self.report and not self.report.spatial and self.report.distribution:
+            self.overview.setXRange(-.6, len(self.report.distribution.counts)-.4, padding=0)
+            if self.layer.currentData() == "cumulative":
+                self.overview.setYRange(0, 1, padding=.045)
+                if not self.link_axes.isChecked():
+                    self.comparison.view.setYRange(0, 1, padding=.045)
+
     def redraw(self):
         if self.report is None:
             return
         plot = self.overview
         plot.clear()
+        self.comparison.view.clear()
+        self.comparison.hide()
+        self.link_axes.hide()
         self.legend.clear()
         bind(self.legend, self.layer.currentData())
         self.legend.setProperty("helpLegend", self.report.spatial)
         if not self.report.spatial:
-            plot_topics(plot, "peaks", self.layer.currentData(), "distribution")
+            plot_topics(plot, "peaks", self.layer.currentData(), "distribution", self.layer.currentData())
             plot.setTitle(tr("末帧半高峰区 · 不判定孤子稳定性"), color="#28455c")
             plot.setLabel("bottom", tr("峰区数"))
-            plot.setLabel("left", self.layer.currentText())
+            label = "CDF" if self.layer.currentData() == "cumulative" else "P"
+            plot.setLabel("left", label, color="#087970")
+            plot.getAxis("left").resizeEvent()
+            plot.getAxis("left").setTextPen("#087970")
             d = self.report.distribution
             if not d:
                 return
             ref = np.pad(FIGURE_COUNTS, (0, len(d.counts)-len(FIGURE_COUNTS)))/1000
             x = np.arange(len(d.counts))
+            self.link_axes.show()
             if self.layer.currentIndex() == 0:
-                for offset, y, color in ((-.19, d.counts/d.samples, "#087970"),
-                                         (.19, ref, "#ab7448")):
-                    plot.addItem(pg.BarGraphItem(x=x+offset, height=y, width=.37,
-                                                 brush=color, pen=None))
+                plot.addItem(pg.BarGraphItem(x=x-.19, height=d.counts/d.samples, width=.37,
+                                             brush="#087970", pen=None))
+                reference = pg.BarGraphItem(x=x+.19, height=ref, width=.37, brush="#ab7448", pen=None)
+                plot.addItem(reference)
             else:
                 edges = np.repeat(np.arange(len(x)+1), 2)[1:-1]
-                for y, color in ((d.cdf, "#087970"), (np.cumsum(ref), "#ab7448")):
-                    plot.plot(edges, np.repeat(y, 2), pen=pg.mkPen(color, width=2))
+                plot.plot(edges, np.repeat(d.cdf, 2), pen=pg.mkPen("#087970", width=2))
+                reference = plot.plot(edges, np.repeat(np.cumsum(ref), 2),
+                                      pen=pg.mkPen("#ab7448", width=2, style=Qt.Qt.DashLine))
+            self.comparison.compare(reference, label, "#ab7448",
+                                    linked=self.link_axes.isChecked())
             self.legend.setText(tr("青色为本次，棕色为图 1(b) 估读"))
-            plot.autoRange()
+            self.reset_chart()
             return
         plot.setTitle(tr("相同制备态 · 点击工作点查看轨迹"), color="#28455c")
         plot_topics(plot, "delta", "norm.power", "study.map")
@@ -799,17 +844,24 @@ class StudyDialog(W.QDialog):
 
     def show_trajectory(self, visible):
         self.empty.setVisible(not visible)
-        for item in (self.energy, self.wave, self.spectrum, self.slider):
-            item.setVisible(visible)
+        self.trajectory.setVisible(visible)
+        self.energy.setVisible(visible)
+        self.fields.setVisible(visible)
+        if not visible:
+            self.playback.set_frames(0)
+            self.slider.setEnabled(False)
+            self.fields.clear()
+            self.energy.clear()
+            self.marker = None
 
-    def select_row(self, index, *_):
+    def select_row(self, index, column=None, previous=None, previous_column=None):
+        if previous == index and index >= 0:
+            return
         self.record = None
-        for plot in (self.energy, self.wave, self.spectrum):
-            plot.clear()
-        self.slider.setEnabled(False)
         self.review_button.setEnabled(False)
         self.show_trajectory(False)
         if index < 0:
+            self.frame.clear()
             return
         row = self.report.rows[index]
         title = tr("编号 {0}   ·   种子 {1}", index + 1, row.seed)
@@ -848,24 +900,23 @@ class StudyDialog(W.QDialog):
         self.energy.plot(r.time*1e6, r.energy*1e12, pen=pg.mkPen("#087970", width=1.5))
         self.marker = pg.InfiniteLine(pen="#ae6a39")
         self.energy.addItem(self.marker)
-        self.slider.blockSignals(True)
-        self.slider.setRange(0, len(r.indices)-1)
-        self.slider.setValue(len(r.indices)-1)
-        self.slider.blockSignals(False)
+        self.energy.enableAutoRange()
+        self.playback.set_frames(len(r.indices), len(r.indices)-1)
         self.slider.setEnabled(True)
         self.show_frame(len(r.indices)-1)
+
+    def present_frame(self):
+        self.fields.present()
+        self.energy.viewport().repaint()
+        self.frame.repaint()
 
     def show_frame(self, frame):
         if self.record is None:
             return
         r = self.record
-        m = r.project.model
         i = r.indices[frame]
         a = r.fields[frame]
-        pulse = pulse_metrics(m, a)
-        self.wave.plot(pulse.time_s*1e12, pulse.intensity, clear=True,
-                       pen=pg.mkPen("#087970", width=1.5))
-        self.spectrum.plot(m.mu, abs(a)**2, clear=True, pen="#3e609a")
+        pulse = self.fields.draw(r.project, a, r.time[i], r.project.normalized)
         self.marker.setValue(r.time[i]*1e6)
         width = tr("无") if pulse.fwhm_s is None else f"{pulse.fwhm_s*1e15:.3g} fs"
         self.frame.setText(tr(
@@ -873,6 +924,7 @@ class StudyDialog(W.QDialog):
             i + 1, r.time[i] * 1000000.0, pulse.count, pulse.peak_w, width))
 
     def save_review(self):
+        self.playback.pause()
         index = self.table.currentRow()
         value = self.manual.currentText()
         try:
@@ -889,6 +941,7 @@ class StudyDialog(W.QDialog):
             self.status.report(partial(translate_error, str(error)))
 
     def export_csv(self):
+        self.playback.pause()
         destination = Path(preferences.folder(self.preferences, "export")) / "tasks.csv"
         path, _ = W.QFileDialog.getSaveFileName(self, tr("逐条导出"), str(destination), "CSV (*.csv)")
         if path:
@@ -906,6 +959,7 @@ class StudyDialog(W.QDialog):
         self.status.report("已复制 {0}/{1} 条的频数，可粘贴至 E03 离线教程。", distribution.samples, len(self.report.rows))
 
     def save_chart(self):
+        self.playback.pause()
         name, ok = W.QInputDialog.getText(self, tr("批次图表"), tr("原批次内的新目录名"))
         if not ok:
             return
