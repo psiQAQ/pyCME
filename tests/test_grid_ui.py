@@ -332,6 +332,8 @@ def test_unscaled_dwell_displays_the_real_inherited_field_without_si_values(qt_a
     wait_idle(dialog)
     assert dialog.result.status == "completed", dialog.status.text()
     assert dialog.display_units.findData("engineering") == -1
+    for selector in (dialog.dataset, dialog.display_units, dialog.display_direction):
+        assert selector.count() == 1 and selector.isHidden()
     for layer in ("energy_j", "peak_w", "width_s", "bandwidth_hz"):
         assert dialog.layer.findData(layer) == -1
     dialog.point_number.setValue(2)

@@ -941,7 +941,8 @@ class GridDialog(W.QDialog):
             directions = dict.fromkeys(p.direction for p in result.points)
             for direction in directions:
                 self.display_direction.addItem(tr(DIRECTIONS[direction]), direction)
-            self.display_direction.setVisible(len(directions) > 1 or result.kind == "hold")
+            for box in (self.dataset, self.display_units, self.display_direction):
+                box.setVisible(box.count() > 1)
             for key, (caption, _) in METRICS.items():
                 if key == "peaks" or any(p.metrics.get(key) is not None for p in result.points):
                     self.layer.addItem(tr(caption), key)

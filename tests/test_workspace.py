@@ -33,6 +33,10 @@ def press(keys):
 
 @pytest.fixture
 def desk(qt_app, tmp_path, monkeypatch):
+    from pycme import messages
+    from pycme.localization import install_language
+
+    previous = messages.language
     box = W.QMessageBox
     monkeypatch.setattr(box, "question", lambda *a: box.Yes if a[3] & box.Yes else box.Discard)
     host = Workspace(EXAMPLES/"seven_modes.json", config_path=tmp_path/"设置.ini", language="zh-CN")
@@ -45,6 +49,76 @@ def desk(qt_app, tmp_path, monkeypatch):
     wait(lambda: not host.isVisible() and host.queue.active is None)
     host.deleteLater()
     qt_app.processEvents()
+    install_language(previous)
+
+
+def test_file_groups_and_view_commands_follow_the_current_plot(desk):
+    page = desk.current
+    file = desk.menuBar().actions()[0].menu()
+    groups = {a.text(): a.menu().actions() for a in file.actions() if a.menu()}
+    assert groups == {"导入": [page.import_action, page.parameters_in, page.curve_in],
+                      "导出": [page.parameters_out, page.curve_out, page.h5_action, page.csv_action]}
+    assert not page.csv_action.isEnabled() and not page.h5_action.isEnabled()
+    assert "CSV" in page.csv_action.text()
+    desk.set_language("en")
+    assert [a.text() for a in file.actions() if a.menu()] == ["Import", "Export"]
+    panel = page.active_spectrum
+    page.scale_menu.aboutToShow.emit()
+    old_scale = page.scale_menu.actions()[0]
+    panel.show_intensity.click()
+    assert not page.scale_menu.menuAction().isVisible()
+    old_scale.trigger()
+    assert panel.scale.currentData() == "db"
+    panel.show_intensity.click()
+    assert page.scale_menu.menuAction().isVisible()
+    assert page.switch_system(True, choice="default")
+    assert not page.frequency_menu.menuAction().isVisible()
+    page.remove_panel(page.active_spectrum)
+    assert not page.scale_menu.menuAction().isVisible()
+    old_scale.trigger()
+
+
+def test_example_submenus_match_documents_and_research_in_both_languages(desk):
+    from pycme.literature import TITLES, preset_title
+
+    def cases(page):
+        menu = next(a.menu() for a in page.bar.actions() if a.text() in ("示例", "Examples"))
+        groups = {a.text()[:3]: a.menu() for a in menu.actions() if a.menu()}
+        assert list(groups) == [f"E{i:02d}" for i in range(1, 9)]
+        assert menu.actions()[0].text() in ("七模短时验证", "Seven-mode check")
+        presets = page.presets if hasattr(page, "presets") else page.case_actions
+        assert list(presets) == list(TITLES)
+        for key, action in presets.items():
+            assert action in groups[key[:3]].actions() and action.text() == preset_title(key)
+        return groups
+
+    doc = desk.current
+    cases(doc)["E03"].actions()[-1].trigger()
+    seeds = desk.current
+    assert seeds.section == "E03" and seeds.suggest.isHidden()
+    cases(seeds)["E04"].actions()[-1].trigger()
+    review = desk.current
+    assert review.section == "E04" and not review.suggest.isHidden()
+    desk.set_language("en")
+    cases(review)["E03"].actions()[-1].trigger()
+    assert desk.current is seeds
+    assert all(group.title().replace("·", "").isascii() for group in cases(seeds).values())
+    cases(seeds)["E07"].actions()[1].trigger()
+    page = desk.current
+    assert page.editor.base.preset == "E07-one-v1"
+    assert not page.refresh_grid_action.isEnabled()
+    page.refresh_grid_action.trigger()
+    assert "grid" not in desk.research
+    desk.tabs.setCurrentWidget(doc)
+    assert not doc.refresh_grid_action.isVisible()
+    doc.grid_action.trigger()
+    assert desk.current.section == "grid"
+    cases(desk.current)["E04"].actions()[-1].trigger()
+    assert desk.current is review
+    desk.tabs.setCurrentWidget(doc)
+    assert doc.refresh_grid_action.isVisible() and doc.refresh_grid_action.isEnabled()
+    desk.tabs.setCurrentWidget(page)
+    assert page.refresh_grid_action.isVisible() and not page.refresh_grid_action.isEnabled()
 
 
 def test_only_active_document_replays_and_queue_submission_cancels_the_timer(desk, qt_app):
@@ -145,6 +219,10 @@ def test_singletons_capacity_and_explicit_grid_refresh(desk, qt_app):
         desk.duplicate()
     assert len(desk.documents) == desk.tabs.count() == 10
     b = desk.current
+    assert not desk.copy_button.isEnabled() and not desk.new_button.isEnabled()
+    assert not b.new_action.isEnabled() and not b.presets["E05-x10d8-v1"].isEnabled()
+    assert not b.examples_button.menu().actions()[0].isEnabled()
+    assert b.parameters_in.isEnabled()
     b.edits["phase"].setText(".2")
     g = desk.open_grid(b)
     assert g.project.same_calculation(b.editor.snapshot())
@@ -158,6 +236,8 @@ def test_singletons_capacity_and_explicit_grid_refresh(desk, qt_app):
     assert e3 is desk.open_study(0) and e3.seed.value() == 93
     assert e4 is desk.open_study(2) and e4.seed.value() == 42
     assert e3.mode.count() == e4.mode.count() == 2
+    assert not e3.case_actions["E03-ramp-v1"].isEnabled()
+    assert e3.case_actions["E03-ramp-v1"].parent().actions()[-1].isEnabled()
     assert not e3.settings().targets and len(e4.settings().targets) == 4
     desk.tabs.setCurrentWidget(a)
     before = desk.documents
@@ -166,6 +246,7 @@ def test_singletons_capacity_and_explicit_grid_refresh(desk, qt_app):
     desk.close_page(b)
     qt_app.processEvents()
     desk.tabs.setCurrentWidget(a)
+    assert desk.copy_button.isEnabled() and a.presets["E05-x10d8-v1"].isEnabled()
     assert desk.duplicate() is not None and desk.tabs.count() == 13
 
 

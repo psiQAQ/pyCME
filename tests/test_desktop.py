@@ -567,7 +567,8 @@ def test_bundled_examples_load_from_a_foreign_directory_without_creating_outputs
 
 def test_literature_pair_reports_measured_growth_and_preserves_changed_inputs(window, tmp_path):
     actions = window.examples_button.menu().actions()
-    next(a for a in actions if "E01" in a.text() and "增益" in a.text()).trigger()
+    group = next(a.menu() for a in actions if a.text().startswith("E01"))
+    next(a for a in group.actions() if "增益" in a.text()).trigger()
     assert window.editor.snapshot().preset == "E01-pair-v1"
     assert "±8" in window.guide_info.text()
     assert window.guide_button.isVisible()

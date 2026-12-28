@@ -423,6 +423,18 @@ TOPICS = {
         "将编辑器中的输入和可选 η 保存为新 JSON，不会保存结果复场。",
         "Save current inputs and optional η to a new JSON file. Use HDF5 to include results.",
     ),
+    "导入": (
+        "模式表 CSV 用于新建设备。参数和色散 JSON 需要匹配当前参数体系。",
+        "Create a device from a mode table CSV. Parameter and dispersion JSON must match the current units.",
+    ),
+    "tabs.full": (
+        "已打开 10 个工程或案例。请先关闭其中一页。二维扫描、多种子统计和工作区间页仍可单独使用。",
+        "All 10 project and example tabs are in use. Close one to open another. The three research tabs remain available.",
+    ),
+    "project.export": (
+        "保存当前输入、色散、上次计算结果或选中时刻的频谱。结果与频谱需要先运行或打开存档。",
+        "Save inputs, dispersion, the last result or a spectrum. To export results, first run or open a result.",
+    ),
     "导入模式表 CSV…": (
         "用连续模号、积分色散和逐模衰减率创建器件工程。确认前请核对 SI 单位和器件参数。",
         "Create a device from consecutive modes, integrated dispersion and modal decay rates. Check SI units and device scales before confirming.",
@@ -538,6 +550,18 @@ TOPICS = {
     "计算后端": (
         "控制下一次求解。关于窗口可核对上次实际使用的设备。",
         "Select the backend for the next run. Check About for the device used for the last result.",
+    ),
+    "grid.source": (
+        "请先切换到非分段工程并选择可用的计算后端，然后打开扫描。",
+        "Select a project without segments and an available backend before opening a scan.",
+    ),
+    "grid.busy": (
+        "任务尚未结束。请先完成或撤回对应任务，再更换输入。",
+        "Finish or cancel the pending task before replacing its inputs.",
+    ),
+    "grid.backend": (
+        "请先为当前工程选择可用的计算后端。",
+        "First select an available backend for this project.",
     ),
     "二维扫描": (
         "首次打开复制本页输入，再次打开回到已有网格。切换工程后如需重建，选择“用本页参数更新二维扫描”。",

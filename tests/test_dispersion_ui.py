@@ -377,7 +377,7 @@ def test_incomplete_first_draft_can_use_defaults_or_cancel(page, monkeypatch, tm
     assert page.edits["kappa0"].text() == "1e-"
 
 
-@pytest.mark.parametrize("kind,action", [("dispersion","导入色散"), ("parameters","导入参数")])
+@pytest.mark.parametrize("kind,action", [("dispersion", "导入 → 色散"), ("parameters", "导入 → 参数")])
 def test_file_open_recognizes_exchange_files_without_the_suffix(page, tmp_path, kind, action):
     path = tmp_path/"test.json"
     page.save_file(path, kind)

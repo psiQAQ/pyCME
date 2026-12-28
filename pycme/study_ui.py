@@ -431,6 +431,7 @@ class StudyDialog(W.QDialog):
 
     def profile(self):
         mode = self.mode.currentData()
+        self.suggest.setVisible(self.report.spatial if self.report else mode >= 2)
         self.axes.setVisible(mode == 3)
         self.count.setValue([2, 1000, 4, 9][mode])
         self.seed.setValue(10000 if mode == 1 else 42)
@@ -671,6 +672,7 @@ class StudyDialog(W.QDialog):
 
     def display(self, selected=None, *, translating=False):
         report = self.report
+        self.suggest.setVisible(report.spatial)
         self.copy_counts.setVisible(report.distribution is not None)
         layer = self.layer.currentData() if translating else None
         self.layer.blockSignals(True)

@@ -10,7 +10,7 @@ from .grid_ui import GridDialog
 from .hints import HoverHelp, bind
 from .literature import TITLES, example, preset_title
 from .localization import translate_widgets
-from .menus import case_items, command, hover_action
+from .menus import command, examples_menu, hover_action
 from .messages import tr, translate_error
 from .run_queue import RunQueue
 from .study_ui import StudyDialog
@@ -114,16 +114,13 @@ class Workspace(DesktopHost):
         else:
             preferences.edit_preferences(self.current)
 
-    def add_research_menu(self, page):
+    def add_research_menu(self, page, simulation):
         menu = page.bar.addMenu("示例")
-        for target, key, label in case_items(menu):
-            action = command(target, label, lambda name=key: self.add_document(example(name), title=name))
-            bind(action, key[:3])
-            page.case_actions[key] = action
-        menu.addSeparator()
-        command(menu, "二维扫描", lambda: self.open_grid(self.last_document))
-        command(menu, "多种子统计", lambda: self.open_study(0))
-        command(menu, "工作区间与复核", lambda: self.open_study(2))
+        page.case_actions, page.document_actions = examples_menu(
+            menu, lambda name: self.open_path(EXAMPLES / name),
+            lambda key: self.add_document(example(key), title=key), self.open_study)
+        if isinstance(page, StudyDialog):
+            page.grid_action = command(simulation, "二维扫描", lambda: self.open_grid(self.last_document))
 
     def guide_section(self):
         if isinstance(self.current, Window):
@@ -138,9 +135,29 @@ class Workspace(DesktopHost):
             return
         if isinstance(page, Window):
             self.last_document = page
-        self.copy_button.setEnabled(isinstance(page, Window) and page not in self.closing_pages)
+        self.update_commands()
         self.menuBar().addActions(page.bar.actions())
         self.label_page(page)
+
+    def update_commands(self):
+        page = self.current
+        if page is None:
+            return
+        if isinstance(page, Window):
+            page.update_grid_actions()
+        elif isinstance(page, StudyDialog):
+            available = "grid" in self.research or (
+                self.last_document is not None and self.last_document.grid_action.isEnabled())
+            page.grid_action.setEnabled(available)
+            bind(page.grid_action, "二维扫描" if available else "grid.source")
+        room = len(self.documents) < LIMIT
+        self.new_button.setEnabled(room)
+        self.copy_button.setEnabled(room and isinstance(page, Window) and page not in self.closing_pages)
+        bind(self.new_button, "新建工程" if room else "tabs.full")
+        bind(self.copy_button, "duplicate" if room else "tabs.full")
+        for action, topic in page.document_actions.items():
+            action.setEnabled(room)
+            bind(action, topic if room else "tabs.full")
 
     def attach(self, page):
         self.sequence += 1
@@ -199,6 +216,8 @@ class Workspace(DesktopHost):
     def update_tabs(self):
         for page in self.pages:
             self.label_page(page)
+        if isinstance(self.current, Window):
+            self.current.update_grid_actions()
 
     def available(self):
         if len(self.documents) < LIMIT:
@@ -316,6 +335,7 @@ class Workspace(DesktopHost):
             else:
                 page.release_results()
         self.tabs.removeTab(self.tabs.indexOf(page))
+        self.update_commands()
         page.deleteLater()
 
     def confirm_page(self, page):

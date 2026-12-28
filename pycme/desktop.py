@@ -11,7 +11,7 @@ from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 
 from . import preferences, messages
 from .hints import HoverHelp, bind
-from .menus import case_items, main_menu
+from .menus import examples_menu, main_menu
 from .plots import PlotPanel, SlowTraces, width_text
 from .playback import PlaybackBar
 from .localization import StatusLabel, default_config, install_language, system_language, translate_widgets
@@ -558,19 +558,8 @@ class Window(DesktopHost):
         self.guide_job = None
         self.guide_closing = False
         menu = W.QMenu(self)
-        for name, source in (("七模短时验证", "seven_modes.json"), ("固定功率扫频", "fixed_power.json")):
-            action = menu.addAction(name)
-            action.triggered.connect(lambda checked=False, file=source: self.open_path(EXAMPLES / file))
-        menu.addSeparator()
-        self.presets = {}
-        for target, key, title in case_items(menu):
-            action = target.addAction(title)
-            bind(action, key[:3])
-            self.presets[key] = action
-            action.triggered.connect(lambda checked=False, preset=key: self.load_example(preset))
-        menu.addSeparator()
-        bind(menu.addAction("E03   多种子统计…", lambda: self.open_study(0)), "E03")
-        bind(menu.addAction("E04   工作区间与复核…", lambda: self.open_study(2)), "E04")
+        self.presets, self.document_actions = examples_menu(
+            menu, lambda name: self.open_path(EXAMPLES / name), self.load_example, self.open_study)
         body = self.splitter = W.QSplitter()
         body.setChildrenCollapsible(False)
         body.setHandleWidth(12)
@@ -766,8 +755,10 @@ class Window(DesktopHost):
             self.active_spectrum = panel
         elif self.active_spectrum not in self.panels or self.active_spectrum.kind != "spectrum":
             self.active_spectrum = next((p for p in self.panels if p.kind == "spectrum"), None)
-        self.frequency_menu.setEnabled(bool(self.frequency and self.frequency.isEnabled()))
-        self.scale_menu.setEnabled(self.scale is not None and not self.scale.isHidden())
+        for menu, box in ((self.frequency_menu, self.frequency), (self.scale_menu, self.scale)):
+            visible = box is not None and not box.isHidden()
+            menu.menuAction().setVisible(visible)
+            menu.setEnabled(visible and box.isEnabled())
 
     def panel_changed(self, panel):
         project = self.project
@@ -904,6 +895,8 @@ class Window(DesktopHost):
         self.message.style().polish(self.message)
         self.message.report(message, *values)
         busy = status in ("running", "queued")
+        if hasattr(self, "backend_menu"):
+            self.backend_menu.setEnabled(not busy)
         self.sample_info.setVisible(self.result is not None)
         self.playback.setEnabled(not busy)
         self.hold_text.setVisible(self.result is not None and bool(self.hold_text.text()))
@@ -935,12 +928,27 @@ class Window(DesktopHost):
     def update_run_actions(self):
         valid = self.backend.currentIndex() >= 0
         self.run_button.setEnabled(valid and self.status not in ("running", "queued"))
-        for command in (self.grid_action, self.hold_action):
-            segmented = hasattr(self.editor, "base") and self.editor.base.protocol is not None
-            command.setEnabled(valid and not segmented and (self.workspace is not None or self.run_button.isEnabled()))
-            bind(command, "cut.lock" if segmented else ("二维扫描" if command == self.grid_action else "固定失谐续算…"))
+        self.update_grid_actions()
         if not valid:
             self.message.report("已保存的后端在此版本不可用，请重新选择。")
+
+    def update_grid_actions(self):
+        segmented = hasattr(self.editor, "base") and self.editor.base.protocol is not None
+        reason = "cut.lock" if segmented else None
+        if self.backend.currentData() is None:
+            reason = "grid.backend"
+        elif not self.workspace and not self.run_button.isEnabled():
+            reason = "grid.busy"
+        for action, topic in ((self.grid_action, "二维扫描"), (self.hold_action, "固定失谐续算…")):
+            action.setEnabled(not reason)
+            bind(action, reason or topic)
+        if self.workspace:
+            scan = self.workspace.research.get("grid")
+            if scan and scan.busy:
+                reason = "grid.busy"
+            self.refresh_grid_action.setVisible(scan is not None)
+            self.refresh_grid_action.setEnabled(scan is not None and not reason)
+            bind(self.refresh_grid_action, reason or "用本页参数更新二维扫描…")
 
     def backend_changed(self):
         self.update_run_actions()
@@ -1274,6 +1282,8 @@ class Window(DesktopHost):
             self.message.report("保存失败    {0}", partial(diagnostic, str(error), self.editor.base))
 
     def open_grid(self):
+        if not self.grid_action.isEnabled():
+            return
         if self.workspace:
             return self.workspace.open_grid(self)
         from .grid_ui import GridDialog

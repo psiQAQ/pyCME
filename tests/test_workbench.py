@@ -177,6 +177,19 @@ def test_translating_open_scans_preserves_inputs_and_blind_review(qt_app):
         win.close()
 
 
+def test_single_backend_build_hides_the_backend_selector_in_both_places(qt_app, monkeypatch):
+    import sys
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    win = Window(EXAMPLE, language="en")
+    try:
+        assert win.backend.count() == 1 and win.backend.isHidden()
+        simulation = win.menuBar().actions()[3].menu()
+        assert not [a for a in simulation.actions() if a.text() == "Compute backend" and a.isVisible()]
+    finally:
+        win.close()
+
+
 def test_menus_shortcuts_and_unsaved_project_guard(qt_app, tmp_path, monkeypatch):
     win = Window(EXAMPLE, config_path=tmp_path / "ui.ini", language="en")
     win.show()

@@ -19,8 +19,8 @@ def translate_error(error):
 
 
 ZH_ERRORS = {
-    "open this file with Import dispersion, not Open project": "请使用“文件 → 导入色散 JSON”打开这条曲线。",
-    "open this file with Import parameters": "请使用“文件 → 导入参数 JSON”打开这组参数。",
+    "open this file with Import dispersion, not Open project": "请使用“文件 → 导入 → 色散 JSON”打开这条曲线。",
+    "open this file with Import parameters": "请使用“文件 → 导入 → 参数 JSON”打开这组参数。",
     "expected pycme-parameters version 1": "需要 pycme-parameters 第 1 版参数 JSON。",
     "wrong dispersion representation for this project": "色散体系与当前参数不符。Hz 表请在工程侧导入，无量纲表请在归一化侧导入。",
     "wrong parameter representation or units": "参数体系或单位不符。请切换到文件对应的工程或归一化参数页。",

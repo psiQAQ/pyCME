@@ -4,6 +4,7 @@ import sys
 from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 
 from . import about, messages
+from .hints import bind
 
 
 class ButtonAction(QtGui.QAction):
@@ -30,10 +31,12 @@ class ButtonAction(QtGui.QAction):
         return False
 
 
-def command(menu, text, execute, shortcut=""):
+def command(menu, text, execute, shortcut="", *, topic=None):
     action = menu.addAction(text)
     if shortcut:
         action.setShortcut(shortcut)
+    if topic:
+        bind(action, topic)
     action.triggered.connect(lambda: execute())
     return action
 
@@ -44,13 +47,19 @@ def choices(menu, title, box):
     # A plot menu follows the selected spectrum, even after the original plot is removed.
     current = box if callable(box) else lambda: box
 
+    def select(index):
+        box = current()
+        if (box is not None and box.isEnabled() and not box.isHidden()
+                and box.model().index(index, 0).flags() & Qt.Qt.ItemIsEnabled):
+            box.setCurrentIndex(index)
+
     def refresh():
         box = current()
         if box is None:
             return
         if not group.actions():
             for index in range(box.count()):
-                action = command(options, box.itemText(index), lambda i=index: current().setCurrentIndex(i))
+                action = command(options, box.itemText(index), lambda i=index: select(i))
                 action.setCheckable(True)
                 group.addAction(action)
         for i, action in enumerate(group.actions()):
@@ -109,17 +118,28 @@ def edit_menu(menu, window):
     ButtonAction(menu, "恢复载入的参数与初态", window.editor.reset_button)
 
 
-def case_items(menu):
-    """Group several preparations for one question under a single entry."""
-    from .hints import bind
-    from .literature import DARK_GROUPS, TITLES
+def examples_menu(menu, open_file, open_case, open_study):
+    """Documents and research tabs offer the same presets and study entry points."""
+    from .literature import DARK_GROUPS, TITLES, preset_title
+    documents = {}
+    for title, name in (("七模短时验证", "seven_modes.json"), ("固定功率扫频", "fixed_power.json")):
+        documents[command(menu, title, lambda path=name: open_file(path))] = title
+    menu.addSeparator()
     groups = {}
-    for key, title in TITLES.items():
+    for case, name in {
+        "E01": "增益与起振", "E02": "扫频功率台阶", "E03": "多种子统计",
+        "E04": "工作区间与复核", "E05": "单脉冲标度", **DARK_GROUPS,
+    }.items():
+        group = groups[case] = menu.addMenu(f"{case} · {name}")
+        bind(group.menuAction(), case)
+    actions = {}
+    for key in TITLES:
         case = key[:3]
-        if case in DARK_GROUPS and case not in groups:
-            groups[case] = menu.addMenu(case+" · "+DARK_GROUPS[case])
-            bind(groups[case].menuAction(), case)
-        yield groups.get(case, menu), key, title
+        actions[key] = command(groups[case], preset_title(key), lambda preset=key: open_case(preset), topic=case)
+        documents[actions[key]] = case
+    command(groups["E03"], "E03   多种子统计…", lambda: open_study(0), topic="E03")
+    command(groups["E04"], "E04   工作区间与复核…", lambda: open_study(2), topic="E04")
+    return actions, documents
 
 
 def main_menu(window, examples):
@@ -130,16 +150,22 @@ def main_menu(window, examples):
     window.open_action = command(file, "打开项目", host.open_dialog, "Ctrl+O")
     window.save_action = command(file, "另存项目", lambda: window.save_dialog("json"), "Ctrl+Shift+S")
     if window.workspace:
-        command(file, "复制标签页", host.duplicate, "Ctrl+Shift+D")
+        duplicate = command(file, "复制标签页", host.duplicate, "Ctrl+Shift+D")
         command(file, "关闭标签页", host.close_current, "Ctrl+W")
     file.addSeparator()
-    window.import_action = command(file, "导入模式表 CSV…", lambda: host.import_modes())
-    window.parameters_in = command(file, "导入参数 JSON…", window.import_parameters)
-    window.parameters_out = command(file, "导出参数 JSON…", lambda: window.save_dialog("parameters"))
-    window.curve_in = command(file, "导入色散 JSON…", window.choose_curve)
-    window.curve_out = command(file, "导出色散 JSON…", window.export_curve)
-    window.h5_action = command(file, "导出 HDF5", lambda: window.save_dialog("h5"))
-    window.csv_action = command(file, "导出频谱", lambda: window.save_dialog("csv"))
+    imports = file.addMenu("导入")
+    exports = file.addMenu("导出")
+    bind(exports.menuAction(), "project.export")
+    window.import_action = command(imports, "模式表 CSV…", lambda: host.import_modes(), topic="导入模式表 CSV…")
+    if window.workspace:
+        window.document_actions.update({window.new_action: "新建工程", window.open_action: "打开项目",
+                                        window.import_action: "导入模式表 CSV…", duplicate: "duplicate"})
+    window.parameters_in = command(imports, "参数 JSON…", window.import_parameters, topic="导入参数 JSON…")
+    window.curve_in = command(imports, "色散 JSON…", window.choose_curve)
+    window.parameters_out = command(exports, "参数 JSON…", lambda: window.save_dialog("parameters"))
+    window.curve_out = command(exports, "色散 JSON…", window.export_curve)
+    window.h5_action = command(exports, "结果 HDF5…", lambda: window.save_dialog("h5"), topic="导出 HDF5")
+    window.csv_action = command(exports, "当前帧频谱 CSV…", lambda: window.save_dialog("csv"), topic="导出频谱")
     file.addSeparator()
     command(file, "退出", host.close, "Ctrl+Q")
     edit_menu(bar.addMenu("编辑"), window)
@@ -158,10 +184,12 @@ def main_menu(window, examples):
     simulation = bar.addMenu("仿真")
     ButtonAction(simulation, "运行仿真", window.run_button, "F5")
     ButtonAction(simulation, "取消", window.cancel_button, "Shift+F5")
-    choices(simulation, "计算后端", window.backend)
+    if window.backend.count() > 1:
+        window.backend_menu = choices(simulation, "计算后端", window.backend)
     window.grid_action = command(simulation, "二维扫描", window.open_grid)
     if window.workspace:
-        command(simulation, "用本页参数更新二维扫描…", lambda: host.open_grid(window, refresh=True))
+        window.refresh_grid_action = command(simulation, "用本页参数更新二维扫描…",
+                                             lambda: host.open_grid(window, refresh=True))
     window.hold_action = command(simulation, "固定失谐续算…", window.open_hold)
     examples.setTitle("示例")
     examples.addSeparator()
@@ -206,8 +234,8 @@ def research_menu(dialog, *, scan):
     dialog.layout().setMenuBar(bar)
     file = bar.addMenu("文件")
     if workspace:
-        command(file, "新建工程", workspace.create_dialog, "Ctrl+N")
-        command(file, "打开项目", workspace.open_dialog)
+        new = command(file, "新建工程", workspace.create_dialog, "Ctrl+N")
+        open_project = command(file, "打开项目", workspace.open_dialog)
     ButtonAction(file, "打开结果" if scan else "重开批次", dialog.open_button, "Ctrl+O")
     if scan:
         ButtonAction(file, "另存结果", dialog.save_button, "Ctrl+Shift+S")
@@ -232,8 +260,8 @@ def research_menu(dialog, *, scan):
         ButtonAction(run, "保存人工复核", dialog.review_button)
     if hasattr(host, "set_language"):
         if workspace:
-            dialog.case_actions = {}
-            workspace.add_research_menu(dialog)
+            workspace.add_research_menu(dialog, run)
+            dialog.document_actions.update({new: "新建工程", open_project: "打开项目"})
         settings = bar.addMenu("设置")
         language_menu(settings if workspace else bar, host)
         settings.addAction(host.hover_action)
