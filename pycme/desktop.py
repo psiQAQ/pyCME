@@ -13,6 +13,7 @@ from . import preferences, messages
 from .hints import HoverHelp, bind
 from .menus import case_items, main_menu
 from .plots import PlotPanel, SlowTraces, width_text
+from .playback import PlaybackBar
 from .localization import StatusLabel, default_config, install_language, system_language, translate_widgets
 from .messages import tr, translate_error
 from . import Project, run_project, spectrum
@@ -632,12 +633,11 @@ class Window(DesktopHost):
         self.add_plot.setStyleSheet("padding: 2px 7px; font-size: 12px")
         footer.addWidget(self.add_plot)
         right.addLayout(footer)
-        self.sample_slider = W.QSlider(Qt.Qt.Orientation.Horizontal)
-        self.sample_slider.setAccessibleName("选择慢时间样本")
-        bind(self.sample_slider, "frame")
+        self.playback = PlaybackBar(self.present_frame)
+        self.sample_slider = self.playback.slider
         bind(self.sample_info, "frame")
         self.sample_slider.valueChanged.connect(self.select_sample)
-        right.addWidget(self.sample_slider)
+        right.addWidget(self.playback)
         self.hold_text = label("")
         bind(self.hold_text, "hold")
         self.hold_text.setWordWrap(True)
@@ -807,6 +807,11 @@ class Window(DesktopHost):
         panel.draw_dispersion(self.preview, self.sample_slider.value() if matches else None,
                               self.editor.preset)
 
+    def present_frame(self):
+        for panel in self.panels:
+            panel.plot.viewport().repaint()
+        self.sample_info.repaint()
+
     def select_sample(self, index):
         result = self.result
         if result is None:
@@ -900,7 +905,7 @@ class Window(DesktopHost):
         self.message.report(message, *values)
         busy = status in ("running", "queued")
         self.sample_info.setVisible(self.result is not None)
-        self.sample_slider.setVisible(self.result is not None)
+        self.playback.setEnabled(not busy)
         self.hold_text.setVisible(self.result is not None and bool(self.hold_text.text()))
         self.cancel_button.setEnabled(busy)
         self.restore_action.setEnabled(not busy and self.editor.preset is not None)
@@ -1077,9 +1082,7 @@ class Window(DesktopHost):
         self.saved_eta = state.saved_eta
         self.traces = SlowTraces(self.project, self.result) if self.result is not None else None
         self.update_eta(redraw=False)
-        with Qt.QSignalBlocker(self.sample_slider):
-            self.sample_slider.setRange(0, len(self.result.time)-1 if self.result is not None else 0)
-            self.sample_slider.setValue(state.frame)
+        self.playback.set_frames(len(self.result.time) if self.result is not None else 0, state.frame)
         self.set_panels(state.panels)
         for panel, ranges in zip(self.panels, state.views, strict=True):
             panel.restore_ranges(*ranges)
@@ -1118,6 +1121,7 @@ class Window(DesktopHost):
             self.system.select(active)
         if active == normalized or not self.system.isEnabled():
             return False
+        self.playback.pause()
         old = self.drafts.get(normalized)
         first_conversion = normalized and not old and choice is None
         if not normalized:
@@ -1162,6 +1166,7 @@ class Window(DesktopHost):
         return True
 
     def confirm_changes(self):
+        self.playback.pause()
         if not self.confirm_active():
             return False
         other = not self.editor.base.normalized
@@ -1324,6 +1329,7 @@ class Window(DesktopHost):
             super().open_guide(section=section, rebuild=rebuild)
 
     def compare_example(self):
+        self.playback.pause()
         preset = self.editor.base.preset
         published, analytic, benchmark = references(preset)
         note = tr("前三栏对应原始预设。修改条件后需独立核对收敛。")
@@ -1414,6 +1420,7 @@ class Window(DesktopHost):
             self.guide_info.setText(text.replace("\n", "    "))
 
     def reset_result(self, project):
+        self.playback.set_frames(0)
         self.cancel_hold_reader()
         self.preview = project
         self.project = self.worker.project = project
@@ -1462,6 +1469,7 @@ class Window(DesktopHost):
             partial(translate_error, project.cost_notice))
 
     def start(self):
+        self.playback.pause()
         if self.queue.busy(self):
             return
         if self.backend.currentIndex() < 0:
@@ -1549,13 +1557,12 @@ class Window(DesktopHost):
         self.reset_plots()
         self.result = self.worker.result
         if self.result is None:
+            self.playback.set_frames(0)
             self.show_status("failed", "运行失败    {0}", partial(diagnostic, self.worker.error, self.project))
             return
         result = self.result
         try:
-            with Qt.QSignalBlocker(self.sample_slider):
-                self.sample_slider.setRange(0, len(result.time)-1)
-                self.sample_slider.setValue(len(result.time)-1)
+            self.playback.set_frames(len(result.time), len(result.time)-1)
             self.traces = SlowTraces(self.project, result)
             self.update_eta(redraw=False)
             self.draw_traces()
@@ -1686,11 +1693,15 @@ class Window(DesktopHost):
         return path
 
     def save_dialog(self, kind):
+        self.playback.pause()
+        # A modal file picker has its own event loop. Freeze the data and
+        # original frame before entering it, even if the slider moves later.
+        snapshot = self.project, self.result, self.sample_slider.value()
         path = self.export_destination(kind)
         if not path:
             return False
         try:
-            self.save_file(path, kind)
+            self.save_file(path, kind, snapshot=snapshot)
             preferences.remember_folder(self.preferences, "export", path)
             self.message.report("已保存    {0}", path)
             return True
@@ -1698,8 +1709,10 @@ class Window(DesktopHost):
             self.message.report("保存失败    {0}", partial(translate_error, str(error)))
             return False
 
-    def save_file(self, path, kind):
+    def save_file(self, path, kind, *, snapshot=None):
         check_output_path(path)
+        if snapshot is None:
+            snapshot = self.project, self.result, self.sample_slider.value()
         if kind in ("dispersion", "active"):
             dispersion_curve(self.editor.snapshot(), active_only=kind == "active").save(path)
             return
@@ -1715,10 +1728,13 @@ class Window(DesktopHost):
             self.title_path = str(path)
             self.update_exploration()
         elif kind == "h5":
-            project = self.project.with_analysis_eta(self.eta_value())
-            save_result(path, project, self.result)
+            original, result, _ = snapshot
+            if result is not self.result:
+                raise ValueError(tr("结果已更换，请重新导出。"))
+            project = original.with_analysis_eta(self.eta_value())
+            save_result(path, project, result)
         elif kind == "csv":
-            export_spectrum(path, self.project, self.result, self.sample_slider.value())
+            export_spectrum(path, *snapshot)
             return
         else:
             raise ValueError(f"unknown export type: {kind}")

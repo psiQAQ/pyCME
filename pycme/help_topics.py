@@ -375,6 +375,26 @@ TOPICS = {
         "只关闭此图区，至少保留一个。轨迹和所有已计算样本仍在。",
         "Remove this panel and keep at least one plot. The trajectory and its samples remain available.",
     ),
+    "play.toggle": (
+        "播放或暂停已保存的复场。正放到末帧后，再播放会从首帧开始。倒放方向相反。切换页面会暂停。",
+        "Play or pause the saved fields. Starting forward at the end restarts from the first frame. Reverse works the other way. Changing pages pauses playback.",
+    ),
+    "play.home": (
+        "暂停并回到第一份留存复场。只保存尾段时，这一帧的仿真时间可能大于零。",
+        "Pause at the first retained field. For a stored tail, this may be later than simulation time zero.",
+    ),
+    "play.loop": (
+        "到达边界后，按同一方向从另一端继续。不在首尾两帧之间插值。",
+        "Resume from the other end in the same direction. No frames are interpolated between endpoints.",
+    ),
+    "play.speed": (
+        "输入每秒播放的帧数，正整数正放，负整数倒放。每步对应一份留存复场。实际仿真时间间隔可能不均匀。",
+        "Enter a nonzero integer in frames per second. Use negative values for reverse. Each frame is a saved field. Simulated time intervals may differ.",
+    ),
+    "play.strategy": (
+        "逐帧模式在绘制较慢时减速。保持速度允许跳过中间帧，可能略过协议切点，原始样本全部保留。",
+        "Every frame slows down to show all fields. Keep pace may skip intermediate frames, including switches. It preserves all original samples.",
+    ),
     "frame": (
         "切换保存的慢时间样本。频谱和快时间波形随帧更新，功率曲线上的竖线同步移动。",
         "Select a saved slow-time sample. Spectrum, waveform and time cursors follow the same frame.",

@@ -47,6 +47,32 @@ def desk(qt_app, tmp_path, monkeypatch):
     qt_app.processEvents()
 
 
+def test_only_active_document_replays_and_queue_submission_cancels_the_timer(desk, qt_app):
+    source = desk.current
+    source.start()
+    wait(lambda: source.status == "completed")
+    player = source.playback
+    player.speed.setText("-1")
+    player.play.click()
+    assert player.playing
+    clone = desk.duplicate()
+    assert not player.playing and not clone.playback.playing
+    assert source.sample_slider.value() == clone.sample_slider.value()
+    clone.playback.play.click()
+    assert clone.playback.playing
+    desk.tabs.setCurrentWidget(source)
+    assert not clone.playback.playing
+    player.play.click()
+    source.start()
+    assert not player.playing and not player.timer.isActive()
+    wait(lambda: source.status == "completed")
+    player.play.click()
+    source.switch_system(True, choice="default")
+    assert not player.playing and player.isHidden()
+    player.advance()
+    assert source.result is None and player.slider.value() == 0
+
+
 def test_copy_preserves_both_drafts_result_view_and_independent_edits(desk, qt_app):
     source = desk.current
     source.start()

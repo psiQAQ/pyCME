@@ -106,6 +106,60 @@ def test_small_desktop_keeps_the_decibel_label_inside_the_axis(window):
     assert window.width() <= 1000 and window.height() <= 680
 
 
+def test_playback_paints_each_selected_field_and_freezes_the_export(window, monkeypatch, tmp_path):
+    import csv
+    player = window.playback
+    assert player.isHidden()
+    window.start()
+    wait_until(lambda: window.status == "completed")
+    assert player.isVisible() and window.sample_slider is player.slider
+    result = window.result
+    painted = []
+
+    class PaintLog(QtCore.QObject):
+        def eventFilter(self, obj, event):
+            if event.type() == QtCore.QEvent.Paint:
+                painted.append(player.slider.value())
+            return False
+
+    log = PaintLog()
+    window.panels[0].plot.viewport().installEventFilter(log)
+    player.home.click()
+    player.speed.setText("40")
+    player.play.click()
+    wait_until(lambda: player.slider.value() >= 4)
+    player.play.click()
+    assert not player.playing and set(range(1, 5)) <= set(painted)
+    i = player.slider.value()
+    assert f"{i+1} / {len(result.time)}" in window.sample_info.text()
+    assert window.panels[2].cursor.value() == result.time[i]*1e6
+    path = tmp_path/"回放 频谱.csv"
+    player.speed.setText("-20")
+    player.play.click()
+    window.set_language("en")
+    assert player.playing and player.slider.value() == i
+    assert player.play.accessibleName() == "Pause"
+
+    def choose(kind):
+        assert not player.playing
+        QtTest.QTest.qWait(120)
+        assert player.slider.value() == i
+        player.slider.setValue(0)
+        return path
+
+    monkeypatch.setattr(window, "export_destination", choose)
+    assert window.save_dialog("csv")
+    with path.open(encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == len(window.project.model.mu)
+    assert float(rows[0]["time_s"]) == result.time[i]
+    np.testing.assert_allclose([float(row["phase_rad"]) for row in rows], np.angle(result.amplitudes[i]))
+    player.play.click()
+    monkeypatch.setattr(window, "export_destination", lambda kind: "")
+    assert not window.save_dialog("csv") and not player.playing
+    window.set_language("zh-CN")
+
+
 def test_calibrated_fixed_drive_keeps_physical_waveform_units(window):
     p = Project.load(EXAMPLE)
     old = Project(p.model, p.initial, p.time_s, normalized=True, calibrated=True)
