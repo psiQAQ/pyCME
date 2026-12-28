@@ -10,9 +10,9 @@ from .localization import translate_widgets
 from .normalized import scales
 from .plot_axes import RightAxis
 from .dark import notches
-from .literature import CONVERSION, DARK_PRESETS, EXCITATION, FRONTS
-from .observables import (ModalTotals, circulating_trace, mean_intensity, reference_frequencies,
-                          relative_output, spectrum_readout, through_power, waveform)
+from .literature import CONVERSION, EXCITATION, FRONTS
+from .observables import (ModalTotals, centered_waveform, circulating_trace, mean_intensity,
+                          reference_frequencies, relative_output, spectrum_readout, through_power)
 
 
 def width_text(seconds):
@@ -106,13 +106,14 @@ class PlotPanel(W.QFrame):
         self.scale.setCurrentIndex(1)
         self.dispersion_unit = selector("色散纵轴", [("MHz", "MHz"), ("kHz", "kHz")])
         bind(self.dispersion_unit, "积分色散")
+        self.wave_axis = selector("快时间横轴", [("turns", "θ/2π"), ("ps", "τ / ps")])
         self.wave_unit = selector("快时间纵轴", [
             ("normalized", "归一化强度 |u|²"), ("envelope", "包络强度 |A|²"),
             ("watts", "瞬时循环功率 · W")])
         self.lines = selector("功率曲线", [
             ("both", "总量与梳齿"), ("total", "仅总量"), ("comb", "仅梳齿 · 去泵浦")])
         if saved:
-            for name in ("frequency", "scale", "wave_unit", "lines", "dispersion_unit"):
+            for name in ("frequency", "scale", "wave_axis", "wave_unit", "lines", "dispersion_unit"):
                 value = saved.get(name)
                 if isinstance(value, str):
                     box = getattr(self, name)
@@ -137,7 +138,7 @@ class PlotPanel(W.QFrame):
         bind(self.phase_options, "相位")
         self.build_phase_menu(saved or {})
         self.tools.addWidget(self.phase_options)
-        for box in (self.frequency, self.scale, self.wave_unit, self.lines, self.dispersion_unit):
+        for box in (self.frequency, self.scale, self.wave_axis, self.wave_unit, self.lines, self.dispersion_unit):
             self.tools.addWidget(box)
             box.currentIndexChanged.connect(self.option_changed)
         self.tools.addStretch()
@@ -249,7 +250,8 @@ class PlotPanel(W.QFrame):
         return dict(version=2, kind=self.kind, frequency=self.preferred_frequency, scale=self.scale.currentData(),
                     spectrum_lines=visible, relative_phase=self.relative_phase.isChecked(),
                     gate=self.gate.isChecked(), threshold=self.threshold.value(),
-                    wave_unit=self.preferred_wave, lines=self.lines.currentData(),
+                    wave_axis=self.wave_axis.currentData(), wave_unit=self.preferred_wave,
+                    lines=self.lines.currentData(),
                     dispersion_unit=self.dispersion_unit.currentData())
 
     def toggle_spectrum(self):
@@ -280,7 +282,9 @@ class PlotPanel(W.QFrame):
         self.frequency.setVisible(spectrum or self.kind == "dispersion")
         self.dispersion_unit.setVisible(self.kind == "dispersion")
         self.spectrum_controls()
-        self.wave_unit.setVisible(self.kind == "wave")
+        self.wave_half_range = .5
+        self.wave_axis.hide()
+        self.wave_unit.hide()
         self.lines.setVisible(self.kind in ("cavity", "port"))
         if spectrum:
             self.phase_curve = pg.PlotDataItem(pen=None, symbol="o", symbolSize=5,
@@ -314,6 +318,8 @@ class PlotPanel(W.QFrame):
 
     def reset_zoom(self):
         self.plot.enableAutoRange()
+        if self.kind == "wave":
+            self.plot.setXRange(-self.wave_half_range, self.wave_half_range, padding=0)
         if self.kind == "spectrum":
             self.right.phase(self.show_phase.isChecked(), self.show_intensity.isChecked())
             self.fit_spectrum_x()
@@ -469,39 +475,41 @@ class PlotPanel(W.QFrame):
     def draw_wave(self, project, pulse, normalized, *, time=None):
         m = project.model if time is None else project.model_at(time)
         valid = m.g0 > 0 and m.kappa[m.pump_index] > 0
+        self.wave_axis.setVisible(project.physical)
+        ps = project.physical and self.wave_axis.currentData() == "ps"
         box = self.wave_unit
+        box.setVisible(project.physical)
         for i, enabled in enumerate((valid, project.physical, project.physical)):
-            box.model().item(i).setEnabled(bool(enabled))
+            if box.model().item(i).isEnabled() != bool(enabled):
+                box.model().item(i).setEnabled(bool(enabled))
+                box.view().setRowHidden(i, not enabled)
         unit = self.preferred_wave
         if not box.model().item(box.findData(unit)).isEnabled():
             unit = "normalized" if valid else "envelope"
         if box.currentData() != unit:
             with Qt.QSignalBlocker(box):
                 box.setCurrentIndex(box.findData(unit))
-        values = waveform(project, pulse, unit, time=time)
-        x = pulse.time_s * (m.d1 if normalized else 1e12)
-        centered = project.preset in DARK_PRESETS
-        if centered:
-            # The guide cuts the ring opposite zero. Never track a peak or dip.
-            x = x - x[len(x)//2]
-            values = np.fft.fftshift(values)
+        x, values = centered_waveform(project, pulse, unit, ps=ps, time=time)
+        period_s = 2*np.pi/m.d1
+        self.wave_half_range = period_s*5e11 if ps else .5
         self.curve.setData(x, values)
         y_label = {"normalized": tr("归一化强度 |u|²"), "envelope": tr("包络强度 |A|²"),
                    "watts": tr("循环功率 / W")}[unit]
         short = {"normalized": "|u|²", "envelope": "|A|²", "watts": "P / W"}
-        self.axes((normalized, unit, centered), tr("方位角 θ / rad") if normalized else tr("快时间 τ / ps"),
+        self.axes((ps, self.wave_half_range, unit), tr("快时间 τ / ps") if ps else "θ/2π",
                   y_label, short[unit])
-        plot_topics(self.plot, "angle" if normalized else "fast", source(box.currentText()), "快时间波形")
+        bind(self.wave_axis, "fast" if ps else "angle")
+        plot_topics(self.plot, "fast" if ps else "angle", source(box.currentText()), "快时间波形")
         bind(self.info, "peaks")
         width = "—"
         if pulse.fwhm_s is not None:
-            width = f"{m.d1*pulse.fwhm_s:.5g} rad" if normalized else width_text(pulse.fwhm_s)
+            width = width_text(pulse.fwhm_s) if ps else tr("{0:.5g} 圈", pulse.fwhm_s/period_s)
         peak = f"≈ {values.max():.6g} W" if unit == "watts" else f"{values.max():.6g}"
         key = project.preset
         if key in FRONTS or key in EXCITATION or (key in CONVERSION and not CONVERSION[key][0]):
             profile = notches(pulse.intensity)
             if profile.count:
-                widths = " / ".join(f"{2*np.pi*w:.4g} rad" if normalized else width_text(2*np.pi*w/m.d1)
+                widths = " / ".join(width_text(period_s*w) if ps else tr("{0:.5g} 圈", w)
                                     for w in profile.widths[:3])
                 if profile.count > 3:
                     widths += " …"

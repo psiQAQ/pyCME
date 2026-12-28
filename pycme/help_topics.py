@@ -304,12 +304,12 @@ TOPICS = {
         "10 log₁₀(|uμ|²). The 0 dB reference is |uμ|² = 1 for every frame.",
     ),
     "fast": (
-        "一圈内的快时间 τ = θ/D₁，单位 ps。首尾相接，末点不重复第一点。E06–E08 将固定零点画在中央，负坐标加一个周期仍指同一帧的同一位置。",
-        "Fast time τ = θ/D₁ in ps over one round trip. The ends wrap without duplicating a sample. E06–E08 center the fixed origin. Negative coordinates wrap to the end of the period.",
+        "快时间 τ = θ/D₁，单位 ps。零点固定居中，一圈为 2π/D₁ 秒，首尾相接。宽度以 ps 或 fs 显示。",
+        "Fast time τ = θ/D₁ in ps, centered at a fixed origin. Each turn spans 2π/D₁ seconds. Widths are in ps or fs.",
     ),
     "angle": (
-        "方位角 θ = D₁τ，单位 rad。E06–E08 从 −π 画到 π，其余案例从 0 画到 2π。两端是环上同一点，零点不跟随脉冲移动。",
-        "Azimuth θ = D₁τ in rad. E06–E08 span −π to π. Other cases span 0 to 2π. The endpoints meet on the ring and the origin stays fixed as the pulse moves.",
+        "θ/2π 表示一圈中的位置，范围 −0.5 到 0.5。两端相接，零点不跟随脉冲移动。宽度以圈计，E06 文献读数另用论文的快时间尺度。",
+        "θ/2π gives the position in turns from −0.5 to 0.5. The ends meet and the origin stays fixed. Widths use turns. The E06 paper comparison uses its own fast-time scale.",
     ),
     "归一化强度 |u|²": (
         "归一化强度 |u|² = (2g₀/κ)|A|²。这里用固定的物理尺度归一化，可直接比较不同帧的峰高。",

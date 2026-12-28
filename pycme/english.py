@@ -228,6 +228,8 @@ EN = {
     "停扫后 {0} 点 · 峰区 {1}–{2} · 峰峰差  平均循环功率 {3:.4g} W  瞬时峰值 {4:.4g} W  半高宽 {5}":
         "Hold · {0} samples · {1}–{2} regions · Peak-to-peak changes in mean power {3:.4g} W, instantaneous peak {4:.4g} W, FWHM {5}",
     "快时间纵轴": "Waveform scale",
+    "快时间横轴": "Waveform axis",
+    "{0:.5g} 圈": "{0:.5g} turns",
     "归一化强度 |u|²": "Normalized |u|²",
     "瞬时循环功率 · W": "Instantaneous power · W",
     "循环功率 / W": "Circulating power / W",

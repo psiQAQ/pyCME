@@ -43,3 +43,27 @@ def test_zero_or_weak_reference_and_asymmetric_window():
     for bad in (float("inf"), np.nan, .001):
         with pytest.raises(ValueError):
             spectrum_readout(m, spec, threshold=bad)
+
+
+@pytest.mark.parametrize("size", [7, 8])
+def test_centered_wave_uses_one_fixed_origin_and_preserves_the_seam(size):
+    from pycme import Project
+    from pycme.observables import centered_waveform, pulse_metrics
+
+    m = CME(mu=[-1, 0, 1], omega0=100, d1=10, kappa0=1, kappa_ex=1, g0=4)
+    # A(x) = 1 - cos(2πx), one peak spanning the cut at half a turn.
+    a = np.array([-.5, 1, -.5], dtype=complex)
+    project = Project(m, a, [0, .01])
+    pulse = pulse_metrics(m, a, size)
+    original = pulse.intensity.copy()
+    x, y = centered_waveform(project, pulse, "normalized")
+    assert x[size//2] == 0 and x[-1] < .5
+    assert x[0] == pytest.approx(-(size//2)/size)
+    np.testing.assert_allclose(np.diff(x), 1/size, atol=1e-15)
+    np.testing.assert_allclose(y, 4*(1-np.cos(2*np.pi*x))**2, atol=1e-13, rtol=1e-13)
+    assert pulse.count == 1 and pulse.fwhm_s is not None
+    assert y.mean() == pytest.approx(6)
+    ps, envelope = centered_waveform(project, pulse, "envelope", ps=True)
+    np.testing.assert_allclose(ps, x*(2*np.pi/10)*1e12, rtol=1e-13)
+    np.testing.assert_array_equal(y, 4*envelope)
+    np.testing.assert_array_equal(original, pulse.intensity)

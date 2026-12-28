@@ -240,6 +240,18 @@ def waveform(project, pulse, unit="normalized", *, time=None):
     raise ValueError("unknown waveform unit")
 
 
+def centered_waveform(project, pulse, unit="normalized", *, ps=False, time=None):
+    """One turn with the same angular zero for every field, without a duplicate endpoint."""
+    if ps and not project.physical:
+        raise ValueError("physical waveform units require a calibrated device")
+    values = waveform(project, pulse, unit, time=time)
+    size = len(values)
+    x = (np.arange(size) - size//2) / size
+    if ps:
+        x *= (2*np.pi/project.model.d1)*1e12
+    return x, np.fft.fftshift(values)
+
+
 @np.errstate(over="raise", invalid="raise")
 def pulse_metrics(model, amplitudes, size=None):
     """Periodic half-maximum regions, strongest width and approximate circulating watts.

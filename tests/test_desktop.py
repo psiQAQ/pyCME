@@ -106,6 +106,20 @@ def test_small_desktop_keeps_the_decibel_label_inside_the_axis(window):
     assert window.width() <= 1000 and window.height() <= 680
 
 
+def test_calibrated_fixed_drive_keeps_physical_waveform_units(window):
+    p = Project.load(EXAMPLE)
+    old = Project(p.model, p.initial, p.time_s, normalized=True, calibrated=True)
+    window.display_project(Project.from_json(old.to_json()))
+    wave = window.panels[1]
+    assert not wave.wave_unit.isHidden() and not wave.wave_axis.isHidden()
+    wave.wave_axis.setCurrentIndex(wave.wave_axis.findData("ps"))
+    wave.wave_unit.setCurrentIndex(wave.wave_unit.findData("watts"))
+    assert "W" in wave.plot.getAxis("left").labelText
+    assert "ps" in wave.plot.getAxis("bottom").labelText
+    half = np.pi/p.model.d1*1e12
+    np.testing.assert_allclose(wave.plot.viewRange()[0], [-half, half])
+
+
 def test_each_plot_keeps_manual_zoom_until_its_own_reset(window):
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
@@ -160,8 +174,14 @@ def test_plots_follow_the_real_worker_and_invalid_input_is_localized(window):
     wave = window.panels[1]
     x, y = wave.curve.getData()
     tau, field = reconstruct(p.model, a, size=len(x))
-    np.testing.assert_allclose(x, tau*1e12, rtol=1e-13)
+    np.testing.assert_array_equal(x, (np.arange(len(x))-len(x)//2)/len(x))
+    assert wave.plot.getAxis("bottom").labelText == "θ/2π"
+    assert wave.plot.viewRange()[0] == pytest.approx([-.5, .5])
+    field = np.fft.fftshift(field)
     np.testing.assert_allclose(y, 4*abs(field)**2, rtol=1e-13)
+    wave.wave_axis.setCurrentIndex(wave.wave_axis.findData("ps"))
+    np.testing.assert_allclose(wave.curve.getData()[0], (tau-tau[len(tau)//2])*1e12, rtol=1e-11)
+    np.testing.assert_array_equal(wave.curve.getData()[1], y)
     assert "|u|²" in wave.plot.getAxis("left").labelText
     wave.wave_unit.setCurrentIndex(wave.wave_unit.findData("envelope"))
     x, y = wave.curve.getData()
@@ -310,6 +330,7 @@ def test_selecting_a_sample_updates_power_fields_and_export(window, tmp_path):
     assert "W" in panel.plot.getAxis("left").labelText
     assert "μs" in panel.plot.getAxis("bottom").labelText
     assert "包络强度" in window.panels[1].wave_unit.currentText()
+    assert window.panels[1].wave_unit.view().isRowHidden(0)
     window.sample_slider.setValue(1)
     window.scale.setCurrentIndex(window.scale.findData("linear"))
     _, photons = window.panels[0].curve.getData()
@@ -1099,7 +1120,7 @@ def test_small_english_workspace_keeps_units_on_each_visible_axis(window):
             assert axis.label.sceneBoundingRect().height() <= axis.geometry().height(), axis.labelText
         assert "mW" in last.plot.getAxis("left").labelText
         assert "μs" in last.plot.getAxis("bottom").labelText
-        assert "ps" in window.panels[1].plot.getAxis("bottom").labelText
+        assert window.panels[1].plot.getAxis("bottom").labelText == "θ/2π"
     finally:
         window.set_language("zh-CN")
 
