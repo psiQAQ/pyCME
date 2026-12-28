@@ -31,8 +31,8 @@ def bind(control, topic):
     control.setProperty("helpTopic", topic)
 
 
-def plot_topics(plot, x, y, body):
-    plot.setProperty("helpAxes", [x, y])
+def plot_topics(plot, x, y, body, right=None):
+    plot.setProperty("helpAxes", [x, y, right])
     bind(plot, body)
 
 
@@ -57,8 +57,9 @@ def topic_for(control, pos):
         axes = parent.property("helpAxes")
         if axes:
             point = parent.mapToScene(pos)
-            for side, topic in zip(("bottom", "left"), axes):
-                if parent.getAxis(side).sceneBoundingRect().contains(point):
+            for side, topic in zip(("bottom", "left", "right"), axes):
+                axis = parent.getAxis(side)
+                if topic and axis.isVisible() and axis.sceneBoundingRect().contains(point):
                     return topic
         return parent.property("helpTopic")
     if isinstance(control, (W.QMenuBar, W.QMenu)):
@@ -181,6 +182,10 @@ class HoverHelp(Qt.QObject):
             if topic in TOPICS:
                 language = 1 if messages.language == "en" else 0
                 text = TOPICS[topic][language]
+                if topic == "腔内频谱" and isinstance(widget.parentWidget(), pg.PlotWidget):
+                    panel = widget.parentWidget().parentWidget()
+                    if hasattr(panel, "spectrum_tip") and (values := panel.spectrum_tip(event.pos())):
+                        text = values + "\n" + text
                 if widget.toolTip():
                     if len(widget.toolTip()) > 250:
                         return False

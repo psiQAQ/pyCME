@@ -2,6 +2,26 @@
 
 # Names shared with the editor refer to the device draft by default.
 TOPICS = {
+    "强度": (
+        "显示左轴模强度。可用线性或三种 dB 参考，至少保留强度和相位中的一项。",
+        "Show modal intensity on the left. Choose linear or one of three dB references. Keep at least one layer visible.",
+    ),
+    "相位": (
+        "右轴为相位除以 2π，单位为圈。默认使用原始复场，可减去本帧腔内泵模的相位。零振幅无相位，极弱线的相位可能不可靠。",
+        "The right axis shows phase in turns. Use raw phase or subtract the intracavity pump phase in this frame. Zero amplitudes have no phase. Very weak lines can have unreliable phases.",
+    ),
+    "phase.gate": (
+        "相对本帧最强线的强度门限，单位 dB。只隐藏低于门限的相位点，不改变参考、复场、导出或判据。",
+        "Intensity threshold in dB relative to the strongest line in this frame. It only hides phase markers below the threshold. References, fields, exports and measurements stay unchanged.",
+    ),
+    "dB · 泵模": (
+        "同帧腔内泵模 μ = 0 为 0 dB。泵模为零时不可用。",
+        "The intracavity pump mode μ = 0 sets 0 dB in each frame. A zero pump cannot serve as a reference.",
+    ),
+    "dB · 最强线": (
+        "整帧最强线为 0 dB。缩放横轴不会改变参考。",
+        "The strongest line in the complete frame sets 0 dB, even when zoomed in.",
+    ),
     "dips": (
         "暗谷宽度取两侧前沿经过高、低平台强度中点的间隔，跨周期边界连续计算。谷底与纵轴同单位。宽度不代表长期稳定性。",
         "Measure the circular distance between the two crossings of the midpoint intensity of the plateaus. The minimum uses the vertical axis units. Width alone does not establish stability.",

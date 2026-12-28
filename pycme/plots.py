@@ -2,16 +2,17 @@
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6 import QtCore as Qt, QtWidgets as W
+from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 
 from .messages import tr, translate_error
 from .hints import bind, plot_topics, source
 from .localization import translate_widgets
 from .normalized import scales
+from .plot_axes import RightAxis
 from .dark import notches
 from .literature import CONVERSION, DARK_PRESETS, EXCITATION, FRONTS
 from .observables import (ModalTotals, circulating_trace, mean_intensity, reference_frequencies,
-                          relative_output, through_power, waveform)
+                          relative_output, spectrum_readout, through_power, waveform)
 
 
 def width_text(seconds):
@@ -20,9 +21,21 @@ def width_text(seconds):
     return f"{seconds*1e12:.5g} ps"
 
 
+class PlotChoice(W.QComboBox):
+    """Reserve space for the visible caption, even on small research pages."""
+
+    def minimumSizeHint(self):
+        hint = super().minimumSizeHint()
+        hint.setWidth(self.fontMetrics().horizontalAdvance(self.currentText()) + 32)
+        return hint
+
+    def sizeHint(self):
+        return self.minimumSizeHint()
+
+
 def selector(name, options):
-    box = W.QComboBox()
-    box.setSizeAdjustPolicy(W.QComboBox.AdjustToContents)
+    box = PlotChoice()
+    box.currentTextChanged.connect(box.updateGeometry)
     box.setAccessibleName(name)
     for key, title in options:
         box.addItem(title, key)
@@ -74,6 +87,8 @@ class PlotPanel(W.QFrame):
             QComboBox {padding: 3px 5px}
             QComboBox#content {font-weight: bold; color: #153d60}
             QPushButton {padding: 2px 6px; font-size: 12px; font-weight: normal}
+            QPushButton#intensity:checked {color: white; background: #087970; border-color: #087970}
+            QPushButton#phase:checked {color: white; background: #99336f; border-color: #99336f}
         """)
         layout = W.QVBoxLayout(self)
         layout.setContentsMargins(12, 6, 12, 5)
@@ -86,7 +101,9 @@ class PlotPanel(W.QFrame):
         self.content.setCurrentIndex(self.content.findData(kind))
         self.frequency = selector("光谱横轴", [
             ("mode", "模号 μ"), ("cold", "冷腔 THz"), ("reference", "参考 THz"), ("relative", "相对 GHz")])
-        self.scale = selector("光谱纵轴", [("linear", "光子数"), ("db", "dB · 参考 1 光子")])
+        self.scale = selector("光谱纵轴", [("linear", "光子数"), ("db", "dB · 参考 1 光子"),
+                                       ("pump", "dB · 泵模"), ("peak", "dB · 最强线")])
+        self.scale.setCurrentIndex(1)
         self.dispersion_unit = selector("色散纵轴", [("MHz", "MHz"), ("kHz", "kHz")])
         bind(self.dispersion_unit, "积分色散")
         self.wave_unit = selector("快时间纵轴", [
@@ -99,12 +116,27 @@ class PlotPanel(W.QFrame):
                 value = saved.get(name)
                 if isinstance(value, str):
                     box = getattr(self, name)
-                    box.setCurrentIndex(max(0, box.findData(value)))
+                    index = box.findData(value)
+                    if index >= 0:
+                        box.setCurrentIndex(index)
         self.preferred_wave = self.wave_unit.currentData()
         self.wave_unit.currentIndexChanged.connect(self.remember_wave)
         self.preferred_frequency = self.frequency.currentData()
         self.frequency.currentIndexChanged.connect(self.remember_frequency)
         self.tools.addWidget(self.content)
+        self.show_intensity = W.QPushButton("强度")
+        self.show_phase = W.QPushButton("相位")
+        for control, name in ((self.show_intensity, "intensity"), (self.show_phase, "phase")):
+            control.setObjectName(name)
+            control.setCheckable(True)
+            control.setChecked(True)
+            self.tools.addWidget(control)
+            control.clicked.connect(self.toggle_spectrum)
+        self.phase_options = W.QPushButton("φ")
+        self.phase_options.setAccessibleName("相位设置")
+        bind(self.phase_options, "相位")
+        self.build_phase_menu(saved or {})
+        self.tools.addWidget(self.phase_options)
         for box in (self.frequency, self.scale, self.wave_unit, self.lines, self.dispersion_unit):
             self.tools.addWidget(box)
             box.currentIndexChanged.connect(self.option_changed)
@@ -119,6 +151,7 @@ class PlotPanel(W.QFrame):
         self.plot.setMenuEnabled(False)
         self.plot.hideButtons()
         self.plot.showGrid(x=False, y=True, alpha=.16)
+        self.right = RightAxis(self.plot)
         self.y_labels = None
         self.plot.getAxis("left").geometryChanged.connect(self.fit_y_label)
         # Reserve enough space for signed exponents even on the first paint.
@@ -141,7 +174,8 @@ class PlotPanel(W.QFrame):
         self.remove.clicked.connect(self.remove_panel)
         self.tools.addWidget(self.remove)
         self.tools.addWidget(self.reset)
-        for control in (self.content, self.frequency, self.scale, self.plot.viewport(), self.reset):
+        for control in (self.content, self.frequency, self.scale, self.show_intensity,
+                        self.show_phase, self.phase_options, self.plot.viewport(), self.reset):
             control.installEventFilter(self)
         self.content.currentIndexChanged.connect(self.setup)
         self.setup()
@@ -150,6 +184,44 @@ class PlotPanel(W.QFrame):
     @property
     def kind(self):
         return self.content.currentData()
+
+    def build_phase_menu(self, saved):
+        menu = W.QMenu(self.phase_options)
+        self.phase_options.setMenu(menu)
+        group = QtGui.QActionGroup(menu)
+        self.raw_phase = menu.addAction("原始复场相位")
+        self.relative_phase = menu.addAction("相对腔内泵模")
+        for action in (self.raw_phase, self.relative_phase):
+            group.addAction(action)
+            action.setCheckable(True)
+            bind(action, "相位")
+        if saved.get("relative_phase") is True:
+            self.relative_phase.setChecked(True)
+        else:
+            self.raw_phase.setChecked(True)
+        group.triggered.connect(self.option_changed)
+        menu.addSeparator()
+        self.gate = menu.addAction("相位门限 · 相对最强线")
+        self.gate.setCheckable(True)
+        self.gate.setChecked(saved.get("gate") is True)
+        entry = W.QWidgetAction(menu)
+        self.threshold = W.QDoubleSpinBox()
+        self.threshold.setRange(-1e4, 0)
+        self.threshold.setSuffix(" dB")
+        self.threshold.setAccessibleName("相位门限 · 相对最强线")
+        self.threshold.setKeyboardTracking(False)
+        for item in (self.gate, self.threshold):
+            bind(item, "phase.gate")
+        value = saved.get("threshold")
+        self.threshold.setValue(value if type(value) in (float, int) and -1e4 <= value <= 0 else -60)
+        entry.setDefaultWidget(self.threshold)
+        menu.addAction(entry)
+        self.threshold.setEnabled(self.gate.isChecked())
+        self.gate.toggled.connect(self.threshold.setEnabled)
+        self.gate.toggled.connect(self.option_changed)
+        self.threshold.valueChanged.connect(self.option_changed)
+        self.show_intensity.setChecked(saved.get("spectrum_lines") != "phase")
+        self.show_phase.setChecked(saved.get("spectrum_lines") != "intensity")
 
     def eventFilter(self, obj, event):
         if event.type() in (Qt.QEvent.FocusIn, Qt.QEvent.MouseButtonPress, Qt.QEvent.Wheel):
@@ -169,23 +241,52 @@ class PlotPanel(W.QFrame):
         self.preferred_frequency = self.frequency.currentData()
 
     def choices(self):
-        return dict(kind=self.kind, frequency=self.preferred_frequency, scale=self.scale.currentData(),
+        visible = "both"
+        if not self.show_phase.isChecked():
+            visible = "intensity"
+        elif not self.show_intensity.isChecked():
+            visible = "phase"
+        return dict(version=2, kind=self.kind, frequency=self.preferred_frequency, scale=self.scale.currentData(),
+                    spectrum_lines=visible, relative_phase=self.relative_phase.isChecked(),
+                    gate=self.gate.isChecked(), threshold=self.threshold.value(),
                     wave_unit=self.preferred_wave, lines=self.lines.currentData(),
                     dispersion_unit=self.dispersion_unit.currentData())
 
+    def toggle_spectrum(self):
+        if not self.show_intensity.isChecked() and not self.show_phase.isChecked():
+            self.sender().setChecked(True)
+            return
+        self.spectrum_controls()
+        self.option_changed()
+
+    def spectrum_controls(self):
+        spectrum = self.kind == "spectrum"
+        self.show_intensity.setVisible(spectrum)
+        self.show_phase.setVisible(spectrum)
+        self.phase_options.setVisible(spectrum and self.show_phase.isChecked())
+        self.scale.setVisible(spectrum and self.show_intensity.isChecked())
+        if spectrum:
+            self.right.phase(self.show_phase.isChecked(), self.show_intensity.isChecked())
+
     def setup(self):
         self.plot.clear()
+        self.right.view.clear()
+        self.right.hide()
+        self.spectral_data = None
         self.curve = self.comb = self.stems = self.cursor = self.series = self.times = None
         self.units = None
         self.info.setTextFormat(Qt.Qt.PlainText)
         spectrum = self.kind == "spectrum"
         self.frequency.setVisible(spectrum or self.kind == "dispersion")
         self.dispersion_unit.setVisible(self.kind == "dispersion")
-        self.scale.setVisible(spectrum)
+        self.spectrum_controls()
         self.wave_unit.setVisible(self.kind == "wave")
         self.lines.setVisible(self.kind in ("cavity", "port"))
         if spectrum:
-            self.stems = self.plot.plot(pen=pg.mkPen("#10857d", width=2), connect="pairs")
+            self.phase_curve = pg.PlotDataItem(pen=None, symbol="o", symbolSize=5,
+                                               symbolBrush="#99336f", symbolPen=None)
+            self.right.view.addItem(self.phase_curve)
+            self.stems = self.plot.plot(pen=pg.mkPen("#10857d", width=1), connect="pairs")
             self.curve = self.plot.plot(pen=None, symbol="o", symbolBrush="#10857d", symbolPen="w")
         elif self.kind == "wave":
             self.curve = self.plot.plot(pen=pg.mkPen("#305bb2", width=2), fillLevel=0,
@@ -204,6 +305,7 @@ class PlotPanel(W.QFrame):
         self.content.setItemText(self.content.findData("port"),
                                  tr("波导输出功率") if project.physical else tr("相对输出光子流"))
         self.frequency.setEnabled(project.physical and not normalized)
+        self.frequency.setVisible(self.kind in ("spectrum", "dispersion") and self.frequency.isEnabled())
         with Qt.QSignalBlocker(self.frequency):
             axis = self.preferred_frequency if self.frequency.isEnabled() else "mode"
             self.frequency.setCurrentIndex(self.frequency.findData(axis))
@@ -212,6 +314,22 @@ class PlotPanel(W.QFrame):
 
     def reset_zoom(self):
         self.plot.enableAutoRange()
+        if self.kind == "spectrum":
+            self.right.phase(self.show_phase.isChecked(), self.show_intensity.isChecked())
+            self.fit_spectrum_x()
+
+    def fit_spectrum_x(self):
+        # Phase lives in the second view. With no intensity points the main
+        # view has no data bounds to use for the shared horizontal range.
+        if self.spectral_data is None:
+            return
+        x, _, intensity, _ = self.spectral_data
+        if self.show_intensity.isChecked() and intensity.count():
+            return
+        view = self.plot.getViewBox()
+        if view.autoRangeEnabled()[0]:
+            margin = abs(x[-1]-x[0]) * .03 if len(x) > 1 else .5
+            view.setRange(xRange=(x.min()-margin, x.max()+margin), disableAutoRange=False, padding=0)
 
     def fit_y_label(self):
         if self.y_labels is None:
@@ -293,22 +411,60 @@ class PlotPanel(W.QFrame):
             self.info.setText(tr("{0} 模 · Σ|uμ|² = {1:.6g}", model.mu.size, photons*factor))
         else:
             self.info.setText(tr("{0} 个模式    ·    总光子数 {1:.6g}", model.mu.size, photons))
-        values = spec.photons*factor
-        floor = 0.
-        y = self.scale.itemText(0)
-        if self.scale.currentData() == "db":
-            db = spec.db + 10*np.log10(factor)
-            mu, values = mu[~db.mask], db.compressed()
-            y = "dB"
-            if values.size:
-                floor = np.min(values) - 3
+        scale = self.scale.currentData()
+        threshold = self.threshold.value() if self.gate.isChecked() else None
+        relative = self.relative_phase.isChecked()
+        intensity, phase = spectrum_readout(model, spec, scale=scale, normalized=normalized,
+                                           relative=relative, threshold=threshold)
+        self.spectral_data = mu, model.mu, intensity, phase
+        show_i = self.show_intensity.isChecked()
+        show_p = self.show_phase.isChecked()
+        y = "dB" if scale != "linear" else self.scale.itemText(0)
         compact = "dB" if y == "dB" else ("|uμ|²" if normalized else "|aμ|²")
-        self.axes((axis, normalized, self.scale.currentData()), title, y, compact)
-        plot_topics(self.plot, source(self.frequency.currentText()), source(self.scale.currentText()), "腔内频谱")
+        self.axes((axis, normalized, scale, show_i, show_p), title, y, compact)
+        plot_topics(self.plot, source(self.frequency.currentText()), source(self.scale.currentText()),
+                    "腔内频谱", "相位")
         bind(self.info, source(self.scale.itemText(0)))
-        self.curve.setData(mu, values, symbolSize=5 if len(mu) > 40 else 8)
+        details = [self.info.text()]
+        if show_i and not intensity.count():
+            details.append(tr("泵模为零，无法作为 dB 参考") if scale == "pump" else tr("无非零谱线"))
+        if show_p:
+            if not phase.count():
+                details.append(tr("泵模为零，相对相位无定义") if relative else tr("相位无定义"))
+            else:
+                details.append(tr("相对腔内泵模") if relative else tr("原始复场相位"))
+                if threshold is not None:
+                    details.append(tr("门限 {0:g} dB", threshold))
+        self.info.setText("  ·  ".join(details))
+        self.phase_curve.setData(mu[~np.ma.getmaskarray(phase)], phase.compressed())
+        self.curve.setVisible(show_i)
+        self.stems.setVisible(show_i)
+        x = mu[~np.ma.getmaskarray(intensity)]
+        values = intensity.compressed()
+        self.curve.setData(x, values, symbolSize=5 if len(mu) > 40 else 8)
+        floor = np.min(values) - 3 if scale != "linear" and values.size else 0.
         stems = np.column_stack((np.full_like(values, floor), values))
-        self.stems.setData(np.repeat(mu, 2), stems.ravel())
+        self.stems.setData(np.repeat(x, 2), stems.ravel())
+        self.fit_spectrum_x()
+
+    def spectrum_tip(self, pos):
+        if self.spectral_data is None:
+            return ""
+        view = self.plot.getViewBox()
+        point = self.plot.mapToScene(pos)
+        if not view.sceneBoundingRect().contains(point):
+            return ""
+        x, modes, intensity, phase = self.spectral_data
+        index = np.argmin(abs(x - view.mapSceneToView(point).x()))
+        lines = [f"μ = {modes[index]}"]
+        if self.show_intensity.isChecked():
+            value = "—" if np.ma.is_masked(intensity[index]) else f"{intensity[index]:.7g}"
+            lines.append(f"{self.scale.currentText()}   {value}")
+        if self.show_phase.isChecked():
+            name = self.relative_phase.text() if self.relative_phase.isChecked() else self.raw_phase.text()
+            value = "—" if np.ma.is_masked(phase[index]) else f"{phase[index]:.7g}"
+            lines.append(f"{name} / 2π   {value}")
+        return "\n".join(lines)
 
     def draw_wave(self, project, pulse, normalized, *, time=None):
         m = project.model if time is None else project.model_at(time)

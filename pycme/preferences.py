@@ -78,8 +78,7 @@ def plot_layout(settings, normalized):
         return fallback
     key = "plots/normalized" if normalized else "plots/device"
     if not settings.contains(key):
-        fallback[0].update(frequency=("mode", "cold", "reference", "relative")[index(settings, "frequency", 4)],
-                           scale=("linear", "db")[index(settings, "scale", 2)])
+        fallback[0].update(frequency=("mode", "cold", "reference", "relative")[index(settings, "frequency", 4)])
         return fallback
     raw = settings.value(key)
     if not isinstance(raw, str) or len(raw) > 4096:
@@ -94,6 +93,9 @@ def plot_layout(settings, normalized):
         if not isinstance(panel, dict) or panel.get("kind") not in (
                 "spectrum", "wave", "cavity", "port", "dispersion"):
             panels[i] = fallback[i]
+        elif panel.get("version") != 2:
+            # The original layout saved the implicit linear scale on every exit.
+            panel.pop("scale", None)
     return panels
 
 

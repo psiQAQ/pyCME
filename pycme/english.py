@@ -1,6 +1,19 @@
 """English equivalents of the desktop source strings. Values are formatted after lookup."""
 
 EN = {
+    "强度": "Intensity",
+    "相位": "Phase",
+    "相位设置": "Phase options",
+    "原始复场相位": "Raw field phase",
+    "相对腔内泵模": "Relative to cavity pump",
+    "相位门限 · 相对最强线": "Phase threshold below peak",
+    "门限 {0:g} dB": "Threshold {0:g} dB",
+    "相位无定义": "Phase undefined",
+    "泵模为零，相对相位无定义": "Zero pump mode. Relative phase is undefined.",
+    "泵模为零，无法作为 dB 参考": "Zero pump mode. No dB reference.",
+    "无非零谱线": "No nonzero lines",
+    "dB · 泵模": "dB · pump",
+    "dB · 最强线": "dB · peak",
     "E06   图轴对照 · 初宽 6": "E06   Axis check · initial width 6",
     "E06   图轴对照 · 初宽 4": "E06   Axis check · initial width 4",
     "E06   图轴对照 · 初宽 2": "E06   Axis check · initial width 2",

@@ -45,6 +45,31 @@ def spectrum(model, amplitudes, *, detuning=None):
         return Spectrum(np.abs(a)**2, phase, reference, model.omega)
 
 
+def spectrum_readout(model, spec, *, normalized=False, scale="db", relative=False, threshold=None):
+    """Intensity and phase in turns. References always use the whole input frame."""
+    pump = model.pump_index
+    factor = scales(model)[1] if normalized else 1.
+    db = spec.db
+    if scale == "linear":
+        intensity = np.ma.array(spec.photons * factor**2)
+    elif scale == "db":
+        intensity = db + 20*np.log10(factor)
+    elif scale in ("pump", "peak"):
+        reference = db[pump] if scale == "pump" else db.max()
+        intensity = db - reference
+    else:
+        raise ValueError("unknown spectrum scale")
+
+    turns = spec.phase / (2*np.pi)
+    if relative:
+        turns = (turns - turns[pump] + .5) % 1 - .5
+    if threshold is not None:
+        if not np.isfinite(threshold) or threshold > 0:
+            raise ValueError("phase threshold must be finite and nonpositive")
+        turns = np.ma.masked_where(db - db.max() < threshold, turns)
+    return intensity, turns
+
+
 def through_port(model, amplitudes, *, detuning=None):
     """Return modal amplitudes in sqrt(photons/s), including the incident pump."""
     a = complex_state(amplitudes, model.mu.size)

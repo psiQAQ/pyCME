@@ -375,6 +375,38 @@ def test_remember_each_plot_layout_by_protocol_and_restore_only_one(qt_app, tmp_
         win.close()
 
 
+def test_saved_spectrum_upgrades_once_then_keeps_phase_settings(qt_app, tmp_path):
+    path = tmp_path / "历史.ini"
+    settings = QtCore.QSettings(str(path), QtCore.QSettings.IniFormat)
+    settings.setValue("plots/device", '[{"kind":"spectrum","frequency":"cold","scale":"linear"}]')
+    settings.sync()
+    w = Window(EXAMPLE, config_path=path)
+    try:
+        panel, = w.panels
+        assert panel.frequency.currentData() == "cold" and panel.scale.currentData() == "db"
+        panel.scale.setCurrentIndex(0)
+        panel.relative_phase.trigger()
+        panel.gate.setChecked(True)
+        panel.threshold.setValue(-15)
+        panel.show_intensity.click()
+    finally:
+        w.close()
+    w = Window(EXAMPLE, config_path=path, language="en")
+    try:
+        panel, = w.panels
+        assert panel.frequency.currentData() == "cold" and panel.scale.currentData() == "linear"
+        assert panel.relative_phase.isChecked() and panel.gate.isChecked()
+        assert panel.threshold.value() == -15
+        assert panel.show_phase.isChecked() and not panel.show_intensity.isChecked()
+        assert panel.relative_phase.text().isascii()
+        w.restore_layout()
+        restored = w.panels[0]
+        assert restored.scale.currentData() == "db" and restored.raw_phase.isChecked()
+        assert restored.show_intensity.isChecked() and not restored.gate.isChecked()
+    finally:
+        w.close()
+
+
 def test_two_spectra_follow_focus_and_keep_independent_settings(qt_app):
     w = Window(EXAMPLE, language="en")
     w.show()
@@ -389,8 +421,8 @@ def test_two_spectra_follow_focus_and_keep_independent_settings(qt_app):
         qt_app.processEvents()
         assert w.scale is first.scale
         w.scale_menu.aboutToShow.emit()
-        w.scale_menu.actions()[1].trigger()
-        assert first.scale.currentIndex() == 1 and second.scale.currentIndex() == 0
+        w.scale_menu.actions()[0].trigger()
+        assert first.scale.currentData() == "linear" and second.scale.currentData() == "db"
         first.remove.click()
         assert w.scale is second.scale
         second.remove.click()

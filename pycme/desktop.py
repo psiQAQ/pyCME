@@ -767,7 +767,7 @@ class Window(DesktopHost):
         elif self.active_spectrum not in self.panels or self.active_spectrum.kind != "spectrum":
             self.active_spectrum = next((p for p in self.panels if p.kind == "spectrum"), None)
         self.frequency_menu.setEnabled(bool(self.frequency and self.frequency.isEnabled()))
-        self.scale_menu.setEnabled(self.scale is not None)
+        self.scale_menu.setEnabled(self.scale is not None and not self.scale.isHidden())
 
     def panel_changed(self, panel):
         project = self.project

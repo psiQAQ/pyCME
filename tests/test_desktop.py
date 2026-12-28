@@ -44,6 +44,56 @@ def wait_until(check, milliseconds=5000):
         sleep(.005)
 
 
+def test_spectrum_starts_with_two_axes_and_keeps_phase_in_turns(window, qt_app):
+    window.load_example("E06-axis6-v1")
+    panel = window.panels[0]
+    qt_app.processEvents()
+    assert panel.scale.currentData() == "db"
+    right = panel.plot.getAxis("right")
+    assert right.isVisible() and right.labelText == "phase / 2π"
+    np.testing.assert_allclose(right.range, [-.5, .5])
+    x, y = panel.curve.getData()
+    mu, turns = panel.phase_curve.getData()
+    np.testing.assert_array_equal(mu, x)
+    assert y[x == 0].item() == pytest.approx(5.55473804219)
+    assert turns[mu == 0].item() == pytest.approx(.058359067687)
+    panel.plot.setYRange(-30, -10)
+    qt_app.processEvents()
+    np.testing.assert_allclose(right.range, [-.5, .5])
+    panel.show_intensity.click()
+    assert not panel.plot.getAxis("left").isVisible() and right.isVisible()
+    assert panel.scale.isHidden() and not window.scale_menu.isEnabled()
+    panel.show_phase.click()
+    assert panel.show_phase.isChecked()
+    panel.show_intensity.click()
+    panel.show_phase.click()
+    assert not right.isVisible() and panel.phase_options.isHidden()
+    assert panel.plot.getAxis("left").isVisible() and window.scale_menu.isEnabled()
+
+
+def test_phase_only_reset_and_gate_use_the_whole_spectrum(window, qt_app):
+    panel = window.panels[0]
+    panel.show_intensity.click()
+    panel.plot.setXRange(-1, 1)
+    panel.reset.click()
+    qt_app.processEvents()
+    lo, hi = panel.plot.viewRange()[0]
+    assert lo <= -3 and hi >= 3
+    panel.relative_phase.trigger()
+    panel.gate.setChecked(True)
+    panel.threshold.setValue(0)
+    x, turns = panel.phase_curve.getData()
+    np.testing.assert_array_equal(x, [0])
+    np.testing.assert_array_equal(turns, [0])
+    panel.show_intensity.click()
+    panel.scale.setCurrentIndex(panel.scale.findData("peak"))
+    assert max(panel.curve.getData()[1]) == 0
+    panel.setFocus()
+    panel.plot.setXRange(.25, 2.75, padding=0)
+    qt_app.processEvents()
+    np.testing.assert_allclose(panel.right.view.viewRange()[0], [.25, 2.75])
+
+
 def test_small_desktop_keeps_the_decibel_label_inside_the_axis(window):
     window.resize(1000, 680)
     window.run_button.click()
@@ -102,6 +152,8 @@ def test_plots_follow_the_real_worker_and_invalid_input_is_localized(window):
     assert window.status == "completed", window.message.text()
     np.testing.assert_array_equal(window.result.amplitudes, actual.amplitudes)
     a = actual.amplitudes[-1]
+    np.testing.assert_allclose(window.panels[0].curve.getData()[1], 20*np.log10(abs(a)), rtol=1e-13)
+    window.scale.setCurrentIndex(window.scale.findData("linear"))
     x, y = window.panels[0].curve.getData()
     np.testing.assert_array_equal(x, p.model.mu)
     np.testing.assert_array_equal(y, spectrum(p.model, a).photons)
@@ -259,6 +311,7 @@ def test_selecting_a_sample_updates_power_fields_and_export(window, tmp_path):
     assert "μs" in panel.plot.getAxis("bottom").labelText
     assert "包络强度" in window.panels[1].wave_unit.currentText()
     window.sample_slider.setValue(1)
+    window.scale.setCurrentIndex(window.scale.findData("linear"))
     _, photons = window.panels[0].curve.getData()
     np.testing.assert_allclose(photons, abs(p.run().amplitudes[1])**2)
     output = tmp_path / "一帧.csv"
@@ -854,7 +907,7 @@ def test_rerun_shows_one_new_initial_field_even_if_backend_rejects_it(window, mo
     window.edits["seed"].setText("43")
     snapshot = window.editor.snapshot()
     assert not np.array_equal(snapshot.initial, p.initial)
-    expected = abs(snapshot.initial)**2 * scales(snapshot.model)[1]**2
+    expected = 20*np.log10(abs(snapshot.initial) * scales(snapshot.model)[1])
     release = Event()
 
     def unavailable(*args, **kwargs):
