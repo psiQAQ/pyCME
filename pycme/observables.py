@@ -1,6 +1,6 @@
 """Modal observations in the pump's reference frame, for a sample or a trajectory."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 from scipy.constants import hbar
@@ -17,14 +17,17 @@ class Spectrum:
     phase: np.ma.MaskedArray
     reference_omega: np.ndarray
     cold_omega: np.ndarray
+    _magnitude: np.ndarray | None = field(default=None, repr=False)
 
     @property
     def db(self):
         """Decibels relative to one photon. Exactly dark bins have no finite dB."""
-        nonzero = self.photons > 0
-        values = np.zeros_like(self.photons)
-        np.log10(self.photons, out=values, where=nonzero)
-        return np.ma.array(10*values, mask=~nonzero)
+        # A nonzero tail can be smaller than sqrt(the least positive float).
+        magnitude = self._magnitude if self._magnitude is not None else np.sqrt(self.photons)
+        nonzero = magnitude > 0
+        values = np.zeros_like(magnitude)
+        np.log10(magnitude, out=values, where=nonzero)
+        return np.ma.array(20*values, mask=~nonzero)
 
 
 def reference_frequencies(model, detuning):
@@ -42,7 +45,8 @@ def spectrum(model, amplitudes, *, detuning=None):
     reference = model.pump_omega(detuning) + model.d1 * model.mu
     phase = np.ma.array(np.angle(a), mask=(a == 0))
     with np.errstate(over="raise", invalid="raise"):
-        return Spectrum(np.abs(a)**2, phase, reference, model.omega)
+        magnitude = np.abs(a)
+        return Spectrum(magnitude**2, phase, reference, model.omega, magnitude)
 
 
 def spectrum_readout(model, spec, *, normalized=False, scale="db", relative=False, threshold=None):

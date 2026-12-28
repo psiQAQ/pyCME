@@ -26,6 +26,17 @@ def test_pump_reference_survives_hiding_its_phase_marker():
     np.testing.assert_array_equal(a, [2, .5j, -1j])
 
 
+def test_db_remains_finite_when_nonzero_amplitudes_underflow_after_squaring():
+    m = CME(mu=[-1, 0, 1], omega0=100, d1=10, kappa0=1, kappa_ex=1)
+    spec = spectrum(m, [0, 1e-200j, 1e-201])
+    np.testing.assert_array_equal(spec.photons, [0, 0, 0])
+    np.testing.assert_array_equal(spec.db.mask, [True, False, False])
+    np.testing.assert_allclose(spec.db.compressed(), [-4000, -4020], rtol=0, atol=1e-12)
+    db, turns = spectrum_readout(m, spec, scale="pump", relative=True, threshold=-20)
+    np.testing.assert_allclose(db.compressed(), [0, -20], rtol=0, atol=1e-12)
+    np.testing.assert_array_equal(turns.compressed(), [0, -.25])
+
+
 def test_zero_or_weak_reference_and_asymmetric_window():
     m = CME(mu=[0, 1, 2], omega0=100, d1=10, kappa0=1, kappa_ex=1)
     spec = spectrum(m, [0, 1j, 1e-20])
