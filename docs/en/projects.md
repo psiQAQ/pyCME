@@ -1,6 +1,6 @@
 # Managing inputs, dispersion and scans
 
-[简体中文](../projects.md) · **English**
+[简体中文](../projects.md) · **English** · [Analyze existing results and run case studies](dynamics.md)
 
 ## Two input conventions with a common solver
 

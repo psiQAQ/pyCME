@@ -126,6 +126,7 @@ The [source desktop](#installation-from-source) holds up to ten project or examp
 | Read and replay | **Spectrum** starts with fixed-reference dB on the left and raw phase in turns on the right. **φ** selects a phase reference and threshold. Fast time uses θ/2π, with ps available for a calibrated device. Playback starts at 20 fps. Enter a negative integer to reverse. See [Spectrum and playback](docs/en/projects.md#spectrum-and-playback) for inspecting switches. |
 | Read power | Compare the total (left) and the comb excluding the pump (right) in **Cavity power** (W) or **Through power** (mW). Choose **Link scales** before comparing their heights. [Uncalibrated models](docs/en/projects.md#reading-power-and-saving-eta) give relative output flux after you supply η. |
 | Compare many runs | **Simulation → Two-dimensional scan** opens your device scan. Return to an existing scan without resetting it. To replace its inputs, use **Replace scan inputs from this tab…**. Choose a preset or study under **Examples → E03** or **Examples → E04**. |
+| Analyze results | **Analysis** measures periods, spectral bands, drift and efficiency from retained fields. In E09–E12 open **Case study** for [controls, scans and paired seeds](docs/en/dynamics.md). |
 | Customize and learn | **Settings** stores language, hover help, plot layouts and separate new-project defaults. Press **F1** or use the bottom-right button for the current topic. **Help** also offers a source guide build, version information and a manual update check. No automatic updates or telemetry. |
 
 ## Scientific examples
@@ -149,6 +150,17 @@ Run these examples from the current source tree and build the [offline book](exa
 | [E06 · Front locking](examples/guide/en/chapters/cases/E06.md) | [Vary the initial width or perturb a breathing state](examples/guide/en/chapters/cases/E06-lab.md) | CW levels agree. The printed equation gives different outcomes. A separate fast-time scale check recovers the five behaviors in Fig. S11. |
 | [E07 · Local mode shifts](examples/guide/en/chapters/cases/E07.md) | [Edit the segment table and compare 1 and 2 FSR](examples/guide/en/chapters/cases/E07-lab.md) | Initial gain and final spacing checked. The second family enters only through prescribed frequency shifts. |
 | [E08 · Pump conversion](examples/guide/en/chapters/cases/E08.md) | [Compare cavity and through-port comb fractions](examples/guide/en/chapters/cases/E08-lab.md) | The ranking reverses. Dark-pulse efficiency is about 50.3%, compared with 48.9% in Fig. 2. |
+
+### Dynamics and efficiency in the source version
+
+Start with **Examples → E09** and Yu’s published inputs. Press **F5**, then choose **Analysis → Time dynamics**. The [reproduction guide](docs/en/dynamics.md) covers 23 presets and 15 studies, including Python, CLI and desktop workflows.
+
+| Study | Experiment | What to compare |
+|---|---|---|
+| [E09 · Breathers](examples/guide/en/chapters/cases/E09.md) | [Change detuning and compare spectral slices](examples/guide/en/chapters/cases/E09-lab.md) | The period 1.3386 rounds to Yu’s 1.34. Reconstructing device inputs gives 1.3330. |
+| [E10 · Pattern selection](examples/guide/en/chapters/cases/E10.md) | [Pair each random field with and without ±8 seeding](examples/guide/en/chapters/cases/E10-lab.md) | The ±10 pair grows fastest. All 64 seeded runs selected eight periods. Keep the 45 unresolved controls in the denominator. |
+| [E11 · Shifted pump](examples/guide/en/chapters/cases/E11.md) | [Move the pump resonance and check the power budget](examples/guide/en/chapters/cases/E11-lab.md) | About 80.7% external conversion at the ideal B point. Removing the shift with the same initial field gives nearly zero. |
+| [E12 · Dispersive waves](examples/guide/en/chapters/cases/E12.md) | [Reverse third-order dispersion](examples/guide/en/chapters/cases/E12-lab.md) | The far peak switches between −405 and +405 and drift reverses. The separate Herr scan tests a trend. |
 
 ## Theory and tutorials
 
@@ -180,7 +192,7 @@ flowchart LR
 
 ## Limitations
 
-The model assumes one pumped mode family and a classical Kerr response. It omits thermal feedback, Raman response, mode crossings and continuously injected quantum noise. A single peak does not prove soliton stability. Check the measurement definition, preparation, observation interval, integration step and retained modes before drawing a conclusion.
+The model assumes one pumped mode family and a classical Kerr response. It omits thermal feedback, Raman response, dynamic coupling between mode families and continuously injected quantum noise. A single peak does not prove soliton stability. Check the measurement definition, preparation, observation interval, integration step and retained modes before drawing a conclusion.
 
 For [E02 with 101 modes](docs/en/cuda.md#e02), both RK4 backends ended with one half-height region for each of 32 center-out seeds. **None of the 32 pairs met the full-trajectory complex-field tolerance of $10^{-6}$.** Use short controlled comparisons for numerical verification. For sensitive trajectories, report the measured observable and its variability across the ensemble. Hardware outside the tested GPU configuration remains unverified.
 

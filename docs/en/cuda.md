@@ -14,7 +14,9 @@ The current kernels target NVIDIA device 0 with compute capability 8.9. Earlier 
 |---|---|
 | Seven-mode check, fixed-power sweep, E01, E02 RK4, E03, E04, E05 | CPU or GPU. Use the same initial field, mode window, step size and output times |
 | Original E02 reference, direct summation, DOP853, off-center windows | CPU |
-| Saving multiple complete trajectories or a tiered archive | CPU batch. Select the storage mode explicitly |
+| Built-in RK4 presets in E06–E12, source edition | CPU or GPU. The 15 [case studies](dynamics.md) in E09–E12 have independent backend and storage controls |
+| Refined Lucas (1537 modes) and Herr (2049 modes) projects | CPU. Keep the original window and step schedule |
+| Multiple complete trajectories or tiered archives in the earlier literature batches | CPU batch. Select the storage mode explicitly |
 | Reading existing HDF5 files and analyzing observables | A CPU environment suffices |
 
 ### Dark pulses in the source edition
@@ -56,6 +58,12 @@ N = 2K + 1 retains modes −K through K. The Kerr index i − j + k ranges from 
 
 The [CUDA kernel](../../native/cme.cu) fixes N, M, the FFT radices and thread count at compile time. Each block holds the symmetric mode pairs of one trajectory. Before launch, the [host plan](../../pycme/cuda_plan.py) checks the compiled length against the CPU default `next_fast_len(2*N-1)`. Transforms use shared memory with a block barrier at each stage. The radices affect arithmetic and register use. Each RK4 step takes four forward/inverse pairs. A single trajectory occupies one block. Batches can run more blocks concurrently.
 
+### All 15 windows in the source build
+
+[Chapter 25](../../examples/guide/en/chapters/25.md) uses [these measurements](../../examples/guide/data/windows.json) for GPU batches of 1, 8, 32 and 64 alongside one CPU trajectory. Relative to the historical experiment below, noise draws start at the center and the step is 1/32768. Medians use three to seven timed calls after warm-up. At 1025 modes one CPU trajectory took 4.63 s, one GPU trajectory took 5.63 s, and a whole batch of 32 GPU trajectories took 5.90 s. The GPU can have higher throughput even when a single trajectory takes longer.
+
+Real workloads depend on step counts, frame transfers and host analysis. See the [study workflow and numerical limits](dynamics.md). Host estimates include concurrent trajectories and the shared step schedule. The VRAM estimate covers buffers and excludes the driver context. Independent points can run together. Each continuation path waits for its preceding point. No automatic switch to the CPU takes place.
+
 ### End-to-end timing at equal step counts
 
 These timings used ascending μ order for the initial perturbation (`PCG64-normal-pairs-v1`). Source benchmarks now draw from the pump outward (`PCG64-center-out-v2`). Append `--legacy` to a window, batch or sweep command to recover the earlier inputs. The distributions agree, but a particular seed generally gives different initial fields.
@@ -74,7 +82,7 @@ Windows 11, one thread on an i5-13600KF, RTX 4070 Ti SUPER. Medians of three tim
 | 769 | 1540 | 1909.92 | 2085.83 | 0.92× | 2258.25 |
 | 1025 | 2058 | 2332.83 | 2802.53 | 0.83× | 3016.18 |
 
-If 65, 81 and wider windows all agree on your target, try 81 first. The factorization 162 = 2 × 3⁴ uses small radices, while 132 = 2² × 3 × 11 includes a costlier radix-11 stage. The CPU was faster for one trajectory at 769 and 1025 modes. Stable step sizes and output density also affect the total time of a physical run. After the source setup below and the thread settings in [E02](#e02), run `python -m benchmarks.mode_cost --legacy --batches 1 8 32 64` to time all windows.
+If 65, 81 and wider windows all agree on your target, try 81 first. The factorization 162 = 2 × 3⁴ uses small radices, while 132 = 2² × 3 × 11 includes a costlier radix-11 stage. The CPU was faster for one trajectory at 769 and 1025 modes. Stable step sizes and output density also affect the total time of a physical run. After the source setup below and the thread settings in [E02](#e02), run `python -m benchmarks.mode_cost --batches 1 8 32 64` for all current windows. To reproduce this historical table, append `--legacy --steps 8192 --modes 65 81 97 101 129 257 513 769 1025`.
 
 ### What would general odd windows cost?
 

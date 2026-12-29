@@ -1,6 +1,6 @@
 # 管理仿真参数、色散与扫描
 
-[English](en/projects.md) · **简体中文**
+[English](en/projects.md) · **简体中文** · [分析已有结果与运行案例研究](dynamics.md)
 
 ## 两种输入与同一个求解器
 
