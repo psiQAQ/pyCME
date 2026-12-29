@@ -23,6 +23,8 @@ ZH_ERRORS = {
     "could not prepare a stationary eight-pulse train": "未能制备满足残差要求的八脉冲定态。",
     "open this study in its corresponding example": "请在相应案例页中重开此研究。",
     "study exceeds 1 GiB working budget. Use fewer CPU processes.": "研究工作内存超过 1 GiB。请减少 CPU 进程数。",
+    "CUDA study exceeds 1 GiB buffer budget": "CUDA 研究批次的缓冲区超过 1 GiB 限制。",
+    "CUDA step schedule exceeds 256 MiB. Use a shorter interval.": "CUDA 积分步表超过 256 MiB。请缩短积分区间。",
     "choose an odd grid side between 3 and 31": "每轴点数须为 3 至 31 的奇数。",
     "choose an empty or new study folder": "请选择一个新的空目录保存研究。",
     "invalid case study manifest": "案例研究清单无效。",

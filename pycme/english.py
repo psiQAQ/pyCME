@@ -4,6 +4,8 @@ from .case_readings import PRESETS
 
 EN = {
     "{0} 条轨迹 · 内存约 {1:.0f} MiB · 存档约 {2:.1f} MiB": "{0} runs · Estimated {1:.0f} MiB RAM · {2:.1f} MiB storage",
+    "{0} 条轨迹 · 批次内存约 {1:.0f} MiB · 显存缓冲约 {2:.1f} MiB · 存档约 {3:.1f} MiB":
+        "{0} runs · Estimated batch {1:.0f} MiB RAM · {2:.1f} MiB VRAM buffers · {3:.1f} MiB storage",
     "保留全部轨迹 HDF5": "Save all trajectories (HDF5)",
     "八周期份额变化 · 95% 区间 / 百分点": "Eight-period share change · 95% interval / percentage points",
     "共 {0} 对 · 未完成 {1} 条，含失败 {2} 条": "{0} pairs · {1} incomplete runs including {2} failures",

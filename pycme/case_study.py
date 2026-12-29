@@ -314,25 +314,62 @@ def _status(rows):
     return "completed" if all(r["status"] == "completed" for r in rows) else "cancelled"
 
 
-def study_budget(points, *, full=False, workers=1):
-    """Return estimated working and disk bytes without materializing a grid of projects."""
+def _cuda_batch(p, count):
+    """Bound a group by host storage, including its one shared integration table."""
+    from math import prod
+    from .cuda import MAX_BATCH, MAX_STORAGE
+    from .cuda_plan import device_bytes, schedule_layout
+
+    n = len(p.initial)
+    if p.protocol is None:
+        intervals = [(0, len(p.time_s)-1)]
+    else:
+        intervals = [(start, end) for start, end, _ in p.parts]
+    if p.scan is not None or p.protocol is not None:
+        count = 1
+    width = min(count, MAX_BATCH)
+    table = device = 0
+    for start, end in intervals:
+        _, shape = schedule_layout(p.time_s[start:end+1], p.scan, p.solver["step"])
+        table = max(table, 8*prod(shape))
+        width = min(width, (MAX_STORAGE-table)//p.estimated_bytes)
+        device = max(device, device_bytes(width, n, end-start, n, shape))
+    if width < 1 or device > MAX_STORAGE:
+        raise MemoryError("CUDA study exceeds 1 GiB buffer budget")
+    return width, width*p.estimated_bytes+table, device
+
+
+def study_budget(points, *, full=False, workers=1, backend="cpu"):
+    """Estimate host, disk and device bytes. Batch counts are upper bounds."""
     disk, largest = 65536, 0
     cache = {}
+    counts = Counter()
     for point in points:
         # All seeds and all points of a given map share the same output size.
         key = (point.preset, *(point.values.get(k) for k in
-                             ("modes", "samples", "sample", "end", "finish", "duration")))
+                             ("modes", "step", "samples", "sample", "end", "finish", "duration")))
         if key not in cache:
             independent = type(point)(point.preset, point.values)
-            p = prepare_point(independent)
-            cache[key] = (p.estimated_bytes, len(p.initial), len(p.time_s))
-        size, n, samples = cache[key]
+            cache[key] = prepare_point(independent)
+        counts[key] += 1
+        p = cache[key]
+        size, n, samples = p.estimated_bytes, len(p.initial), len(p.time_s)
         disk += 16384+64*n if "seed" not in point.values else 16384
         if full:
             disk += 262144+samples*(24+16*n)+256*n
         largest = max(largest, size)
-    ram = largest + process_bytes(workers, len(points), largest)
-    return ram, disk
+    if backend == "cpu":
+        return largest + process_bytes(workers, len(points), largest), disk, 0
+
+    # Each continuation chain has at most one runnable point. Different
+    # presets (notably Qi with/without a seed pair) may share a CUDA launch.
+    roots = sum(point.parent is None for point in points)
+    ram = device = 0
+    for key, p in cache.items():
+        count = sum(counts[k] for k, q in cache.items() if k == key or _compatible(p, q))
+        _, host, buffers = _cuda_batch(p, min(roots, count))
+        ram, device = max(ram, host), max(device, buffers)
+    return ram, disk, device
 
 
 def _compatible(p, q):
@@ -349,6 +386,8 @@ def _next_group(study, width):
         if point.parent is not None and point.parent not in study.fields:
             continue
         p = study.project(i)
+        if study.backend == "cuda" and not inputs:
+            width, _, _ = _cuda_batch(p, width)
         if study.backend == "cuda" and inputs and not _compatible(inputs[0][1], p):
             break
         if total+p.estimated_bytes > 2**30:
@@ -379,7 +418,7 @@ def run_case_study(name, *, mode="teaching", seed_start=42, pairs=None, extended
     options = dict(mode=mode, seed_start=seed_start, pairs=pairs, extended=extended,
                    grid_size=grid_size, delta_span=delta_span, power_span=power_span)
     points = experiments(name, **options)
-    ram, disk = study_budget(points, full=full, workers=workers)
+    ram, disk, _ = study_budget(points, full=full, workers=workers, backend=backend)
     if ram > 2**30:
         raise MemoryError("study exceeds 1 GiB working budget. Use fewer CPU processes.")
     manifest = dict(format="pycme-case-study", version=1, name=name, options=options,

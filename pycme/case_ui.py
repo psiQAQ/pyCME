@@ -342,12 +342,18 @@ class CasePanel(W.QSplitter):
             target = points[0].preset
             notes = references(target, study=name, refinement=target == self.preset)
             self.context.setText("\n\n".join(notes))
-            ram, disk = case_study.study_budget(points, full=self.full.isChecked(), workers=self.processes())
-            text = tr("{0} 条轨迹 · 内存约 {1:.0f} MiB · 存档约 {2:.1f} MiB",
-                      len(points), ram/2**20, disk/2**20)
+            ram, disk, device = case_study.study_budget(
+                points, full=self.full.isChecked(), workers=self.processes(),
+                backend=self.backend.currentData() or "cpu")
+            if device:
+                text = tr("{0} 条轨迹 · 批次内存约 {1:.0f} MiB · 显存缓冲约 {2:.1f} MiB · 存档约 {3:.1f} MiB",
+                          len(points), ram/2**20, device/2**20, disk/2**20)
+            else:
+                text = tr("{0} 条轨迹 · 内存约 {1:.0f} MiB · 存档约 {2:.1f} MiB",
+                          len(points), ram/2**20, disk/2**20)
             if ram > 2**30:
                 raise ValueError("study exceeds 1 GiB working budget. Use fewer CPU processes.")
-        except (ValueError, ArithmeticError) as error:
+        except (ValueError, ArithmeticError, MemoryError) as error:
             self.budget.setText(translate_error(str(error)))
             self.run.setEnabled(False)
             return

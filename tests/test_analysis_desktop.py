@@ -399,3 +399,15 @@ def test_change_study_updates_paper_and_coordinates_without_changing_the_documen
     assert "1.537" in panel.context.text() and "+4" in panel.context.text()
     host.set_language("zh-CN")
     assert "交替" in panel.context.text() and "1.537" in panel.context.text()
+
+
+def test_study_preflight_reports_cuda_batch_buffers_in_both_languages(host):
+    _, panel = study_page(host, "E10-free-v1")
+    panel.mode.setCurrentIndex(1)
+    panel.backend.setCurrentIndex(panel.backend.findData("cuda"))
+    host.set_language("en")
+    assert "358 MiB" in panel.budget.text() and "VRAM" in panel.budget.text()
+    host.set_language("zh-CN")
+    assert "显存" in panel.budget.text() and "358 MiB" in panel.budget.text()
+    panel.backend.setCurrentIndex(panel.backend.findData("cpu"))
+    assert "显存" not in panel.budget.text()

@@ -186,3 +186,21 @@ def test_lucas_frequency_and_bao_same_side_band_are_independent_of_mirror_phase(
             assert reading_unit("metrics.wing_phase_rad") == "rad"
         else:
             assert m["frequency_hz"] == pytest.approx(np.pi*250000)
+
+
+@pytest.mark.parametrize("name,batch", [("selection", 128), ("map-b", 52), ("alternating", 4)])
+def test_study_budget_counts_simultaneous_fields_and_one_shared_schedule(name, batch):
+    from pycme.case_protocols import experiments, prepare_point
+    from pycme.case_study import study_budget
+    from pycme.cuda_plan import schedule, device_bytes
+
+    points = experiments(name, mode="research")
+    p = prepare_point(points[0])
+    host, disk, device = study_budget(points, backend="cuda")
+    rows = schedule(p)
+    n = len(p.initial)
+    assert host == batch*p.estimated_bytes + rows.nbytes
+    assert device == device_bytes(batch, n, len(p.time_s)-1, n, rows.shape)
+    assert max(host, device) <= 2**30
+    assert study_budget(points) == (p.estimated_bytes, disk, 0)
+    assert study_budget(points, full=True, backend="cuda")[1] > disk
