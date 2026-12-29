@@ -1,4 +1,5 @@
 """Read-only Qt inspector shared by documents, grid points and retained study frames."""
+from decimal import Decimal
 from functools import partial
 from pathlib import Path
 
@@ -237,23 +238,33 @@ class AnalysisDialog(W.QDialog):
         controls.addWidget(self.spectral, 0, 1)
         lo, hi = int(m.mu[0]), int(m.mu[-1])
         radius = min(5, -lo, hi)
-        self.band_a = self.band_b = None
-        if radius:
-            self.band_a = _region(self.spectral, (lo, hi), -radius, -1, (0, 121, 112))
-            self.band_b = _region(self.spectral, (lo, hi), 1, radius, (195, 96, 26))
-            for band in (self.band_a, self.band_b):
-                band.sigRegionChanged.connect(self.changed)
+        self.band_a = _region(self.spectral, (lo, hi), -radius, max(lo, -1), (0, 121, 112))
+        self.band_b = _region(self.spectral, (lo, hi), min(hi, 1), radius, (195, 96, 26))
+        self.band_analysis = W.QCheckBox("分带分析")
+        bind(self.band_analysis, "analysis.bands")
+        self.band_analysis.setChecked(bool(radius))
+        self.band_analysis.setVisible(self.temporal)
+        for band in (self.band_a, self.band_b):
+            band.setVisible(bool(radius) and self.temporal)
+            band.sigRegionChanged.connect(self.changed)
         self.include = W.QCheckBox("谱带包含泵模")
-        self.include.setVisible(bool(radius))
+        bind(self.include, "analysis.bands")
+        self.include.setVisible(self.temporal)
+        self.include.setEnabled(bool(radius))
         self.ranges = W.QLabel()
         self.ranges.setWordWrap(True)
         self.ranges.setTextInteractionFlags(Qt.Qt.TextSelectableByMouse)
         row = W.QHBoxLayout()
         row.addWidget(self.ranges, 1)
+        row.addWidget(self.band_analysis)
         row.addWidget(self.include)
         controls.addLayout(row, 1, 0, 1, 2)
 
-        self.threshold = _spin(-300, -1, -30)
+        self.threshold = W.QDoubleSpinBox()
+        self.threshold.setDecimals(3)
+        self.threshold.setRange(-300., -.001)
+        self.threshold.setValue(-30.)
+        self.threshold.setKeyboardTracking(False)
         self.order = _spin(0, max(-lo, hi), 8 if (project.preset or "").startswith("E10") else 0)
         self.size_box = W.QComboBox()
         for size in (1024, 2048, 4096, 8192, 16384, 32768, 65536):
@@ -276,6 +287,7 @@ class AnalysisDialog(W.QDialog):
             if control is not self.frame:
                 signal = control.currentIndexChanged if control is self.size_box else control.valueChanged
                 signal.connect(self.changed)
+        self.band_analysis.toggled.connect(self.toggle_bands)
         self.include.toggled.connect(self.changed)
         controls.addLayout(boxes, 2, 0, 1, 2)
         self.settings.setMinimumHeight(136 + 2*controls.verticalSpacing()
@@ -323,8 +335,14 @@ class AnalysisDialog(W.QDialog):
         self.settings.setVisible(expanded)
         self.drawer.setArrowType(Qt.Qt.DownArrow if expanded else Qt.Qt.RightArrow)
 
+    def toggle_bands(self, enabled):
+        for region in (self.band_a, self.band_b):
+            region.setVisible(enabled and self.temporal)
+        self.include.setEnabled(enabled)
+        self.changed()
+
     def selected_bands(self):
-        return () if self.band_a is None else tuple(
+        return () if not self.band_analysis.isChecked() else tuple(
             tuple(round(v) for v in region.getRegion()) for region in (self.band_a, self.band_b))
 
     def mark(self):
@@ -347,10 +365,9 @@ class AnalysisDialog(W.QDialog):
 
     def changed(self):
         bands = self.selected_bands()
-        text = "  ·  ".join(f"{key}   μ = {a}…{b}" for key, (a, b) in zip("AB", bands))
         if self.temporal:
-            text = f"{self.unit} = {self.time[self.start]:.6g}…{self.time[self.end]:.6g}    {text}"
-        self.ranges.setText(text)
+            text = "  ·  ".join(f"{key}   μ = {a}…{b}" for key, (a, b) in zip("AB", bands))
+            self.ranges.setText(f"{self.unit} = {self.time[self.start]:.6g}…{self.time[self.end]:.6g}    {text}")
         self.reader.pending = True
         self.json_button.setEnabled(False)
         self.csv_button.setEnabled(False)
@@ -378,17 +395,25 @@ class AnalysisDialog(W.QDialog):
         self.reader.start()
 
     def restore(self, options):
+        indices = ((self.order, options["order"] or 0), (self.main, options["main_radius"]),
+                   (self.far_left, options["far_window"][0]), (self.far_right, options["far_window"][1]))
+        if any(value > 2**31-1 for _, value in indices):
+            raise ValueError(tr("记录中的模号超出桌面输入范围。"))
         self.frame.setValue(options["frame"])
         if self.temporal:
             self.interval.setRegion([self.time[options[k]] for k in ("first", "last")])
+        self.band_analysis.setChecked(bool(options["bands"]))
         for region, limits in zip((self.band_a, self.band_b), options["bands"]):
             region.setRegion(limits)
         self.include.setChecked(options["include_pump"])
-        self.threshold.setValue(options["threshold_db"])
-        self.order.setValue(options["order"] or 0)
-        self.main.setValue(options["main_radius"])
-        self.far_left.setValue(options["far_window"][0])
-        self.far_right.setValue(options["far_window"][1])
+        # Python records need not use the default GUI increments or window bounds.
+        floor = options["threshold_db"]
+        self.threshold.setDecimals(max(3, -Decimal(str(floor)).as_tuple().exponent))
+        self.threshold.setRange(min(-300., floor), max(-.001, floor))
+        self.threshold.setValue(floor)
+        for control, value in indices:
+            control.setMaximum(max(control.maximum(), value))
+            control.setValue(value)
         size = options["size"]
         if self.size_box.findData(size) < 0:
             self.size_box.addItem(str(size), size)
@@ -403,10 +428,14 @@ class AnalysisDialog(W.QDialog):
         if self.reader.pending:
             self.status.report("选区已更改。请重新计算读数。")
             return
-        self.report = self.reader.outcome
         if self.reader.path:
-            self.restore(self.report.selection)
+            try:
+                self.restore(self.reader.outcome.selection)
+            except ValueError as error:
+                self.status.report("分析失败    {0}", str(error))
+                return
             self.reader.pending = False
+        self.report = self.reader.outcome
         self.json_button.setEnabled(True)
         self.csv_button.setEnabled(True)
         self.status.report("已分析第 {0} 至 {1} 帧，单帧读数取第 {2} 帧。",

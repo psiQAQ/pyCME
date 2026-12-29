@@ -196,7 +196,9 @@ def test_menus_shortcuts_and_unsaved_project_guard(qt_app, tmp_path, monkeypatch
     qt_app.processEvents()
     menus = win.menuBar().actions()
     assert [a.text() for a in menus] == ["File", "Edit", "View", "Simulation",
-                                         "Examples", "Settings", "Help"]
+                                         "Analysis", "Examples", "Settings", "Help"]
+    menus[4].menu().aboutToShow.emit()
+    assert not win.analysis_actions["time"].isEnabled()
     file = menus[0].menu()
     assert {"Ctrl+N", "Ctrl+O", "Ctrl+Shift+S"} <= {a.shortcut().toString() for a in file.actions()}
     simulate = menus[3].menu()
@@ -206,6 +208,8 @@ def test_menus_shortcuts_and_unsaved_project_guard(qt_app, tmp_path, monkeypatch
     assert not run.isEnabled() and stop.isEnabled()
     wait_for(lambda: win.status == "completed")
     assert run.isEnabled() and not stop.isEnabled()
+    menus[4].menu().aboutToShow.emit()
+    assert win.analysis_actions["time"].isEnabled()
     win.edits["phase"].setText("0.25")
     box = QtWidgets.QMessageBox
     choices = iter((box.Cancel, box.Save, box.Save))

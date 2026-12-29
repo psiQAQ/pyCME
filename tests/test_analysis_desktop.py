@@ -284,3 +284,37 @@ def test_closing_case_disposes_plot_menus_on_the_gui_thread(host, qt_app):
     qt_app.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
     assert not any(isValid(graph) for graph in graphs)
     assert not any(isValid(menu) for menu in menus)
+
+
+def test_reopen_python_analysis_keeps_fractional_floor_and_disabled_bands(host, tmp_path):
+    from pycme import analyze
+
+    page = host.current
+    page.analysis_actions["time"].trigger()
+    dialog = page.analysis_dialog
+    wait_for(lambda: dialog.report is not None)
+    report = analyze(dialog.project, dialog.trajectory, first=13, last=73, frame=34,
+                     bands=(), threshold_db=-27.625, far_window=(41, 81))
+    path = tmp_path/"无谱带.json"
+    report.save(path)
+    dialog.apply(path)
+    wait_for(lambda: dialog.csv_button.isEnabled())
+    assert dialog.threshold.value() == -27.625
+    assert dialog.selected_bands() == ()
+    assert not dialog.include.isEnabled()
+    assert not dialog.band_a.isVisible()
+    host.set_language("en")
+    dialog.apply()
+    wait_for(lambda: dialog.csv_button.isEnabled())
+    assert dialog.report.record() == report.record()
+    dialog.band_analysis.click()
+    assert dialog.band_a.isVisible() and dialog.include.isEnabled()
+    assert dialog.selected_bands() == ((-5, -1), (1, 5))
+    assert not dialog.csv_button.isEnabled()
+    too_large = tmp_path/"oversize.json"
+    analyze(dialog.project, dialog.trajectory, main_radius=2**31).save(too_large)
+    dialog.apply(too_large)
+    wait_for(lambda: dialog.open_button.isEnabled())
+    assert "exceeds" in dialog.status.text()
+    assert not dialog.csv_button.isEnabled()
+    assert dialog.frame.value() == 34

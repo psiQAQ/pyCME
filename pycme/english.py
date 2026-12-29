@@ -71,6 +71,8 @@ EN = {
     "案例研究…": "Case study…",
     "观察区间与谱带": "Window and bands",
     "谱带包含泵模": "Include pump in bands",
+    "分带分析": "Band analysis",
+    "记录中的模号超出桌面输入范围。": "A mode index in the record exceeds the desktop control's range.",
     "分带振荡": "Band oscillations",
     "峰值与非泵功率": "Peak and comb power",
     "慢时间频谱": "Slow-time spectrum",
