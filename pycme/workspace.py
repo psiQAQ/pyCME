@@ -163,7 +163,7 @@ class Workspace(DesktopHost):
         self.sequence += 1
         page.serial = self.sequence
         page.bar.hide()
-        page.setWindowFlags(Qt.Qt.Widget)
+        page.setParent(self.tabs, Qt.Qt.Widget)
         index = self.tabs.addTab(page, "")
         self.tabs.setCurrentIndex(index)
         if isinstance(page, Window) and not (

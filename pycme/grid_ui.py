@@ -17,6 +17,7 @@ from .desktop import STYLE, diagnostic, backend_selector, button, check_output_p
 from .normalized import scales
 from .hints import bind, plot_topics
 from .plots import FieldPlots, scrollable_plots
+from .plot_axes import PlotWidget
 from .playback import PlaybackBar
 from .project import Project
 from .run_queue import RunQueue
@@ -394,7 +395,7 @@ class GridDialog(W.QDialog):
             box.currentIndexChanged.connect(self.redraw)
         view = GridView()
         view.area_selected.connect(self.select_area)
-        self.overview = pg.PlotWidget(viewBox=view, background="w")
+        self.overview = PlotWidget(viewBox=view, background="w")
         self.overview.setTitle("运行后按实际坐标显示工作点", color="#28455c", size="10pt")
         self.overview.showGrid(x=True, y=True, alpha=.14)
         self.overview.setMinimumSize(280, 145)

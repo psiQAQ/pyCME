@@ -12,6 +12,7 @@ from .hints import bind
 from .localization import StatusLabel, translate_widgets
 from .messages import tr, translate_error
 from .normalized import scales
+from .plot_axes import PlotWidget
 from .solve import Trajectory
 
 
@@ -113,10 +114,9 @@ def analysis_menu(page, bar, kind):
 
 
 def _chart():
-    graph = pg.PlotWidget(background="white")
+    graph = PlotWidget(background="white", enableMenu=False)
     graph.setMinimumSize(210, 100)
     graph.setSizePolicy(W.QSizePolicy.Expanding, W.QSizePolicy.Ignored)
-    graph.setMenuEnabled(False)
     graph.hideButtons()
     graph.showGrid(x=True, y=True, alpha=.12)
     for side in ("left", "bottom"):

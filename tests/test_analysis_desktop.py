@@ -269,3 +269,18 @@ def test_shift_explorer_map_single_snapshot_and_longer_replay(host, tmp_path, sh
     assert page.analysis_dialog.report.metrics["x"] == pytest.approx(.32)
     page.analysis_dialog.close()
     assert len(panel.report.fields) == 9
+
+
+def test_closing_case_disposes_plot_menus_on_the_gui_thread(host, qt_app):
+    """A retained Python graph reference must not leave live top-level QMenus."""
+    import pyqtgraph as pg
+    from shiboken6 import isValid
+
+    page, _ = study_page(host, "E11-b-v1")
+    graphs = page.findChildren(pg.PlotWidget)
+    menus = [graph.getPlotItem().getMenu() for graph in graphs]
+    assert menus and all(isValid(menu) for menu in menus)
+    host.remove_page(page)
+    qt_app.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+    assert not any(isValid(graph) for graph in graphs)
+    assert not any(isValid(menu) for menu in menus)

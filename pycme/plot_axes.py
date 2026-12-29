@@ -4,6 +4,18 @@ import pyqtgraph as pg
 from PySide6 import QtCore as Qt
 
 
+class PlotWidget(pg.PlotWidget):
+    """Keep the plot's menus in its Qt ownership tree, even with menus disabled."""
+
+    def __init__(self, **options):
+        super().__init__(**options)
+        # Otherwise cyclic collection (possibly on a solver thread) can outlive
+        # the plot and destroy the orphaned QMenus outside the GUI thread.
+        for menu in (self.getPlotItem().getMenu(), self.getViewBox().menu):
+            if menu is not None and menu.parent() is None:
+                menu.setParent(self, menu.windowFlags())
+
+
 class OrdinateView(pg.ViewBox):
     """Only a gesture on the right scale targets this view."""
 

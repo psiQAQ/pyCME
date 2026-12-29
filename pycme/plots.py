@@ -8,7 +8,7 @@ from .messages import tr, translate_error
 from .hints import bind, plot_topics, source
 from .localization import translate_widgets
 from .normalized import scales
-from .plot_axes import RightAxis
+from .plot_axes import PlotWidget, RightAxis
 from .dark import notches
 from .literature import CONVERSION, EXCITATION, FRONTS
 from .observables import (ModalTotals, centered_waveform, circulating_trace, mean_intensity,
@@ -74,7 +74,7 @@ class SlowTraces:
             self.eta = eta
 
 
-class FieldChart(pg.PlotWidget):
+class FieldChart(PlotWidget):
     # QGraphicsView's hint follows the previous scene size. In a resizable
     # scroll area this can permanently lock plots to an earlier window height.
     def sizeHint(self):
@@ -163,9 +163,9 @@ class PlotPanel(W.QFrame):
         self.info.setObjectName("muted")
         self.info.setWordWrap(True)
         layout.addWidget(self.info)
-        self.plot = FieldChart(background="w") if fixed else pg.PlotWidget(background="w")
+        chart = FieldChart if fixed else PlotWidget
+        self.plot = chart(background="w", enableMenu=False)
         self.plot.setMinimumSize(285, 94)
-        self.plot.setMenuEnabled(False)
         self.plot.hideButtons()
         self.plot.showGrid(x=False, y=True, alpha=.16)
         self.right = RightAxis(self.plot)
