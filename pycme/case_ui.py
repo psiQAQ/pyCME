@@ -614,7 +614,8 @@ def table_data(report):
         "E11": ["Δc", "s", "Δp", "X", "外转换效率", "腔内非泵份额", "剩余泵透射",
                 "峰均比", "1 − ηext − Tpump", "储能变化项", "端口收支残差"],
         "E12": ["Δ", "D₂/κ", "D₃/D₂", "取样时刻", "峰均比", "半高全宽", "左翼", "右翼",
-                "角漂移速度", "漂移速度 v_z", "全谱一阶矩"],
+                "角漂移速度", "漂移速度 v_z", "全谱一阶矩",
+                "负向起伏 σ(I)/峰值 · 0.3–1.2 rad", "正向起伏 σ(I)/峰值 · 0.3–1.2 rad"],
     }[group]
     if name == "alternating":
         columns = ["累计 T", "F", "初始 +4 振幅", "偶组极差", "奇组极差", "全腔极差",
@@ -659,6 +660,7 @@ def table_data(report):
             vals = [read(key) for key in ("alpha", "b", "r", "frame_time", "peak_to_mean", "fwhm_rad")]
             vals.extend(reading(m["spectrum"][side]["mu"]) for side in ("left", "right"))
             vals.extend([read("speed"), read("speed_z"), reading(m["spectrum"]["moment"])])
+            vals.extend([read("ripple_negative"), read("ripple_positive")])
         rows.append(labels+vals)
     return headers+columns, rows
 

@@ -18,7 +18,7 @@ from .oscillations import (Oscillation, Rotation, band_phase, oscillation, slow_
                            track_rotation, uniform)
 from .output import new_file
 from .patterns import pattern_metrics
-from .radiation import dispersion_roots, herr_metrics, measure, theory
+from .radiation import dispersion_roots, measure, pulse_shape, theory
 from .solve import Trajectory
 from .units import numeric_array, scalar
 
@@ -250,9 +250,8 @@ def _frame_metrics(project, state, time, size, order, threshold, radius, window)
     model = project.model_at(time)
     shape = pattern_metrics(model.mu, state, order=order, size=size, threshold_db=threshold)
     radiation = measure(model, state, main_radius=radius, window=window)
-    ratio, width = herr_metrics(model, state, size=size)
     metrics = dict(pattern=asdict(shape), spectrum=asdict(radiation), roots=dispersion_roots(model),
-                   peak_to_mean=ratio, fwhm_rad=width, gvd_zero=None, prediction=None, speed_z=None,
+                   **pulse_shape(model, state, size=size), gvd_zero=None, prediction=None, speed_z=None,
                    alpha=None, x=None, b=None, r=None)
     # A candidate needs support from both real space and the modal lattice.
     metric_order = shape.spacing

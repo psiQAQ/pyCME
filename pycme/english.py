@@ -167,6 +167,8 @@ EN = {
     "色散波中心": "Dispersive-wave center",
     "色散波宽度": "Dispersive-wave width",
     "角漂移速度": "Angular drift",
+    "负向起伏 σ(I)/峰值 · 0.3–1.2 rad": "−θ ripple σ(I)/peak · 0.3–1.2 rad",
+    "正向起伏 σ(I)/峰值 · 0.3–1.2 rad": "+θ ripple σ(I)/peak · 0.3–1.2 rad",
     "谐波功率比": "Harmonic power ratio",
     "谱反冲": "Spectral recoil",
     "零色散模": "Zero-GVD mode",

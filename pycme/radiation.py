@@ -224,9 +224,27 @@ def measure(model, state, *, main_radius=80, window=(360, 440)):
 
 def herr_metrics(model, state, *, size=4096):
     """Peak / angular mean and FWHM in radians at a single scan sample."""
+    m = pulse_shape(model, state, size=size)
+    return m["peak_to_mean"], m["fwhm_rad"]
+
+
+def pulse_shape(model, state, *, size=4096):
+    """Describe one frame. Compare opposite arcs only for an isolated narrow peak.
+
+    Each ripple is the population standard deviation of the intensity in one
+    arc divided by peak intensity. A satellite can also raise this statistic.
+    The angles are relative to the sampled peak, with positive θ as in the FFT.
+    """
     pulse = pulse_metrics(model, state, size)
-    mean = pulse.intensity.mean()
-    if not mean:
-        return None, None
+    y = pulse.intensity
+    ratio = float(y.max()/y.mean()) if y.any() else None
     width = None if pulse.fwhm_s is None else float(model.d1*pulse.fwhm_s)
-    return float(pulse.intensity.max()/mean), width
+    metrics = dict(peak_to_mean=ratio, fwhm_rad=width)
+    # Keep the 0.30–1.20 rad arcs at least two widths from the peak.
+    if pulse.count == 1 and width is not None and 4*math.tau/size <= width <= .15:
+        offsets = np.arange(math.ceil(.30*size/math.tau), math.floor(1.20*size/math.tau)+1)
+        j = int(y.argmax())
+        for side, sign in (("negative", -1), ("positive", 1)):
+            arc = y[(j+sign*offsets) % size]/y[j]
+            metrics["ripple_"+side] = float(np.std(arc))
+    return metrics

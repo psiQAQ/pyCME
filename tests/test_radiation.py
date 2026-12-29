@@ -199,3 +199,29 @@ def test_seven_modes_during_preparation_scan_and_hold_match_explicit_sum():
     assert ref.success
     delta = np.linalg.norm(result.amplitudes*factor-ref.y.T, axis=1)
     assert np.max(delta/np.linalg.norm(ref.y.T, axis=1)) < 1e-8
+
+
+def test_background_fluctuations_follow_pulse_and_flip_with_dispersion():
+    from pycme.analysis import analyze_frame
+    from pycme.radiation import example
+
+    p = example("E12-herrplus-v1")
+    mu = p.model.mu
+    size = 4096
+    # A narrow peak on the wrap boundary with a small displaced satellite.
+    lines = np.exp(-.001*mu**2)*(1+.15*np.exp(-.7j*mu))
+    theta = np.arange(size)*2*np.pi/size
+    intensity = abs(np.exp(1j*theta[:, None]*mu) @ lines)**2
+    arc = (theta >= .3) & (theta <= 1.2)
+    pos = intensity[arc].std()/intensity.max()
+    neg = intensity[(-np.flatnonzero(arc)) % size].std()/intensity.max()
+    assert pos > .001 and neg < 1e-12
+    for sign in (1, -1):
+        field = lines[::sign]*np.exp(-1j*mu*theta[-13])
+        m = analyze_frame(p, field, p.time_s[20], size=size).metrics
+        assert m["ripple_positive"] == pytest.approx(pos if sign == 1 else neg, abs=1e-12)
+        assert m["ripple_negative"] == pytest.approx(neg if sign == 1 else pos, abs=1e-12)
+
+    for field in (mu == 0, lines*(1+(-1.)**mu), np.exp(-.08*mu**2)):
+        m = analyze_frame(p, field.astype(complex), 0.).metrics
+        assert m.get("ripple_negative") is None and m.get("ripple_positive") is None
