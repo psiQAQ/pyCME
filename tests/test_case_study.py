@@ -1,0 +1,108 @@
+"""Exercise storage, cancellation and replay through real short RK4 trajectories."""
+import json
+
+import numpy as np
+import pytest
+
+from pycme import run_case_study
+from pycme.case_study import load_case_study
+from pycme.case_protocols import Point
+
+
+@pytest.fixture
+def short_points(monkeypatch):
+    from pycme import case_study
+    from pycme.case_protocols import experiments
+
+    def short(name, **kwargs):
+        output = []
+        for p in experiments(name, **kwargs):
+            values = p.values.copy()
+            if name == "selection":
+                values.update(end=.1, sample=.01)
+            elif name == "map-a":
+                values.update(finish=.2, modes=7, samples=11)
+            else:
+                values.update(finish=.2, modes=33, samples=11)
+            output.append(Point(p.preset, values, p.parent, p.path))
+        return output
+    monkeypatch.setattr(case_study, "experiments", short)
+
+
+def test_seed_only_resume_and_pair_intervals(tmp_path, short_points):
+    folder = tmp_path/"复核"
+    done = []
+    report = run_case_study("selection", seed_start=93, pairs=2, folder=folder,
+                            cancelled=lambda: len(done) == 1,
+                            completed=lambda i, row: done.append(i))
+    assert report.status == "cancelled"
+    assert done == [0]
+    assert report.statistics["n"] == 2
+    assert report.statistics["unfinished"] == 3
+    first = load_case_study(folder)
+    assert first.rows[0]["status"] == "completed"
+    assert first.rows[1]["status"] == "pending"
+    assert not first.fields
+    with pytest.raises(ValueError, match="match"):
+        run_case_study("selection", seed_start=92, pairs=2, folder=folder, resume=True)
+    resumed = run_case_study("selection", seed_start=93, pairs=2, folder=folder, resume=True,
+                             completed=lambda i, row: done.append(i))
+    assert resumed.status == "completed"
+    assert done == [0, 1, 2, 3]
+    assert resumed.rows[0] == first.rows[0]
+    assert not list(folder.glob("*.h5"))
+    assert len({row["input"] for row in resumed.rows}) == 4
+    p, r = resumed.replay(0)
+    assert p.preset == "E10-free-v1" and r.status == "completed"
+    assert resumed.statistics["unfinished"] == 0
+    assert resumed.statistics["before"]["count"] == 0
+    assert resumed.statistics["after"]["count"] == 2
+    assert resumed.statistics["transitions"] == {"undetermined": {"8": 2}}
+    assert sum(v["count"] for v in resumed.statistics["classes"]["before"].values()) == 2
+    path = tmp_path/"统计.csv"
+    resumed.export_csv(path)
+    assert "seed" in path.read_text("utf-8-sig") and "status" in path.read_text("utf-8-sig")
+    with pytest.raises(FileExistsError):
+        resumed.export_csv(path)
+
+
+def test_map_cells_keep_the_full_final_field_and_full_storage_is_opt_in(tmp_path, short_points):
+    folder = tmp_path/"map"
+    report = run_case_study("map-a", folder=folder)
+    opened = load_case_study(folder)
+    assert len(opened.fields) == len(report.fields) == 9
+    assert not list(folder.glob("*.h5"))
+    for i in (0, 4, 8):
+        p, r = opened.replay(i)
+        assert p.same_calculation(report.project(i))
+        np.testing.assert_array_equal(opened.fields[i], r.amplitudes[-1])
+        assert "external" in report.rows[i]["metrics"]
+        assert report.rows[i]["state"] in ("unsettled", "cw", "single", "multiple", "undetermined")
+    with pytest.raises((FileExistsError, ValueError)):
+        run_case_study("map-a", folder=folder)
+    full = run_case_study("selection", folder=tmp_path/"full", pairs=1, full=True)
+    assert len(list(full.folder.glob("*.h5"))) == 2
+    assert full.replay(1)[1].status == "completed"
+
+
+def test_inherited_points_replay_from_the_serialized_parent(tmp_path, short_points):
+    folder = tmp_path/"inherit"
+    run_case_study("lucas44", folder=folder)
+    report = load_case_study(folder)
+    assert len(report.rows) == 6
+    assert np.array_equal(report.project(5).initial, report.fields[4])
+    assert not np.array_equal(report.project(2).initial, report.project(5).initial)
+    np.testing.assert_array_equal(report.replay(5)[1].amplitudes[-1], report.fields[5])
+    row_path = folder/"point-0005.json"
+    data = json.loads(row_path.read_text("utf-8"))
+    data["field"][0][0] += 1.
+    row_path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValueError, match="record"):
+        load_case_study(folder)
+
+
+def test_study_rejects_unknown_options_before_running(tmp_path):
+    for kwargs in ({"backend": "auto"}, {"backend": "cuda", "workers": 2}, {"workers": 0},
+                   {"pairs": 0}, {"full": True}, {"resume": True}):
+        with pytest.raises(ValueError):
+            run_case_study("selection", **kwargs)
