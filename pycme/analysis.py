@@ -9,6 +9,7 @@ import numpy as np
 from scipy.constants import hbar
 from scipy.fft import ifft
 
+from .dynamics import rhs
 from .fourier import fft_length
 from .jsonio import check_keys, load_json
 from .normalized import scales
@@ -261,7 +262,8 @@ def _frame_metrics(project, state, time, size, order, threshold, radius, window)
                     and np.all(model.kappa == 2*rate)):
                 metrics["prediction"] = asdict(theory(alpha, b, r, f))
     metrics.update(internal=shape.comb_fraction if np.any(state) else None,
-                   external=None, residual_pump=None, balance=None, port_reason="")
+                   external=None, residual_pump=None, balance=None, port_reason="",
+                   storage=None, loss=None, port_residual=None)
     if project.physical:
         incident = project.power_at(time)
         if not incident:
@@ -282,8 +284,17 @@ def _frame_metrics(project, state, time, size, order, threshold, radius, window)
             return metrics
         out = relative_output(project, state[None, :], eta, times=np.array([time]))
         external = float(out.comb[0])
-        rate, _ = scales(model)
+        rate, factor = scales(model)
         pump_out = float(abs(1-2*eta*rate*state[model.pump_index]/model.drive)**2)
+        # Power in the ideal bus can exceed input transiently. Check against
+        # dU/dT from the full RHS, independently of the coherent output sum.
+        derivative = rhs(time, state, model, scan=project.scan, nonlinear="fft-split")
+        energy = float(np.vdot(state, state).real*factor**2)
+        change = float(2*np.vdot(state, derivative).real*factor**2/rate)
+        storage = 2*eta*change/metrics["x"]
+        loss = 4*eta*(1-eta)*energy/metrics["x"]
+        metrics.update(storage=storage, loss=loss,
+                       port_residual=1-external-pump_out-storage-loss)
     metrics.update(external=external, residual_pump=pump_out, balance=1-external-pump_out)
     return metrics
 

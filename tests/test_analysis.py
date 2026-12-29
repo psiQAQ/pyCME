@@ -123,3 +123,18 @@ def test_export_and_replay_exact_selection(tmp_path):
     assert "frequency" in text and "band_a" in text
     with pytest.raises(ValueError, match="different"):
         replay_analysis(p, replace(r, amplitudes=r.amplitudes*2), target)
+
+
+def test_unsteady_output_includes_stored_power_and_intrinsic_loss():
+    from pycme.analysis import analyze_frame
+    p = helgason("B", modes=7)
+    u = np.zeros(7, complex)
+    u[1] = 1
+    for eta in (1., .5):
+        a = analyze_frame(p.with_analysis_eta(eta), u/scales(p.model)[1], 0.)
+        m = a.metrics
+        assert m["external"] == pytest.approx(4*eta**2/.32)
+        assert m["balance"] < 0
+        assert m["storage"] == pytest.approx(-4*eta/.32)
+        assert m["loss"] == pytest.approx(4*eta*(1-eta)/.32)
+        assert m["port_residual"] == pytest.approx(0., abs=1e-12)
