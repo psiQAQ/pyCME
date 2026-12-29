@@ -13,7 +13,7 @@ from .dynamics import rhs
 from .fourier import fft_length
 from .jsonio import check_keys, load_json
 from .normalized import scales
-from .observables import relative_output, through_port, through_power
+from .observables import reference_frequencies, relative_output, through_port, through_power
 from .oscillations import (Oscillation, Rotation, band_phase, oscillation, slow_spectrum,
                            track_rotation, uniform)
 from .output import new_file
@@ -237,7 +237,7 @@ def analyze(project, result, *, first=None, last=None, frame=None, bands=None,
     selection = dict(first=first, last=last, frame=frame, bands=bands,
                      include_pump=include_pump, size=size, threshold_db=threshold_db,
                      order=order, main_radius=main_radius, far_window=tuple(far_window))
-    return Analysis(selection, metrics, traces, spectra, _identity(project, times, states))
+    return Analysis(selection, metrics, traces, spectra, trajectory_identity(project, result))
 
 
 def _frame_metrics(project, state, time, size, order, threshold, radius, window):
@@ -281,6 +281,12 @@ def _frame_metrics(project, state, time, size, order, threshold, radius, window)
         detuning = project.detuning_at(time)
         pump = through_port(model, state, detuning=detuning)[model.pump_index]
         pump_out = float(abs(pump)**2*hbar*model.pump_omega(detuning)/incident)
+        # Instantaneous balance on the same reference grid used by through_power.
+        # The grid is held fixed while evaluating the photon-number derivatives.
+        weight = hbar*reference_frequencies(model, detuning)/incident
+        derivative = rhs(time, state, model, scan=project.scan, nonlinear="fft-split")
+        storage = float(2*np.vdot(weight*state, derivative).real)
+        loss = float(np.dot(weight*model.kappa0, abs(state)**2))
     else:
         eta = project.postprocess_eta
         if eta is None or not model.drive:
@@ -300,9 +306,8 @@ def _frame_metrics(project, state, time, size, order, threshold, radius, window)
         change = float(2*np.vdot(state, derivative).real*factor**2/rate)
         storage = 2*eta*change/metrics["x"]
         loss = 4*eta*(1-eta)*energy/metrics["x"]
-        metrics.update(storage=storage, loss=loss,
-                       port_residual=1-external-pump_out-storage-loss)
-    metrics.update(external=external, residual_pump=pump_out, balance=1-external-pump_out)
+    metrics.update(storage=storage, loss=loss, port_residual=1-external-pump_out-storage-loss,
+                   external=external, residual_pump=pump_out, balance=1-external-pump_out)
     return metrics
 
 
@@ -312,11 +317,12 @@ def analyze_frame(project, state, time, **options):
     return analyze(project, result, **options)
 
 
-def _identity(project, times, states):
-    # A sidecar must not be silently attached to another run of the same preset.
+def trajectory_identity(project, result):
+    """Bind a sidecar to the full time grid, fields, completion and port settings."""
     digest = hashlib.sha256(project.to_json(include_analysis=True).encode())
-    digest.update(np.ascontiguousarray(times, dtype="<f8"))
-    digest.update(np.ascontiguousarray(states, dtype="<c16"))
+    digest.update(result.status.encode())
+    digest.update(np.ascontiguousarray(result.time, dtype="<f8"))
+    digest.update(np.ascontiguousarray(result.amplitudes, dtype="<c16"))
     return digest.hexdigest()
 
 

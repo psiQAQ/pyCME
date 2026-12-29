@@ -126,3 +126,37 @@ def test_cli_runs_and_reopens_a_specific_task(tmp_path, capsys, short_points):
     assert r.status == "completed"
     assert main(args+["--task", "0", "--output", str(tmp_path/"other.h5")]) == 2
     assert main(args+["--inspect", "--csv", str(csv)]) == 2
+
+
+def test_parallel_full_results_validate_the_record_and_original_input(tmp_path, short_points):
+    from pycme.archive import load_result
+    import h5py
+
+    folder = tmp_path/"多进程"
+    run_case_study("selection", folder=folder, pairs=2, full=True, workers=2)
+    archived = load_case_study(folder)
+    p, r = archived.replay(0)
+    assert r.status == "completed"
+    assert p.same_calculation(archived.project(0))
+    with h5py.File(folder/"result-0001.h5", "r+") as h5:
+        h5["amplitudes"][-1, -1] += 100.
+    assert load_result(folder/"result-0001.h5")[1].status == "completed"
+    with pytest.raises(ValueError, match="match"):
+        archived.replay(0)
+
+
+def test_seed_only_replay_rejects_changed_fields(tmp_path, short_points, monkeypatch):
+    from dataclasses import replace
+    import pycme
+
+    report = run_case_study("selection", pairs=1, folder=tmp_path/"seeds")
+    run = pycme.run_project
+
+    def different(*a, **kw):
+        result = run(*a, **kw)
+        values = result.amplitudes.copy()
+        values[-1, 20] += 100.
+        return replace(result, amplitudes=values)
+    monkeypatch.setattr(pycme, "run_project", different)
+    with pytest.raises(ValueError, match="differ"):
+        report.replay(0)

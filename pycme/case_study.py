@@ -11,7 +11,7 @@ import shutil
 import numpy as np
 from scipy.fft import set_workers
 
-from .analysis import analyze, flatten, reading_unit
+from .analysis import analyze, flatten, reading_unit, trajectory_identity
 from .archive import load_result, save_result
 from .batch_workers import SolverPool
 from .case_protocols import experiments, prepare_point
@@ -159,16 +159,26 @@ class CaseStudy:
             p = helgason(**args)
         elif self.manifest["full"]:
             saved, r = load_result(self.folder/f"result-{index+1:04}.h5")
-            if _identity(saved) != row["input"] or r.status != "completed":
+            if (_identity(saved) != row["input"] or r.status != "completed"
+                    or r.runtime["backend"] != self.backend or not self._matches(index, saved, r)):
                 raise ValueError("full record does not match the study point")
             return saved, r
         if _environment(self.backend) != self.manifest["environment"]:
             raise ValueError("study environment changed. Start a new study.")
         r = run_project(p, backend=self.backend, cancelled=cancelled, progress=progress)
-        if not extend and r.status == "completed" and index in self.fields:
-            if not np.array_equal(r.amplitudes[-1], self.fields[index]):
-                raise ValueError("recalculated field differs from the saved study point")
+        if not extend and r.status == "completed" and not self._matches(index, p, r):
+            raise ValueError("recalculated field differs from the saved study point")
         return p, r
+
+    def _matches(self, index, project, result):
+        row = self.rows[index]
+        if index in self.fields and not np.array_equal(result.amplitudes[-1], self.fields[index]):
+            return False
+        if "trajectory" in row:
+            return trajectory_identity(project, result) == row["trajectory"]
+        # Early trial receipts predate the field digest. Check their recorded observables.
+        metrics, state = measure_point(self.name, project, result)
+        return _signature(metrics) == _signature(row["metrics"]) and state == row["state"]
 
     def export_csv(self, path):
         """Use one line per task. Column headings identify the units."""
@@ -245,13 +255,18 @@ def load_case_study(folder):
         if row["status"] == "completed":
             if not isinstance(row.get("metrics"), dict) or not isinstance(row.get("input"), str):
                 raise ValueError("missing study record metrics")
+            if row.get("state") not in ("single", "multiple", "cw", "undetermined", "unsettled", "oscillating"):
+                raise ValueError("invalid study record state")
+            project = study.project(i)
+            if _identity(project) != row["input"]:
+                raise ValueError("recreated input differs from the saved record")
             if study.name != "selection":
                 values = np.asarray(data["field"])
                 if (values.ndim != 2 or values.dtype.kind not in "iuf" or values.shape[0] != 2
                         or not np.isfinite(values).all()):
                     raise ValueError("invalid study record field")
                 field = values[0]+1j*values[1]
-                if len(field) != len(study.project(i).initial):
+                if len(field) != len(project.initial):
                     raise ValueError("invalid study record field size")
                 field.flags.writeable = False
                 study.fields[i] = field
@@ -378,7 +393,7 @@ def run_case_study(name, *, mode="teaching", seed_start=42, pairs=None, extended
                     except InterruptedError:
                         study.status = "cancelled"
                         return study
-                    row.update(metrics=metrics, state=state)
+                    row.update(metrics=metrics, state=state, trajectory=trajectory_identity(p, result))
                 _write_point(study, i, row, p, result)
                 count += 1
                 if completed:

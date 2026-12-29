@@ -138,3 +138,41 @@ def test_unsteady_output_includes_stored_power_and_intrinsic_loss():
         assert m["storage"] == pytest.approx(-4*eta/.32)
         assert m["loss"] == pytest.approx(4*eta*(1-eta)/.32)
         assert m["port_residual"] == pytest.approx(0., abs=1e-12)
+
+
+def test_physical_port_uses_modal_output_frequencies_and_accounts_for_storage():
+    from scipy.constants import hbar
+    from pycme import Project
+    from pycme.analysis import analyze_frame
+
+    p = Project.load("examples/fixed_power.json")
+    # A single nonpump mode has no Kerr contribution to its own photon rate.
+    field = np.zeros_like(p.initial)
+    field[-1] = 1.e4j
+    time = p.time_s[len(p.time_s)//4]
+    m = p.model
+    a = analyze_frame(p, field, time)
+    weight = hbar*(m.pump_omega(p.detuning_at(time))+m.d1*m.mu[-1])/p.power_at(time)
+    assert a.metrics["external"] == pytest.approx(1.e8*weight*m.kappa_ex[-1])
+    assert a.metrics["loss"] == pytest.approx(1.e8*weight*m.kappa0[-1])
+    assert a.metrics["storage"] == pytest.approx(-1.e8*weight*m.kappa[-1])
+    assert a.metrics["port_residual"] == pytest.approx(0., abs=1.e-12)
+
+
+def test_sparse_fields_never_imply_a_resolved_period_or_motion():
+    p, result = data()
+    sparse = replace(result, status="sparse", time=result.time[::2], amplitudes=result.amplitudes[::2])
+    a = analyze(p, sparse, first=0)
+    assert a.metrics["speed"] is None and a.metrics["period"] is None
+    assert a.metrics["reason"] == "sparse" and a.metrics["phase_rad"] is None
+    assert not a.spectra and "angle" not in a.traces
+    assert a.metrics["pattern"]["peak_count"] == 1
+
+
+def test_imported_selection_uses_trajectory_completeness_as_part_of_its_identity(tmp_path):
+    from pycme.analysis import replay_analysis
+    p, r = data()
+    path = tmp_path/"analysis.json"
+    analyze(p, r).save(path)
+    with pytest.raises(ValueError, match="different"):
+        replay_analysis(p, replace(r, status="sparse"), path)
