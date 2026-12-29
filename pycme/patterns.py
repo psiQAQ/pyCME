@@ -79,7 +79,11 @@ def example(preset):
     """Build one of the four versioned teaching inputs."""
     if preset not in PRESETS:
         raise ValueError("unknown Qi preset")
-    project = qi(preset.split("-")[1])
+    # Narrow pulses need a wider window to resolve the initial transient.
+    if preset == "E10-train-v1":
+        project = qi("train", modes=385, step=.0025)
+    else:
+        project = qi(preset.split("-")[1])
     project.preset = preset
     return project
 

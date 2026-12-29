@@ -7,11 +7,11 @@ from pycme import Project
 from pycme.normalized import scales
 
 
-@pytest.mark.parametrize("case,alpha,f,end", [
-    ("roll", 1., 1.15, 160.), ("free", 1., 1.15, 160.),
-    ("train", 4.4, 2.3, 80.), ("cw", 4.4, 2.3, 80.),
+@pytest.mark.parametrize("case,alpha,f,end,modes,step", [
+    ("roll", 1., 1.15, 160., 257, .005), ("free", 1., 1.15, 160., 257, .005),
+    ("train", 4.4, 2.3, 80., 385, .0025), ("cw", 4.4, 2.3, 80., 257, .005),
 ])
-def test_qi_projects_keep_published_scales_and_replay_exact_fields(case, alpha, f, end):
+def test_qi_projects_keep_published_scales_and_replay_exact_fields(case, alpha, f, end, modes, step):
     from pycme.patterns import PRESETS, example
 
     key = f"E10-{case}-v1"
@@ -21,11 +21,11 @@ def test_qi_projects_keep_published_scales_and_replay_exact_fields(case, alpha, 
     assert p.same_calculation(Project.from_json(p.to_json()))
     m = p.model
     rate, factor = scales(m)
-    mu = np.arange(-128, 129)
+    mu = np.arange(modes) - modes//2
     np.testing.assert_array_equal(m.mu, mu)
     np.testing.assert_allclose(m.linear/rate, -1-1j*(alpha + (2*np.pi*mu/50)**2), rtol=1e-14)
     assert m.drive*factor/rate == pytest.approx(f, rel=1e-14)
-    assert p.solver["step"]*rate == pytest.approx(.005)
+    assert p.solver["step"]*rate == pytest.approx(step)
     np.testing.assert_allclose(p.time_s*rate, np.arange(end+1))
 
 
@@ -54,6 +54,8 @@ def test_pulse_train_is_a_periodic_projection_on_the_lower_branch():
 
     p = qi("train")
     q = qi("cw")
+    assert len(p.model.mu) == 257
+    assert p.solver["step"]*scales(p.model)[0] == pytest.approx(.005)
     _, factor = scales(q.model)
     pulses = (p.initial-q.initial)*factor
     assert not pulses[p.model.mu % 8 != 0].any()
@@ -155,9 +157,9 @@ def test_seed_pairs_keep_unresolved_runs_in_rates_and_transitions():
     assert wilson(10, 10) == pytest.approx((.7224672001371107, 1.))
     assert result["method"] == "paired-bootstrap"
     assert result == paired_statistics(before, after)
-    # Resampling pairs means these two rows can never produce a zero success rate.
-    paired = paired_statistics(["8", "8"], ["8", "9"])
-    assert paired["interval"] == pytest.approx((-1., 0.))
+    # Every pair is a tie or a gain. Independent resampling could invent losses.
+    paired = paired_statistics(["8", "8", "9", "9"], ["8", "8", "9", "8"])
+    assert paired["interval"] == pytest.approx((0., .75))
 
 
 def test_degenerate_pairs_have_a_conservative_interval_not_false_certainty():
