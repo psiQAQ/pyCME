@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from . import case_readings
 from .dark import conversion, efficiency, fronts, notches, observe_tail, profile_size
 from .messages import tr, translate_error
 from .xue import comb_spacing, excitation
@@ -42,6 +43,8 @@ CONVERSION = {
 DARK_PRESETS = FRONTS.keys() | EXCITATION.keys() | CONVERSION.keys()
 FRONT_MEASUREMENTS = FRONTS.keys() | EXCITATION.keys()
 DARK_GROUPS = {"E06": "暗脉冲的维持与呼吸", "E07": "分段频移辅助激发", "E08": "亮暗脉冲的转换效率"}
+DYNAMICS_GROUPS = case_readings.GROUPS
+DYNAMICS_PRESETS = case_readings.PRESETS
 
 TITLES = {
     "E01-pair-v1": "E01   小信号增益",
@@ -72,6 +75,7 @@ TITLES = {
     "E08-widedark-v1": "E08   暗脉冲 · 513 模对照",
     "E08-samplebright-v1": "E08   采样矩形 · 亮 · 513 模",
     "E08-sampledark-v1": "E08   采样矩形 · 暗 · 513 模",
+    **{key: f"{key[:3]}   {title}" for key, (title, _) in DYNAMICS_PRESETS.items()},
 }
 
 
@@ -82,6 +86,8 @@ def preset_title(preset):
 
 
 def example(preset, *, algorithm=CENTER_NOISE):
+    if preset in DYNAMICS_PRESETS:
+        return case_readings.example(preset)
     if preset in DARK_PRESETS:
         if preset in FRONTS:
             width, change = FRONTS[preset]
@@ -114,6 +120,8 @@ def example(preset, *, algorithm=CENTER_NOISE):
 
 def references(preset):
     """Published target, analytic expectation and checks on the unmodified preset."""
+    if preset in DYNAMICS_PRESETS:
+        return case_readings.references(preset)
     if preset in FRONTS:
         if preset in S11_AXIS:
             return (tr("图轴对照 · 图 S11 原式的色散项系数为 1。此处另查横轴的可能尺度，作者程序未核实。"),
@@ -225,6 +233,10 @@ def observation(project, result, index=-1, *, include_tail=True):
     """Measure the actual run without attaching a preset's published claim."""
     if result.status != "completed":
         raise ValueError(tr("轨迹未完成"))
+    if project.preset in DYNAMICS_PRESETS:
+        if result.project_json != project.to_json():
+            raise ValueError(tr("参考轨迹与当前工程不匹配"))
+        return case_readings.observation(project, result, index)
     if project.preset in DARK_PRESETS:
         if result.project_json != project.to_json():
             raise ValueError(tr("参考轨迹与当前工程不匹配"))
@@ -276,6 +288,8 @@ def observation(project, result, index=-1, *, include_tail=True):
 def reading(project, result=None, index=-1):
     """Compact guidance next to the parameter editor."""
     preset = project.preset
+    if preset in DYNAMICS_PRESETS:
+        return references(preset)[0] if result is None else observation(project, result, index)
     if preset in DARK_PRESETS:
         if result is not None:
             return observation(project, result, index, include_tail=False)

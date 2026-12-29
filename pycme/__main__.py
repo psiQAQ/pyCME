@@ -109,6 +109,22 @@ def main(argv=None):
     preset.add_argument("project", type=Path, help=text("new JSON file", "新的 JSON 工程文件"))
     gui = sub.add_parser("gui", help=text("open the local desktop application", "打开桌面程序"))
     gui.add_argument("project", nargs="?")
+    analysis = sub.add_parser("analyze", help=text("measure a stored trajectory", "分析 HDF5 轨迹"))
+    analysis.add_argument("result", type=Path, help=text("single-run HDF5", "单次运行 HDF5"))
+    for option in ("first", "last", "frame"):
+        analysis.add_argument("--"+option, type=int, help=text("zero-based sample", "输出索引，从 0 开始"))
+    analysis.add_argument("--bands", nargs=4, type=int, metavar=("A0", "A1", "B0", "B1"),
+                          help=text("inclusive mode endpoints", "两组模号范围，含端点"))
+    analysis.add_argument("--include-pump", action="store_true", default=None,
+                          help=text("keep μ=0 in selected bands", "在选定谱带中保留泵模"))
+    analysis.add_argument("--size", type=int, help=text("angular grid size", "快时间采样数"))
+    analysis.add_argument("--order", type=int, help=text("test this modal lattice", "检验指定梳距"))
+    analysis.add_argument("--threshold-db", type=float, help=text("lattice cutoff in dB", "格点判断门限，dB"))
+    analysis.add_argument("--main-radius", type=int, help=text("main lobe radius", "主谱半径"))
+    analysis.add_argument("--far-window", type=int, nargs=2, help=text("far |μ| range", "远端 |μ| 窗口"))
+    analysis.add_argument("--record", type=Path, help=text("repeat a saved selection", "重算已保存的选区"))
+    analysis.add_argument("--output", type=Path, help=text("new analysis JSON", "新分析 JSON"))
+    analysis.add_argument("--csv", type=Path, help=text("new readings and curves", "新读数和曲线表"))
     sub.add_parser("validate", help=text("check a project without integrating", "检查工程，不执行积分")).add_argument("project")
     run = sub.add_parser("run", help=text("solve and emit JSON or save HDF5", "运行仿真，输出 JSON 或保存 HDF5"))
     sub.add_parser("cuda-info", help=text("probe the optional CUDA component and device", "检查可选 CUDA 组件和设备"))
@@ -124,6 +140,26 @@ def main(argv=None):
     replay.add_argument("--csv", type=Path, help=text("explicitly save a new table of task results", "将统计结果另存为新表"))
     args = parser.parse_args(arguments)
     try:
+        if args.action == "analyze":
+            from .analysis import analyze, replay_analysis
+            from .archive import load_result
+            options = {key: getattr(args, key) for key in
+                       ("first", "last", "frame", "bands", "include_pump", "size", "order",
+                        "threshold_db", "main_radius", "far_window") if getattr(args, key) is not None}
+            if "bands" in options:
+                options["bands"] = args.bands[:2], args.bands[2:]
+            if args.record and options:
+                raise ValueError("choose a saved selection or new analysis options")
+            _destinations(args.output, args.csv)
+            project, result = load_result(args.result)
+            report = (replay_analysis(project, result, args.record) if args.record
+                      else analyze(project, result, **options))
+            if args.output:
+                report.save(args.output)
+            if args.csv:
+                report.export_csv(args.csv)
+            print(json.dumps(report.record(), allow_nan=False))
+            return 0
         if args.action == "example":
             from .literature import example
             project = example(args.preset)
@@ -148,12 +184,7 @@ def main(argv=None):
             print(json.dumps(dict(status="valid", modes=project.model.mu.size,
                                   samples=project.time_s.size, estimated_bytes=project.estimated_bytes)))
             return 0
-        destinations = [path for path in (args.output, args.csv) if path is not None]
-        if len({path.resolve() for path in destinations}) != len(destinations):
-            raise ValueError("output paths must differ")
-        for path in destinations:
-            if path.exists() or not path.parent.is_dir():
-                raise ValueError(f"choose a new file in an existing folder: {path}")
+        destinations = _destinations(args.output, args.csv)
         if not destinations and project.model.mu.size * project.time_s.size > 100000:
             raise ValueError("use --output for more than 100000 complex amplitudes")
         result = run_project(project, backend=args.backend)
@@ -183,6 +214,16 @@ def main(argv=None):
     except (OSError, ValueError, ArithmeticError, RuntimeError, MemoryError) as error:
         print("pycme", text("error", "错误"), diagnostic_text(error, language), sep=": ", file=sys.stderr)
         return 2
+
+
+def _destinations(*paths):
+    destinations = [path for path in paths if path is not None]
+    if len({path.resolve() for path in destinations}) != len(destinations):
+        raise ValueError("output paths must differ")
+    for path in destinations:
+        if path.exists() or not path.parent.is_dir():
+            raise ValueError(f"choose a new file in an existing folder: {path}")
+    return destinations
 
 
 if __name__ == "__main__":

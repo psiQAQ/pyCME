@@ -1,6 +1,13 @@
 """English equivalents of the desktop source strings. Values are formatted after lookup."""
 
+from .case_readings import PRESETS
+
 EN = {
+    "E09 · 呼吸孤子与谱间能量交换": "E09 · Breathers and spectral energy exchange",
+    "E10 · 图灵图案与非线性选态": "E10 · Turing pattern selection",
+    "E11 · 泵模频移与转换效率": "E11 · Pump-mode shifts and conversion",
+    "E12 · 色散波与孤子漂移": "E12 · Dispersive waves and soliton drift",
+    **{f"{key[:3]}   {zh}": f"{key[:3]}   {en}" for key, (zh, en) in PRESETS.items()},
     "强度": "Intensity",
     "相位": "Phase",
     "相位设置": "Phase options",

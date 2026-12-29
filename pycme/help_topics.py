@@ -2,6 +2,22 @@
 
 # Names shared with the editor refer to the device draft by default.
 TOPICS = {
+    "E09": (
+        "在恒驱动区间同时检查峰值和非泵功率的周期。功率振荡相位与单条梳齿的光学相位不同。",
+        "Check the peak and comb periods on a constant drive. Power oscillation phase differs from optical line phase.",
+    ),
+    "E10": (
+        "比较同种子有无 ±8 预制的图案。环上峰距、谱线格点与最强模对共同支持周期判断。",
+        "Pair each seed with and without ±8 preparation. Check the gaps, lattice and strongest mode pair together.",
+    ),
+    "E11": (
+        "只移动泵模，Δp = Δc + s。保持 B 初态不变，再比较开关频移时的外转换效率。",
+        "Shift only the pumped resonance, Δp = Δc + s. Use the same B seed as the unshifted control.",
+    ),
+    "E12": (
+        "比较三阶色散换号前后的远端峰和漂移。扩窗会提高边缘模的线性相移，513 模 Herr 三阶组使用步长 0.00015625。",
+        "Reverse D₃ and compare far peaks and drift. Edge phase grows with the window. The 513-mode cubic Herr check uses h = 0.00015625.",
+    ),
     "强度": (
         "显示左轴模强度。可用线性或三种 dB 参考，至少保留强度和相位中的一项。",
         "Show modal intensity on the left. Choose linear or one of three dB references. Keep at least one layer visible.",

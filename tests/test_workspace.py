@@ -104,7 +104,7 @@ def test_example_submenus_match_documents_and_research_in_both_languages(desk):
     def cases(page):
         menu = next(a.menu() for a in page.bar.actions() if a.text() in ("示例", "Examples"))
         groups = {a.text()[:3]: a.menu() for a in menu.actions() if a.menu()}
-        assert list(groups) == [f"E{i:02d}" for i in range(1, 9)]
+        assert list(groups) == [f"E{i:02d}" for i in range(1, 13)]
         assert menu.actions()[0].text() in ("七模短时验证", "Seven-mode check")
         presets = page.presets if hasattr(page, "presets") else page.case_actions
         assert list(presets) == list(TITLES)
@@ -871,3 +871,25 @@ def test_segment_schedule_is_locked_and_submitted_as_one_job_per_tab(desk):
     field.setText("54")
     assert not b.pending.isHidden() and a.pending.isHidden()
     assert b.project.protocol.rows[-1].shifts_hz[-1] == (1, 52.e6)
+
+
+def test_all_dynamics_presets_open_and_preserve_equation_and_time_grid(desk, qt_app):
+    from pycme import example
+    from pycme.desktop import changed_conditions
+    from pycme.literature import DYNAMICS_PRESETS
+
+    home = desk.current
+    for key in DYNAMICS_PRESETS:
+        home.presets[key].trigger()
+        qt_app.processEvents()
+        page = desk.current
+        assert page is not home, key
+        p = page.editor.snapshot()
+        q = example(key)
+        assert p.same_calculation(q), key
+        assert p.postprocess_eta == q.postprocess_eta
+        assert not changed_conditions(p, q), key
+        assert page.guide_section() == key[:3]
+        assert not page.worker.isRunning()
+        desk.close_current()
+        wait(lambda: desk.current is home)

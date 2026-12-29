@@ -26,7 +26,7 @@ from .editor import Editor, preset_for
 from .normalized import from_device, normalized_project, scales
 from .parameters import load_parameters, save_parameters
 from .run_queue import RunQueue
-from .literature import (CONVERSION, DARK_PRESETS, FRONT_MEASUREMENTS, HERR_PRESETS, TITLES,
+from .literature import (CONVERSION, DARK_PRESETS, DYNAMICS_PRESETS, FRONT_MEASUREMENTS, HERR_PRESETS, TITLES,
                          example, observation, preset_title, reading, references, tail_description)
 from .observables import HoldStatistics, hold_statistics, pulse_metrics
 from .solve import Trajectory
@@ -88,7 +88,8 @@ def changed_conditions(project, base):
     if project.preset in TITLES:
         base = preset_for(project)
     changed = changed_fields(project, base)
-    if project.preset in TITLES and project.normalized and project.scan is not None:
+    if (project.preset in TITLES and project.normalized and project.scan is not None
+            and not example(project.preset).normalized):
         changed.append("泵浦协议")
     return changed
 
@@ -785,6 +786,8 @@ class Window(DesktopHost):
             elif panel.kind == "wave":
                 if pulse is None:
                     size = profile_size(model) if project.preset in DARK_PRESETS else None
+                    if project.preset in DYNAMICS_PRESETS:
+                        size = max(4096, len(model.mu))
                     pulse = pulse_metrics(model, state, size)
                 panel.draw_wave(project, pulse, norm, time=t)
             elif panel.kind == "dispersion":
@@ -809,7 +812,8 @@ class Window(DesktopHost):
             return
         t = result.time[index]
         self.draw(self.project, result.amplitudes[index], t)
-        if (self.project.preset in HERR_PRESETS or self.project.preset in DARK_PRESETS) and result.status == "completed":
+        if (self.project.preset in HERR_PRESETS or self.project.preset in DARK_PRESETS or
+                self.project.preset in DYNAMICS_PRESETS) and result.status == "completed":
             self.update_guide(self.project, self.changed, result, index)
         if self.normalized_view(self.project):
             rate, _ = scales(self.project.model)
@@ -1343,7 +1347,7 @@ class Window(DesktopHost):
         preset = self.editor.base.preset
         published, analytic, benchmark = references(preset)
         note = tr("前三栏对应原始预设。修改条件后需独立核对收敛。")
-        dual = preset in DARK_PRESETS or preset in ("E02-rk4-v1", "E03-ramp-v1")
+        dual = preset in DARK_PRESETS or preset in DYNAMICS_PRESETS or preset in ("E02-rk4-v1", "E03-ramp-v1")
         devices = "CPU / GPU" if dual else "CPU"
         benchmark = f"{devices} · complex128\n{benchmark}"
         if self.status == "failed":
