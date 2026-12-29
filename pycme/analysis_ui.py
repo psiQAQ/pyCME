@@ -202,8 +202,9 @@ class AnalysisDialog(W.QDialog):
         tools.addWidget(self.drawer)
         tools.addStretch()
         self.series = W.QComboBox()
-        for title in ("分带振荡", "峰值与非泵功率", "慢时间频谱"):
+        for title in ("分带振荡", "峰值与非泵功率", "慢时间频谱", "固定角度 · 交替强度"):
             self.series.addItem(title)
+        self.series.model().item(3).setEnabled(False)
         self.series.currentIndexChanged.connect(self.refresh_view)
         tools.addWidget(self.series)
         layout.addLayout(tools)
@@ -232,7 +233,7 @@ class AnalysisDialog(W.QDialog):
         self.spectral = _chart()
         bind(self.overview, "analysis.time")
         bind(self.spectral, "analysis.bands")
-        bind(self.series, "analysis.time")
+        bind(self.series, "analysis.series")
         self.spectral.setMinimumHeight(118)
         self.spectrum_line = self.spectral.plot(pen=pg.mkPen("#354e65", width=1.4))
         controls.addWidget(self.spectral, 0, 1)
@@ -444,6 +445,9 @@ class AnalysisDialog(W.QDialog):
             self.series.setCurrentIndex(1)
         self.series.model().item(2).setEnabled(bool(self.report.spectra))
         self.series.model().item(0).setEnabled("band_a" in self.report.traces)
+        self.series.model().item(3).setEnabled("even" in self.report.traces)
+        if "even" not in self.report.traces and self.series.currentIndex() == 3:
+            self.series.setCurrentIndex(1)
         if "band_a" not in self.report.traces and self.series.currentIndex() == 0:
             self.series.setCurrentIndex(1)
         self.refresh_view()
@@ -480,6 +484,11 @@ class AnalysisDialog(W.QDialog):
                 left = tr("归一化振幅")
                 bottom = tr("频率") + " / " + reading_unit("frequency", self.unit)
                 legend = tr("非泵功率 · 峰值强度")
+            elif series == 3 and "even" in traces:
+                curve(x, traces["even"], blue)
+                curve(x, traces["odd"], amber)
+                left = tr("强度") + " / " + yunit
+                legend = tr("θ = jπ/4 的平均强度 · 偶数 j 与奇数 j")
             else:
                 keys = ("band_a", "band_b") if series == 0 and "band_a" in traces else ("comb", "peak")
                 for key, color in zip(keys, (blue, amber)):
@@ -595,7 +604,7 @@ def reading(value, unit="1", key=""):
         return tr("是" if value else "否")
     if isinstance(value, str):
         return tr(REASONS.get(value, value))
-    if key in ("internal", "external", "residual_pump", "comb_fraction", "pattern.comb_fraction"):
+    if key in ("internal", "external", "residual_pump", "comb_fraction", "pattern.comb_fraction", "probe_span"):
         return f"{value:.6%}"
     return f"{value:.9g}" + (" "+unit if unit != "1" else "")
 

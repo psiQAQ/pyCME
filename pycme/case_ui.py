@@ -492,9 +492,17 @@ class CasePanel(W.QSplitter):
     def inspect(self):
         self.page.analysis_menu.aboutToShow.emit()
         action = {"E09": "time", "E10": "space", "E11": "power", "E12": "spectrum"}[self.group]
+        probes = (self.report is not None and self.report.name == "alternating"
+                  and self.page.analysis_actions["time"].isEnabled())
+        if probes:
+            action = "time"
         if action == "time" and not self.page.analysis_actions[action].isEnabled():
             action = "spectrum"
         self.page.analysis_actions[action].trigger()
+        if probes:
+            dialog = self.page.analysis_dialog
+            if dialog.report is None or "even" in dialog.report.traces:
+                dialog.series.setCurrentIndex(3)
 
     def select(self, index, column, previous, old_column):
         if self.report is None or index == previous:
@@ -586,6 +594,9 @@ def table_data(report):
         "E12": ["Δ", "D₂/κ", "D₃/D₂", "取样时刻", "峰均比", "半高全宽", "左翼", "右翼",
                 "角漂移速度", "漂移速度 v_z", "全谱一阶矩"],
     }[group]
+    if name == "alternating":
+        columns = ["累计 T", "F", "初始 +4 振幅", "偶组极差", "奇组极差", "全腔极差",
+                   "局部周期", "奇偶相位差 / rad", "奇偶相关系数", "峰值与非泵周期"]
     if name == "selection":
         headers.insert(0, "种子")
         for k in (8, 9, 10):
@@ -603,7 +614,14 @@ def table_data(report):
             continue
         def read(key):
             return reading(m.get(key), key=key)
-        if group == "E09":
+        if name == "alternating":
+            probes = m["probes"]
+            vals = [reading(pt.values[k]) for k in ("elapsed", "f", "kick")]
+            vals.extend(reading(v, key="probe_span") for v in
+                        (probes["even_span"], probes["odd_span"], m["total_span"]))
+            vals.extend(reading(probes[k]) for k in ("period", "phase_rad", "correlation"))
+            vals.append(read("period"))
+        elif group == "E09":
             vals = [read(key) for key in ("alpha", "x", "period", "frequency", "resolution", "phase_rad", "reason")]
         elif group == "E10":
             p = m["pattern"]
@@ -710,8 +728,36 @@ def draw_map(chart, report, key, pick):
     return legend
 
 
+def draw_probes(chart, report, pick):
+    chart.setLabel("bottom", tr("累计 T"))
+    chart.setLabel("left", tr("相对极差 / %"))
+    colors = iter(("#006d77", "#bc5a17", "#56667a", "#805199"))
+    entries, points = [], []
+    for i, (point, row) in enumerate(zip(report.points, report.rows, strict=True)):
+        v = point.values
+        if point.parent is None:
+            color = next(colors)
+            label = f"F = {v['f']:.2f}"
+            if not v["kick"]:
+                label += " "+tr("无微扰")
+            entries.append(f'<b style="color:{color}">{label}</b>')
+        metrics = row.get("metrics")
+        if metrics is None:
+            continue
+        for symbol, span in (("o", metrics["probes"]["even_span"]), ("t", metrics["total_span"])):
+            if span is not None:
+                points.append(dict(pos=(v["elapsed"], span*100), data=i, symbol=symbol, brush=color))
+    dots = pg.ScatterPlotItem(size=10, pen=None)
+    dots.addPoints(points)
+    dots.sigClicked.connect(pick)
+    chart.addItem(dots)
+    return " · ".join(entries)+"<br>"+tr("圆点为偶数组，三角为全腔。极差除以各自均值，取每段后半程。")
+
+
 def draw_series(chart, report, pick):
     name = report.name
+    if name == "alternating":
+        return draw_probes(chart, report, pick)
     x_label, y_label = {
         "selection": ("种子", "环上周期数"), "branch": ("Δ", "谐波功率比"),
         "instability": ("F", "非泵相对极差"), "radiation": ("D₃ / D₂", "角漂移速度"),

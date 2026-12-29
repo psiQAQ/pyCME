@@ -176,3 +176,25 @@ def test_imported_selection_uses_trajectory_completeness_as_part_of_its_identity
     analyze(p, r).save(path)
     with pytest.raises(ValueError, match="different"):
         replay_analysis(p, replace(r, status="sparse"), path)
+
+
+def test_eight_angular_probes_pick_up_opposite_pulsations_hidden_in_the_mean():
+    p = yu(modes=33, finish=10., samples=1001)
+    rate, factor = scales(p.model)
+    field = np.zeros((len(p.time_s), len(p.initial)), complex)
+    field[:, p.model.mu == 0] = 1.
+    modulation = .05*np.sin(2*np.pi*p.time_s*rate)
+    field[:, p.model.mu == 4] = modulation[:, None]
+    r = Trajectory(p.time_s, field/factor, "completed", project_json=p.to_json())
+    a = analyze(p, r, order=8, first=0, size=128)
+    np.testing.assert_allclose(a.traces["even"], (1+modulation)**2)
+    np.testing.assert_allclose(a.traces["odd"], (1-modulation)**2)
+    assert "even" not in analyze(p, r, order=7, size=128).traces
+    from pycme.case_study import angular_readings
+    m = angular_readings(a.traces)
+    assert m["period"] == pytest.approx(1.)
+    assert abs(m["phase_rad"]) == pytest.approx(np.pi, abs=.001)
+    assert m["even_span"] > .19 and m["odd_span"] > .19
+    # The maximum switches between the two positions twice per local cycle.
+    assert np.ptp(a.traces["total"]) < .003
+    assert a.metrics["period"] == pytest.approx(.5)

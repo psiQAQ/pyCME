@@ -20,6 +20,7 @@ from .ensemble import _json, _write_json, process_bytes
 from .instability import gain
 from .jsonio import check_keys
 from .normalized import scales
+from .oscillations import band_phase, oscillation
 from .output import new_file
 from .patterns import D2, paired_statistics, wilson
 from .replay import environment
@@ -72,6 +73,19 @@ def _early_growth(p, r):
     return metrics
 
 
+def angular_readings(traces):
+    """Compare two fixed interleaved sets of probes, apart from the cavity mean."""
+    t, a, b = (traces[k] for k in ("time", "even", "odd"))
+    p, q = (oscillation(t, y).period for y in (a, b))
+    period = phase = corr = None
+    if p and q and abs(p/q-1.) <= .05:
+        period = p
+        phase, corr = band_phase(t, a, b, 1/period)
+    return dict(period=period, phase_rad=phase, correlation=corr,
+                even_span=float(np.ptp(a)/a.mean()) if a.mean() else None,
+                odd_span=float(np.ptp(b)/b.mean()) if b.mean() else None)
+
+
 def measure_point(name, p, r, *, cancelled=None):
     """Use the same diagnostics as the ordinary result view, with protocol windows."""
     options = {}
@@ -81,6 +95,8 @@ def measure_point(name, p, r, *, cancelled=None):
     metrics = report.metrics
     if name == "selection":
         metrics.update(_early_growth(p, r))
+    if name == "alternating":
+        metrics["probes"] = angular_readings(report.traces)
     if name in ("shift", "map-a", "map-b"):
         from .shift import controls
         c = controls(p)

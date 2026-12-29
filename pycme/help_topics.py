@@ -6,6 +6,10 @@ TOPICS = {
         "拖动色块选择恒驱动区间。峰值和非泵功率须同时支持持续周期，至少三个周期且每周期至少八个采样间隔。",
         "Drag over a fixed-drive interval. Peak and comb signals need at least three sustained cycles and eight intervals per cycle.",
     ),
+    "analysis.series": (
+        "k = 8 时，可在 θ = jπ/4 处比较四个偶数位置与四个奇数位置的平均强度。取样角度固定，不跟随脉冲漂移。",
+        "For k = 8, compare mean intensity at four even and four odd sites at θ = jπ/4. These probes do not track moving peaks.",
+    ),
     "analysis.bands": (
         "拖动两个彩色区间选择整数模号。默认剔除泵模。相位差采用共同呼吸频率下的功率振荡相位 B−A。",
         "Drag both bands over integer modes. The pump is excluded by default. Phase B−A uses power at one breathing frequency.",

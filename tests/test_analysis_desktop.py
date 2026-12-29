@@ -173,8 +173,9 @@ def short_studies(monkeypatch):
 
     def quick(name, **options):
         changes = {"selection": dict(end=.1, sample=.01),
+                   "alternating": dict(end=.1, sample=.01),
                    "map-b": dict(finish=.2, modes=33, samples=11)}
-        return [replace(p, values={**p.values, **changes[name]})
+        return [replace(p, values={**p.values, **changes.get(name, {})})
                 for p in case_protocols.experiments(name, **options)]
     monkeypatch.setattr(case_study, "experiments", quick)
 
@@ -224,6 +225,35 @@ def test_paired_study_queued_cancelled_reopened_and_replayed(host, tmp_path, sho
     wait_for(lambda: not host.queue.busy(reopened))
     assert other.report.statistics == panel.report.statistics
     assert other.pairs.value() == 2 and other.seed.value() == 50
+
+
+def test_alternating_local_probes_have_separate_readings_and_curves(host, tmp_path, short_studies):
+    page, panel = study_page(host, "E10-train-v1")
+    panel.study.setCurrentIndex(panel.study.findData("alternating"))
+    panel.submit_study(tmp_path/"交替")
+    wait_for(lambda: not host.queue.busy(page))
+    assert panel.report.status == "completed", page.message.text()
+    assert panel.table.rowCount() == 6
+    host.set_language("en")
+    headers = [panel.table.horizontalHeaderItem(i).text() for i in range(panel.table.columnCount())]
+    assert "Local period" in headers and "Total span" in headers
+    assert panel.table.item(5, headers.index("End T")).text() == "1200"
+    panel.table.selectRow(5)
+    panel.replay.click()
+    wait_for(lambda: not host.queue.busy(page))
+    assert panel.trajectory.status == "completed"
+    panel.inspect()
+    dialog = page.analysis_dialog
+    wait_for(lambda: dialog.report is not None)
+    assert dialog.series.model().item(3).isEnabled()
+    assert dialog.series.currentIndex() == 3
+    items = dialog.plot.listDataItems()
+    assert len(items) == 2
+    for item, key in zip(items, ("even", "odd")):
+        np.testing.assert_array_equal(item.yData, dialog.report.traces[key])
+    host.set_language("zh-CN")
+    assert "固定角度" in dialog.series.currentText()
+    dialog.close()
 
 
 def test_shift_explorer_map_single_snapshot_and_longer_replay(host, tmp_path, short_studies):

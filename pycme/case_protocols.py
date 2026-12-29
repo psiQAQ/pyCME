@@ -16,6 +16,7 @@ STUDIES = {
     "selection": ("E10", "Qi · 配对选态", "Qi · Paired selection"),
     "branch": ("E10", "Qi · 图 5 继承路径", "Qi · Fig. 5 continuation"),
     "instability": ("E10", "Qi · 图 6B 局部失稳", "Qi · Fig. 6B local instability"),
+    "alternating": ("E10", "Qi · 相邻脉冲的交替振荡", "Qi · Alternating pulse intensities"),
     "shift": ("E11", "B · 泵模频移与关闭对照", "B · Pump shift and zero control"),
     "map-a": ("E11", "A · 局部效率图", "A · Local efficiency map"),
     "map-b": ("E11", "B · 局部效率图", "B · Local efficiency map"),
@@ -97,6 +98,20 @@ def experiments(name, *, mode="teaching", seed_start=42, pairs=None, extended=Fa
         stages = [(4.4, 2.3, 80.), (4., 2.3, 30.)]+[(4., i/10000, 40.*longer) for i in grid]
         return [Point("E10-train-v1", dict(case="train", alpha=d, f=f, end=end, sample=.05),
                       i-1 if i else None, "continuation") for i, (d, f, end) in enumerate(stages)]
+    if name == "alternating":
+        # One kick at T=0. Each arm inherits fields only from its own prior segment.
+        arms = [(2.40, 1.e-6, 6)]
+        if research:
+            arms = [(2.40, 1.e-6, 10), (2.38, 1.e-6, 10), (2.40, 0., 10), (2.39, 1.e-6, 20)]
+        points = []
+        for f, kick, count in arms:
+            for i in range(count*longer):
+                values = dict(case="alternating", alpha=4., f=f, kick=kick, end=200.,
+                              sample=.05, modes=385, step=.0025, elapsed=200.*(i+1))
+                parent = len(points)-1 if i else None
+                points.append(Point("E10-train-v1", values, parent,
+                                    "continuation" if i else "independent"))
+        return points
     if name == "shift" or name.startswith("map-"):
         ref = "A" if name == "map-a" else "B"
         d, power, s = shift.POINTS[ref]
@@ -148,7 +163,11 @@ def prepare_point(point, previous=None):
     elif key == "E09-bao-v1":
         p = breathers.bao(**values)
     elif key in patterns.PRESETS:
-        p = patterns.qi(initial=previous, **values)
+        params = values.copy()
+        params.pop("elapsed", None)
+        if previous is not None:
+            params.pop("kick", None)
+        p = patterns.qi(initial=previous, **params)
     elif key in shift.PRESETS:
         p = shift.helgason(**values)
     elif key in radiation.PRESETS and "b" in values:

@@ -78,3 +78,27 @@ def test_other_experiments_use_their_own_model_and_protocol():
         assert len(p.time_s) == 4501
     with pytest.raises(ValueError):
         experiments("missing")
+
+
+def test_qi_alternating_train_starts_stationary_and_gets_one_kick_only():
+    from pycme import rhs
+
+    points = experiments("alternating", mode="research")
+    assert len(points) == 50 and experiments("alternating") == points[:6]
+    first = [p for p in points if p.parent is None]
+    assert [(p.values["f"], p.values["kick"]) for p in first] == [
+        (2.40, 1.e-6), (2.38, 1.e-6), (2.40, 0.), (2.39, 1.e-6)]
+    kicked, control, clean, near = map(prepare_point, first)
+    rate, scale = scales(clean.model)
+    assert len(clean.initial) == 385 and len(clean.time_s) == 4001
+    assert np.max(abs(rhs(0., clean.initial, clean.model)))*scale/rate < 1.e-11
+    assert abs(clean.initial[clean.model.mu == 8][0])*scale > .01
+    assert np.all(clean.initial[clean.model.mu % 8 != 0] == 0)
+    np.testing.assert_allclose((kicked.initial-clean.initial)*scale,
+                               1.e-6*(clean.model.mu == 4), rtol=1e-14)
+    for p in (control, near):
+        assert abs(p.initial[p.model.mu == 4][0])*scale == pytest.approx(1.e-6)
+    assert points[1].parent == 0 and points[1].values["elapsed"] == 400.
+    repeat = prepare_point(points[1], kicked.initial)
+    np.testing.assert_array_equal(repeat.initial, kicked.initial)
+    assert len(experiments("alternating", mode="research", extended=True)) == 100

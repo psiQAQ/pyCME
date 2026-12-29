@@ -5,6 +5,7 @@ import math
 from statistics import NormalDist
 
 import numpy as np
+from scipy.optimize import root
 from scipy.special import betaincinv
 
 from .dark import cw_levels
@@ -25,14 +26,44 @@ PRESETS = {
 D2 = (math.tau/50)**2  # D₂/κ, for one round trip of length L=50.
 
 
+def _stationary_train(mu, f):
+    """Eight identical cells at alpha=4, with the first pulse centered at zero."""
+    # Work only on multiples of 8. Reflection fixes the free translation.
+    k = mu[mu % 8 == 0]
+    middle = len(k)//2
+    phase = np.arccos(np.sqrt(32)/(np.pi*f))
+    guess = (8*np.sqrt(D2/2)*np.exp(1j*phase)
+             / np.cosh(.5*np.pi*k[middle:]*np.sqrt(D2/4)))
+    guess[0] += cw_levels(4., f**2)[0]
+
+    def residual(x):
+        half = x.view(np.complex128)
+        u = np.r_[half[:0:-1], half]
+        # Full linear convolutions, restricted to the retained Fourier modes.
+        full = np.convolve(np.convolve(u, u[::-1].conj()), u)
+        cubic = full[len(u)-1:2*len(u)-1]
+        rhs = -(1+1j*(4+D2*k**2))*u+1j*cubic+f*(k == 0)
+        return rhs[middle:].view(float)
+
+    solution = root(residual, guess.view(float), tol=1.e-12)
+    half = solution.x.view(np.complex128)
+    error = np.max(abs(residual(solution.x).view(np.complex128)))
+    if not np.isfinite(error) or error > 1.e-11 or abs(half[1]) < .01:
+        raise ValueError("could not prepare a stationary eight-pulse train")
+    field = np.zeros(len(mu), complex)
+    field[mu % 8 == 0] = np.r_[half[:0:-1], half]
+    return field
+
+
 def qi(case="roll", *, modes=257, step=.005, seed=42, end=None, sample=1.,
-       alpha=None, f=None, initial=None, order=8, rms=1e-6):
+       alpha=None, f=None, initial=None, order=8, rms=1e-6, kick=0.):
     """Prepare a Fig. 5 point or continue from a previous Project's amplitudes.
 
     f is the real normalized driving amplitude, not X. Time arguments are in T.
     With initial supplied, copy that entire SI field without adding a seed.
+    The alternating experiment applies a real +4 amplitude only on its first segment.
     """
-    if case not in ("roll", "free", "train", "cw"):
+    if case not in ("roll", "free", "train", "cw", "alternating"):
         raise ValueError("unknown Qi preparation")
     if type(modes) is not int or modes < 129 or modes % 2 == 0:
         raise ValueError("expected an odd mode count covering at least ±64")
@@ -55,6 +86,17 @@ def qi(case="roll", *, modes=257, step=.005, seed=42, end=None, sample=1.,
     mu = np.arange(modes) - modes//2
     model = equivalent_cavity(mu, alpha, -2*D2, f**2, math.tau*200e6)
     rate, factor = scales(model)
+    if case == "alternating":
+        if alpha != 4. or f not in (2.38, 2.39, 2.40) or order != 8 or modes not in (385, 513):
+            raise ValueError("alternating probes require the eight-pulse Fig. 6 control")
+        if kick != 0 and initial is not None:
+            raise ValueError("the mode +4 kick is only applied to the initial stationary field")
+        if initial is None:
+            field = _stationary_train(mu, f)
+            field[mu == 4] += scalar(kick, "kick")
+            initial = field/factor
+    elif kick != 0:
+        raise ValueError("the mode +4 kick applies only to the alternating train")
     if initial is None:
         noise = Perturbation(seed=seed, rms=rms, mu_min=-64, mu_max=64, algorithm=CENTER_NOISE)
         field = noise.field(mu)

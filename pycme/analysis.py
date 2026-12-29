@@ -217,6 +217,12 @@ def analyze(project, result, *, first=None, last=None, frame=None, bands=None,
     threshold_db = scalar(threshold_db, "threshold_db")
     if order is None and (project.preset or "").startswith("E10-"):
         order = 8
+    if order == 8 and len(t) > 1 and result.status != "sparse":
+        # Fixed probes at jπ/4. They do not follow displaced peaks or rephase the field.
+        basis = np.exp(1j*mu[:, None]*(math.tau*np.arange(8)/8))
+        local = abs((field @ basis)*factor)**2
+        traces["even"] = local[:, ::2].mean(axis=1)
+        traces["odd"] = local[:, 1::2].mean(axis=1)
     if result.status == "sparse":
         metrics.update(speed=None, peak_speed=None, speed_z=None, residual=None, peak_residual=None,
                        reason="sparse", frequency=None, period=None, resolution=None,
