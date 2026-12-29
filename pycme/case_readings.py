@@ -52,12 +52,28 @@ def example(preset):
     return radiation.example(preset)
 
 
-def references(preset):
+def references(preset, *, refinement=True, study=None):
     """Separate a paper's statement from model expectations and our own measurements."""
     from . import messages
     en = messages.language == "en"
+    if study == "instability":
+        return (
+            ("Qi, Fig. 6, path B · Stability of the eight-pulse branch at Δ = 4." if en else
+             "Qi 图 6 路径 B · Δ = 4 的八脉冲分支稳定性。"),
+            ("Local linearization places the crossing at F ≈ 2.3828." if en else
+             "本地定态线性化给出的过零点在 F ≈ 2.3828。"),
+            ("A finite ramp can miss weak growth. Check alternating pulses at fixed drive." if en else
+             "有限时长的渐变过程可能看不到弱增长。可在恒定驱动下复核相邻脉冲的交替振荡。"))
+    if study == "alternating":
+        return (
+            ("Local test of Qi, Fig. 6, path B · Alternating pulse intensities." if en else
+             "Qi 图 6 路径 B 的局部检验 · 相邻脉冲强度交替振荡。"),
+            ("Perturb μ = +4 once. Compare even and odd probes with the ring average." if en else
+             "只在首段扰动 μ = +4。对照偶组、奇组探针与全环平均。"),
+            ("Local F = 2.40 at T = 1900–2000 · Period ≈ 1.537, phase difference ≈ π." if en else
+             "本地 F = 2.40、T = 1900–2000 的局部周期约 1.537，相差约 π。"))
     paper, theory, local = _targets(preset, en)
-    if preset in REFINEMENTS:
+    if refinement and preset in REFINEMENTS:
         local += (" The teaching grid failed the 10⁻⁶ field refinement test. See Case study."
                   if en else " 原教学网格的复场细化差超出 10⁻⁶，可在案例研究中另建复核工程。")
     return paper, theory, local

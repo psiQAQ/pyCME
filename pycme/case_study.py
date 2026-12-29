@@ -93,6 +93,21 @@ def measure_point(name, p, r, *, cancelled=None):
         options.update(first=0, frame="highest")
     report = analyze(p, r, cancelled=cancelled, **options)
     metrics = report.metrics
+    if name.startswith("lucas"):
+        # Only this protocol assigns a measured linewidth to its normalized T.
+        frequency = metrics["frequency"]
+        metrics["frequency_hz"] = frequency*scales(p.model)[0] if frequency else None
+    if name == "bao":
+        # The default bands straddle the pump. Also compare the two negative bands.
+        metrics["wing_phase_rad"] = None
+        if metrics["frequency"] and p.model.mu[0] <= -15:
+            selected = slice(report.selection["first"], report.selection["last"]+1)
+            mu = p.model.mu
+            wing = r.amplitudes[selected, (mu >= -15) & (mu <= -6)]
+            power = (abs(wing)*scales(p.model)[1])**2
+            phase, _ = band_phase(report.traces["time"], report.traces["band_a"],
+                                  power.sum(axis=1), metrics["frequency"])
+            metrics["wing_phase_rad"] = phase
     if name == "selection":
         metrics.update(_early_growth(p, r))
     if name == "alternating":

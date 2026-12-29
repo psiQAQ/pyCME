@@ -363,7 +363,7 @@ def reading_unit(name, time="T"):
         return time
     if suffix in ("frequency", "resolution"):
         return "1/"+time
-    if suffix in ("angle", "peak_angle", "phase_rad", "residual", "peak_residual", "fwhm_rad"):
+    if suffix in ("angle", "peak_angle", "phase_rad", "wing_phase_rad", "residual", "peak_residual", "fwhm_rad"):
         return "rad"
     if suffix in ("speed", "peak_speed"):
         return "rad/"+time

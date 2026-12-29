@@ -238,6 +238,10 @@ def test_alternating_local_probes_have_separate_readings_and_curves(host, tmp_pa
     headers = [panel.table.horizontalHeaderItem(i).text() for i in range(panel.table.columnCount())]
     assert "Local period" in headers and "Total span" in headers
     assert panel.table.item(5, headers.index("End T")).text() == "1200"
+    for column in (0, headers.index("End T"), headers.index("F")):
+        width = panel.table.fontMetrics().horizontalAdvance(panel.table.item(5, column).text())
+        # The Windows 11 style draws rounded selection insets on both sides.
+        assert panel.table.columnWidth(column) >= width + panel.table.fontMetrics().horizontalAdvance("00")
     panel.table.selectRow(5)
     panel.replay.click()
     wait_for(lambda: not host.queue.busy(page))
@@ -371,3 +375,27 @@ def test_refinement_is_a_new_document_with_explicit_backend_limits(host, key, gp
     assert target.editor.snapshot().same_calculation(example(key, refined=True))
     assert target.backend.currentData() == ("cuda" if gpu else "cpu")
     assert source.editor.snapshot().to_json() == original
+
+
+def test_change_study_updates_paper_and_coordinates_without_changing_the_document(host):
+    page, panel = study_page(host, "E09-yu-v1")
+    assert "Yu" in panel.context.text()
+    panel.study.setCurrentIndex(panel.study.findData("bao"))
+    assert "Bao" in panel.context.text() and "Yu" not in panel.context.text()
+    host.set_language("en")
+    assert "Bao" in panel.context.text() and "No-Raman" in panel.context.text()
+    panel.study.setCurrentIndex(panel.study.findData("lucas-fine"))
+    assert "Lucas" in panel.context.text()
+    assert page.editor.base.preset == "E09-yu-v1"
+    panel.back.click()
+    _, panel = study_page(host, "E12-plus-v1")
+    panel.study.setCurrentIndex(panel.study.findData("herr"))
+    assert "Herr" in panel.context.text() and "Cherenkov" not in panel.context.text()
+    panel.back.click()
+    _, panel = study_page(host, "E10-roll-v1")
+    panel.study.setCurrentIndex(panel.study.findData("instability"))
+    assert "Δ = 4" in panel.context.text() and "2.3828" in panel.context.text()
+    panel.study.setCurrentIndex(panel.study.findData("alternating"))
+    assert "1.537" in panel.context.text() and "+4" in panel.context.text()
+    host.set_language("zh-CN")
+    assert "交替" in panel.context.text() and "1.537" in panel.context.text()

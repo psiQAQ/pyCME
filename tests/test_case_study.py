@@ -160,3 +160,29 @@ def test_seed_only_replay_rejects_changed_fields(tmp_path, short_points, monkeyp
     monkeypatch.setattr(pycme, "run_project", different)
     with pytest.raises(ValueError, match="differ"):
         report.replay(0)
+
+
+def test_lucas_frequency_and_bao_same_side_band_are_independent_of_mirror_phase():
+    from pycme import Trajectory
+    from pycme.analysis import reading_unit
+    from pycme.breathers import bao, lucas
+    from pycme.case_study import measure_point
+    from pycme.normalized import scales
+
+    for name, project in [("lucas44", lucas(4.4, 6.4, modes=33, finish=12., samples=1201)),
+                          ("bao", bao(modes=33, samples=3001))]:
+        rate, scale = scales(project.model)
+        mu = project.model.mu
+        time = project.time_s*rate
+        y = .2*np.cos(2*np.pi*time)
+        field = np.zeros((len(time), len(mu)), complex)
+        field[:, abs(mu) == 1] = np.sqrt(1+y[:, None])
+        field[:, abs(mu) == 10] = .1*np.sqrt(1-y[:, None])
+        result = Trajectory(project.time_s, field/scale, "completed")
+        m, _ = measure_point(name, project, result)
+        assert m["phase_rad"] == pytest.approx(0., abs=1.e-12)
+        if name == "bao":
+            assert abs(m["wing_phase_rad"]) == pytest.approx(np.pi, abs=1.e-9)
+            assert reading_unit("metrics.wing_phase_rad") == "rad"
+        else:
+            assert m["frequency_hz"] == pytest.approx(np.pi*250000)

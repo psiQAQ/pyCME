@@ -201,6 +201,7 @@ class CasePanel(W.QSplitter):
         self.chart = _chart()
         review.addWidget(self.chart)
         self.table = W.QTableWidget()
+        self.table.setWordWrap(False)
         self.table.setEditTriggers(W.QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(W.QAbstractItemView.SelectRows)
         self.table.setSelectionMode(W.QAbstractItemView.SingleSelection)
@@ -338,6 +339,9 @@ class CasePanel(W.QSplitter):
             self.form.setRowVisible(control, name.startswith("map-"))
         try:
             points = case_study.experiments(name, **self.options())
+            target = points[0].preset
+            notes = references(target, study=name, refinement=target == self.preset)
+            self.context.setText("\n\n".join(notes))
             ram, disk = case_study.study_budget(points, full=self.full.isChecked(), workers=self.processes())
             text = tr("{0} 条轨迹 · 内存约 {1:.0f} MiB · 存档约 {2:.1f} MiB",
                       len(points), ram/2**20, disk/2**20)
@@ -541,7 +545,6 @@ class CasePanel(W.QSplitter):
         translate_widgets(self)
         for i in range(self.study.count()):
             self.study.setItemText(i, STUDIES[self.study.itemData(i)][2 if messages.language == "en" else 1])
-        self.context.setText("\n\n".join(references(self.preset)))
         self.estimate()
         if self.group == "E11":
             self.show_shift()
@@ -567,6 +570,10 @@ class CasePanel(W.QSplitter):
                     item.setToolTip(value)
                     self.table.setItem(i, j, item)
             self.table.resizeColumnsToContents()
+            # Native Windows selection insets can otherwise hide even a two-digit Δ.
+            padding = self.table.fontMetrics().horizontalAdvance("00")
+            for column in range(len(labels)):
+                self.table.setColumnWidth(column, self.table.columnWidth(column) + padding)
             self.table.selectRow(selected)
         if not preserve:
             self.select(selected, 0, -1, 0)
@@ -609,14 +616,18 @@ def table_data(report):
     group = STUDIES[name][0]
     headers = ["预设", "路径", "状态候选"]
     columns = {
-        "E09": ["Δ", "X", "周期", "频率", "频率分辨率", "功率相位差 B−A", "周期判据"],
+        "E09": ["Δ", "X", "周期 / T", "频率 / (1/T)", "频率分辨率 / (1/T)", "镜像相差 / rad", "周期判据"],
         "E10": ["Δ", "F", "环上周期数", "最强模对", "峰数", "谐波功率比", "格点外份额", "周期"],
         "E11": ["Δc", "s", "Δp", "X", "外转换效率", "腔内非泵份额", "剩余泵透射",
                 "峰均比", "1 − ηext − Tpump", "储能变化项", "端口收支残差"],
-        "E12": ["Δ", "D₂/κ", "D₃/D₂", "取样时刻", "峰均比", "半高全宽", "左翼", "右翼",
-                "角漂移速度", "漂移速度 v_z", "全谱一阶矩",
+        "E12": ["Δ", "D₂/κ", "D₃/D₂", "取样时刻 / T", "峰均比", "半高全宽 / rad", "左翼", "右翼",
+                "角漂移速度 / (rad/T)", "v_z / (1/T)", "全谱一阶矩",
                 "负向起伏 σ(I)/峰值 · 0.3–1.2 rad", "正向起伏 σ(I)/峰值 · 0.3–1.2 rad"],
     }[group]
+    if name.startswith("lucas"):
+        columns.insert(3, "呼吸频率 / kHz")
+    elif name == "bao":
+        columns[5:6] = ["镜像相差 / rad", "同侧外带减内带 / rad"]
     if name == "alternating":
         columns = ["累计 T", "F", "初始 +4 振幅", "偶组极差", "奇组极差", "全腔极差",
                    "局部周期", "奇偶相位差 / rad", "奇偶相关系数", "峰值与非泵周期"]
@@ -646,6 +657,10 @@ def table_data(report):
             vals.append(read("period"))
         elif group == "E09":
             vals = [read(key) for key in ("alpha", "x", "period", "frequency", "resolution", "phase_rad", "reason")]
+            if name.startswith("lucas"):
+                vals.insert(3, reading(m["frequency_hz"]/1000 if m.get("frequency_hz") else None))
+            elif name == "bao":
+                vals.insert(6, read("wing_phase_rad"))
         elif group == "E10":
             p = m["pattern"]
             vals = [read("alpha"), reading(np.sqrt(m["x"])), read("pattern_order"),
@@ -784,10 +799,10 @@ def draw_series(chart, report, pick):
         return draw_probes(chart, report, pick)
     x_label, y_label = {
         "selection": ("种子", "环上周期数"), "branch": ("Δ", "谐波功率比"),
-        "instability": ("F", "非泵相对极差"), "radiation": ("D₃ / D₂", "角漂移速度"),
-        "detuning": ("Δ", "角漂移速度"), "herr": ("编号", "半高全宽"),
-        "shift": ("s", "外转换效率"), "bao": ("模式数", "功率相位差 B−A"),
-    }.get(name, ("Δ", "频率"))
+        "instability": ("F", "非泵相对极差"), "radiation": ("D₃ / D₂", "角漂移速度 / (rad/T)"),
+        "detuning": ("Δ", "v_z / (1/T)"), "herr": ("编号", "半高全宽 / rad"),
+        "shift": ("s", "外转换效率 / %"), "bao": ("模式数", "功率振荡相差 / rad"),
+    }.get(name, ("Δ", "呼吸频率 / kHz" if name.startswith("lucas") else "频率 / (1/T)"))
     chart.setLabel("bottom", tr(x_label))
     chart.setLabel("left", tr(y_label))
     data = [[], []]
@@ -797,7 +812,9 @@ def draw_series(chart, report, pick):
             continue
         group = int(pt.path == "continuation")
         x, y = m["alpha"], m["frequency"]
-        if name == "selection":
+        if name.startswith("lucas"):
+            y = m["frequency_hz"]/1000 if m.get("frequency_hz") else None
+        elif name == "selection":
             group = i % 2
             x, y = pt.values["seed"], m["pattern_order"]
         elif name == "branch":
@@ -807,13 +824,17 @@ def draw_series(chart, report, pick):
         elif name == "radiation":
             x, y = m["r"], m["speed"]
         elif name == "detuning":
-            y = m["speed"]
+            y = m["speed_z"]
+            if m["prediction"] is not None:
+                data[1].append(dict(pos=(x, m["prediction"]["speed_z"]), data=i))
         elif name == "herr":
             x, y = i+1, m["fwhm_rad"]
         elif name == "shift":
-            x, y = m["s"], m["external"]
+            x, y = pt.values["s"], m["external"]*100 if m.get("external") is not None else None
         elif name == "bao":
             x, y = m["modes"], m["phase_rad"]
+            if m.get("wing_phase_rad") is not None:
+                data[1].append(dict(pos=(x, m["wing_phase_rad"]), data=i))
         if y is not None:
             data[group].append(dict(pos=(x, y), data=i))
     for points, color, symbol in zip(data, ("#006d77", "#bc5a17"), ("o", "t")):
@@ -823,4 +844,8 @@ def draw_series(chart, report, pick):
         chart.addItem(dots)
     if name == "selection":
         return tr("圆点为未预制，三角为预制 ±8。未定点保留在下表。")
+    if name == "bao":
+        return tr("圆点为镜像带，三角为同侧外带减内带。")
+    if name == "detuning":
+        return tr("圆点为实算漂移，三角为解析近似。")
     return tr("圆点为独立制备，三角为相邻点继承。单击选点，双击表格复算。")
