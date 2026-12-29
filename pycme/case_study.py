@@ -243,7 +243,8 @@ def _write_point(study, index, row, p, result):
             if h5.exists():
                 # A prior interruption can leave a complete HDF5 before its receipt.
                 other, old = load_result(h5)
-                if _identity(other) != row["input"] or not np.array_equal(old.amplitudes, result.amplitudes):
+                if (old.runtime["backend"] != study.backend
+                        or trajectory_identity(other, old) != row["trajectory"]):
                     raise ValueError("another result already occupies this study point")
             else:
                 save_result(h5, p, result)

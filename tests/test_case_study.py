@@ -204,3 +204,25 @@ def test_study_budget_counts_simultaneous_fields_and_one_shared_schedule(name, b
     assert max(host, device) <= 2**30
     assert study_budget(points) == (p.estimated_bytes, disk, 0)
     assert study_budget(points, full=True, backend="cuda")[1] > disk
+
+
+def test_resume_only_adopts_complete_matching_orphan_trajectories(tmp_path, short_points):
+    import h5py
+    from shutil import copyfile
+
+    source = tmp_path/"full"
+    run_case_study("selection", pairs=1, folder=source, full=True)
+    for status in ("completed", "cancelled"):
+        folder = tmp_path/status
+        folder.mkdir()
+        for name in ("case-study.json", "result-0001.h5"):
+            copyfile(source/name, folder/name)
+        if status == "cancelled":
+            with h5py.File(folder/"result-0001.h5", "r+") as data:
+                data.attrs["status"] = status
+            with pytest.raises(ValueError, match="another result"):
+                run_case_study("selection", pairs=1, folder=folder, full=True, resume=True)
+            assert not (folder/"point-0001.json").exists()
+        else:
+            reopened = run_case_study("selection", pairs=1, folder=folder, full=True, resume=True)
+            assert reopened.replay(0)[1].status == "completed"
