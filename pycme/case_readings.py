@@ -67,8 +67,8 @@ def references(preset):
              "513 模平均场 · A 约 8.25%，B 约 80.69%，同一 B 初态去掉频移后接近 0%。"))
     if preset in ("E12-plus-v1", "E12-minus-v1", "E12-zero-v1"):
         return (
-            ("Cherenkov, Figs. 1, 3 · Drift and dispersive-wave location. Read v_z ≈ 0.195 at r > 0." if en else
-             "Cherenkov 图 1、3 · 漂移与色散波。正 r 代表点读图 v_z ≈ 0.195。"),
+            ("Cherenkov, Figs. 1, 3 · Drift and dispersive-wave location. Read v_z ≈ 0.1965 ± 0.0032 at r > 0." if en else
+             "Cherenkov 图 1、3 · 漂移与色散波。正 r 代表点读图 v_z ≈ 0.1965 ± 0.0032。"),
             ("r = 0.0075 · Cold root −400, predicted wave −404.916, vθ ≈ 0.025." if en else
              "r = 0.0075 · 冷腔根 −400，预测色散波 −404.916，vθ ≈ 0.025。"),
             ("Positive r gives μ = −405 and vθ ≈ 0.027794. Reverse both signs for negative r." if en else
