@@ -56,3 +56,13 @@ def test_rotating_pulse_crosses_the_origin_without_an_artificial_jump(speed):
     assert track_rotation(t, field, angle).speed is None
     field[:] = 0
     assert track_rotation(t, field, angle).speed is None
+
+
+def test_a_window_ending_during_the_last_descent_keeps_the_full_cycles():
+    # The last crest has only ~30% two-sided prominence at the right edge.
+    t = np.arange(-25, 1046)*.01
+    y = 1+.3*np.sin(2*np.pi*t)
+    for n in (1068, 1069, 1071):
+        assert oscillation(t[:n], y[:n]).period == pytest.approx(1.)
+    y[t > 9.] = 1.
+    assert oscillation(t, y).reason == "transient"

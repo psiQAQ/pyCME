@@ -53,7 +53,7 @@ def oscillation(time, trace):
     span = np.ptp(y)
     if span <= .01*np.mean(abs(y)):
         return Oscillation(reason="low_signal")
-    peaks, properties = find_peaks(y, prominence=.2*span)
+    peaks, _ = find_peaks(y, prominence=.2*span)
     frequency, amplitude = slow_spectrum(t, y)
     dominant = int(amplitude.argmax())
     # A lower resolved line plus repeated maxima can identify alternating peaks.
@@ -62,8 +62,7 @@ def oscillation(time, trace):
         if (lower >= 3 and abs(harmonic*lower-dominant) <= 1 and
                 amplitude[lower] >= .15*amplitude[dominant] and
                 amplitude[lower] == max(amplitude[lower-1:lower+2])):
-            peaks, properties = find_peaks(y, prominence=.2*span,
-                                           distance=.75*len(t)/lower)
+            peaks, _ = find_peaks(y, prominence=.2*span, distance=.75*len(t)/lower)
             break
     if len(peaks) < 4:
         return Oscillation(reason="few_cycles")
@@ -74,9 +73,12 @@ def oscillation(time, trace):
     period = float(intervals.mean())
     if period < (8-1.e-9)*dt:
         return Oscillation(reason="undersampled")
-    heights = properties["prominences"]
+    # Edge prominence depends on where the observer stops sampling. Compare
+    # excursions between successive peaks and over the final full period.
+    heights = np.array([np.ptp(y[a:b+1]) for a, b in zip(peaks, peaks[1:])])
+    tail = np.ptp(y[-(math.ceil(period/dt)+1):])
     if (t[-1]-times[-1] > 1.15*period or
-            np.median(heights[-2:]) < .7*np.median(heights[:2])):
+            min(tail, np.median(heights[-2:])) < .7*np.median(heights[:2])):
         return Oscillation(reason="transient")
     if np.ptp(intervals) > .1*period or abs(frequency[dominant]*period -
                                            round(frequency[dominant]*period)) > .25:
