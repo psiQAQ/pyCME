@@ -68,6 +68,43 @@ def replay_batch(args):
     return 0 if info["completed"] == (study.tasks if args.all else 1) else 2
 
 
+def case_command(args):
+    from .case_study import load_case_study, run_case_study
+
+    _destinations(args.csv, args.output)
+    if args.output and args.task is None:
+        raise ValueError("use --task to export a single study result")
+    if args.task is not None or args.inspect:
+        if any(getattr(args, key) is not None for key in (
+                "mode", "seed_start", "pairs", "grid_size", "delta_span", "power_span",
+                "workers", "backend")) or args.full or args.extended:
+            raise ValueError("saved studies use their recorded options")
+        study = load_case_study(args.folder)
+        if study.name != args.name:
+            raise ValueError("study name does not match the selected folder")
+    else:
+        options = {name: getattr(args, name) for name in (
+            "mode", "seed_start", "pairs", "grid_size", "delta_span", "power_span",
+            "workers", "backend") if getattr(args, name) is not None}
+        study = run_case_study(args.name, folder=args.folder, resume=args.resume,
+                               full=args.full, extended=args.extended, **options)
+    report = dict(status=study.status, name=study.name, tasks=len(study.rows),
+                  backend=study.backend, statistics=study.statistics)
+    if args.task is not None:
+        from .archive import save_result
+        from .case_study import measure_point
+        p, r = study.replay(args.task-1)
+        if args.output:
+            save_result(args.output, p, r)
+        report.update(task=args.task, status=r.status)
+        if r.status == "completed":
+            report["metrics"], report["state"] = measure_point(study.name, p, r)
+    if args.csv:
+        study.export_csv(args.csv)
+    print(json.dumps(report, allow_nan=False))
+    return 0 if args.inspect or report["status"] == "completed" else 1
+
+
 def main(argv=None):
     probe = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     probe.add_argument("--lang", choices=("en", "zh-CN"))
@@ -125,6 +162,26 @@ def main(argv=None):
     analysis.add_argument("--record", type=Path, help=text("repeat a saved selection", "重算已保存的选区"))
     analysis.add_argument("--output", type=Path, help=text("new analysis JSON", "新分析 JSON"))
     analysis.add_argument("--csv", type=Path, help=text("new readings and curves", "新读数和曲线表"))
+    from .case_protocols import STUDIES
+    cases = sub.add_parser("case-study", help=text("local E09–E12 comparisons", "E09–E12 局部对照研究"))
+    cases.add_argument("name", choices=tuple(STUDIES))
+    cases.add_argument("folder", type=Path, help=text("study directory", "研究目录"))
+    cases.add_argument("--mode", choices=("teaching", "research"))
+    cases.add_argument("--backend", choices=("cpu", "cuda"))
+    cases.add_argument("--workers", type=int, choices=(1, 2, 4))
+    cases.add_argument("--seed-start", type=int, help=text("first paired seed", "配对起始种子"))
+    cases.add_argument("--pairs", type=int, help=text("number of pairs", "种子对数"))
+    cases.add_argument("--grid-size", type=int, help=text("odd side of efficiency map", "效率图每边奇数点数"))
+    cases.add_argument("--delta-span", type=float, help=text("Δc half-span", "Δc 半宽"))
+    cases.add_argument("--power-span", type=float, help=text("relative X half-span", "X 相对半宽"))
+    cases.add_argument("--extended", action="store_true", help=text("longer protocol", "延长协议"))
+    cases.add_argument("--full", action="store_true", help=text("also save full HDF5", "另存完整 HDF5"))
+    cases.add_argument("--csv", type=Path, help=text("new study table", "新研究结果表"))
+    cases.add_argument("--output", type=Path, help=text("save selected replay to HDF5", "另存单点复算 HDF5"))
+    action = cases.add_mutually_exclusive_group()
+    action.add_argument("--resume", action="store_true", help=text("resume matching inputs", "按相同参数恢复"))
+    action.add_argument("--inspect", action="store_true", help=text("read without solving", "仅读取已存统计"))
+    action.add_argument("--task", type=int, help=text("replay one task, numbered from 1", "复算一项，编号从 1 起"))
     sub.add_parser("validate", help=text("check a project without integrating", "检查工程，不执行积分")).add_argument("project")
     run = sub.add_parser("run", help=text("solve and emit JSON or save HDF5", "运行仿真，输出 JSON 或保存 HDF5"))
     sub.add_parser("cuda-info", help=text("probe the optional CUDA component and device", "检查可选 CUDA 组件和设备"))
@@ -140,6 +197,8 @@ def main(argv=None):
     replay.add_argument("--csv", type=Path, help=text("explicitly save a new table of task results", "将统计结果另存为新表"))
     args = parser.parse_args(arguments)
     try:
+        if args.action == "case-study":
+            return case_command(args)
         if args.action == "analyze":
             from .analysis import analyze, replay_analysis
             from .archive import load_result

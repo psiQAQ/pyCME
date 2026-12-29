@@ -106,3 +106,23 @@ def test_study_rejects_unknown_options_before_running(tmp_path):
                    {"pairs": 0}, {"full": True}, {"resume": True}):
         with pytest.raises(ValueError):
             run_case_study("selection", **kwargs)
+
+
+def test_cli_runs_and_reopens_a_specific_task(tmp_path, capsys, short_points):
+    from pycme.__main__ import main
+    from pycme.archive import load_result
+
+    folder = tmp_path/"配对"
+    csv = tmp_path/"统计.csv"
+    output = tmp_path/"单次结果.h5"
+    args = ["case-study", "selection", str(folder), "--lang", "zh-CN"]
+    assert main(args+["--pairs", "1", "--seed-start", "61", "--csv", str(csv)]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["statistics"]["n"] == 1
+    assert report["tasks"] == 2 and report["status"] == "completed"
+    assert main(args+["--task", "2", "--output", str(output)]) == 0
+    p, r = load_result(output)
+    assert p.preset == "E10-roll-v1"
+    assert r.status == "completed"
+    assert main(args+["--task", "0", "--output", str(tmp_path/"other.h5")]) == 2
+    assert main(args+["--inspect", "--csv", str(csv)]) == 2
