@@ -3,7 +3,6 @@
 from itertools import product
 import json
 import os
-import platform
 from statistics import median
 import subprocess
 import sys
@@ -14,7 +13,7 @@ import numpy as np
 from scipy.fft import fft, get_workers
 
 from pycme import CME, kerr_fft, rhs, solve
-from pycme.version import runtime_info
+from pycme.version import host_info, runtime_info
 
 
 def timing(operation, batch):
@@ -70,7 +69,8 @@ def run(n):
     threads = {key: os.getenv(key) for key in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
                                                "MKL_NUM_THREADS")}
     threads.update(fft_workers=get_workers(), logical_cpus=os.cpu_count())
-    return dict(n=n, cpu=platform.processor(), os=platform.platform(), threads=threads,
+    system, processor, _ = host_info()
+    return dict(n=n, cpu=processor, os=system, threads=threads,
                 pid=os.getpid(), runtime=runtime_info(actual), timings=timings,
                 trajectory_peak_traced_bytes=peak, output_bytes=actual.amplitudes.nbytes,
                 kerr_max_abs=np.max(np.abs(delta)), kerr_relative_l2=relative,

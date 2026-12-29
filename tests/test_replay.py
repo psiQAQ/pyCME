@@ -335,3 +335,29 @@ def test_seed_reviews_stay_bound_to_the_original_input_and_export(tmp_path):
     (path/"batch.json").write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError):
         SeedBatch.open(path)
+
+
+def test_windows_runtime_and_study_metadata_do_not_query_wmi(monkeypatch):
+    import os
+    import platform
+    import sys
+    from types import SimpleNamespace
+
+    from pycme.replay import environment
+    from pycme.version import runtime_info
+
+    if sys.platform != "win32":
+        pytest.skip("Windows host metadata")
+    expected_machine = os.environ.get("PROCESSOR_ARCHITEW6432") or os.environ["PROCESSOR_ARCHITECTURE"]
+
+    def forbidden():
+        pytest.fail("A worker requested system information through Windows WMI")
+
+    with monkeypatch.context() as guard:
+        for name in ("machine", "processor", "platform", "system", "release"):
+            guard.setattr(platform, name, forbidden)
+        runtime = runtime_info(SimpleNamespace(amplitudes=np.zeros(3, dtype=complex)))
+        study = environment()
+    assert study["machine"] == runtime["device"] == expected_machine
+    assert study["processor"] == os.environ["PROCESSOR_IDENTIFIER"]
+    assert str(sys.getwindowsversion().build) in study["system"]

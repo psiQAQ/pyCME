@@ -20,7 +20,7 @@ from .jaramillo import KAPPA, TARGETS, fixed_power, jump, prepare, validate_targ
 from .project import check_budget
 from .research import diagnose, distribution
 from .study import Report, Row, Study, _human, _save_review, seed_identity
-from .version import __version__
+from .version import __version__, host_info
 
 
 LIVE_RECORDS = 4
@@ -43,10 +43,11 @@ def _implementation():
 def environment():
     threads = ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "OMP_NUM_THREADS",
                "NPY_DISABLE_CPU_FEATURES", "NPY_ENABLE_CPU_FEATURES")
+    system, processor, machine = host_info()
     return dict(pycme=__version__, implementation=_implementation(),
                 python=platform.python_version(), interpreter=platform.python_implementation(),
-                numpy=np.__version__, scipy=scipy.__version__, system=platform.platform(),
-                processor=platform.processor(), machine=platform.machine(), endian=sys.byteorder,
+                numpy=np.__version__, scipy=scipy.__version__, system=system,
+                processor=processor, machine=machine, endian=sys.byteorder,
                 backend="cpu", dtype="complex128", fft_workers=1,
                 settings={k: os.environ.get(k) for k in threads})
 

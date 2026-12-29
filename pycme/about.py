@@ -13,7 +13,7 @@ from PySide6 import QtCore as Qt, QtGui, QtNetwork, QtWidgets as W
 from . import messages
 from .messages import tr
 from .updates import API, SITE, LATEST, release_status
-from .version import __version__
+from .version import __version__, host_info
 
 
 def build_type():
@@ -47,9 +47,10 @@ def about(window):
     if window.result is not None:
         runtime = window.result.runtime
         last = f"{runtime['backend'].upper()} · {runtime['device']} · {runtime['dtype']}"
+    system, _, machine = host_info()
     details = [
         f"{tr('构建')}   {build}     {tr('提交')}   {revision()}",
-        f"{platform.system()} {platform.release()} · {platform.machine()} · Python {platform.python_version()}",
+        f"{system} · {machine} · Python {platform.python_version()}",
         f"NumPy {np.__version__} · SciPy {scipy.__version__} · Qt {Qt.qVersion()}",
         f"{tr('上次计算')}   {last}",
         f"{tr('许可证')}   MIT · {tr('第三方组件遵循各自许可。')}",

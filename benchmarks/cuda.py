@@ -9,7 +9,6 @@ import argparse
 from concurrent.futures import ProcessPoolExecutor
 import json
 import os
-import platform
 from statistics import mean, median, stdev
 from time import perf_counter_ns
 import tracemalloc
@@ -24,6 +23,7 @@ from pycme.fourier import fft_length
 from pycme.jaramillo import fixed_power
 from pycme.project import CENTER_NOISE, LEGACY_NOISE
 from pycme.solve import _rk4_intervals, _segments
+from pycme.version import host_info
 
 
 def noise_option(parser):
@@ -36,7 +36,8 @@ def benchmark_environment(*, require_single_thread=True):
     threads = {k: os.environ.get(k) for k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS")}
     if require_single_thread and (set(threads.values()) != {"1"} or get_workers() != 1):
         raise SystemExit("Set OPENBLAS_NUM_THREADS, OMP_NUM_THREADS and MKL_NUM_THREADS to 1")
-    return dict(pid=os.getpid(), os=platform.platform(), processor=platform.processor(),
+    system, processor, _ = host_info()
+    return dict(pid=os.getpid(), os=system, processor=processor,
                 dtype="complex128", threads=threads, fft_workers=get_workers(),
                 logical_cpus=os.cpu_count())
 

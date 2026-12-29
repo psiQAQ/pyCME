@@ -5,7 +5,6 @@ import json
 import multiprocessing
 import os
 from pathlib import Path
-import platform
 import sys
 import time
 
@@ -20,6 +19,7 @@ from .replay import SeedBatch
 from .cuda_replay import CudaBatch, GROUP_SIZE
 from .solve import solve
 from .study import Study, grid, representatives
+from .version import host_info
 
 
 def _run(window, app, expected, *, timeout=60):
@@ -446,7 +446,7 @@ def self_test(directory, *, examples=False, panel=False, backend=None):
     except (OSError, ValueError):
         return 2
     report = dict(status="failed", frozen=bool(getattr(sys, "frozen", False)),
-                  pid=os.getpid(), os=platform.platform())
+                  pid=os.getpid(), os=host_info()[0])
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([sys.argv[0]])
     report["qt_platform"] = app.platformName()
     workspace = None
