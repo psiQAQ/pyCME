@@ -348,3 +348,26 @@ def test_reopen_python_analysis_keeps_fractional_floor_and_disabled_bands(host, 
     assert "exceeds" in dialog.status.text()
     assert not dialog.csv_button.isEnabled()
     assert dialog.frame.value() == 34
+
+
+@pytest.mark.parametrize("key,gpu", [("E11-b-v1", True), ("E12-weak-v1", False),
+                                      ("E09-lucas90-v1", False), ("E12-herrminus-v1", True)])
+def test_refinement_is_a_new_document_with_explicit_backend_limits(host, key, gpu):
+    from pycme import example
+    source, panel = study_page(host, key)
+    original = source.editor.snapshot().to_json()
+    panel.backend.setCurrentIndex(panel.backend.findData("cuda"))
+    assert panel.refine_button.isEnabled() == gpu
+    assert str(len(example(key, refined=True).initial)) in panel.refinement.text()
+    host.set_language("en")
+    assert "Refine" in panel.refine_button.text()
+    if not gpu:
+        assert "CPU" in panel.refinement.text()
+        panel.backend.setCurrentIndex(panel.backend.findData("cpu"))
+    panel.refine_button.click()
+    target = host.current
+    assert target is not source
+    assert target.exploring and target.dirty
+    assert target.editor.snapshot().same_calculation(example(key, refined=True))
+    assert target.backend.currentData() == ("cuda" if gpu else "cpu")
+    assert source.editor.snapshot().to_json() == original

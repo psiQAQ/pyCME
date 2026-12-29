@@ -60,3 +60,43 @@ def test_legacy_import_still_uses_physical_power_without_eta():
     expected = abs(through_port(p.model, p.initial)[pump]/p.model.incident)**2
     assert a.metrics["residual_pump"] == pytest.approx(expected)
     assert a.metrics["eta"] is None
+
+
+@pytest.mark.parametrize("key,n,step", [
+    ("E09-lucas90-v1", 1537, np.pi/6400), ("E09-bao-v1", 513, .000625),
+    *((f"E11-{name}-v1", 1025, .00125) for name in ("a", "b", "s49", "s51", "off")),
+    ("E12-strong-v1", 513, .0003125), ("E12-weak-v1", 2049, .0003125),
+    ("E12-herrplus-v1", 385, .00015625), ("E12-herrminus-v1", 385, .00015625),
+])
+def test_refined_examples_keep_the_physical_protocol_and_teaching_input(key, n, step):
+    from pycme.normalized import scales
+    from pycme.cuda_plan import RADICES
+
+    p = example(key)
+    before = p.to_json(include_analysis=True)
+    q = example(key, refined=True)
+    assert q.preset == key and not q.same_calculation(p)
+    assert "10⁻⁶" in references(key)[2]
+    assert len(q.initial) == n and q.solver["step"]*scales(q.model)[0] == pytest.approx(step)
+    assert q.estimated_bytes <= 2**28 and q.scan == p.scan
+    assert q.postprocess_eta == p.postprocess_eta
+    np.testing.assert_array_equal(p.time_s, q.time_s)
+    common = np.isin(q.model.mu, p.model.mu)
+    np.testing.assert_allclose(q.initial[common], p.initial, rtol=1e-13)
+    for t in p.time_s[[0, -1]]:
+        a, b = p.model_at(t), q.model_at(t)
+        assert (a.drive, a.detuning) == (b.drive, b.detuning)
+        np.testing.assert_array_equal(b.dint[common], a.dint)
+    assert (n in RADICES) == (n <= 1281)
+    assert example(key).to_json(include_analysis=True) == before
+    assert Project.from_json(q.to_json(include_analysis=True)).same_calculation(q)
+
+
+def test_refinement_is_explicit_in_cli_and_unavailable_cases_are_rejected(tmp_path):
+    path = tmp_path/"更宽.json"
+    assert main(["example", "E11-b-v1", str(path), "--refined"]) == 0
+    assert Project.load(path).same_calculation(example("E11-b-v1", refined=True))
+    with pytest.raises(ValueError):
+        example("E10-roll-v1", refined=True)
+    assert main(["example", "E10-roll-v1", str(tmp_path/"no.json"), "--refined"]) == 2
+    assert not (tmp_path/"no.json").exists()

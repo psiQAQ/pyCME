@@ -9,7 +9,8 @@ from PySide6 import QtCore as Qt, QtWidgets as W
 from . import case_study, messages, shift
 from .analysis_ui import _chart, _spin, reading, release_analysis
 from .case_protocols import STUDIES
-from .case_readings import PRESETS, references
+from .case_readings import PRESETS, REFINEMENTS, references, refined_example
+from .cuda_plan import RADICES
 from .hints import bind
 from .localization import translate_widgets
 from .messages import tr, translate_error
@@ -146,6 +147,12 @@ class CasePanel(W.QSplitter):
         column.addWidget(self.export)
         self.folder = _label()
         column.addWidget(self.folder)
+        if self.preset in REFINEMENTS:
+            self.refinement = _label()
+            self.refine_button = _button("新建预设细化复核工程", self.create_refinement)
+            column.addWidget(self.refinement)
+            column.addWidget(self.refine_button)
+            bind(self.refine_button, "analysis.refine")
         if self.group == "E11":
             self.shift_editor(column)
         self.context = _label()
@@ -283,11 +290,17 @@ class CasePanel(W.QSplitter):
 
     def create_project(self):
         try:
-            target = self.page.workspace.receive_project(self.point())
-            if target:
-                target.backend.setCurrentIndex(target.backend.findData(self.backend.currentData()))
+            self.new_document(self.point())
         except (ValueError, ArithmeticError) as error:
             self.page.message.report("请检查参数    {0}", partial(translate_error, str(error)))
+
+    def create_refinement(self):
+        self.new_document(refined_example(self.preset), title=self.preset)
+
+    def new_document(self, project, title=None):
+        target = self.page.workspace.receive_project(project, title=title)
+        if target:
+            target.backend.setCurrentIndex(target.backend.findData(self.backend.currentData()))
 
     def options(self):
         name = self.study.currentData()
@@ -309,6 +322,15 @@ class CasePanel(W.QSplitter):
 
     def estimate(self):
         name = self.study.currentData()
+        if self.preset in REFINEMENTS:
+            n, step = REFINEMENTS[self.preset]
+            label = tr("原预设 {0} · {1} 模 · h = {2}", self.preset, n, f"{step:.9g}")
+            if n not in RADICES:
+                label += tr(" · 仅限 CPU")
+            self.refinement.setText(label)
+            backend = self.backend.currentData()
+            self.refine_button.setEnabled(not self.busy and
+                                          (backend == "cpu" or (backend == "cuda" and n in RADICES)))
         self.form.setRowVisible(self.workers, self.backend.currentData() == "cpu")
         for control in (self.pairs, self.seed):
             self.form.setRowVisible(control, name == "selection")

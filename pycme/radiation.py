@@ -23,8 +23,8 @@ PRESETS = {
 }
 
 _RATIOS = {"E12-plus-v1": .0075, "E12-minus-v1": -.0075, "E12-zero-v1": 0.}
-_SCANS = {"E12-weak-v1": (.004, 0.), "E12-strong-v1": (.07, 0.),
-          "E12-herrplus-v1": (.04, .0024), "E12-herrminus-v1": (.04, -.0024)}
+HERR_SCANS = {"E12-weak-v1": (.004, 0.), "E12-strong-v1": (.07, 0.),
+              "E12-herrplus-v1": (.04, .0024), "E12-herrminus-v1": (.04, -.0024)}
 
 
 def _prepared(x, alpha, b, d3, modes, step, finish, samples, ramp=None):
@@ -78,8 +78,8 @@ def herr_scan(b=.04, d3=.0024, *, x=30., modes=None, step=None, prepare=10.,
 def example(preset):
     if preset in _RATIOS:
         project = cherenkov(_RATIOS[preset])
-    elif preset in _SCANS:
-        project = herr_scan(*_SCANS[preset])
+    elif preset in HERR_SCANS:
+        project = herr_scan(*HERR_SCANS[preset])
     else:
         raise ValueError("unknown E12 preset")
     project.preset = preset

@@ -86,10 +86,11 @@ def controls(project):
                     bare, effective)
 
 
-def example(preset):
+def example(preset, *, modes=513, step=.005):
     if preset not in PRESETS:
         raise ValueError("unknown E11 preset")
     shift = {"E11-off-v1": 0., "E11-s49-v1": -4.9, "E11-s51-v1": -5.1}
-    project = helgason("A" if preset == "E11-a-v1" else "B", s=shift.get(preset))
+    project = helgason("A" if preset == "E11-a-v1" else "B", s=shift.get(preset),
+                       modes=modes, step=step)
     project.preset = preset
     return project

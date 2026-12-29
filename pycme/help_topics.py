@@ -10,6 +10,10 @@ TOPICS = {
         "k = 8 时，可在 θ = jπ/4 处比较四个偶数位置与四个奇数位置的平均强度。取样角度固定，不跟随脉冲漂移。",
         "For k = 8, compare mean intensity at four even and four odd sites at θ = jπ/4. These probes do not track moving peaks.",
     ),
+    "analysis.refine": (
+        "从原始预设重建更宽模式窗与更小步长的工程。保留现有标签，独立比较物理读数与复场。超出 CUDA 模式窗时须先选 CPU。",
+        "Start from the original preset with more modes and a smaller step. Keep the existing tab for comparison. Select CPU for windows outside the CUDA set.",
+    ),
     "analysis.bands": (
         "拖动两个彩色区间选择整数模号。默认剔除泵模。相位差采用共同呼吸频率下的功率振荡相位 B−A。",
         "Drag both bands over integer modes. The pump is excluded by default. Phase B−A uses power at one breathing frequency.",

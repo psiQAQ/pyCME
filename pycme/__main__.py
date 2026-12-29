@@ -144,6 +144,9 @@ def main(argv=None):
     preset.add_argument("preset", help=text("versioned preset ID, e.g. E07-two-v1",
                                             "带版本的预设名称，例如 E07-two-v1"))
     preset.add_argument("project", type=Path, help=text("new JSON file", "新的 JSON 工程文件"))
+    preset.add_argument("--refined", action="store_true",
+                        help=text("use the preset's wider-window, smaller-step check",
+                                  "用原预设的扩窗与步长细化配置新建工程"))
     gui = sub.add_parser("gui", help=text("open the local desktop application", "打开桌面程序"))
     gui.add_argument("project", nargs="?")
     analysis = sub.add_parser("analyze", help=text("measure a stored trajectory", "分析 HDF5 轨迹"))
@@ -221,7 +224,7 @@ def main(argv=None):
             return 0
         if args.action == "example":
             from .literature import example
-            project = example(args.preset)
+            project = example(args.preset, refined=args.refined)
             project.save(args.project)
             print(json.dumps(dict(status="saved", preset=project.preset, samples=len(project.time_s))))
             return 0

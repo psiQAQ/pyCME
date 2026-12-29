@@ -85,7 +85,12 @@ def preset_title(preset):
     return tr(TITLES[preset])
 
 
-def example(preset, *, algorithm=CENTER_NOISE):
+def example(preset, *, algorithm=CENTER_NOISE, refined=False):
+    """Create a literature project. Refined controls preserve the original preset ID."""
+    if type(refined) is not bool:
+        raise ValueError("refined must be boolean")
+    if refined:
+        return case_readings.refined_example(preset)
     if preset in DYNAMICS_PRESETS:
         return case_readings.example(preset)
     if preset in DARK_PRESETS:

@@ -19,6 +19,8 @@ def translate_error(error):
 
 
 ZH_ERRORS = {
+    "no separate refinement is defined for this preset": "该预设没有单独的细化复核配置。",
+    "could not prepare a stationary eight-pulse train": "未能制备满足残差要求的八脉冲定态。",
     "open this study in its corresponding example": "请在相应案例页中重开此研究。",
     "study exceeds 1 GiB working budget. Use fewer CPU processes.": "研究工作内存超过 1 GiB。请减少 CPU 进程数。",
     "choose an odd grid side between 3 and 31": "每轴点数须为 3 至 31 的奇数。",

@@ -1,4 +1,6 @@
 """Published observables, predictions and local checks for the dynamics experiments."""
+import math
+
 from . import breathers, patterns, radiation, shift
 from .analysis import analyze_frame
 from .normalized import scales
@@ -10,6 +12,34 @@ GROUPS = {
     "E12": "色散波与孤子漂移",
 }
 PRESETS = {**breathers.PRESETS, **patterns.PRESETS, **shift.PRESETS, **radiation.PRESETS}
+
+# Extra resolution for sensitivity checks. The versioned teaching inputs stay intact.
+REFINEMENTS = {
+    "E09-lucas90-v1": (1537, math.pi/6400),
+    "E09-bao-v1": (513, .000625),
+    **{key: (1025, .00125) for key in shift.PRESETS},
+    "E12-weak-v1": (2049, .0003125),
+    "E12-strong-v1": (513, .0003125),
+    "E12-herrplus-v1": (385, .00015625),
+    "E12-herrminus-v1": (385, .00015625),
+}
+
+
+def refined_example(preset):
+    """Rebuild the physical preparation on a wider grid with a smaller RK4 step."""
+    if preset not in REFINEMENTS:
+        raise ValueError("no separate refinement is defined for this preset")
+    modes, step = REFINEMENTS[preset]
+    if preset == "E09-lucas90-v1":
+        project = breathers.lucas(9., 14.8, modes=modes, step=step)
+    elif preset == "E09-bao-v1":
+        project = breathers.bao(modes=modes, step=step)
+    elif preset in shift.PRESETS:
+        return shift.example(preset, modes=modes, step=step)
+    else:
+        project = radiation.herr_scan(*radiation.HERR_SCANS[preset], modes=modes, step=step)
+    project.preset = preset
+    return project
 
 
 def example(preset):
@@ -26,6 +56,14 @@ def references(preset):
     """Separate a paper's statement from model expectations and our own measurements."""
     from . import messages
     en = messages.language == "en"
+    paper, theory, local = _targets(preset, en)
+    if preset in REFINEMENTS:
+        local += (" The teaching grid failed the 10⁻⁶ field refinement test. See Case study."
+                  if en else " 原教学网格的复场细化差超出 10⁻⁶，可在案例研究中另建复核工程。")
+    return paper, theory, local
+
+
+def _targets(preset, en):
     if preset.startswith("E09-yu"):
         return (
             ("Yu, Fig. 1a,b · Period 1.34 at Δ = 4.5." if en else
