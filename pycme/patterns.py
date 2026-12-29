@@ -62,6 +62,7 @@ def qi(case="roll", *, modes=257, step=.005, seed=42, end=None, sample=1.,
     f is the real normalized driving amplitude, not X. Time arguments are in T.
     With initial supplied, copy that entire SI field without adding a seed.
     The alternating experiment applies a real +4 amplitude only on its first segment.
+    Use 385 modes for the study, 513 or 641 for its width checks (641 is CPU only).
     """
     if case not in ("roll", "free", "train", "cw", "alternating"):
         raise ValueError("unknown Qi preparation")
@@ -87,7 +88,7 @@ def qi(case="roll", *, modes=257, step=.005, seed=42, end=None, sample=1.,
     model = equivalent_cavity(mu, alpha, -2*D2, f**2, math.tau*200e6)
     rate, factor = scales(model)
     if case == "alternating":
-        if alpha != 4. or f not in (2.38, 2.39, 2.40) or order != 8 or modes not in (385, 513):
+        if alpha != 4. or f not in (2.38, 2.39, 2.40) or order != 8 or modes not in (385, 513, 641):
             raise ValueError("alternating probes require the eight-pulse Fig. 6 control")
         if kick != 0 and initial is not None:
             raise ValueError("the mode +4 kick is only applied to the initial stationary field")

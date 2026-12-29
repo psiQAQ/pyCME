@@ -117,3 +117,20 @@ def test_detuning_scan_uses_one_refined_step_across_the_high_detuning_tail():
                 np.testing.assert_allclose(p.time_s*rate, np.arange(200*multiplier+1)*.1)
     zero = prepare_point(experiments("radiation")[1])
     assert zero.solver["step"]*scales(zero.model)[0] == pytest.approx(.0003125)
+
+
+@pytest.mark.parametrize("modes", [513, 641])
+def test_alternating_width_controls_can_be_prepared_and_continued(modes):
+    from pycme import rhs
+    from pycme.patterns import qi
+
+    settings = dict(modes=modes, alpha=4., f=2.40, step=.00125, end=200., sample=.05)
+    p = qi("alternating", **settings)
+    rate, scale = scales(p.model)
+    assert len(p.time_s) == 4001
+    assert np.max(abs(rhs(0., p.initial, p.model)))*scale/rate < 1.e-11
+    kicked = qi("alternating", kick=1.e-6, **settings)
+    np.testing.assert_allclose((kicked.initial-p.initial)*scale,
+                               (p.model.mu == 4)*1.e-6, rtol=1.e-14)
+    continued = qi("alternating", initial=kicked.initial, **settings)
+    np.testing.assert_array_equal(continued.initial, kicked.initial)
