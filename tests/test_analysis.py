@@ -1,0 +1,125 @@
+"""Analysis runs on stored data, independently of the integrator."""
+from dataclasses import replace
+import json
+
+import numpy as np
+import pytest
+
+from pycme import Trajectory, analyze
+from pycme.breathers import yu
+from pycme.normalized import scales
+from pycme.shift import helgason
+
+
+def data(*, modulation=.2, speed=.7):
+    p = yu(modes=33, finish=10., samples=1001)
+    mu = p.model.mu
+    rate, factor = scales(p.model)
+    t = p.time_s*rate
+    carrier = np.exp(-.05*mu**2 - 1j*np.outer(speed*t, mu))
+    field = carrier*np.sqrt(1+modulation*np.sin(2*np.pi*t))[:, None]/factor
+    return p, Trajectory(p.time_s, field, "completed", project_json=p.to_json())
+
+
+def test_two_independent_readouts_ranges_and_no_mutation():
+    project, result = data()
+    original = result.amplitudes.copy()
+    a = analyze(project, result, first=10, last=990, size=1024, bands=((-5, 0), (1, 5)))
+    m = a.metrics
+    assert m["period"] == pytest.approx(1.)
+    assert m["comb"]["cycles"] >= 8
+    assert m["phase_rad"] == pytest.approx(0., abs=1e-12)
+    assert m["correlation"] == pytest.approx(1.)
+    assert m["speed"] == pytest.approx(.7)
+    assert m["peak_speed"] == pytest.approx(.7, abs=.001)
+    assert m["comb_span"] == pytest.approx(.4, abs=.002)
+    np.testing.assert_allclose(a.traces["band_a"], a.traces["band_b"])
+    assert a.traces["time"].shape == (981,)
+    assert a.spectra["frequency"][1] == pytest.approx(1/9.81)
+    assert a.selection["frame"] == 990
+    assert np.array_equal(original, result.amplitudes)
+    assert a.selection["include_pump"] is False
+    b = analyze(project, result, first=10, last=990, bands=((-5, 0), (1, 5)), include_pump=True)
+    np.testing.assert_allclose(b.traces["band_a"]-a.traces["band_a"],
+                               abs(original[10:991, 16]*scales(project.model)[1])**2)
+
+
+def test_rotation_cannot_by_itself_prove_breathing():
+    p, result = data(modulation=0., speed=2.1)
+    a = analyze(p, result, size=33)
+    assert a.metrics["period"] is None
+    assert a.metrics["comb"]["reason"] == "low_signal"
+    assert a.metrics["speed"] == pytest.approx(2.1)
+
+
+def test_single_frame_keeps_spatial_information_and_has_no_time_inference():
+    from pycme.analysis import analyze_frame
+    p = helgason("B")
+    a = analyze_frame(p, p.initial, p.time_s[0])
+    assert a.metrics["reason"] == "single_frame"
+    assert a.metrics["period"] is a.metrics["speed"] is None
+    assert a.metrics["pattern"]["peak_count"] == 1
+    assert a.metrics["peak_to_mean"] > 2
+    assert a.metrics["internal"] == pytest.approx(a.metrics["pattern"]["comb_fraction"])
+    rate, factor = scales(p.model)
+    u = p.initial*factor
+    assert a.metrics["external"] == pytest.approx(4*np.sum(abs(u[p.model.mu != 0])**2)/.32)
+    assert a.metrics["residual_pump"] == pytest.approx(abs(1-2*u[p.model.pump_index]/np.sqrt(.32))**2)
+    assert a.metrics["balance"] == pytest.approx(1-a.metrics["external"]-a.metrics["residual_pump"])
+    assert not a.spectra
+
+
+def test_missing_samples_or_missing_budget_do_not_produce_a_period():
+    p, r = data()
+    ind = np.arange(len(r.time)) != 700
+    a = analyze(p, replace(r, time=r.time[ind], amplitudes=r.amplitudes[ind]))
+    assert a.metrics["reason"] == "sampling"
+    assert not a.spectra
+    assert analyze(p, replace(r, status="cancelled")).metrics["period"] is None
+    with pytest.raises(ValueError, match="different project"):
+        analyze(yu(8., modes=33), r)
+    for options in (dict(first=5, last=4), dict(first=-1), dict(size=20), dict(size=1_000_000),
+                    dict(bands=((-19, -1), (0, 1))), dict(frame=2001), dict(include_pump=1)):
+        with pytest.raises(ValueError):
+            analyze(p, r, **options)
+    with pytest.raises(InterruptedError):
+        analyze(p, r, cancelled=lambda: True)
+
+
+def test_no_drive_or_missing_external_coupling_and_controlled_cubic_prediction():
+    from pycme.analysis import analyze_frame
+    from pycme.radiation import cherenkov
+    project = cherenkov()
+    a = analyze_frame(project, project.initial, 0.)
+    assert a.metrics["external"] is None
+    assert a.metrics["prediction"]["center"] == pytest.approx(-404.91595)
+    assert a.metrics["gvd_zero"] == pytest.approx(-1/.0075)
+    assert a.metrics["roots"] == pytest.approx([-400])
+    assert a.metrics["spectrum"]["left"]["visible"] is False
+    p = yu()
+    a = analyze_frame(p, p.initial, 0.)
+    assert a.metrics["prediction"] is None
+    assert a.metrics["spectrum"]["left"]["visible"] is None
+    assert a.metrics["balance"] is None
+
+
+def test_export_and_replay_exact_selection(tmp_path):
+    from pycme.analysis import replay_analysis
+    p, r = data()
+    target = tmp_path/"复核.json"
+    a = analyze(p, r, first=1, last=600, frame=96, include_pump=True, threshold_db=-24., order=8)
+    a.save(target)
+    decoded = json.loads(target.read_text(encoding="utf8"))
+    assert decoded["version"] == 1 and decoded["format"] == "pycme-analysis"
+    assert decoded["metrics"]["period"] == pytest.approx(1.)
+    with pytest.raises(FileExistsError):
+        a.save(target)
+    replayed = replay_analysis(p, r, target)
+    assert replayed.selection == a.selection
+    assert replayed.metrics == a.metrics
+    a.export_csv(tmp_path/"分析.csv")
+    text = (tmp_path/"分析.csv").read_text(encoding="utf-8-sig")
+    assert "phase_rad" in text and "rad" in text and "threshold_db" in text
+    assert "frequency" in text and "band_a" in text
+    with pytest.raises(ValueError, match="different"):
+        replay_analysis(p, replace(r, amplitudes=r.amplitudes*2), target)

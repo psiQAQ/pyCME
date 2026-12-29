@@ -1,5 +1,6 @@
 """Single-family coupled-mode simulations of Kerr microresonators."""
 
+from .analysis import analyze
 from .dynamics import kerr_direct, rhs
 from .dispersion import Dispersion, configure_modes, dispersion_curve
 from .fourier import kerr_fft, reconstruct
