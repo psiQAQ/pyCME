@@ -25,6 +25,12 @@ The figures use independently drawn schematics, analytic functions and experimen
 
 Controls in the offline HTML use analytic expressions or prepared teaching data. Changing them neither launches a lengthy CME batch calculation nor modifies your desktop project. Use the corresponding software presets or supplied code to rerun numerical experiments. When citing a calculation, include the pyCME version, parameters, computational backend and original paper.
 
+## Where the dynamics data come from
+
+Figures use late trajectories for Yu and Bao in [E09](#E09), 64 pairs and one train control in [E10](#E10), 22 shift controls and two 9 × 9 grids in [E11](#E11), and three fixed-detuning presets in [E12](#E12). Each spectrum sets 0 dB at its strongest non-pump line and uses −120 dB only as a display floor. Waveforms display 256 evenly spaced samples out of 4096. Band measurements, peak locations and velocities precede this subsampling.
+
+From the source root, run `python -m tools.guide.dynamics_data measurements.json` to reproduce the data in a new file on CPU. The bundled data use CUDA only for the 64 pairs of E10. Add `--selection-backend cuda` to reproduce that choice. The book reports observables from local protocols. For a published curve, check the cited figure, inputs, normalization and graph-reading precision in the relevant chapter.
+
 <!-- anchor:reader-check -->
 
 ## Close the book and try a small study on your own

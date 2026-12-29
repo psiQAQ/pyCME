@@ -1,5 +1,118 @@
 [
   {
+    "id": "case-lucas2017",
+    "type": "article-journal",
+    "title": "Breathing dissipative solitons in optical microresonators",
+    "author": [
+      {
+        "family": "Lucas",
+        "given": "E."
+      },
+      {
+        "family": "Karpov",
+        "given": "M."
+      },
+      {
+        "family": "Guo",
+        "given": "H."
+      },
+      {
+        "family": "Gorodetsky",
+        "given": "M. L."
+      },
+      {
+        "family": "Kippenberg",
+        "given": "T. J."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "container-title": "Nature Communications",
+    "volume": "8",
+    "issue": "1",
+    "page": "736",
+    "DOI": "10.1038/s41467-017-00719-w"
+  },
+  {
+    "id": "sol-cherenkov",
+    "type": "article-journal",
+    "title": "Dissipative Kerr solitons and Cherenkov radiation in optical microresonators with third-order dispersion",
+    "author": [
+      {
+        "family": "Cherenkov",
+        "given": "A. V."
+      },
+      {
+        "family": "Lobanov",
+        "given": "V. E."
+      },
+      {
+        "family": "Gorodetsky",
+        "given": "M. L."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "container-title": "Physical Review A",
+    "volume": "95",
+    "issue": "3",
+    "page": "033810",
+    "DOI": "10.1103/PhysRevA.95.033810"
+  },
+  {
+    "id": "case-helgason2023",
+    "type": "article-journal",
+    "title": "Surpassing the nonlinear conversion efficiency of soliton microcombs",
+    "author": [
+      {
+        "family": "Helgason",
+        "given": "Óskar B."
+      },
+      {
+        "family": "Girardi",
+        "given": "Marcello"
+      },
+      {
+        "family": "Ye",
+        "given": "Zhichao"
+      },
+      {
+        "family": "Lei",
+        "given": "Fuchuan"
+      },
+      {
+        "family": "Schröder",
+        "given": "Jochen"
+      },
+      {
+        "family": "Torres-Company",
+        "given": "Victor"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2023
+        ]
+      ]
+    },
+    "container-title": "Nature Photonics",
+    "volume": "17",
+    "issue": "11",
+    "page": "992-999",
+    "DOI": "10.1038/s41566-023-01280-3"
+  },
+  {
     "id": "case-bao2016",
     "type": "article-journal",
     "title": "Observation of Fermi-Pasta-Ulam Recurrence Induced by Breather Solitons in an Optical Microresonator",

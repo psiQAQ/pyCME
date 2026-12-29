@@ -1,0 +1,10 @@
+<div class="dl-lab dy-lab">
+  <div class="dl-head"><span>交替振荡 · CPU 实算</span><b>α = 4 · F = 2.40</b></div>
+  <label>观察段终点 <input id="probe-window" type="range" min="1" max="10" value="6"><output id="probe-time" for="probe-window"></output></label>
+  <div class="dl-pair">
+    <svg id="probe-sites" role="img" aria-label="偶数探针实线与奇数探针虚线的相对强度变化"></svg>
+    <svg id="probe-ring" role="img" aria-label="全环平均强度的相对变化"></svg>
+  </div>
+  <label class="dy-check"><input id="probe-zoom" type="checkbox">放大全环曲线的纵轴 50 倍</label>
+  <p id="probe-stat" class="dl-read" aria-live="polite"></p>
+</div>

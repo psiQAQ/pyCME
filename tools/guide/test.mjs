@@ -174,12 +174,12 @@ test('complete book preserves the original experiments and can be printed offlin
   const english = readFileSync(join(f.dir, 'en', 'index.html'), 'utf8');
   const book = JSON.parse(readFileSync(join(root, 'examples/guide/book.json'), 'utf8'));
   const [zh, en] = validatePair(html, english, book);
-  assert.equal(en.pages, 50);
+  assert.equal(en.pages, 54);
   assert.deepEqual(en, zh);
   // A blank line after a Markdown table header can leave both translations as plain text.
   for (const guide of [html, english]) {
     const cases = [...guide.matchAll(/<section id="(E\d+)"/g)].map(m => m[1]);
-    assert.deepEqual(cases, ['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08']);
+    assert.deepEqual(cases, ['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E09', 'E10', 'E11', 'E12']);
     assert.doesNotMatch(guide, /<p>\s*\|(?:\s*:?-{3,}:?\s*\|){2,}/);
   }
   assert.match(english, /<html lang="en">/);
@@ -193,7 +193,7 @@ test('complete book preserves the original experiments and can be printed offlin
   assert.match(english, /Search the book/);
   const { required } = book;
   assert.ok(required.length >= 107);
-  assert.equal(validate(html, book).pages, 50);
+  assert.equal(validate(html, book).pages, 54);
   for (const [pattern, replacement, reason] of [
     ['id="resetField"', 'id="wrong"', /resetField/],
     ['data:font/woff2;base64,', 'data:wrong,', /font/i],
@@ -203,7 +203,7 @@ test('complete book preserves the original experiments and can be printed offlin
     assert.throws(() => validate(html.replace(pattern, replacement), book), reason);
   }
   for (const name of required) assert.ok(html.includes('id="' + name + '"'), name);
-  assert.equal(html.match(/<section id=/g).length, 50);
+  assert.equal(html.match(/<section id=/g).length, 54);
   assert.ok(html.includes('id="search"') && html.includes('id="printBook"'));
   assert.ok(html.includes('id="fig-causal"') && html.includes('id="fig-waveform"'));
   assert.ok(html.includes('@page') && html.includes('beforeprint'));
@@ -316,5 +316,87 @@ test('dark-comb examples preserve switch times, spectral evidence and port norma
     assert.ok(dark.external > bright.external);
     if (prefix === 'wide') assert.ok(bright.external < 1e-8);
     else assert.ok(bright.internal > dark.internal);
+  }
+});
+
+test('dynamics labs carry resolved trajectories, paired controls and independent port checks', () => {
+  const { breathing, selection, efficiency, radiation } =
+    JSON.parse(readFileSync(join(root, 'examples/guide/data/dynamics.json'), 'utf8'));
+  const near = (x, y, tol) => assert(Math.abs(x-y) < tol, x + ' vs ' + y);
+  for (const b of Object.values(breathing)) {
+    assert(b.time.at(-1)-b.time[0] > 2*b.period);
+    for (const series of ['peak', 'comb', 'left', 'right', 'outer', 'wave', 'db']) {
+      assert.equal(b[series].length, b.time.length);
+    }
+    for (const [i, wave] of b.wave.entries()) {
+      assert.equal(wave.length, 256);
+      assert.equal(b.db[i].length, 101);
+      assert(Math.max(...wave) <= b.peak[i]+1.e-5);
+      assert(b.comb[i] >= b.left[i]+b.right[i]+b.outer[i]-2.e-6);
+    }
+  }
+  assert.equal(breathing.yu.period.toFixed(2), '1.34');
+  near(breathing.bao.mirror, 0, 1.e-9);
+  near(breathing.bao.wing, 3.04448, 1.e-4);
+  const records = Object.values(selection.seeds);
+  assert.deepEqual(Object.keys(selection.seeds).map(Number), Array.from({length: 64}, (_, i) => i+42));
+  for (const { free, roll } of records) {
+    assert.equal(roll.k, 8);
+    for (const p of [free, roll]) {
+      assert.equal(p.db.length, 65);
+      if (p.k !== null) {
+        assert.equal(p.k, p.peaks);
+        assert.equal(p.k, p.pair);
+      }
+    }
+  }
+  assert.deepEqual([null, 9, 10].map(k => records.filter(v => v.free.k === k).length), [45, 13, 6]);
+  assert.equal(selection.train.k, 8);
+  const { probes } = JSON.parse(readFileSync(join(root, 'examples/guide/data/dynamics.json'), 'utf8'));
+  assert.equal(probes.length, 10);
+  for (const [i, segment] of probes.entries()) {
+    assert.equal(segment.end, (i+1)*200);
+    for (const series of [segment.even, segment.odd, segment.total]) {
+      assert.equal(series.length, 201);
+      assert.ok(series.every(x => Number.isFinite(x) && x > 0));
+    }
+  }
+  const last = probes.at(-1);
+  assert.equal(probes[0].period, null);
+  near(last.period, 1.53688, 1.e-4);
+  near(Math.abs(last.phase), Math.PI, .001);
+  assert.ok(last.span > .37 && last.meanSpan < .007);
+  assert.ok(last.even.some((x, i) => x > last.odd[i]) && last.even.some((x, i) => x < last.odd[i]));
+  assert(selection.train.harmonic > selection.seeds['42'].roll.harmonic);
+  for (const [key, points] of Object.entries(efficiency)) {
+    assert.equal(points.length, key === 'shift' ? 22 : 81);
+    for (const [i, p] of points.entries()) {
+      near(p.delta+p.s, p.delta_p, 1.e-12);
+      near(1-p.external-p.residual_pump, p.storage, 1.e-12);
+      if (p.external > 1) {
+        assert(p.storage < 0 && p.extended.external < 1);
+        assert.equal(p.state, 'unsettled');
+      }
+      if (key !== 'shift') {
+        near(p.delta, points[0].delta + (i%9)*.05, 1.e-12);
+        near(p.x, points[40].x * (.9 + Math.floor(i/9)*.025), 1.e-12);
+      }
+    }
+  }
+  near(efficiency.shift[10].external, .806855, 1.e-6);
+  near(efficiency.shift.at(-1).external, 0, 1.e-10);
+  assert.equal(efficiency['map-a'].filter(p => p.external>1).length, 3);
+  const { plus, minus, zero } = radiation;
+  assert.equal(plus.left, -405);
+  assert.equal(minus.right, 405);
+  assert.equal(zero.left, null);
+  assert.equal(zero.right, null);
+  near(plus.speed, -minus.speed, 1.e-10);
+  near(zero.speed, 0, 1.e-10);
+  for (const v of Object.values(radiation)) {
+    near(v.speed, v.peakSpeed, 2.e-5);
+    assert.equal(v.db.length, 1025);
+    assert.equal(v.position.length, v.time.length);
+    assert.equal(v.direct.length, v.time.length);
   }
 });

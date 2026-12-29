@@ -1,0 +1,12 @@
+<div class="dl-lab dy-lab">
+  <div class="dl-head"><span>CPU 实算 · 固定失谐</span><b>α = 10 · X = 16.81</b></div>
+  <label>r = D₃ / D₂ <select id="dw-path"><option value="plus">+0.0075</option><option value="zero">0</option><option value="minus">−0.0075</option></select></label>
+  <svg id="dw-lines" role="img" aria-label="1025 模的末态频谱"></svg>
+  <div class="dl-pair">
+    <svg id="dw-left" role="img" aria-label="负模号远端谱线"></svg>
+    <svg id="dw-right" role="img" aria-label="正模号远端谱线"></svg>
+  </div>
+  <p class="dl-read" id="dw-read" aria-live="polite"></p>
+  <svg id="dw-motion" role="img" aria-label="相对于 T 等于 10 时的位置变化"></svg>
+  <p class="dl-read" id="dw-drift"></p>
+</div>

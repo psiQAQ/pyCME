@@ -25,7 +25,7 @@ function directives(chapter, context, take) {
   const { book, folder, english } = context;
   const source = chapter.body.replace(/^<!-- solutions -->$/gm, () =>
     read(join(folder, 'appendices', 'answers.md'))
-  ).replace(/^<!-- experiment:(E0[1-8]) -->$/gm, (_, key) => {
+  ).replace(/^<!-- experiment:(E0[1-9]|E1[0-2]) -->$/gm, (_, key) => {
     if (key !== id) throw Error('Incorrect example ' + key);
     return read(join(dirname(file), key + '-lab.md'));
   });

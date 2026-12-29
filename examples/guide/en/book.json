@@ -11,6 +11,11 @@
     "A": "Derivations, tables and sources"
   },
   "captions": {
+    "breathing": "Scrub slow time to compare the waveform and spectrum of one frame. Phase measurements use the full analysis interval. Playback shows a subset of the last frames.",
+    "selection": "Each pair shares one noise realization. Inspect individual seeds and compare the distributions across all 64 pairs.",
+    "alternate": "Two views of the same trajectory. The ring average barely changes when alternate sites pulse out of phase.",
+    "efficiency": "Vary the shift with one fixed launch, or select a computed point on a local map. Colour shows final-frame external efficiency, including transients.",
+    "radiation": "Reverse the sign of third-order dispersion. Compare both spectral wings and two estimates of displacement. The strongest non-pump line sets 0 dB.",
     "roundTrip": "Analytical example of a linear ring. The marker follows the selected fast-time sample. Each row shows the field just after coupling. Times are in ps.",
     "meanField": "Six quantities per trip in a uniform ring. Check their scales, then examine whether the actual waveform changes smoothly from trip to trip.",
     "field": "Synthesize one round trip at a fixed slow time. Before changing the phases, predict which readings will stay the same.",

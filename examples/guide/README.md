@@ -13,6 +13,13 @@ Start with [your first simulation](en/chapters/02.md) and [the parameter panel](
 | E03 | [Capture statistics](en/chapters/cases/E03.md) | [A discrepancy study](en/chapters/cases/E03-lab.md) |
 | E04 | [Preparation and multistability](en/chapters/cases/E04.md) | [Review and cuts](en/chapters/cases/E04-lab.md) |
 | E05 | [Pulse width](en/chapters/cases/E05.md) | [Six operating points](en/chapters/cases/E05-lab.md) |
+| E06 | [Front locking](en/chapters/cases/E06.md) | [Vary initial width](en/chapters/cases/E06-lab.md) |
+| E07 | [Starting a dark pulse](en/chapters/cases/E07.md) | [Change individual resonances](en/chapters/cases/E07-lab.md) |
+| E08 | [Power conversion](en/chapters/cases/E08.md) | [Compare denominators](en/chapters/cases/E08-lab.md) |
+| E09 | [Breathing](en/chapters/cases/E09.md) | [Period, detuning and band phase](en/chapters/cases/E09-lab.md) |
+| E10 | [Turing patterns](en/chapters/cases/E10.md) | [Paired seeding and branch history](en/chapters/cases/E10-lab.md) |
+| E11 | [Pump shift](en/chapters/cases/E11.md) | [Conversion maps and storage](en/chapters/cases/E11-lab.md) |
+| E12 | [Spectral recoil](en/chapters/cases/E12.md) | [Drift and far lines](en/chapters/cases/E12-lab.md) |
 
 In [Chapter 10](en/chapters/10.md), follow a sample across the coupler, then compare fast time, slow time and the trip index. Change the occupied bandwidth in the mean-field diagnostic. [Appendix C](en/appendices/C.md) derives the LLE from the Ikeda map and checks the linear steady state.
 
@@ -34,6 +41,10 @@ After installation the builder works offline. The output files are `examples/gui
 ## Replay the dark-pulse studies
 
 Read [E06](en/chapters/cases/E06.md), [E07](en/chapters/cases/E07.md) and [E08](en/chapters/cases/E08.md) with their adjacent `-lab.md` files. With a configured CPU environment, run `python -m examples.guide.data.dark_cases` from the repository root to replace only [darkCases.json](data/darkCases.json). It integrates all 21 presets, five matched E06 controls at the printed dispersion coefficient, three additional E06 widths and three E07 controls. The offline viewer needs no Python. It replays selected profiles and reads the precomputed measurements. The 1024 samples in E08 specify the rectangle, independently of the FFT used by RK4.
+
+## Data for the dynamics labs
+
+From the repository root run `python -m tools.guide.dynamics_data new-dynamics.json` to write teaching measurements to a new file. Use the project Python environment. CPU is the default. Add `--selection-backend cuda` to run the E10 pairs on the GPU as in this edition. The full run includes 128 selection trajectories, 184 conversion points and longer controls where needed. Reading or building the book uses the bundled [dynamics.json](data/dynamics.json). Review the measurements and versions before replacing it.
 
 ## Edit chapters
 

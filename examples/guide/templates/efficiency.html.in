@@ -1,0 +1,21 @@
+<div class="dl-lab dy-lab">
+  <div class="dl-head"><span>独立制备 · CPU 末帧</span><b>η = 1 · T = 60</b></div>
+  <label>控制条件 <select id="pump-path">
+    <option value="shift">B · 仅移动泵模</option>
+    <option value="map-b">B · 局部效率图</option>
+    <option value="map-a">A · 局部效率图</option>
+  </select></label>
+  <div id="pump-cut">
+    <label>频移 <input id="pump-s" type="range" min="0" max="20" value="10"><output id="pump-value" for="pump-s"></output></label>
+    <label class="dy-check"><input id="pump-off" type="checkbox"> 关闭频移，保持 B 初场</label>
+    <svg id="pump-curve" role="img" aria-label="外效率随频移的变化，关闭移频单列"></svg>
+  </div>
+  <div id="pump-grid" hidden>
+    <div class="dy-scale"><span>外效率</span><span>0%</span><i></i><span>100%+</span></div>
+    <div id="pump-map" role="group" aria-label="效率图，按方向键选点"></div>
+    <small>纵轴 X，横轴 Δc。圆点标出尚未稳定的工作点。</small>
+  </div>
+  <p class="dl-read" id="pump-point" aria-live="polite"></p>
+  <div id="pump-shares" class="dy-counts"></div>
+  <p class="dl-read" id="pump-budget"></p>
+</div>

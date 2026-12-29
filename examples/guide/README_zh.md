@@ -21,6 +21,13 @@
 | E03 | [单孤子获取的随机性](chapters/cases/E03.md) | [固定功率的频数与差异研究](chapters/cases/E03-lab.md) |
 | E04 | [工作点、制备路径与多稳态](chapters/cases/E04.md) | [盲评、网格和截线](chapters/cases/E04-lab.md) |
 | E05 | [失谐与孤子宽度](chapters/cases/E05.md) | [六个工作点的定量对照](chapters/cases/E05-lab.md) |
+| E06 | [前沿锁定](chapters/cases/E06.md) | [改变初宽](chapters/cases/E06-lab.md) |
+| E07 | [暗脉冲启动](chapters/cases/E07.md) | [逐段改变共振](chapters/cases/E07-lab.md) |
+| E08 | [功率转换](chapters/cases/E08.md) | [核对分母](chapters/cases/E08-lab.md) |
+| E09 | [孤子呼吸](chapters/cases/E09.md) | [周期、失谐与分带相位](chapters/cases/E09-lab.md) |
+| E10 | [图灵图案](chapters/cases/E10.md) | [配对选态与路径](chapters/cases/E10-lab.md) |
+| E11 | [泵模频移](chapters/cases/E11.md) | [效率图与储能](chapters/cases/E11-lab.md) |
+| E12 | [谱反冲](chapters/cases/E12.md) | [漂移与远端峰](chapters/cases/E12-lab.md) |
 
 Markdown 适合查阅原始文字和公式。插图、交叉引用、实验读数、折叠解答和案例操作会在生成 HTML 时合入正文。教材里的滑块只改变教学图。运行 CME 或保存复算记录需回到 pyCME。
 
@@ -52,6 +59,10 @@ npm.cmd --prefix tools/guide test
 ## 暗脉冲复算
 
 [E06](chapters/cases/E06.md)、[E07](chapters/cases/E07.md) 和 [E08](chapters/cases/E08.md) 各配一份同目录的 `-lab.md`。在已配置的 CPU 环境中，从仓库根目录运行 `python -m examples.guide.data.dark_cases`，只覆盖 [darkCases.json](data/darkCases.json)。生成程序积分 21 个预设、5 条 E06 同窗原式对照、3 条 E06 初宽拓展和 3 条 E07 对照。离线阅读不需要 Python，图中切换已保存的波形和读数。E08 的 1024 点指初始矩形的采样数，与 RK4 使用的去混叠 FFT 分开设置。
+
+## 动力学案例的数据
+
+在项目根目录运行 `python -m tools.guide.dynamics_data new-dynamics.json`，把教学读数重算到一个新文件。需要项目的 Python 科学计算环境，默认使用 CPU。与本书一样用 CUDA 计算 E10 配对时加 `--selection-backend cuda`。完整运行包括 128 条选态轨迹、184 个效率工作点及必要的延长对照。普通阅读和构建只用已有的 [dynamics.json](data/dynamics.json)。确认数值、核对版本后才替换教学数据。
 
 ## 写作约定
 

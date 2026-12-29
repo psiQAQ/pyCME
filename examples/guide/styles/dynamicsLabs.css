@@ -1,0 +1,68 @@
+.dy-lab [hidden] { display: none !important; }
+.dy-lab .dy-strip { display: flex; flex-wrap: wrap; align-items: baseline; gap: .6em; }
+.dy-strip label { flex: 1 1 13rem; }
+.dy-lab button {
+  border: 1px solid var(--dl-blue);
+  padding: .25em .85em;
+  border-radius: .3em;
+  color: var(--dl-blue);
+  background: white;
+  font: inherit;
+  cursor: pointer;
+}
+.dy-lab button:hover { background: #ddf0ed; color: #134340; }
+.dy-lab select:focus-visible, .dy-lab button:focus-visible { outline: 3px solid var(--dl-clay); }
+.dy-counts > div {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr) 5.25em;
+  column-gap: .75em;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  margin: .35em 0;
+}
+.dy-counts i { height: .7em; background: var(--dl-blue); }
+.dy-counts > div:nth-child(even) i { background: var(--dl-clay); }
+.dy-counts strong { text-align: right; }
+.dy-scale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6em;
+  font-size: .9em;
+}
+.dy-scale i { height: .75em; background: linear-gradient(to right, #e6f1ee, #006360); flex: 1; }
+#pump-map {
+  display: grid;
+  grid-template-columns: 3.4em repeat(9, minmax(0, 1fr));
+  align-items: center;
+  gap: 2px;
+  max-width: 29rem;
+  font-size: .87em;
+  margin: .8em auto .35em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#pump-map button {
+  background: color-mix(in srgb, #006360 calc(100% * var(--shade)), #e6f1ee);
+  border-radius: 0;
+  border: 1px solid #639e9d;
+  color: #061c23;
+  font-size: 1.2em;
+  padding: 0;
+  height: clamp(21px, 6vw, 32px);
+}
+#pump-map button.dy-dark { color: white; }
+#pump-map button[aria-pressed=true] { box-shadow: inset 0 0 0 2px white; outline: 2px solid #963911; z-index: 1; }
+#pump-map button:hover, #pump-map button:focus-visible { outline: 3px solid #963911; z-index: 2; }
+.dy-lab .dy-check { justify-content: start; gap: .4em; flex-wrap: nowrap; cursor: pointer; }
+.dy-check input { accent-color: var(--dl-blue); }
+@media(max-width: 460px) {
+  #pump-map { font-size: .8em; }
+  .dy-lab output { min-width: 4.6em; }
+}
+@media print {
+  .dy-lab { print-color-adjust: exact; }
+  #pump-map button { height: 16pt; }
+  .dy-lab svg { max-height: 40mm; }
+  #breath-toggle { display: none; }
+}

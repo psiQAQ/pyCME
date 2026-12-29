@@ -1,0 +1,20 @@
+<div class="dl-lab dy-lab">
+  <div class="dl-head"><span>CPU 实算 · 末段回放</span><b id="breath-period"></b></div>
+  <label>案例 <select id="breath-path"><option value="yu">Yu</option><option value="bao">Bao · 无拉曼</option></select></label>
+  <div class="dy-strip">
+    <button type="button" id="breath-toggle">播放</button>
+    <label>慢时间 <input id="breath-frame" type="range" min="0" max="150" value="0"><output id="breath-clock" for="breath-frame"></output></label>
+  </div>
+  <div class="dl-pair">
+    <svg id="breath-wave" role="img" aria-label="当前帧环上强度"></svg>
+    <svg id="breath-lines" role="img" aria-label="中心 101 根线的相对功率"></svg>
+  </div>
+  <label>观察量 <select id="breath-source">
+    <option value="comb">非泵模总强度</option>
+    <option value="peak">一圈内的峰值强度</option>
+    <option value="right">镜像谱片 −5…−1 / 1…5</option>
+    <option value="outer">同侧谱片 −5…−1 / −15…−6</option>
+  </select></label>
+  <svg id="breath-trace" role="img" aria-label="慢时间轨迹和选帧游标"></svg>
+  <p class="dl-read" id="breath-read"></p>
+</div>

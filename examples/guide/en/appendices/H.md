@@ -62,6 +62,22 @@ A finite list of pseudorandom seeds need not reproduce the population frequencie
 
 For a reproducible calculation, subtract within each pair first. Sort the resulting $Z_i$ from smallest to largest. Use PCG64 with seed 20261227 to draw $n$ entries with replacement, average them and repeat 20000 times. Take the 2.5th and 97.5th percentiles of these averages. Sorting the differences makes this finite sample reproducible across storage orders of the same transition table. Sorting columns A and B separately before subtraction would destroy the pairing. For very small samples, or if neither group records the event, the resampled interval can collapse to a point. This cannot establish equivalence.
 
+## Why does an interval retain width when every pair changes the same way?
+
+In [E10](#E10) the specified outcome is confirmation of order eight at the observation endpoint. Unresolved cases count as unconfirmed, and their number is reported separately. Let $D_i$ be the seeded indicator minus the free indicator for that seed pair. Its possible values are $-1,0,1$. With $g,l$ gains and losses the confirmation-rate difference is $(g-l)/n$. Each marginal proportion uses a Wilson interval. The paired bootstrap uses PCG64 seed 42 and 10000 resamples of whole pairs, equivalently drawing counts from three categories each time.
+
+$$
+(L^*,Z^*,G^*)\sim{\rm Multinomial}\!\left(n;\frac l n,1-\frac{g+l}n,\frac g n\right).
+$$
+
+If all observed differences coincide, resampling repeats a single value. Construct two-sided 97.5% Clopper–Pearson intervals $[L_g,U_g]$ and $[L_l,U_l]$ for the two directions of change. By the union bound their simultaneous coverage is at least 95% without assuming that these two counts are independent. Subtraction gives the conservative interval
+
+$$
+[L_g-U_l,\ U_g-L_l].
+$$
+
+With 64 gains in 64 pairs the lower endpoint is $2(0.0125)^{1/64}-1\simeq0.8676$. This concerns independent seed draws under the stated noise, threshold and observation time. For seed 42 the free run resolves to a different label when followed longer. Changing the endpoint changes the question.
+
 ## Error bands for cumulative distributions
 
 Write the empirical cumulative distribution as $\hat F_n$. For independent, identically distributed observations, the DKW inequality gives [@lab-dkw]

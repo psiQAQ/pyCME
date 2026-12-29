@@ -1,0 +1,16 @@
+<div class="dl-lab dy-lab">
+  <div class="dl-head"><span>双精度实算 · 末帧</span><b id="pattern-time"></b></div>
+  <label>制备 <select id="pattern-launch">
+    <option value="free">自由选态</option>
+    <option value="roll">叠加 ±8</option>
+    <option value="train">高失谐八脉冲对照</option>
+  </select></label>
+  <label>种子 <input id="pattern-seed" type="range" min="42" max="105" value="42"><output id="pattern-key" for="pattern-seed"></output></label>
+  <div class="dl-pair">
+    <svg id="pattern-wave" role="img" aria-label="末帧一整圈内的强度"></svg>
+    <svg id="pattern-lines" role="img" aria-label="末帧中心 65 根梳齿"></svg>
+  </div>
+  <p class="dl-read" id="pattern-read" aria-live="polite"></p>
+  <div id="pattern-count" class="dy-counts"></div>
+  <p class="dl-read" id="pattern-pair"></p>
+</div>

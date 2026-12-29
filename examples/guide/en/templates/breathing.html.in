@@ -1,0 +1,20 @@
+<div class="dl-lab dy-lab">
+  <div class="dl-head"><span>CPU trajectories · late-time playback</span><b id="breath-period"></b></div>
+  <label>Case <select id="breath-path"><option value="yu">Yu</option><option value="bao">Bao · Raman off</option></select></label>
+  <div class="dy-strip">
+    <button type="button" id="breath-toggle">Play</button>
+    <label>Slow time <input id="breath-frame" type="range" min="0" max="150" value="0"><output id="breath-clock" for="breath-frame"></output></label>
+  </div>
+  <div class="dl-pair">
+    <svg id="breath-wave" role="img" aria-label="Intracavity intensity for this frame"></svg>
+    <svg id="breath-lines" role="img" aria-label="Relative power in the central 101 lines"></svg>
+  </div>
+  <label>Observable <select id="breath-source">
+    <option value="comb">Total non-pump intensity</option>
+    <option value="peak">Peak intensity in one round trip</option>
+    <option value="right">Mirror bands −5…−1 / 1…5</option>
+    <option value="outer">Near and far bands −5…−1 / −15…−6</option>
+  </select></label>
+  <svg id="breath-trace" role="img" aria-label="Slow-time trace and frame cursor"></svg>
+  <p class="dl-read" id="breath-read"></p>
+</div>

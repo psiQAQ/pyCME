@@ -229,6 +229,26 @@
           "id": "E08",
           "label": "E08",
           "file": "chapters/cases/E08.md"
+        },
+        {
+          "id": "E09",
+          "label": "E09",
+          "file": "chapters/cases/E09.md"
+        },
+        {
+          "id": "E10",
+          "label": "E10",
+          "file": "chapters/cases/E10.md"
+        },
+        {
+          "id": "E11",
+          "label": "E11",
+          "file": "chapters/cases/E11.md"
+        },
+        {
+          "id": "E12",
+          "label": "E12",
+          "file": "chapters/cases/E12.md"
         }
       ]
     },
@@ -299,7 +319,8 @@
     "staircase",
     "staircase-rk4",
     "windows",
-    "darkCases"
+    "darkCases",
+    "dynamics"
   ],
   "scripts": [
     "frequencyCheck",
@@ -316,7 +337,9 @@
     "ringPhysics",
     "roundTrip",
     "meanField",
+    "guideChart",
     "darkLabs",
+    "dynamicsLabs",
     "laboratory",
     "reader"
   ],
@@ -325,6 +348,7 @@
     "experiments",
     "ikeda",
     "darkLabs",
+    "dynamicsLabs",
     "print"
   ],
   "required": [
@@ -456,6 +480,17 @@
     "E08",
     "port-path",
     "data-darkCases",
+    "E09",
+    "E10",
+    "E11",
+    "E12",
+    "data-dynamics",
+    "dynamicsLabs",
+    "breath-frame",
+    "pattern-seed",
+    "probe-window",
+    "pump-map",
+    "dw-path",
     "darkLabs",
     "replay",
     "evidence",
@@ -470,6 +505,11 @@
     "gpuObservations"
   ],
   "captions": {
+    "breathing": "滑动慢时间，比较同一帧的强度和频谱。功率和相位源自完整尾窗，播放只取末段的部分帧。",
+    "selection": "每一对共用同一随机初场。切换种子观察选态结果，柱长使用全部 64 对作为分母。",
+    "alternate": "同一条轨迹的两种观察。交错排列的脉冲近反相起伏时，全环平均强度可以几乎不变。",
+    "efficiency": "在同一初场下选择移频量，或从局部图中读取一个已算工作点。色块表示末帧外效率，包含暂态。",
+    "radiation": "切换三阶色散符号。比较两侧谱峰及两种定位方法测得的位移。纵轴以最强非泵线为 0 dB。",
     "roundTrip": "线性环的解析示例。圆点跟随选定的快时间样本，波形每行表示一次回注后的场。时间单位为 ps。",
     "meanField": "均匀环的六个单圈量。先检查各项的量级，再判断实际波形能否逐圈平滑演化。",
     "field": "在同一慢时间合成一圈波形。改动相位，先预测哪些读数会保持不变。",

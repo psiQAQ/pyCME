@@ -1,0 +1,10 @@
+<div class="dl-lab dy-lab">
+  <div class="dl-head"><span>Alternation · CPU simulation</span><b>α = 4 · F = 2.40</b></div>
+  <label>Segment end <input id="probe-window" type="range" min="1" max="10" value="6"><output id="probe-time" for="probe-window"></output></label>
+  <div class="dl-pair">
+    <svg id="probe-sites" role="img" aria-label="Relative intensity changes at even sites, solid, and odd sites, dashed"></svg>
+    <svg id="probe-ring" role="img" aria-label="Relative change in ring-averaged intensity"></svg>
+  </div>
+  <label class="dy-check"><input id="probe-zoom" type="checkbox">Magnify the ring-average vertical scale 50 times</label>
+  <p id="probe-stat" class="dl-read" aria-live="polite"></p>
+</div>

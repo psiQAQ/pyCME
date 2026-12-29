@@ -1,0 +1,12 @@
+<div class="dl-lab dy-lab">
+  <div class="dl-head"><span>CPU simulation · fixed detuning</span><b>α = 10 · X = 16.81</b></div>
+  <label>r = D₃ / D₂ <select id="dw-path"><option value="plus">+0.0075</option><option value="zero">0</option><option value="minus">−0.0075</option></select></label>
+  <svg id="dw-lines" role="img" aria-label="Final spectrum of 1025 modes"></svg>
+  <div class="dl-pair">
+    <svg id="dw-left" role="img" aria-label="Distant lines on the negative side"></svg>
+    <svg id="dw-right" role="img" aria-label="Distant lines on the positive side"></svg>
+  </div>
+  <p class="dl-read" id="dw-read" aria-live="polite"></p>
+  <svg id="dw-motion" role="img" aria-label="Angular displacement since T equals 10"></svg>
+  <p class="dl-read" id="dw-drift"></p>
+</div>
