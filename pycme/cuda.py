@@ -75,7 +75,11 @@ def _session(expected=None):
             module = cp.cuda.function.Module()
             module.load(image)
             # Probe the actual binary before creating a manifest or starting a job.
-            module.get_function(_kernel_name(7))
+            for modes in RADICES:
+                try:
+                    module.get_function(_kernel_name(modes))
+                except cp.cuda.driver.CUDADriverError as exc:
+                    raise CudaError(f"CUDA image lacks N={modes}. Rebuild the GPU component.") from exc
             yield cp, module, stream, details
             stream.synchronize()
     except cp.cuda.memory.OutOfMemoryError as exc:

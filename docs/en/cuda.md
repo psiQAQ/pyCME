@@ -36,9 +36,11 @@ The last row uses the batch API. A reused pool of eight CPU processes took 12.75
 
 The GPU uses `complex128`, fixed-step RK4 and either `fft` or `fft-split`, which separates the pumped mode. The pump must be at the center of the mode window. M in the table is the grid length used to de-alias the cubic term. Increasing M leaves the number of retained physical modes unchanged. Use the CPU for windows outside the table.
 
-| N | 7 | 33 | 65 | 81 | 97 | 101 | 129 | 193 | 257 | 513 | 769 | 1025 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| M | 14 | 66 | 132 | 162 | 196 | 210 | 264 | 385 | 525 | 1029 | 1540 | 2058 |
+| N | 7 | 33 | 65 | 81 | 97 | 101 | 129 | 193 | 257 | 321 | 385 | 513 | 769 | 1025 | 1281 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| M | 14 | 66 | 132 | 162 | 196 | 210 | 264 | 385 | 525 | 648 | 770 | 1029 | 1540 | 2058 | 2592 |
+
+Rebuild the source kernel for 321, 385 and 1281 modes. Earlier portable builds lack these entries. To repeat the historical measurements below, select the original windows and pass `--steps 8192`. That step is linearly unstable at the edges of the 1281-mode window. The benchmark now defaults to 16384 steps for every window with the same final time and output grid.
 
 From the SI parameters, NumPy constructs a common sequence of step lengths and the pump and detuning at each RK4 stage. Interval endpoints, sweep breakpoints and the remaining fraction of a final step follow the CPU rules. CuPy manages device arrays, the memory pool, streams and synchronization. Precompiled CUDA kernels evaluate mixed-radix FFTs, Kerr terms and RK4 updates on the device, advancing up to 16 steps per launch. The host synchronizes, checks progress and reads new samples at least once every 256 steps. Each trajectory uses one thread block. The standalone FFT benchmark uses cuFFT separately, so its timings cannot substitute for solver timings.
 

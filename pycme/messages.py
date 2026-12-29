@@ -75,6 +75,7 @@ ZH_ERRORS = {
         "无法加载 CuPy 和 CUDA 12。请检查 GPU 环境。{0}",
     "CUDA device 0 is {0}. This build requires sm_89.": "CUDA 设备 0 为 {0}。此版本要求 sm_89。",
     "CUDA device 0: {0}": "CUDA 设备 0 · {0}",
+    "CUDA image lacks N={0}. Rebuild the GPU component.": "CUDA 内核缺少 {0} 模入口。请重新构建 GPU 组件。",
     "{0} must be an object": "{0} 必须是对象",
     "the following arguments are required: {0}": "缺少必填参数 · {0}",
     "unrecognized arguments: {0}": "无法识别的参数 · {0}",

@@ -166,6 +166,32 @@ def test_centered_windows(n):
     check_operator(cavity_energy(m, result.amplitudes), cavity_energy(m, ref.amplitudes))
 
 
+@pytest.mark.parametrize("n", [321, 385, 1281])
+@pytest.mark.parametrize("nonlinear", ["fft", "fft-split"])
+def test_new_windows_against_linear_convolution_and_reordered_batch(n, nonlinear):
+    """Independent linear convolutions keep all edge products before projection."""
+    p = fixture_b(n, nonlinear=nonlinear, step=1e-5)
+    rng = np.random.default_rng(n)
+    v = (rng.normal(size=n) + 1j*rng.normal(size=n)) / np.sqrt(n)
+    v[n//2] += 2
+    m = p.model
+    q = Project(m, v, np.linspace(0., .0002, 3), **p.solver)
+    z = np.convolve(np.convolve(v, v), v[::-1].conj())[n-1:2*n-1]
+    check_operator(cuda.evaluate(q, "kerr"), z)
+    linear = m.linear*v
+    linear[n//2] += m.drive
+    check_operator(cuda.evaluate(q, "rhs"), linear + 1j*m.g0*z)
+    other = Project(m, v[::-1], q.time_s, **q.solver)
+    a, b, c = cuda.run_group([q, other, q])
+    d, e = cuda.run_group([other, q])
+    for result in (a, b, c, d, e):
+        assert result.status == "completed"
+    for result in (c, e, cuda.run(q)):
+        np.testing.assert_array_equal(result.amplitudes, a.amplitudes)
+    np.testing.assert_array_equal(d.amplitudes, b.amplitudes)
+    check_operator(a.amplitudes, q.run().amplitudes)
+
+
 def test_scan_corners_remainders_and_task_isolation():
     from pycme.jaramillo import fixed_power
     from pycme.model import Scan

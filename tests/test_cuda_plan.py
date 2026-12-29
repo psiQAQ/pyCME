@@ -62,7 +62,7 @@ def test_mode_window_convergence_series():
     from scipy.fft import next_fast_len
     import math
 
-    for n in (65, 97, 101, 129, 193, 257, 513, 769):
+    for n in (65, 97, 101, 129, 193, 257, 321, 385, 513, 769, 1025, 1281):
         assert math.prod(RADICES[n]) == next_fast_len(2*n-1)
 
 
@@ -86,7 +86,10 @@ def test_mode_cost_comparison_changes_only_the_window():
         np.testing.assert_array_equal(p.time_s, small.time_s)
         np.testing.assert_array_equal(p.initial[abs(p.model.mu) <= 3], small.initial)
         assert not np.any(p.initial[abs(p.model.mu) > 3])
-        assert schedule(p).shape == (8192, 11)
+        assert schedule(p).shape == (16384, 11)
+    assert schedule(trial(1025, 42, steps=8192)).shape == (8192, 11)
+    with pytest.raises(ValueError, match="linearly unstable"):
+        trial(1281, 42, steps=8192)
 
 
 @pytest.mark.parametrize("operation", ["run", "field", "rhs"])
