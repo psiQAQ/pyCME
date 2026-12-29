@@ -102,3 +102,18 @@ def test_qi_alternating_train_starts_stationary_and_gets_one_kick_only():
     repeat = prepare_point(points[1], kicked.initial)
     np.testing.assert_array_equal(repeat.initial, kicked.initial)
     assert len(experiments("alternating", mode="research", extended=True)) == 100
+
+
+def test_detuning_scan_uses_one_refined_step_across_the_high_detuning_tail():
+    for mode, length in (("teaching", 3), ("research", 6)):
+        for extended, multiplier in ((False, 1), (True, 2)):
+            points = experiments("detuning", mode=mode, extended=extended)
+            assert len(points) == length
+            for point in points:
+                p = prepare_point(point)
+                rate, _ = scales(p.model)
+                assert p.solver["step"]*rate == pytest.approx(.00015625)
+                assert len(p.initial) == 1025
+                np.testing.assert_allclose(p.time_s*rate, np.arange(200*multiplier+1)*.1)
+    zero = prepare_point(experiments("radiation")[1])
+    assert zero.solver["step"]*scales(zero.model)[0] == pytest.approx(.0003125)

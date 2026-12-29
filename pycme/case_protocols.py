@@ -138,13 +138,17 @@ def experiments(name, *, mode="teaching", seed_start=42, pairs=None, extended=Fa
                                                    x=float(x0*(1+j*dx)), s=s, **time))
                 for j in grid for i in grid]
     if name in ("radiation", "detuning"):
+        time = dict(finish=20.*longer, samples=200*longer+1)
         if name == "radiation":
             grid = [i/1e5 for i in range(700, 801, 25)] if research else [.0075]
             axes = [(r, 10.) for r in [-v for v in reversed(grid)]+[0., *grid]]
         else:
             axes = [(.0075, float(d)) for d in range(10, 21, 2 if research else 4)]
+            # The fixed-α step failed refinement at α = 16–20. Use the
+            # smaller step throughout this sweep, including its anchor.
+            time["step"] = .00015625
         return [Point("E12-"+("plus" if r > 0 else "minus" if r < 0 else "zero")+"-v1",
-                      dict(r=r, alpha=d, finish=20.*longer, samples=200*longer+1)) for r, d in axes]
+                      dict(r=r, alpha=d, **time)) for r, d in axes]
     scans = [("weak", .004, 0.), ("strong", .07, 0.), ("herrplus", .04, .0024),
              ("herrminus", .04, -.0024)]
     return [Point(f"E12-{key}-v1", dict(b=b, d3=d3, duration=100.*longer,
