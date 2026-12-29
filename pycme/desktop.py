@@ -221,12 +221,10 @@ def _tail_measurement(project, result, cancelled):
 
 class Worker(Qt.QThread):
     backend = "cpu"
+    case_job = None
     progress = Qt.Signal(int, int)
 
     def run(self):
-        self.result = None
-        self.hold = None
-        self.error = ""
         last_update = -float("inf")
 
         def report(done, total):
@@ -236,6 +234,17 @@ class Worker(Qt.QThread):
                 last_update = now
                 self.progress.emit(done, total)
 
+        if self.case_job is not None:
+            self.case_output = None
+            self.case_error = ""
+            try:
+                self.case_output = self.case_job(cancelled=self.isInterruptionRequested, progress=report)
+            except Exception as error:
+                self.case_error = str(error) or type(error).__name__
+            return
+        self.result = None
+        self.hold = None
+        self.error = ""
         try:
             self.result = run_project(self.project, backend=self.backend,
                                       cancelled=self.isInterruptionRequested, progress=report)
@@ -544,6 +553,7 @@ class Window(DesktopHost):
         available = self.screen().availableGeometry()
         self.resize(min(1180, available.width() - 24), min(812, available.height() - 48))
         self.worker = Worker(self)
+        self.case_panel = None
         self.hold_reader = None
         self.closing = False
         self.queue = workspace.queue if workspace else queue or RunQueue(self)
@@ -680,7 +690,11 @@ class Window(DesktopHost):
         self.translate_page()
 
     def translate_page(self):
+        from .analysis_ui import translate_analysis
         translate_widgets(self)
+        translate_analysis(self)
+        if self.case_panel is not None:
+            self.case_panel.translate()
         for key, action in self.presets.items():
             action.setText(preset_title(key))
         self.editor.translate_controls()
@@ -871,18 +885,22 @@ class Window(DesktopHost):
             self.workspace.label_page(self)
         if self.traces and not self.project.physical:
             self.traces.set_eta(eta)
+            dialog = getattr(self, "analysis_dialog", None)
+            if dialog is not None and dialog.trajectory is self.result and dialog.project.postprocess_eta != eta:
+                dialog.project = self.project.with_analysis_eta(eta)
+                dialog.changed()
             if redraw:
                 for panel in self.panels:
                     if panel.kind == "port":
                         panel.draw_power(self.project, self.traces, True, self.sample_slider.value())
 
-        if redraw and self.project.preset in CONVERSION:
+        if redraw and (self.project.preset in CONVERSION or (self.project.preset or "").startswith("E11-")):
             self.update_exploration()
             if self.result is not None:
                 self.update_guide(self.project, self.changed, self.result, self.sample_slider.value())
 
     def analysis_view(self, project):
-        if project.preset not in CONVERSION:
+        if project.physical:
             return project
         try:
             return project.with_analysis_eta(self.eta_value())
@@ -925,7 +943,8 @@ class Window(DesktopHost):
             bind(self.parameters_out, "导出参数 JSON…")
         self.update_run_actions()
         for item in (self.h5_action, self.csv_action):
-            item.setEnabled(not busy and self.result is not None)
+            item.setEnabled(not busy and self.result is not None
+                            and (self.case_panel is None or self.case_panel.isHidden()))
         if self.workspace:
             self.workspace.label_page(self)
 
@@ -933,6 +952,8 @@ class Window(DesktopHost):
         valid = self.backend.currentIndex() >= 0
         self.run_button.setEnabled(valid and self.status not in ("running", "queued"))
         self.update_grid_actions()
+        if self.case_panel is not None and not self.case_panel.isHidden():
+            self.case_panel.lock_document()
         if not valid:
             self.message.report("已保存的后端在此版本不可用，请重新选择。")
 
@@ -1434,6 +1455,8 @@ class Window(DesktopHost):
             self.guide_info.setText(text.replace("\n", "    "))
 
     def reset_result(self, project):
+        from .analysis_ui import release_analysis
+        release_analysis(self)
         self.playback.set_frames(0)
         self.cancel_hold_reader()
         self.preview = project
@@ -1447,6 +1470,10 @@ class Window(DesktopHost):
         self.pending.hide()
 
     def display_project(self, project, path=None, *, title=None, keep_other=False):
+        if self.case_panel is not None:
+            self.case_panel.leave()
+            self.case_panel.deleteLater()
+            self.case_panel = None
         if not keep_other:
             self.drafts.clear()
         self.reset_result(project)
@@ -1484,6 +1511,8 @@ class Window(DesktopHost):
 
     def start(self):
         self.playback.pause()
+        if self.case_panel is not None and not self.case_panel.isHidden():
+            return
         if self.queue.busy(self):
             return
         if self.backend.currentIndex() < 0:
@@ -1509,12 +1538,17 @@ class Window(DesktopHost):
         self.show_status("queued", "排队中 · 第 {0} 项", position)
 
     def withdrawn(self):
+        if self.worker.case_job is not None:
+            self.case_panel.settle(None, "")
         self.submission = None
         self.show_status("withdrawn", "已撤回，未启动计算。")
         if self.closing:
             self.close()
 
     def begin(self):
+        if self.worker.case_job is not None:
+            self.show_status("running", "正在运行案例研究…")
+            return
         project, self.worker.backend = self.submission
         self.submission = None
         self.worker.project = project
@@ -1528,23 +1562,37 @@ class Window(DesktopHost):
 
     def stop(self):
         self.cancel_button.setEnabled(False)
+        if self.worker.case_job is not None:
+            self.case_panel.cancel.setEnabled(False)
         self.message.report("正在停止，等待当前计算返回…")
         self.queue.cancel(self)
 
     @Qt.Slot(int, int)
     def progress(self, done, total):
         if self.cancel_button.isEnabled():
+            if self.worker.case_job is not None:
+                self.message.report("案例研究    ·    进度 {0} / {1}", done, total)
+                return
             self.message.report(
                 "正在计算    ·    {0}    ·    已采样 {1} / {2}",
                 self.backend.currentText, done, total)
 
     def task_failed(self, message):
+        if self.worker.case_job is not None:
+            self.case_panel.settle(None, message)
+            return
         self.submission = None
         if self.result is not None:
             self.pending.show()
         self.show_status("failed", "运行失败    {0}", partial(diagnostic, message, self.worker.project))
 
     def finish(self):
+        if self.worker.case_job is not None:
+            self.case_panel.settle(self.worker.case_output, self.worker.case_error)
+            self.worker.case_output = None
+            if self.closing:
+                self.close()
+            return
         if self.worker.result is None and self.result is not None:
             self.task_failed(self.worker.error)
             if self.closing:
@@ -1566,6 +1614,8 @@ class Window(DesktopHost):
             self.close()
 
     def show_result(self):
+        from .analysis_ui import release_analysis
+        release_analysis(self)
         self.project = self.worker.project
         self.hold, self.hold_error = self.worker.hold, self.worker.error
         self.reset_plots()
@@ -1774,9 +1824,11 @@ class Window(DesktopHost):
         return choice == box.Discard
 
     def closeEvent(self, event):
+        from .analysis_ui import release_analysis
         if not self.closing and not self.confirm_changes():
             event.ignore()
             return
+        release_analysis(self)
         self.cancel_hold_reader()
         self.dirty = False
         self.eta_changed = False

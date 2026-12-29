@@ -5,6 +5,7 @@ from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 
 from . import about, messages
 from .hints import bind
+from .analysis_ui import analysis_menu
 
 
 class ButtonAction(QtGui.QAction):
@@ -191,6 +192,7 @@ def main_menu(window, examples):
         window.refresh_grid_action = command(simulation, "用本页参数更新二维扫描…",
                                              lambda: host.open_grid(window, refresh=True))
     window.hold_action = command(simulation, "固定失谐续算…", window.open_hold)
+    analysis_menu(window, bar, "project")
     examples.setTitle("示例")
     examples.addSeparator()
     window.compare_action = command(examples, "读数对照", window.compare_example)
@@ -258,6 +260,7 @@ def research_menu(dialog, *, scan):
         ButtonAction(run, "复算选中", dialog.replay_one)
         ButtonAction(run, "整批复算", dialog.replay_all)
         ButtonAction(run, "保存人工复核", dialog.review_button)
+    analysis_menu(dialog, bar, "grid" if scan else "batch")
     if hasattr(host, "set_language"):
         if workspace:
             workspace.add_research_menu(dialog, run)

@@ -217,6 +217,13 @@ def analyze(project, result, *, first=None, last=None, frame=None, bands=None,
     threshold_db = scalar(threshold_db, "threshold_db")
     if order is None and (project.preset or "").startswith("E10-"):
         order = 8
+    if result.status == "sparse":
+        metrics.update(speed=None, peak_speed=None, speed_z=None, residual=None, peak_residual=None,
+                       reason="sparse", frequency=None, period=None, resolution=None,
+                       peak=asdict(Oscillation(reason="sparse")), comb=asdict(Oscillation(reason="sparse")))
+        for key in ("angle", "peak_angle"):
+            traces.pop(key, None)
+        spectra.clear()
     metrics.update(_frame_metrics(project, states[frame], times[frame], size, order,
                                   threshold_db, main_radius, far_window))
     if metrics["b"] and metrics["speed"] is not None:

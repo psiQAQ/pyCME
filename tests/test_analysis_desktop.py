@@ -1,0 +1,271 @@
+"""Analysis and local studies on real, isolated desktop pages."""
+import os
+from time import monotonic, sleep
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+pytest.importorskip("PySide6")
+from PySide6 import QtCore, QtTest, QtWidgets as W
+
+from pycme import Project, run_project
+from pycme.archive import save_result
+from pycme.breathers import yu
+from pycme.normalized import scales
+from pycme.workspace import Workspace
+
+
+def wait_for(predicate, seconds=15):
+    end = monotonic()+seconds
+    while not predicate():
+        W.QApplication.processEvents()
+        assert monotonic() < end
+        sleep(.005)
+
+
+@pytest.fixture
+def host(tmp_path, qt_app, monkeypatch):
+    from pycme import messages
+    from pycme.localization import install_language
+
+    old = messages.language
+    monkeypatch.setattr(W.QMessageBox, "question", lambda *a: W.QMessageBox.Discard)
+    p = yu(modes=33, step=.002, finish=.4, samples=101)
+    path = tmp_path/"结果.h5"
+    save_result(path, p, run_project(p))
+    window = Workspace(path, config_path=tmp_path/"settings.ini", language="zh-CN")
+    window.show()
+    qt_app.processEvents()
+    yield window
+    window.close()
+    wait_for(lambda: not window.isVisible())
+    window.deleteLater()
+    qt_app.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+    install_language(old)
+
+
+def test_analyze_retained_frames_and_mark_the_original_slider(host, qt_app):
+    page = host.current
+    original = page.result.amplitudes.copy()
+    page.analysis_menu.aboutToShow.emit()
+    page.analysis_actions["time"].trigger()
+    dialog = page.analysis_dialog
+    wait_for(lambda: dialog.report is not None)
+    assert dialog.report.metrics["period"] is None
+    assert dialog.isVisible()
+    assert dialog.overview.geometry().bottom() < dialog.ranges.geometry().top()
+    assert dialog.frame.geometry().bottom() < dialog.settings.height()
+    dialog.interval.setRegion((.1, .3))
+    dialog.band_a.setRegion((-9, -2))
+    dialog.band_b.setRegion((2, 9))
+    qt_app.processEvents()
+    assert page.playback.slider.selection == (25, 75)
+    dialog.apply_button.click()
+    wait_for(lambda: dialog.report is not None and dialog.report.selection["first"] == 25)
+    assert dialog.report.selection["bands"] == ((-9, -2), (2, 9))
+    host.set_language("en")
+    assert dialog.windowTitle().startswith("Trajectory")
+    assert dialog.overview.geometry().bottom() < dialog.ranges.geometry().top()
+    assert page.playback.slider.selection == (25, 75)
+    page.sample_slider.setValue(32)
+    assert dialog.frame.value() == 32
+    dialog.close()
+    assert page.playback.slider.selection is None
+    assert np.array_equal(original, page.result.amplitudes)
+    assert not page.dirty
+
+
+def test_unavailable_temporal_tools_are_disabled_without_a_history(host):
+    from pycme import example
+    page = host.add_document(example("E11-b-v1"))
+    page.analysis_menu.aboutToShow.emit()
+    assert not page.analysis_actions["time"].isEnabled()
+    assert page.analysis_actions["case"].isEnabled()
+    assert page.analysis_actions["case"].isVisible()
+    ordinary = host.documents[0]
+    ordinary.analysis_menu.aboutToShow.emit()
+    assert not ordinary.analysis_actions["case"].isVisible()
+
+
+def test_grid_snapshot_uses_its_own_pump_and_cannot_give_a_period(host, qt_app):
+    from pycme import Trajectory
+    from pycme.analysis_ui import AnalysisDialog
+    from pycme.grid import GridSpec, GridPoint, GridResult, analysis_input
+    page = host.current
+    p = page.project.with_analysis_eta(.5)
+    spec = GridSpec((4.,), (9.,), p.time_s[-1], 51, units="normalized")
+    point = GridPoint(0, 0, "forward", 4., 9., None, None, 4., 9., spec.duration_s,
+                      field=p.initial, status="completed")
+    project, r = analysis_input(GridResult(p, spec, [point]), point)
+    assert isinstance(r, Trajectory)
+    dialog = AnalysisDialog(page, project, r, None, "space")
+    dialog.show()
+    wait_for(lambda: dialog.report is not None)
+    assert dialog.report.metrics["alpha"] == pytest.approx(4.)
+    assert dialog.report.metrics["x"] == pytest.approx(9.)
+    assert dialog.report.metrics["period"] is None
+    assert dialog.interval is None
+    assert not dialog.tabs.isTabEnabled(0)
+    assert dialog.report.metrics["eta"] == .5
+    dialog.close()
+
+
+def test_reopen_analysis_in_english_and_export_all_four_views(host, tmp_path, monkeypatch):
+    page = host.current
+    host.set_language("en")
+    page.analysis_menu.aboutToShow.emit()
+    assert page.analysis_menu.title() == "Analysis"
+    page.analysis_actions["spectrum"].trigger()
+    dialog = page.analysis_dialog
+    wait_for(lambda: dialog.report is not None)
+    source = dialog.report.source
+    for index in range(4):
+        dialog.tabs.setCurrentIndex(index)
+        assert dialog.table.rowCount() >= 4
+        assert dialog.plot.listDataItems()
+        assert not any("一" <= c <= "鿿" for j in range(2) for i in range(dialog.table.rowCount())
+                       for c in dialog.table.item(i, j).text())
+    sidecar = tmp_path/"分析.json"
+    csv = tmp_path/"读数.csv"
+    monkeypatch.setattr(W.QFileDialog, "getSaveFileName", lambda *a, **kw: (str(sidecar), ""))
+    dialog.json_button.click()
+    assert sidecar.exists()
+    dialog.frame.setValue(15)
+    assert not dialog.csv_button.isEnabled()
+    monkeypatch.setattr(W.QFileDialog, "getOpenFileName", lambda *a: (str(sidecar), ""))
+    dialog.open_button.click()
+    wait_for(lambda: dialog.csv_button.isEnabled())
+    assert dialog.report.source == source
+    assert dialog.frame.value() == 100
+    monkeypatch.setattr(W.QFileDialog, "getSaveFileName", lambda *a, **kw: (str(csv), ""))
+    dialog.csv_button.click()
+    assert "metrics,period" in csv.read_text(encoding="utf-8-sig")
+    dialog.close()
+    assert page.analysis_dialog is None
+
+
+def test_close_document_with_an_active_readout(host):
+    from pycme import example
+    page = host.current
+    page.analysis_actions["time"].trigger()
+    assert page.analysis_dialog.isVisible()
+    host.add_document(example("E10-roll-v1"))
+    host.remove_page(page)
+    assert page.analysis_dialog is None
+
+
+def study_page(host, preset):
+    from pycme import example
+    from pycme.case_ui import open_study
+    page = host.add_document(example(preset))
+    page.analysis_menu.aboutToShow.emit()
+    page.analysis_actions["case"].trigger()
+    assert page.case_panel.isVisible()
+    assert open_study(page) is page.case_panel
+    return page, page.case_panel
+
+
+@pytest.fixture
+def short_studies(monkeypatch):
+    from pycme import case_study, case_protocols
+    from dataclasses import replace
+
+    def quick(name, **options):
+        changes = {"selection": dict(end=.1, sample=.01),
+                   "map-b": dict(finish=.2, modes=33, samples=11)}
+        return [replace(p, values={**p.values, **changes[name]})
+                for p in case_protocols.experiments(name, **options)]
+    monkeypatch.setattr(case_study, "experiments", quick)
+
+
+def test_paired_study_queued_cancelled_reopened_and_replayed(host, tmp_path, short_studies):
+    page, panel = study_page(host, "E10-free-v1")
+    assert panel.study.currentData() == "selection"
+    assert panel.logicalDpiX() > 0 and callable(panel.metric)
+    panel.mode.setCurrentIndex(1)
+    assert panel.pairs.value() == 64
+    panel.mode.setCurrentIndex(0)
+    assert panel.pairs.value() == 3
+    panel.pairs.setValue(2)
+    panel.seed.setValue(50)
+    original = page.editor.snapshot().to_json()
+    host.queue.paused = True
+    target = tmp_path/"两对"
+    panel.submit_study(target)
+    assert host.queue.waiting == [page]
+    assert not panel.seed.isEnabled()
+    host.set_language("en")
+    assert panel.seed.value() == 50
+    panel.cancel.click()
+    assert not host.queue.waiting and not target.exists()
+    assert panel.seed.isEnabled()
+    host.queue.paused = False
+    panel.submit_study(target)
+    wait_for(lambda: not host.queue.busy(page))
+    assert panel.report.status == "completed", page.message.text()
+    assert panel.table.rowCount() == 4
+    assert "95%" in panel.statistics.toPlainText()
+    panel.table.selectRow(2)
+    panel.replay.click()
+    wait_for(lambda: not host.queue.busy(page))
+    assert panel.trajectory.status == "completed"
+    assert panel.playback.slider.maximum() == 10
+    assert panel.fields.current is not None
+    host.set_language("zh-CN")
+    assert panel.table.currentRow() == 2
+    assert panel.playback.slider.maximum() == 10
+    assert page.result is None
+    panel.back.click()
+    assert page.splitter.isVisible() and page.run_button.isEnabled()
+    assert page.editor.snapshot().to_json() == original
+    reopened, other = study_page(host, "E10-roll-v1")
+    other.read_folder(target)
+    wait_for(lambda: not host.queue.busy(reopened))
+    assert other.report.statistics == panel.report.statistics
+    assert other.pairs.value() == 2 and other.seed.value() == 50
+
+
+def test_shift_explorer_map_single_snapshot_and_longer_replay(host, tmp_path, short_studies):
+    from pycme.shift import controls
+    page, panel = study_page(host, "E11-b-v1")
+    panel.s.setValue(-4.9)
+    assert "0.42" in panel.delta_p.text()
+    assert len(panel.dispersion.listDataItems()) == 2
+    panel.create_button.click()
+    created = host.current
+    assert created is not page
+    assert controls(created.editor.snapshot()).s == pytest.approx(-4.9)
+    assert controls(page.editor.snapshot()).s == pytest.approx(-5.)
+    host.tabs.setCurrentWidget(page)
+    panel.study.setCurrentIndex(panel.study.findData("map-b"))
+    panel.submit_study(tmp_path/"效率")
+    wait_for(lambda: not host.queue.busy(page))
+    assert panel.report.status == "completed", page.message.text()
+    assert panel.layer.count() >= 5
+    from pycme.case_ui import MapImage
+    panel.layer.setCurrentIndex(4)
+    qt_app = W.QApplication.instance()
+    qt_app.processEvents()
+    item = next(i for i in panel.chart.getPlotItem().items if isinstance(i, MapImage))
+    scene = item.mapToScene(QtCore.QPointF(2.5, 1.5))
+    QtTest.QTest.mouseClick(panel.chart.viewport(), QtCore.Qt.LeftButton,
+                            pos=panel.chart.mapFromScene(scene))
+    qt_app.processEvents()
+    assert panel.table.currentRow() == 5
+    panel.table.selectRow(3)
+    assert panel.trajectory.status == "snapshot"
+    page.analysis_menu.aboutToShow.emit()
+    assert not page.analysis_actions["time"].isEnabled()
+    assert page.analysis_actions["power"].isEnabled()
+    panel.extend.click()
+    wait_for(lambda: not host.queue.busy(page))
+    assert panel.trajectory.status == "completed", page.message.text()
+    assert len(panel.trajectory.time) == 21
+    page.analysis_menu.aboutToShow.emit()
+    assert page.analysis_actions["time"].isEnabled()
+    page.analysis_actions["power"].trigger()
+    wait_for(lambda: page.analysis_dialog.report is not None)
+    assert page.analysis_dialog.report.metrics["x"] == pytest.approx(.32)
+    page.analysis_dialog.close()
+    assert len(panel.report.fields) == 9

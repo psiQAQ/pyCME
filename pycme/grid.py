@@ -240,6 +240,23 @@ def field_context(result, point):
     return Project.from_json(run.project_json), sample, None
 
 
+def analysis_input(result, point):
+    """Use the crossing's own pump settings even when only its field survives."""
+    if point.trajectory is not None:
+        p, _, _ = field_context(result, point)
+        return p.with_analysis_eta(result.project.postprocess_eta), point.trajectory
+    if point.field is None:
+        raise ValueError("the selected point has no stored field")
+    base = result.project
+    model = _model(base, result.spec, point.row, point.col)
+    t = point.time_s
+    # This is a snapshot, not a new integration or a reconstruction of its input.
+    p = Project(model, point.field, [min(0., t), max(t, result.spec.duration_s)],
+                normalized=base.normalized, calibrated=base.calibrated)
+    return (p.with_analysis_eta(base.postprocess_eta),
+            Trajectory(np.array([t]), point.field[None, :], "snapshot"))
+
+
 def _estimate(project, spec, tasks, points):
     samples = 0
     metadata = 0

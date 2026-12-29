@@ -331,6 +331,8 @@ class GridDialog(W.QDialog):
         return f"{number}  {title}"
 
     def translate_results(self):
+        from .analysis_ui import translate_analysis
+        translate_analysis(self)
         if self.workspace:
             self.origin.setText(self.origin_text())
         solver = self.project.solver
@@ -1069,6 +1071,8 @@ class GridDialog(W.QDialog):
         self.inspect_point(point)
 
     def clear_fields(self):
+        from .analysis_ui import release_analysis
+        release_analysis(self)
         self.field_point = self.field_project = None
         self.playback.set_frames(0)
         self.fields.clear()

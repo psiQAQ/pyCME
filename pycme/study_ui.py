@@ -422,6 +422,8 @@ class StudyDialog(W.QDialog):
         translate_widgets(self)
 
     def translate_results(self):
+        from .analysis_ui import translate_analysis
+        translate_analysis(self)
         self.preview()
         if self.report is None or self.queue.busy(self):
             return
@@ -845,11 +847,13 @@ class StudyDialog(W.QDialog):
         self.table.selectRow(points[0].data())
 
     def show_trajectory(self, visible):
+        from .analysis_ui import release_analysis
         self.empty.setVisible(not visible)
         self.trajectory.setVisible(visible)
         self.energy.setVisible(visible)
         self.fields.setVisible(visible)
         if not visible:
+            release_analysis(self)
             self.playback.set_frames(0)
             self.slider.setEnabled(False)
             self.fields.clear()

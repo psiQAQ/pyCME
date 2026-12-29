@@ -2,11 +2,37 @@
 
 from time import monotonic_ns
 
-from PySide6 import QtCore as Qt, QtWidgets as W
+from PySide6 import QtCore as Qt, QtGui, QtWidgets as W
 
 from .hints import bind
 from .localization import translate_widgets
 from .messages import tr
+
+
+class Timeline(W.QSlider):
+    """Mark an analysis interval without changing transport or the current frame."""
+    selection = None
+
+    def mark(self, selection):
+        self.selection = selection
+        self.update()
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if self.selection is None or self.maximum() == 0:
+            return
+        option = W.QStyleOptionSlider()
+        self.initStyleOption(option)
+        points = []
+        for value in self.selection:
+            option.sliderPosition = value
+            handle = self.style().subControlRect(W.QStyle.CC_Slider, option,
+                                                 W.QStyle.SC_SliderHandle, self)
+            points.append(handle.center().x())
+        painter = QtGui.QPainter(self)
+        painter.setPen(QtGui.QPen(QtGui.QColor("#087970"), 3))
+        painter.drawLine(points[0], self.height()-2, points[1], self.height()-2)
+        painter.end()
 
 
 class PlaybackBar(W.QWidget):
@@ -44,7 +70,7 @@ class PlaybackBar(W.QWidget):
         self.strategy.addItem("逐帧", "every")
         self.strategy.addItem("保持速度", "pace")
         self.strategy.currentIndexChanged.connect(self.pause)
-        self.slider = W.QSlider(Qt.Qt.Horizontal)
+        self.slider = Timeline(Qt.Qt.Horizontal)
         self.slider.setAccessibleName("选择慢时间样本")
         self.slider.actionTriggered.connect(self.pause)
         self.slider.sliderPressed.connect(self.pause)
@@ -61,6 +87,7 @@ class PlaybackBar(W.QWidget):
 
     def set_frames(self, count, index=0):
         self.pause()
+        self.slider.mark(None)
         with Qt.QSignalBlocker(self.slider):
             self.slider.setRange(0, max(0, count-1))
             self.slider.setValue(index)

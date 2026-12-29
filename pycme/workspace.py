@@ -322,8 +322,12 @@ class Workspace(DesktopHost):
             Qt.QTimer.singleShot(0, self.close)
 
     def remove_page(self, page):
+        from .analysis_ui import release_analysis
+        release_analysis(page)
         self.closing_pages.discard(page)
         if isinstance(page, Window):
+            if page.case_panel is not None:
+                page.case_panel.playback.pause()
             page.cancel_hold_reader()
             preferences.persist(page)
             if page is self.last_document:
@@ -430,6 +434,9 @@ class Workspace(DesktopHost):
         if self.queue.active or self.guide_job is not None:
             event.ignore()
             return
+        from .analysis_ui import release_analysis
+        for page in self.pages:
+            release_analysis(page)
         for page in self.documents:
             page.cancel_hold_reader()
         if self.last_document:

@@ -2,6 +2,30 @@
 
 # Names shared with the editor refer to the device draft by default.
 TOPICS = {
+    "analysis.time": (
+        "拖动色块选择恒驱动区间。峰值和非泵功率须同时支持持续周期，至少三个周期且每周期至少八个采样间隔。",
+        "Drag over a fixed-drive interval. Peak and comb signals need at least three sustained cycles and eight intervals per cycle.",
+    ),
+    "analysis.bands": (
+        "拖动两个彩色区间选择整数模号。默认剔除泵模。相位差采用共同呼吸频率下的功率振荡相位 B−A。",
+        "Drag both bands over integer modes. The pump is excluded by default. Phase B−A uses power at one breathing frequency.",
+    ),
+    "analysis.space": (
+        "核对环上峰距、格点间隔和最强模对。k 决定谐波检验的参照梳距。轨迹斜率分别取自环形矩与直接峰位。",
+        "Check peak gaps, mode spacing and the dominant pair. k sets the harmonic reference. Compare moment and peak drift.",
+    ),
+    "analysis.spectrum": (
+        "在左右翼指定的绝对模号范围内搜索局部峰，核对相邻谱线和背景。读数直接使用复场，不受显示门限影响。",
+        "Search both wings over the chosen |μ| range. Peaks use raw fields, adjacent lines and background, independently of plot floors.",
+    ),
+    "analysis.power": (
+        "外效率只计出射梳齿，泵模需相干叠加。瞬态还需考虑腔内储能变化。独立归一化工程需指定外耦合占比。",
+        "Conversion excludes the coherent pump. Include stored energy during transients. Normalized projects require an external coupling fraction.",
+    ),
+    "analysis.case": (
+        "打开本案例的成对对照或局部扫描。实验使用独立的文献协议，与单次仿真的编辑参数分开保存。",
+        "Open paired controls or local scans for this case. These use a separate protocol and preserve the single-run draft.",
+    ),
     "E09": (
         "在恒驱动区间同时检查峰值和非泵功率的周期。功率振荡相位与单条梳齿的光学相位不同。",
         "Check the peak and comb periods on a constant drive. Power oscillation phase differs from optical line phase.",
