@@ -22,6 +22,10 @@ PRESETS = {
     "E12-herrminus-v1": ("Herr 扫频 · 负三阶色散", "Herr scan · negative third-order dispersion"),
 }
 
+_RATIOS = {"E12-plus-v1": .0075, "E12-minus-v1": -.0075, "E12-zero-v1": 0.}
+_SCANS = {"E12-weak-v1": (.004, 0.), "E12-strong-v1": (.07, 0.),
+          "E12-herrplus-v1": (.04, .0024), "E12-herrminus-v1": (.04, -.0024)}
+
 
 def _prepared(x, alpha, b, d3, modes, step, finish, samples, ramp=None):
     if type(modes) is not int or modes < 3 or modes % 2 == 0:
@@ -72,15 +76,10 @@ def herr_scan(b=.04, d3=.0024, *, x=30., modes=None, step=None, prepare=10.,
 
 
 def example(preset):
-    if preset == "E12-weak-v1":
-        project = herr_scan(.004, 0.)
-    elif preset == "E12-strong-v1":
-        project = herr_scan(.07, 0.)
-    elif preset in ("E12-herrplus-v1", "E12-herrminus-v1"):
-        project = herr_scan(d3=.0024 if preset == "E12-herrplus-v1" else -.0024)
-    elif preset in ("E12-plus-v1", "E12-minus-v1", "E12-zero-v1"):
-        project = cherenkov({"E12-plus-v1": .0075, "E12-minus-v1": -.0075,
-                             "E12-zero-v1": 0.}[preset])
+    if preset in _RATIOS:
+        project = cherenkov(_RATIOS[preset])
+    elif preset in _SCANS:
+        project = herr_scan(*_SCANS[preset])
     else:
         raise ValueError("unknown E12 preset")
     project.preset = preset
@@ -122,11 +121,11 @@ def dispersion_roots(model):
     isolated = zero & (mu != 0)
     isolated[1:] &= ~zero[:-1]
     isolated[:-1] &= ~zero[1:]
-    crossings = (~zero[:-1] & ~zero[1:] &
-                 (np.signbit(offsets[:-1]) != np.signbit(offsets[1:])))
+    negative = np.signbit(offsets)
+    crossings = ~zero[:-1] & ~zero[1:] & (negative[:-1] != negative[1:])
     i = np.flatnonzero(crossings)
     between = mu[i] + offsets[i]/(offsets[i]-offsets[i+1])
-    return tuple(sorted([*mu[isolated].astype(float).tolist(), *between.tolist()]))
+    return tuple(np.sort(np.r_[mu[isolated], between]).tolist())
 
 
 @dataclass(frozen=True)
@@ -187,7 +186,8 @@ def _main_lines(mu, power, radius):
     if np.any(power[selected] <= 0):
         return line, None, peak
     offset = 0 if abs(mu[j]) == 1 else line
-    curvature, slope, _ = np.polyfit(mu[selected]-offset, np.log(power[selected]/peak), 2)
+    logs = np.log(power[selected])-math.log(peak)
+    curvature, slope, _ = np.polyfit(mu[selected]-offset, logs, 2)
     if curvature >= 0:
         return line, None, peak
     position = float(offset-slope/(2*curvature))
