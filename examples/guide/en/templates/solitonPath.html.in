@@ -1,0 +1,24 @@
+<div class="dl-lab dy-lab soliton-lab">
+  <div class="dy-strip">
+    <label>Recorded run <select id="path-device"><option value="cpu">CPU</option><option value="cuda">CUDA</option></select></label>
+    <label>Evolution <select id="path-kind"><option value="intensity">Ring intensity</option><option value="spectrum">Cavity spectrum</option></select></label>
+  </div>
+  <div class="path-jump" id="path-jump">
+    <button type="button">Primary comb</button><button type="button">Irregular MI</button>
+    <button type="button">Breather</button><button type="button">Single soliton</button>
+    <button type="button">After extinction</button>
+  </div>
+  <div class="path-scale"><span id="path-axis"></span><span><i></i><span id="path-levels"></span></span></div>
+  <div class="path-map">
+    <canvas id="path-map" width="4761" height="128" role="img" aria-label="Evolution along slow time. Select a frame with the slider below"></canvas>
+    <i id="path-cursor"></i>
+  </div>
+  <div class="path-scale"><span>0</span><span>T = 119</span><span>238</span></div>
+  <label>Frame <input type="range" id="path-frame" min="1" max="4761" value="3941"><output id="path-values" for="path-frame"></output></label>
+  <div class="dl-pair">
+    <svg id="path-lines" role="img" aria-label="Cavity spectrum at the selected frame"></svg>
+    <svg id="path-pulse" role="img" aria-label="One turn of intensity at the selected frame"></svg>
+  </div>
+  <svg id="path-power" role="img" aria-label="Total and sideband intensities versus slow time"></svg>
+  <p class="dl-read" id="path-meter"></p>
+</div>

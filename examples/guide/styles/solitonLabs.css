@@ -1,0 +1,31 @@
+.soliton-lab .path-jump, .soliton-lab .capture-key, .soliton-lab .path-scale {
+  display:flex; flex-wrap:wrap; gap:.45em; align-items:center; margin-bottom:.55em;
+}
+.soliton-lab .path-jump button { flex:1 0 auto; padding:.35em .5em }
+.soliton-lab .path-jump [aria-pressed=true] { color:#fff; background:var(--dl-blue) }
+.soliton-lab .path-map { position:relative; background:#0d1f42 }
+.soliton-lab .path-map canvas { display:block; width:100%; height:clamp(116px,19vw,205px); cursor:crosshair }
+.soliton-lab .path-map i { pointer-events:none; position:absolute; inset-block:0; width:2px; transform:translateX(-1px);
+  background:white; box-shadow:0 0 2px #0d1f42 }
+.soliton-lab .path-scale { justify-content:space-between; font-size:.88em; color:#34515e }
+.soliton-lab .path-scale i { display:inline-block; width:5em; height:.7em; margin-right:.5em;
+  background:linear-gradient(90deg,#0d1f42,#154574 8%,#037c92 28%,#22b1a2 55%,#f2ce63 80%,#fff4c4) }
+.soliton-lab .capture-cells { display:grid; gap:.3em; grid-template-columns:repeat(8,minmax(0,1fr)) }
+.soliton-lab .capture-cells button, .soliton-lab .capture-key span {
+  border:1px solid transparent; padding:.3em; border-radius:.3em; font:600 .93em/1.4 var(--ui);
+  font-variant-numeric:tabular-nums; background:#d3ede5; color:#104e41;
+}
+.soliton-lab .capture-key span { font-weight:400; padding:.25em .55em }
+.soliton-lab .capture-key span:nth-child(2), .soliton-lab .capture-cells [data-state="1"] { background:#d5e4fe; color:#174578 }
+.soliton-lab .capture-key span:nth-child(3), .soliton-lab .capture-cells [data-state="2"] { background:#eadcf5; color:#613483 }
+.soliton-lab .capture-key span:nth-child(4), .soliton-lab .capture-cells [data-state="3"] { background:#f8dfd6; color:#89381b }
+.soliton-lab .capture-key span:nth-child(5), .soliton-lab .capture-cells [data-state="4"] { background:#e1e5e8; color:#3d5158 }
+#recover-plot line[stroke-dasharray] { stroke:#53677e }
+.soliton-lab .capture-cells button[aria-pressed=true] { border-color:#102f47; box-shadow:inset 0 0 0 1px #102f47 }
+.soliton-lab .capture-cells button:hover { color:white; background:#164760 }
+.soliton-lab .capture-detail { background:white; border-left:3px solid #14665f; padding:.65em .9em }
+.soliton-lab .capture-detail p { margin:.35em 0 0; font:inherit }
+@media (max-width:620px) {
+  .soliton-lab .capture-cells { grid-template-columns:repeat(4,minmax(0,1fr)) }
+  .soliton-lab .path-jump { font-size:.93em }
+}

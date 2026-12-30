@@ -1,0 +1,10 @@
+<div class="dl-lab dy-lab soliton-lab">
+  <div class="dy-strip">
+    <label>计算记录 <select id="recover-device"><option value="cpu">CPU</option><option value="cuda">CUDA</option></select></label>
+    <label>扰动方向 <select id="recover-kind"><option value="broadband">全带宽复噪声</option><option value="amplitude">振幅</option><option value="phase">相位</option></select></label>
+    <label>带符号的幅度 <select id="recover-level"><option>+1e-6</option><option>-1e-6</option><option>+1e-4</option><option>-1e-4</option><option>+1e-2</option><option>-1e-2</option></select></label>
+  </div>
+  <svg id="recover-plot" role="img" aria-label="末窗前后平移对齐与原始误差的对数"></svg>
+  <p class="figure">实线为平移对齐误差，虚线为原始误差。横线为恢复门限，竖线标出末窗起点。</p>
+  <p id="recover-values" class="dl-read" aria-live="polite"></p>
+</div>

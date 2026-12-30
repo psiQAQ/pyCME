@@ -1,0 +1,10 @@
+<div class="dl-lab dy-lab soliton-lab">
+  <div class="dy-strip">
+    <label>试验组 <select id="capture-group"><option value="seed">64 个独立初场</option><option value="local">18 个邻近初场</option></select></label>
+    <label>判据 <select id="capture-test"><option value="capture">捕获单孤子</option><option value="complete">五段齐全</option></select></label>
+  </div>
+  <div class="capture-key"><span>两端均通过</span><span>仅 CPU</span><span>仅 CUDA</span><span>均未通过</span><span>未定</span></div>
+  <div class="capture-cells" id="capture-cells"></div>
+  <p class="dl-read" id="capture-stats"></p>
+  <div class="capture-detail" aria-live="polite"><strong id="capture-trial"></strong><p id="capture-cpu"></p><p id="capture-cuda"></p></div>
+</div>

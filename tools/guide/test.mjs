@@ -480,6 +480,61 @@ test('dark-comb examples preserve switch times, spectral evidence and port norma
   }
 });
 
+test('sweep displays retain all frames, measured recovery windows and paired outcomes', () => {
+  const data = JSON.parse(readFileSync(join(root, 'examples/guide/data/soliton.json'), 'utf8'));
+  assert.deepEqual([data.criteria, data.seed, data.dt, data.modes, data.angles],
+    ['sweep-v1', 54, .05, 97, 128]);
+  const {cpu, cuda} = data;
+  for (const run of [cpu, cuda]) {
+    assert.equal(run.steps, 95200);
+    assert.deepEqual(run.stages.map(s => s.name), ['primary', 'mi', 'breather', 'single', 'off']);
+    for (const [i, s] of run.stages.entries()) {
+      assert.ok(s.first <= s.frame && s.frame <= s.last);
+      if (i > 0) assert.ok(run.stages[i-1].last < s.first);
+    }
+    assert.equal(run.stages[3].frame, run.target);
+    assert.equal(run.target+1, 3941);
+    assert.equal(run.stages[4].frame+1, 4761);
+    for (const series of [run.total, run.side, run.alpha]) {
+      assert.equal(series.length, 4761);
+      assert.ok(series.every(Number.isFinite));
+    }
+    assert.equal(run.alpha[run.target], 7.5);
+    assert.equal(run.alpha.at(-1), 13.5);
+    assert.ok(run.total.at(-1) > 0 && run.side.at(-1) < 1e-8*run.total.at(-1));
+    assert.equal(Buffer.from(run.intensity, 'base64').length, 4761*data.angles);
+    assert.equal(Buffer.from(run.spectrum, 'base64').length, 4761*data.modes);
+    assert.equal(run.profiles.length, 18);
+    for (const profile of run.profiles) {
+      assert.equal(profile.raw.length, 151);
+      assert.equal(profile.aligned.length, 151);
+      assert.equal(profile.outcome, 'detected');
+      assert.ok(profile.alignedMax < .1*Math.abs(profile.e));
+    }
+    assert.equal(run.trials.length, 83);
+    assert.equal(run.trials[0].kind, 'control');
+    assert.deepEqual(run.trials.slice(19).map(t => t.seed), Array.from({length:64}, (_, i) => 1000+i));
+    for (const t of run.trials) {
+      assert.equal(t.stages.length, 5);
+      assert.equal(t.capture, t.stages[3]);
+      assert.equal(t.complete, t.stages.includes('absent') ? 'absent' :
+        t.stages.includes('unresolved') ? 'unresolved' : 'detected');
+    }
+  }
+  const keys = run => run.trials.map(t => [t.kind, t.e, t.seed]);
+  assert.deepEqual(keys(cpu), keys(cuda));
+  for (const [test, expected] of [['capture', [52,5,6,1,0]], ['complete', [30,10,6,2,16]]]) {
+    const tally = [0,0,0,0,0];
+    for (let i=19; i<83; ++i) {
+      const a = cpu.trials[i][test], b = cuda.trials[i][test];
+      if (a === 'unresolved' || b === 'unresolved') tally[4]++;
+      else if (a === 'detected') tally[b === 'detected' ? 0 : 1]++;
+      else tally[b === 'detected' ? 2 : 3]++;
+    }
+    assert.deepEqual(tally, expected);
+  }
+});
+
 test('dynamics labs carry resolved trajectories, paired controls and independent port checks', () => {
   const { breathing, selection, efficiency, radiation } =
     JSON.parse(readFileSync(join(root, 'examples/guide/data/dynamics.json'), 'utf8'));

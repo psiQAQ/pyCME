@@ -1,0 +1,10 @@
+<div class="dl-lab dy-lab soliton-lab">
+  <div class="dy-strip">
+    <label>Trials <select id="capture-group"><option value="seed">64 independent seeds</option><option value="local">18 local perturbations</option></select></label>
+    <label>Test <select id="capture-test"><option value="capture">Single-soliton capture</option><option value="complete">All five stages</option></select></label>
+  </div>
+  <div class="capture-key"><span>Both</span><span>CPU only</span><span>CUDA only</span><span>Neither</span><span>Unresolved</span></div>
+  <div class="capture-cells" id="capture-cells"></div>
+  <p class="dl-read" id="capture-stats"></p>
+  <div class="capture-detail" aria-live="polite"><strong id="capture-trial"></strong><p id="capture-cpu"></p><p id="capture-cuda"></p></div>
+</div>

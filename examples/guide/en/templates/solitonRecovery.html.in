@@ -1,0 +1,10 @@
+<div class="dl-lab dy-lab soliton-lab">
+  <div class="dy-strip">
+    <label>Recorded run <select id="recover-device"><option value="cpu">CPU</option><option value="cuda">CUDA</option></select></label>
+    <label>Direction <select id="recover-kind"><option value="broadband">Broadband noise</option><option value="amplitude">Amplitude</option><option value="phase">Phase</option></select></label>
+    <label>Signed level <select id="recover-level"><option>+1e-6</option><option>-1e-6</option><option>+1e-4</option><option>-1e-4</option><option>+1e-2</option><option>-1e-2</option></select></label>
+  </div>
+  <svg id="recover-plot" role="img" aria-label="Log of the translation-aligned and unaligned errors across the final window"></svg>
+  <p class="figure">Solid shows aligned error and dashed shows raw error. The horizontal rule is the recovery threshold. The vertical rule marks the start of the final window.</p>
+  <p id="recover-values" class="dl-read" aria-live="polite"></p>
+</div>

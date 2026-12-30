@@ -1,0 +1,24 @@
+<div class="dl-lab dy-lab soliton-lab">
+  <div class="dy-strip">
+    <label>计算记录 <select id="path-device"><option value="cpu">CPU</option><option value="cuda">CUDA</option></select></label>
+    <label>全程演化 <select id="path-kind"><option value="intensity">环内强度</option><option value="spectrum">腔内频谱</option></select></label>
+  </div>
+  <div class="path-jump" id="path-jump">
+    <button type="button">主梳</button><button type="button">不规则 MI</button>
+    <button type="button">呼吸态</button><button type="button">单孤子</button>
+    <button type="button">消失后</button>
+  </div>
+  <div class="path-scale"><span id="path-axis"></span><span><i></i><span id="path-levels"></span></span></div>
+  <div class="path-map">
+    <canvas id="path-map" width="4761" height="128" role="img" aria-label="横轴为慢时间的全程演化，使用下方滑块选择一帧"></canvas>
+    <i id="path-cursor"></i>
+  </div>
+  <div class="path-scale"><span>0</span><span>T = 119</span><span>238</span></div>
+  <label>帧号 <input type="range" id="path-frame" min="1" max="4761" value="3941"><output id="path-values" for="path-frame"></output></label>
+  <div class="dl-pair">
+    <svg id="path-lines" role="img" aria-label="同帧腔内谱线"></svg>
+    <svg id="path-pulse" role="img" aria-label="同帧一圈强度"></svg>
+  </div>
+  <svg id="path-power" role="img" aria-label="总强度和非泵强度随慢时间的变化"></svg>
+  <p class="dl-read" id="path-meter"></p>
+</div>

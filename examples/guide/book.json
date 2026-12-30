@@ -345,6 +345,7 @@
     "darkCases",
     "dynamics",
     "seven",
+    "soliton",
     "scan",
     "restart",
     "points",
@@ -362,6 +363,7 @@
     "atlas",
     "experiments",
     "guideChart",
+    "solitonLabs",
     "sidebands",
     "staircase",
     "ringPhysics",
@@ -388,9 +390,14 @@
     "darkLabs",
     "dynamicsLabs",
     "lessons",
+    "solitonLabs",
     "print"
   ],
   "required": [
+    "path-frame",
+    "path-map",
+    "recover-plot",
+    "capture-cells",
     "allChapters",
     "rt-play",
     "rt-step",
@@ -553,6 +560,9 @@
     "scaling-width"
   ],
   "captions": {
+    "solitonPath": "种子 54 的同一次连续扫频。切换记录再点阶段名，检查同一判据在两端选出的帧。下方实线含泵，虚线只计非泵模。",
+    "solitonRecovery": "从单孤子帧固定驱动续算。只补偿环向位移，保留泵浦参考系下的整体相位差。读数使用末窗全部 201 帧。",
+    "solitonCapture": "逐项配对同一复初场。点击编号查看两端的五段判读。未定单列，仍计入总数。",
     "breathing": "滑动慢时间，比较同一帧的强度和频谱。功率和相位源自完整尾窗，播放只取末段的部分帧。",
     "selection": "每一对共用同一随机初场。切换种子观察选态结果，柱长使用全部 64 对作为分母。",
     "alternate": "同一条轨迹的两种观察。交错排列的脉冲近反相起伏时，全环平均强度可以几乎不变。",

@@ -14,6 +14,9 @@
     "A": "Derivations, answers and sources"
   },
   "captions": {
+    "solitonPath": "One continuous sweep from seed 54. Switch runs and select a stage to compare the frames picked by the same criteria. Below, the solid trace includes the pump and the dashed one excludes it.",
+    "solitonRecovery": "Hold the drive at the single-soliton frame. Remove angular translation only, preserving the phase difference relative to the pump. Readings cover all 201 frames in the final window.",
+    "solitonCapture": "Pair identical initial fields. Choose a trial to inspect both five-stage decisions. Unresolved cases remain in the denominator.",
     "breathing": "Scrub slow time to compare the waveform and spectrum of one frame. Phase measurements use the full analysis interval. Playback shows a subset of the last frames.",
     "selection": "Each pair shares one noise realization. Inspect individual seeds and compare the distributions across all 64 pairs.",
     "alternate": "Two views of the same trajectory. The ring average barely changes when alternate sites pulse out of phase.",
