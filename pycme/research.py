@@ -57,6 +57,15 @@ class Diagnosis:
     candidate: str | None
 
 
+def three_bin_fraction(trace):
+    """Fraction of AC power near a resolved peak on a uniform sampling grid."""
+    power = abs(np.fft.rfft((trace-trace.mean())*np.hanning(len(trace))))**2
+    peak = int(np.argmax(power[1:]))+1
+    if 4 <= peak < len(power)-2 and power[1:].sum() > 0:
+        return float(power[peak-1:peak+2].sum()/power[1:].sum())
+    return None
+
+
 def diagnose(model, times, energy, field, *, recommend=True, window_s=WINDOW_S):
     """Exploratory, coordinate-blind descriptors of the tail and last field."""
     pulse = pulse_metrics(model, field)
@@ -83,11 +92,10 @@ def diagnose(model, times, energy, field, *, recommend=True, window_s=WINDOW_S):
     valid = (len(t) >= 100 and t[-1]-t[0] >= window_s*(1-1e-9)
              and np.allclose(np.diff(t), t[1]-t[0], rtol=1e-8, atol=0))
     if valid and span > 1e-12:
-        power = abs(np.fft.rfft((tail-tail.mean())*np.hanning(len(t))))**2
-        peak = int(np.argmax(power[1:]))+1
-        if 4 <= peak < len(power)-2:
+        fraction = three_bin_fraction(tail)
+        if fraction is not None:
             resolved = True
-            periodicity = power[peak-1:peak+2].sum()/power[1:].sum()
+            periodicity = fraction
     candidate = None
     if recommend:
         candidate = "?"

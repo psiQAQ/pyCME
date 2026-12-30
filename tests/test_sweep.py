@@ -12,6 +12,15 @@ from pycme.normalized import normalized_project, scales
 from pycme.parameters import exchange_coordinates
 
 
+def test_bundled_sweep_is_a_portable_input_snapshot():
+    from pycme.sweep import soliton_sweep
+    saved = Project.load("examples/soliton_sweep.json")
+    source = soliton_sweep()
+    assert saved.same_calculation(source)
+    assert saved.perturbation.seed == 54
+    assert saved.time_s.size == 4761 and len(saved.scan.knots) == 8
+
+
 def linear_project(**solver):
     model = CME(mu=[0], omega0=100, d1=10, kappa0=2, kappa_ex=0, detuning=1)
     scan = Scan(start_s=0., stop_s=1., end_rad_s=0.,

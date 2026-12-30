@@ -97,9 +97,8 @@ def _bands(mu, bands):
     return tuple(map(tuple, bands))
 
 
-def _peak_trace(mu, field, size, cancelled):
-    heights = np.empty(len(field))
-    angles = np.empty(len(field))
+def _intensity_blocks(mu, field, size, cancelled):
+    """Reconstruct the whole periodic ring in bounded batches."""
     rows = max(1, 262144//size)
     bins = mu % size
     for i in range(0, len(field), rows):
@@ -108,9 +107,16 @@ def _peak_trace(mu, field, size, cancelled):
         block = field[i:i+rows]
         grid = np.zeros((len(block), size), dtype=np.complex128)
         grid[:, bins] = block
-        intensity = abs(ifft(grid, axis=1, norm="forward", overwrite_x=True))**2
+        yield i, abs(ifft(grid, axis=1, norm="forward", overwrite_x=True))**2
+
+
+def _peak_trace(mu, field, size, cancelled):
+    heights = np.empty(len(field))
+    angles = np.empty(len(field))
+    for i, intensity in _intensity_blocks(mu, field, size, cancelled):
+        rows = len(intensity)
         peak = intensity.argmax(axis=1)
-        heights[i:i+rows] = intensity[np.arange(len(block)), peak]
+        heights[i:i+rows] = intensity[np.arange(rows), peak]
         angles[i:i+rows] = peak*(math.tau/size)
     return heights, angles
 
