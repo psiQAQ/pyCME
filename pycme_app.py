@@ -29,35 +29,6 @@ def choose(title, options):
         print(f"Choose a number from 1 to {len(keys)}, or 0 to quit.")
 
 
-def starting_project():
-    key = choose("Starting project", {
-        "seven_modes": "Seven-mode check",
-        "fixed_power": "Fixed-power sweep",
-        "example": "Literature preset (E01-E12)",
-        "file": "Open a project JSON file",
-    })
-    if key == "file":
-        path = input("Project path (0 to quit) > ").strip().strip('"')
-        if path == "0":
-            raise QuitMenu
-        if not path:
-            raise ValueError("Enter the path to a project JSON file.")
-        return Path(path).expanduser().resolve()
-    if key != "example":
-        return ROOT / "examples" / (key + ".json")
-
-    # Use the same families, names and versioned inputs as the desktop Examples menu.
-    from pycme import messages
-    from pycme.literature import EXAMPLE_GROUPS, TITLES, example, preset_title
-
-    messages.language = "en"
-    group = choose("Experiment", {code: messages.tr(f"{code} · {name}")
-                                  for code, name in EXAMPLE_GROUPS.items()})
-    preset = choose("Preset", {key: f"{preset_title(key)}  [{key}]" for key in TITLES
-                               if key.startswith(group + "-")})
-    return example(preset)
-
-
 def check_cuda(project):
     from pycme import cuda
 
@@ -78,53 +49,36 @@ def check_cuda(project):
 
 
 def source_menu():
-    print("pyCME | Run from source")
-    print("Enter a number, press Enter for the first option, or enter 0 to quit.")
-    languages = {"en": "English", "zh-CN": "Simplified Chinese"}
+    print("pyCME | Seven-mode check")
+    print("Enter a number or press Enter for option 1.")
+    language = choose("Desktop language", {"en": "English", "zh-CN": "Simplified Chinese"})
     backends = {"cpu": "CPU", "cuda": "NVIDIA GPU (CUDA)"}
-    while True:
-        language = choose("Desktop language", languages)
-        backend = choose("Compute backend", backends)
+    backend = choose("Compute backend", backends)
+
+    from PySide6.QtCore import QSettings
+    from pycme import Project
+    from pycme.desktop import EXAMPLES, launch
+    from pycme.preferences import backend_key
+
+    while backend == "cuda":
+        project = Project.load(EXAMPLES / "seven_modes.json")
         try:
-            source = starting_project()
-            from pycme import Project
+            check_cuda(project)
+            break
+        except (RuntimeError, ValueError, OSError, MemoryError) as exc:
+            print(f"Cannot use CUDA. {exc}\nSee docs/en/cuda.md or select CPU.")
+            backend = choose("Compute backend", backends)
 
-            project = Project.load(source) if isinstance(source, Path) else source
-        except (OSError, ValueError, ArithmeticError, RecursionError) as exc:
-            print(f"Cannot open the project. {exc}")
-            continue
-
-        label = source if isinstance(source, Path) else source.preset
-        print(f"\n{languages[language]} | {backends[backend]} | {project.model.mu.size} modes")
-        action = choose(str(label), {"open": "Open the desktop", "check": "Check setup and exit",
-                                     "change": "Change selections"})
-        if action == "change":
-            continue
-
-        from PySide6.QtCore import QSettings
-        from pycme.desktop import launch
-        from pycme.preferences import backend_key
-
-        if backend == "cuda":
-            try:
-                check_cuda(project)
-            except (RuntimeError, ValueError, OSError, MemoryError) as exc:
-                print(f"Cannot use CUDA. {exc}\nSee docs/en/cuda.md or select CPU.")
-                continue
-        if action == "check":
-            print("Setup check passed. No window opened and no simulation ran.")
-            return 0
-
-        # Keep source preferences separate from the installed application.
-        PROFILE_DIR.mkdir(parents=True, exist_ok=True)
-        profile = PROFILE_DIR / f"{backend}.ini"
-        settings = QSettings(str(profile), QSettings.IniFormat)
-        settings.setValue(backend_key(), backend)
-        settings.setValue("language", language)
-        settings.sync()
-        if settings.status() != QSettings.NoError:
-            raise OSError(f"Cannot write source preferences to {profile}")
-        return launch(source, language=language, config_path=profile)
+    # Keep source preferences separate from the installed application.
+    PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+    profile = PROFILE_DIR / f"{backend}.ini"
+    settings = QSettings(str(profile), QSettings.IniFormat)
+    settings.setValue(backend_key(), backend)
+    settings.setValue("language", language)
+    settings.sync()
+    if settings.status() != QSettings.NoError:
+        raise OSError(f"Cannot write source preferences to {profile}")
+    return launch(language=language, config_path=profile)
 
 
 def main(args):
@@ -150,7 +104,7 @@ def main(args):
     except ImportError as exc:
         print(f"Missing desktop dependency. {exc}\nSee the desktop setup in README.md.")
         return 1
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         print(f"Cannot start pyCME. {exc}")
         return 1
 

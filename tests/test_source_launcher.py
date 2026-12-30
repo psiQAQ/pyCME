@@ -22,9 +22,9 @@ def answers(monkeypatch, *values):
     monkeypatch.setattr("builtins.input", read)
 
 
-@pytest.mark.parametrize("stop", ["0", None])
-def test_quit_or_closed_input_does_not_start_the_desktop(monkeypatch, stop):
-    answers(monkeypatch, stop)
+@pytest.mark.parametrize("inputs", [("0",), (None,), ("2", "0"), ("", None)])
+def test_quit_or_closed_input_does_not_start_the_desktop(monkeypatch, inputs):
+    answers(monkeypatch, *inputs)
     assert pycme_app.main([]) == 0
 
 
@@ -39,7 +39,7 @@ def source(monkeypatch, tmp_path):
     return tmp_path
 
 
-def test_english_cpu_defaults_and_changed_choices_reach_real_tabs(source, monkeypatch, qt_app, capsys):
+def test_two_choices_open_seven_modes_then_examples_are_available(source, monkeypatch, qt_app, capsys):
     from pycme import messages
     from pycme.workspace import Workspace
 
@@ -51,49 +51,37 @@ def test_english_cpu_defaults_and_changed_choices_reach_real_tabs(source, monkey
         try:
             assert not win.queue.active and page.result is None
             assert Path(win.preferences.fileName()).parent == pycme_app.PROFILE_DIR
-            if page.editor.base.preset:
-                assert page.editor.base.preset[:3] in page.filename.caption
-            seen.append((messages.language, page.backend.currentData(),
-                         page.editor.base.preset, page.editor.base.model.mu.size))
+            assert win.pages == [page]
+            assert page.filename.caption == "seven_modes.json"
+            assert page.editor.base.model.mu.size == 7
+            seen.append((messages.language, page.backend.currentData()))
+            page.presets["E09-yu-v1"].trigger()
+            assert win.current.editor.base.preset == "E09-yu-v1"
+            assert win.pages == [page, win.current]
         finally:
             win.close()
             win.deleteLater()
         return 0
 
     monkeypatch.setattr(qt_app, "exec", visit)
-    answers(monkeypatch, "bad", "-1", "4", "", "", "", "")
+    answers(monkeypatch, "", "")
     assert pycme_app.main([]) == 0
     out = capsys.readouterr().out
     assert "English" in out and "CPU" in out and "Seven" in out
-    assert "Choose a number" in out
-    answers(monkeypatch, "1", "1", "2", "3", "2", "1", "3", "9", "1", "1")
+    answers(monkeypatch, "bad", "-1", "4", "2", "1")
     assert pycme_app.main([]) == 0
-    assert "E09-yu-v1" in capsys.readouterr().out
-    assert seen == [("en", "cpu", None, 7), ("zh-CN", "cpu", "E09-yu-v1", 257)]
-
-
-def test_check_only_and_quoted_json_path_leave_settings_untouched(source, monkeypatch, capsys):
-    from pycme import desktop
-
-    def unexpected(*args, **kwargs):
-        pytest.fail("Check mode must not open a window")
-
-    monkeypatch.setattr(desktop, "launch", unexpected)
-    target = source / "项目 A.json"
-    target.write_bytes((desktop.EXAMPLES / "fixed_power.json").read_bytes())
-    answers(monkeypatch, "1", "1", "4", f'"{target}"', "2")
-    assert pycme_app.main([]) == 0
-    out = capsys.readouterr().out
-    assert target.name in out and "97 modes" in out
-    assert not pycme_app.PROFILE_DIR.exists()
+    assert "Choose a number" in capsys.readouterr().out
+    assert seen == [("en", "cpu"), ("zh-CN", "cpu")]
 
 
 def test_unavailable_cuda_does_not_switch_to_cpu(source, monkeypatch, capsys):
     missing = source / "missing.cubin"
     monkeypatch.setenv("PYCME_CUDA_IMAGE", str(missing))
-    answers(monkeypatch, "1", "2", "1", "1", "0")
+    answers(monkeypatch, "1", "2", "0")
     assert pycme_app.main([]) == 0
-    assert "PYCME_CUDA_IMAGE" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "PYCME_CUDA_IMAGE" in out
+    assert out.count("Desktop language") == 1 and out.count("Compute backend") == 2
     assert os.environ["PYCME_CUDA_IMAGE"] == str(missing)
     assert not pycme_app.PROFILE_DIR.exists()
 
@@ -115,8 +103,8 @@ def test_batch_finds_its_own_environment_from_another_directory(source):
     elsewhere = source / "启动 目录"
     elsewhere.mkdir()
     result = subprocess.run([os.environ["COMSPEC"], "/d", "/c", str(entry)],
-                            cwd=elsewhere, input="\n\n\n2\n", capture_output=True,
+                            cwd=elsewhere, input="\n0\n", capture_output=True,
                             encoding="utf-8", timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "English | CPU | 7 modes" in result.stdout
-    assert "Setup check passed" in result.stdout
+    assert "Seven-mode" in result.stdout and "Compute backend" in result.stdout
+    assert "Exiting the launcher" in result.stdout

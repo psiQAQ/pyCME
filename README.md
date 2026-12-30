@@ -2,7 +2,7 @@
 
 [简体中文](README_zh.md) · [Website](https://psiqaq.github.io/pyCME/) · [Download for Windows](https://github.com/psiQAQ/pyCME/releases/latest) · [Interactive textbook](https://psiqaq.github.io/pyCME/guide/en/) · [Release notes](CHANGELOG.md)
 
-**Run from source on Windows** · Double-click [start-pyCME.cmd](start-pyCME.cmd) in the repository root. Choose the desktop language, backend and starting project by number. Press Enter at each prompt for English, CPU and the seven-mode example. [First-time setup](#installation-from-source)
+**Run from source on Windows** · Double-click [start-pyCME.cmd](start-pyCME.cmd) in the repository root. Choose the language and backend, or press Enter twice for English and CPU. The desktop opens the seven-mode project. Choose other cases from **Examples**. [First-time setup](#installation-from-source)
 
 **Simulate Kerr frequency combs in a microresonator, from the first pair of sidebands to a localized pulse.** Follow a frequency sweep in the desktop application, repeat it from Python, or compare many initial fields in a batch.
 
@@ -81,7 +81,9 @@ uv sync --locked --inexact --python 3.12 --extra gui
 .\start-pyCME.cmd
 ```
 
-The launcher uses the repository's `.venv`. From an active project environment, `python pycme_app.py` opens the same menu. Pick a seven-mode check, a fixed-power sweep, a literature preset (E01–E12) or an existing JSON project. At the summary choose **1** to start, **2** to check the setup without opening a window, or **3** to change your choices. **0** quits at any prompt. Starting the desktop leaves the simulation idle.
+The launcher uses the repository's `.venv`. From an active project environment, `python pycme_app.py` opens the same menu. Choose **1** for English or **2** for Simplified Chinese, then **1** for CPU or **2** for NVIDIA GPU. Enter **0** at either prompt to quit.
+
+The seven-mode project opens immediately after the second choice. Press **F5** to run it, use **Examples** for a fixed-power sweep or a literature case (E01–E12), or press **Ctrl+O** to open your own project.
 
 The menu uses separate CPU and GPU profiles in `build/source/`. For GPU mode it checks `PYCME_CUDA_IMAGE` first, then `.venv/cme-device/pycme_sm89.cubin` and `build/gpu/dynamics-sm89/pycme_sm89.cubin` if the variable is unset. A failed CUDA check returns to the menu. See [GPU setup](docs/en/cuda.md#running-from-source). To skip the menu and use the regular desktop preferences, run `uv run --no-sync python -m pycme --lang en gui`.
 
