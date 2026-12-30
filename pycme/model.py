@@ -1,5 +1,6 @@
 """Single-family Kerr CME inputs in SI, in order of increasing mode number."""
 
+from bisect import bisect_right
 import cmath
 import csv
 from io import StringIO
@@ -65,25 +66,66 @@ def polynomial_offsets(mu, d2, d3=None, d4=None, d5=None):
 
 @dataclass(frozen=True, kw_only=True)
 class Scan:
-    """Linear detuning ramp. The model specifies fixed watts or fixed drive."""
+    """Continuous linear ramps. Interior knots are (time in s, detuning in rad/s).
+
+    The initial detuning comes from the model. Repeating a detuning at a later
+    time makes a hold. The same drive convention applies on every interval.
+    """
 
     start_s: float
     stop_s: float
     end_rad_s: float
+    knots: tuple[tuple[float, float], ...] = ()
 
     def __post_init__(self):
         for name in ("start_s", "stop_s", "end_rad_s"):
             object.__setattr__(self, name, scalar(getattr(self, name), name))
         if not self.start_s < self.stop_s:
             raise ValueError("scan start_s must precede stop_s")
+        if not isinstance(self.knots, (tuple, list)):
+            raise ValueError("scan knots must be time and detuning pairs")
+        points = []
+        previous = self.start_s
+        for pair in self.knots:
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                raise ValueError("scan knots must be time and detuning pairs")
+            t = scalar(pair[0], "scan time")
+            if not previous < t < self.stop_s:
+                raise ValueError("scan knots must increase strictly between start_s and stop_s")
+            points.append((t, scalar(pair[1], "scan detuning")))
+            previous = t
+        object.__setattr__(self, "knots", tuple(points))
+
+    def points(self, initial):
+        return ((self.start_s, initial), *self.knots, (self.stop_s, self.end_rad_s))
+
+    def to_dict(self):
+        data = dict(start_s=self.start_s, stop_s=self.stop_s, end_rad_s=self.end_rad_s)
+        if self.knots:
+            data["knots"] = [list(point) for point in self.knots]
+        return data
+
+    @property
+    def maximum(self):
+        """Largest scheduled detuning after the initial (model-validated) value."""
+        return max((self.end_rad_s, *(delta for _, delta in self.knots)))
 
     def at(self, t, initial):
         if t <= self.start_s:
             return initial
         if t >= self.stop_s:
             return self.end_rad_s
-        fraction = (t - self.start_s) / (self.stop_s - self.start_s)
-        return (1 - fraction)*initial + fraction*self.end_rad_s
+        start, stop, end = self.start_s, self.stop_s, self.end_rad_s
+        if self.knots:
+            index = bisect_right(self.knots, (t, math.inf))
+            if index:
+                start, initial = self.knots[index-1]
+            if index < len(self.knots):
+                stop, end = self.knots[index]
+            if initial == end:
+                return initial
+        fraction = (t - start) / (stop - start)
+        return (1 - fraction)*initial + fraction*end
 
 
 @dataclass(frozen=True, kw_only=True, eq=False)

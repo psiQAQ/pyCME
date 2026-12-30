@@ -8,7 +8,7 @@ from scipy.constants import hbar
 
 from .dispersion import Dispersion, LossTable, ModalData, _indices, _limits
 from .jsonio import check_keys, load_json
-from .model import mode_numbers, polynomial_offsets
+from .model import Scan, mode_numbers, polynomial_offsets
 from .normalized import scales
 from .output import new_file
 from .project import Project
@@ -52,6 +52,8 @@ def _dimensionless(project):
         scan = project.scan
         values["scan"] = dict(start_T=scan.start_s*rate, stop_T=scan.stop_s*rate,
                               end_alpha=scan.end_rad_s/rate)
+        if scan.knots:
+            values["scan"]["knots"] = [[t*rate, delta/rate] for t, delta in scan.knots]
     if project.postprocess_eta is not None:
         values["eta"] = project.postprocess_eta
     return values
@@ -120,8 +122,10 @@ def _from_dimensionless(data):
     end_alpha = alpha
     if "scan" in data:
         scan = data["scan"]
-        check_keys(scan, "normalized scan", ("start_T", "stop_T", "end_alpha"))
-        end_alpha = scalar(scan["end_alpha"], "end_alpha")
+        check_keys(scan, "normalized scan", ("start_T", "stop_T", "end_alpha"), ("knots",))
+        schedule = Scan(start_s=scan["start_T"], stop_s=scan["stop_T"],
+                        end_rad_s=scan["end_alpha"], knots=scan.get("knots", ()))
+        end_alpha = max(abs(delta) for _, delta in schedule.points(alpha))
     spacing = max(1e8, 4*float(np.max(abs(offsets))), abs(alpha), abs(end_alpha))
     carrier = spacing*1e6
     model.update(omega0=carrier, d1=spacing, power=x*hbar*(carrier-alpha)/scale if scale else 0.)
@@ -142,8 +146,7 @@ def _from_dimensionless(data):
     if losses or curve:
         params["modal_data"] = ModalData(source, losses, curve).to_dict()
     if "scan" in data:
-        params["scan"] = dict(start_s=scan["start_T"], stop_s=scan["stop_T"],
-                              end_rad_s=scan["end_alpha"])
+        params["scan"] = schedule.to_dict()
     if "preset" in data:
         params["preset"] = data["preset"]
     if "eta" in data:

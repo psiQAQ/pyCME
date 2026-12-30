@@ -309,7 +309,7 @@ class Project:
         if self.preset is not None:
             data["preset"] = self.preset
         if self.scan is not None:
-            data["scan"] = asdict(self.scan)
+            data["scan"] = self.scan.to_dict()
         if self.perturbation is not None:
             data["initial"]["perturbation"] = asdict(self.perturbation)
             if self.pump_background is not None:
@@ -391,7 +391,7 @@ class Project:
             getattr(state, name)[:] = values
         scan = None
         if "scan" in data:
-            _check_keys(data["scan"], "scan", ("start_s", "stop_s", "end_rad_s"))
+            _check_keys(data["scan"], "scan", ("start_s", "stop_s", "end_rad_s"), ("knots",))
             scan = Scan(**data["scan"])
         state = complex_state(state, mu.size)
         state.flags.writeable = mu.flags.writeable = False

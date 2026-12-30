@@ -1,7 +1,7 @@
 """Seed-only recording for the two deterministic, versioned CPU studies."""
 
 from contextlib import closing
-from dataclasses import asdict, replace
+from dataclasses import replace
 import hashlib
 import json
 import os
@@ -77,7 +77,7 @@ def _protocol(study, radius, step):
                     detuning_rad_s=m.detuning, phase_rad=m.phase, power_w=m.power,
                     grid=dict(start_s=0., end_s=float(p.time_s[-1]), samples=len(p.time_s)))
     if p.scan:
-        protocol["scan"] = asdict(p.scan)
+        protocol["scan"] = p.scan.to_dict()
     else:
         grid = validate_targets(p, study.targets)
         protocol["branch"] = dict(preset="E04-hold-v1", end_s=float(grid[-1]), samples=len(grid))

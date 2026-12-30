@@ -19,8 +19,13 @@ MAX_SCHEDULE = 256 * 2**20
 
 def _scan_points(project, times, columns):
     model, scan = project.model, project.scan
-    frac = np.clip((times - scan.start_s)/(scan.stop_s - scan.start_s), 0., 1.)
-    delta = (1-frac)*model.detuning + frac*scan.end_rad_s
+    # The scheduler splits at every knot, so the entire RK stage block
+    # belongs to one interval (possibly starting or ending at a corner).
+    if scan.knots:
+        delta = np.array([scan.at(t, model.detuning) for t in times])
+    else:
+        frac = np.clip((times - scan.start_s)/(scan.stop_s - scan.start_s), 0., 1.)
+        delta = (1-frac)*model.detuning + frac*scan.end_rad_s
     columns[:, 0] = delta
     if model.fixed_x:
         drive = model.drive

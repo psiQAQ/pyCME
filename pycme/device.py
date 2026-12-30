@@ -40,7 +40,8 @@ def calibrate(project, *, omega0, d1, g0, kappa0, kappa_ex):
     scan = project.scan
     if scan:
         scan = replace(scan, end_rad_s=scan.end_rad_s*ratio, start_s=scan.start_s/ratio,
-                       stop_s=scan.stop_s/ratio)
+                       stop_s=scan.stop_s/ratio,
+                       knots=tuple((t/ratio, d*ratio) for t, d in scan.knots))
     # The two individual rates are the newly supplied device inputs.
     locks = [name for name in project.locks if name not in ("kappa0", "kappa_ex")]
     calibrated = Project(model, project.initial*amplitude, project.time_s/ratio,

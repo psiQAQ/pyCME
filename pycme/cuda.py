@@ -143,7 +143,7 @@ class _Output:
         self.closed = not np.any(model.kappa)
         self.forcing = abs(model.drive)
         if project.scan and not model.fixed_x:
-            limit = np.sqrt(model.kappa_ex[model.pump_index])*abs(model.incident_at(project.scan.end_rad_s))
+            limit = np.sqrt(model.kappa_ex[model.pump_index])*abs(model.incident_at(project.scan.maximum))
             self.forcing = max(self.forcing, limit)
 
     def accept(self, stop):

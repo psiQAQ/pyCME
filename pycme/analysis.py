@@ -203,7 +203,10 @@ def analyze(project, result, *, first=None, last=None, frame=None, bands=None,
         traces[name] = power[:, keep].sum(axis=1)
     held = project.model_at(t[0]) is project.model_at(t[-1])
     if project.scan is not None:
-        held = held and project.detuning_at(t[0]) == project.detuning_at(t[-1])
+        start = project.detuning_at(t[0])
+        held = (held and start == project.detuning_at(t[-1])
+                and all(delta == start for point, delta in project.scan.points(project.model.detuning)
+                        if t[0] < point < t[-1]))
     metrics, spectra = _temporal(traces, field, angles, held, result.status == "completed")
     if highest:
         ratios = np.divide(traces["peak"], traces["total"], out=np.zeros(len(t)),

@@ -53,9 +53,10 @@ def _segments(times, scan):
         yield times
         return
     start = times[0]
-    for stop in (scan.start_s, scan.stop_s, times[-1]):
+    for stop in (scan.start_s, *(t for t, _ in scan.knots), scan.stop_s, times[-1]):
         if start < stop:
-            yield np.r_[start, times[(times > start) & (times < stop)], stop]
+            inner = times[times.searchsorted(start, side="right"):times.searchsorted(stop)]
+            yield np.r_[start, inner, stop]
             start = stop
 
 
@@ -127,8 +128,9 @@ def solver_options(model, t, *, method="DOP853", nonlinear="fft", rtol=None,
     if scan is not None:
         if not isinstance(scan, Scan) or not t[0] <= scan.start_s < scan.stop_s <= t[-1]:
             raise ValueError("scan start_s and stop_s must be within time_s")
-        if not np.isfinite(model.incident_at(scan.end_rad_s)):
-            raise ValueError("scan end_rad_s exceeds drive range")
+        for _, delta in scan.points(model.detuning):
+            if not np.isfinite(model.incident_at(delta)):
+                raise ValueError("scan detuning exceeds drive range")
     if method == "DOP853":
         if step is not None:
             raise ValueError("DOP853 uses tolerances, not a fixed step")
@@ -210,7 +212,7 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft", scan=None,
             drive = abs(model.drive)
             if scan is not None and not model.fixed_x:
                 drive = max(drive, np.sqrt(model.kappa_ex[model.pump_index])
-                            * abs(model.incident_at(scan.end_rad_s)))
+                            * abs(model.incident_at(scan.maximum)))
             closed = not np.any(model.kappa)
             for sample in integrate():
                 check_stop()

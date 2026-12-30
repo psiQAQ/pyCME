@@ -19,6 +19,9 @@ def translate_error(error):
 
 
 ZH_ERRORS = {
+    "scan knots must increase strictly between start_s and stop_s": "节点时间须严格递增，且位于起扫和停扫时刻之间。",
+    "scan knots must be time and detuning pairs": "每个扫频节点需要时间和失谐。",
+    "scan detuning exceeds drive range": "扫频失谐超出驱动范围。",
     "no separate refinement is defined for this preset": "该预设没有单独的细化复核配置。",
     "could not prepare a stationary eight-pulse train": "未能制备满足残差要求的八脉冲定态。",
     "open this study in its corresponding example": "请在相应案例页中重开此研究。",
