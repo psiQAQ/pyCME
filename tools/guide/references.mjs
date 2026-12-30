@@ -51,5 +51,5 @@ export function bibliography(folder, files = [], english = false) {
         '<div>' + (english ? 'Cited in ' : '引用位置　') + back + '</div></li>';
     }).join('\n') + '</ol>';
   }
-  return { cite, list };
+  return { cite, list, item: key => byId.get(key)?.item };
 }

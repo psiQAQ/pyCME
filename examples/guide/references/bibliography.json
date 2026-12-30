@@ -2313,5 +2313,212 @@
     "issue": "1",
     "page": "14569",
     "DOI": "10.1038/ncomms14569"
+  },
+  {
+    "id": "fig-chang-2020",
+    "type": "article-journal",
+    "title": "Ultra-efficient frequency comb generation in AlGaAs-on-insulator microresonators",
+    "author": [
+      {
+        "literal": "Lin Chang"
+      },
+      {
+        "literal": "Weiqiang Xie"
+      },
+      {
+        "literal": "Haowen Shu"
+      },
+      {
+        "literal": "Qi-Fan Yang"
+      },
+      {
+        "literal": "Boqiang Shen"
+      },
+      {
+        "literal": "Andreas Boes"
+      },
+      {
+        "literal": "Jon D. Peters"
+      },
+      {
+        "literal": "Warren Jin"
+      },
+      {
+        "literal": "Chao Xiang"
+      },
+      {
+        "literal": "Songtao Liu"
+      },
+      {
+        "literal": "Gregory Moille"
+      },
+      {
+        "literal": "Su-Peng Yu"
+      },
+      {
+        "literal": "Xingjun Wang"
+      },
+      {
+        "literal": "Kartik Srinivasan"
+      },
+      {
+        "literal": "Scott B. Papp"
+      },
+      {
+        "literal": "Kerry Vahala"
+      },
+      {
+        "literal": "John E. Bowers"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    },
+    "container-title": "Nature Communications",
+    "volume": "11",
+    "page": "1331",
+    "DOI": "10.1038/s41467-020-15005-5"
+  },
+  {
+    "id": "fig-karpov-2018",
+    "type": "article-journal",
+    "title": "Photonic chip-based soliton frequency combs covering the biological imaging window",
+    "author": [
+      {
+        "literal": "Maxim Karpov"
+      },
+      {
+        "literal": "Martin H. P. Pfeiffer"
+      },
+      {
+        "literal": "Junqiu Liu"
+      },
+      {
+        "literal": "Anton Lukashchuk"
+      },
+      {
+        "literal": "Tobias J. Kippenberg"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2018
+        ]
+      ]
+    },
+    "container-title": "Nature Communications",
+    "volume": "9",
+    "page": "1146",
+    "DOI": "10.1038/s41467-018-03471-x"
+  },
+  {
+    "id": "fig-fujii-2023",
+    "type": "article-journal",
+    "title": "Versatile tuning of Kerr soliton microcombs in crystalline microresonators",
+    "author": [
+      {
+        "literal": "Shun Fujii"
+      },
+      {
+        "literal": "Koshiro Wada"
+      },
+      {
+        "literal": "Ryo Sugano"
+      },
+      {
+        "literal": "Hajime Kumazaki"
+      },
+      {
+        "literal": "Soma Kogure"
+      },
+      {
+        "literal": "Yuichiro K. Kato"
+      },
+      {
+        "literal": "Takasumi Tanabe"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2023
+        ]
+      ]
+    },
+    "container-title": "Communications Physics",
+    "volume": "6",
+    "page": "1",
+    "DOI": "10.1038/s42005-022-01118-4"
+  },
+  {
+    "id": "fig-fulop-2018",
+    "type": "article-journal",
+    "title": "High-order coherent communications using mode-locked dark-pulse Kerr combs from microresonators",
+    "author": [
+      {
+        "literal": "Attila Fülöp"
+      },
+      {
+        "literal": "Mikael Mazur"
+      },
+      {
+        "literal": "Abel Lorences-Riesgo"
+      },
+      {
+        "literal": "Óskar B. Helgason"
+      },
+      {
+        "literal": "Pei-Hsun Wang"
+      },
+      {
+        "literal": "Yi Xuan"
+      },
+      {
+        "literal": "Dan E. Leaird"
+      },
+      {
+        "literal": "Minghao Qi"
+      },
+      {
+        "literal": "Peter A. Andrekson"
+      },
+      {
+        "literal": "Andrew M. Weiner"
+      },
+      {
+        "literal": "Victor Torres-Company"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2018
+        ]
+      ]
+    },
+    "container-title": "Nature Communications",
+    "volume": "9",
+    "page": "1598",
+    "DOI": "10.1038/s41467-018-04046-6"
+  },
+  {
+    "id": "sol-parra-fronts",
+    "type": "article",
+    "title": "Origin and stability of dark pulse Kerr combs in normal dispersion resonators",
+    "author": [
+      {"literal": "Pedro Parra-Rivas"},
+      {"literal": "Damia Gomila"},
+      {"literal": "Edgar Knobloch"},
+      {"literal": "Stéphane Coen"},
+      {"literal": "Lendert Gelens"}
+    ],
+    "issued": {"date-parts": [[2016]]},
+    "container-title": "arXiv:1602.07068v1",
+    "URL": "https://arxiv.org/abs/1602.07068v1"
   }
 ]
