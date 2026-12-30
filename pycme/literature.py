@@ -4,7 +4,7 @@ import numpy as np
 
 from . import case_readings
 from .dark import conversion, efficiency, fronts, notches, observe_tail, profile_size
-from .messages import tr, translate_error
+from .messages import EN, tr, translate_error
 from .xue import comb_spacing, excitation
 from .herr import herr, herr_rk4
 from .instability import dominant_pairs, first_sidebands, gain, godey, pair_slope
@@ -83,10 +83,12 @@ TITLES = {
 }
 
 
-def preset_title(preset):
+def preset_title(preset, *, english=False):
     if preset in SCALING:
-        return tr("E05   单脉冲   X = {0}，Δ = {1}", *SCALING[preset])
-    return tr(TITLES[preset])
+        title = "E05   单脉冲   X = {0}，Δ = {1}"
+        return (EN[title] if english else tr(title)).format(*SCALING[preset])
+    title = TITLES[preset]
+    return EN.get(title, title) if english else tr(title)
 
 
 def example(preset, *, algorithm=CENTER_NOISE, refined=False):

@@ -182,7 +182,9 @@ $$
 +\delta_{\mu0}\sqrt{\frac{\kappa_{\mathrm{ex},0}P_{\mathrm{in}}}{\hbar\omega_p}}e^{i\phi}.
 $$
 
-Here $|a_\mu|^2$ is photon number and $\Delta_0=\omega_0-\omega_p$ is positive on the red side. Read [Model and units](docs/en/theory.md), then follow the [interactive textbook](https://psiqaq.github.io/pyCME/guide/en/) through 32 chapters, 5 experiments and 10 appendices. It derives the Lugiato–Lefever equation, projects it onto cavity modes and explains how to test FFT padding, step size and window convergence.
+Here $|a_\mu|^2$ is photon number and $\Delta_0=\omega_0-\omega_p$ is positive on the red side. [Model and units](docs/en/theory.md) defines the conventions. The [source textbook](examples/guide/README.md) starts with an optical spectrum and interleaves 12 experiments with 32 chapters, plus a preface and ten appendices. Choose a route in the [detailed contents](examples/guide/en/chapters/preface.md) to interpret measurements, derive the equations or check a paper. Chapters 9–10 derive the Lugiato–Lefever equation and project it back onto the cavity modes. Chapters 15–16, 24 and 31 test FFT padding, step size and mode-window convergence.
+
+After building the book, copy an example ID into **Examples → Find a textbook example…**. Try `E05-x10d10-v1` to check the width of a single pulse. Press **F1** to return to its conditions and readings. Appendix J and the individual captions identify the sources and licences of journal figures.
 
 ## Repository structure
 

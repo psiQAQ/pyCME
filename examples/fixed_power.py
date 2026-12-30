@@ -1,4 +1,10 @@
-"""Generate a synthetic fixed-power scan. No measured device parameters."""
+"""Generate a synthetic fixed-power scan. No measured device parameters.
+
+Compare frames 241 and 641 in guide/chapters/18.md, section 18.1.
+The matching reader bookmark is #run-fixed_power in either offline book.
+Running this module writes fixed_power.json in the working directory.
+To read the supplied project without writing, follow the chapter example.
+"""
 
 import math
 

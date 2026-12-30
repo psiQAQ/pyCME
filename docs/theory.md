@@ -2,7 +2,7 @@
 
 [English](en/theory.md) · **简体中文**
 
-初次使用可先打开[共用基础](../examples/guide/chapters/01.md)或[在线教材](https://psiqaq.github.io/pyCME/guide/zh/)。用三条谱线观察一圈波形，再把下文的方程换成无量纲形式。教材里的 E01–E05 分别给出原文目标、参数换算、手动复算和结论的适用范围。源码版新增[暗脉冲的前沿](../examples/guide/chapters/cases/E06.md)、[给定模式频移下的激发](../examples/guide/chapters/cases/E07.md)与[亮暗脉冲的转换效率](../examples/guide/chapters/cases/E08.md)。
+初次使用可先打开[卷首导读](../examples/guide/chapters/preface.md)或[在线教材](https://psiqaq.github.io/pyCME/guide/zh/)。用三条谱线观察一圈波形，再把下文的方程换成无量纲形式。教材里的 E01–E05 分别给出原文目标、参数换算、手动复算和结论的适用范围。[源码版的十二个实验](../examples/guide/appendices/J.md)还包括[暗脉冲的前沿](../examples/guide/chapters/cases/E06.md)、[给定模式频移下的激发](../examples/guide/chapters/cases/E07.md)与[亮暗脉冲的转换效率](../examples/guide/chapters/cases/E08.md)。
 
 ## 从模号到复振幅
 
@@ -61,7 +61,7 @@ $$
 
 若保留区间为 $[l,r]$、$N=r-l+1$，三次项的完整支集是 $[2l-r,2r-l]$。它与任一保留模的最大索引距离为 $2N-2$。因此取 $M\ge 2N-1$ 后，不会有带外项相差非零整数倍 $M$ 落回保留模。频槽按 $\mu\bmod M$ 排列，先算 $A=M\,\mathrm{IFFT}(a)$，再取 $\mathrm{FFT}(|A|^2A)/M$ 的保留系数。该界限只针对这里的连续模式和三次非线性。增加 FFT 长度不能替代扩大物理模式窗。
 
-核对模式窗收敛时，默认的补零长度可能随模式数改变。建议在两组均合法的同一 $M$ 下比较不同 $N$，再固定 $N$ 单独改变 $M$。改变 $M$ 可以改变舍入顺序。同态短时重启与连续积分的差异见[误差传播公式](../examples/guide/chapters/27.md)与[E04 三峰点的控制试验](../examples/guide/chapters/cases/E04-lab.md)。
+核对模式窗收敛时，默认的补零长度可能随模式数改变。建议在两组均合法的同一 $M$ 下比较不同 $N$，再固定 $N$ 单独改变 $M$。改变 $M$ 可以改变舍入顺序。同态短时重启与连续积分的差异见[误差传播公式](../examples/guide/chapters/24.md)与[E04 三峰点的控制试验](../examples/guide/chapters/cases/E04-lab.md)。
 
 ## 怎样读图
 

@@ -44,7 +44,8 @@ def guide_build_reason(path):
     output_time = path.stat().st_mtime_ns
     tools = path.parents[3] / "tools" / "guide"
     for source in path.parents[1].rglob("*"):
-        if (source.suffix in {".md", ".json", ".css", ".in", ".js", ".svg", ".txt"}
+        if (source.suffix.lower() in {".md", ".json", ".css", ".in", ".js", ".svg", ".txt",
+                                      ".png", ".jpg", ".jpeg", ".webp"}
                 and source.stat().st_mtime_ns > output_time):
             return tr("教材内容已更新。")
     for source in tools.glob("*"):
@@ -308,8 +309,10 @@ class DesktopHost(W.QMainWindow):
         def show_book():
             url = Qt.QUrl.fromLocalFile(str(path))
             url.setFragment(fragment)
-            if not path.is_file() or not QtGui.QDesktopServices.openUrl(url):
-                self.statusBar().showMessage(tr("请检查离线教程和系统浏览器    {0}", path))
+            if not path.is_file():
+                self.statusBar().showMessage(tr("缺少离线教材，请检查文件    {0}", path))
+            elif not QtGui.QDesktopServices.openUrl(url):
+                self.statusBar().showMessage(tr("浏览器未能打开教材。请手动打开 {0}，在网址末尾加 #{1}", path, fragment))
 
         if getattr(sys, "frozen", False):
             show_book()
@@ -499,6 +502,7 @@ class Draft:
 
     editor: dict
     title_path: str
+    basic_lesson: str | None
     title: str | None
     saved: Project | None
     dirty: bool
@@ -570,7 +574,7 @@ class Window(DesktopHost):
         self.guide_closing = False
         menu = W.QMenu(self)
         self.presets, self.document_actions = examples_menu(
-            menu, lambda name: self.open_path(EXAMPLES / name), self.load_example, self.open_study)
+            menu, lambda name: self.open_path(EXAMPLES / name), self.load_example, self.open_study, workspace)
         body = self.splitter = W.QSplitter()
         body.setChildrenCollapsible(False)
         body.setHandleWidth(12)
@@ -650,6 +654,7 @@ class Window(DesktopHost):
         status = W.QHBoxLayout()
         status.addWidget(self.message, 1)
         self.guide_button = button("离线教程", self.open_guide)
+        self.guide_button.setFocusPolicy(Qt.Qt.TabFocus)
         self.guide_button.setStyleSheet("padding: 3px 12px")
         status.addWidget(self.guide_button)
         layout.addLayout(status)
@@ -1085,6 +1090,7 @@ class Window(DesktopHost):
             failure = self.message.source, self.message.values
         views = [panel.manual_ranges() for panel in self.panels]
         return Draft(editor=self.editor.capture(), title_path=self.title_path, title=self.project_title,
+                     basic_lesson=self.basic_lesson,
                      saved=self.saved_project, dirty=self.dirty, backend=self.backend.currentData(),
                      eta=self.eta_edit.text(), saved_eta=self.saved_eta, eta_changed=self.eta_changed,
                      project=self.project, result=self.result, frame=self.sample_slider.value(),
@@ -1105,6 +1111,7 @@ class Window(DesktopHost):
         self.changed, self.preview = state.changed, state.preview
         self.saved_project, self.dirty = state.saved, state.dirty
         self.project_title, self.title_path = state.title, state.title_path
+        self.basic_lesson = state.basic_lesson
         self.plot_protocol = self.editor.base.normalized
         with Qt.QSignalBlocker(self.system), Qt.QSignalBlocker(self.backend):
             self.system.select(self.plot_protocol)
@@ -1355,7 +1362,12 @@ class Window(DesktopHost):
         self.study.open()
 
     def guide_section(self):
-        return self.editor.base.preset[:3] if self.editor.base.preset else "model"
+        if self.case_panel is not None and not self.case_panel.isHidden():
+            return self.case_panel.guide_section()
+        preset = self.editor.base.preset
+        if preset in TITLES:
+            return "run-" + preset
+        return "run-" + self.basic_lesson if self.basic_lesson else "welcome"
 
     def open_guide(self, checked=False, *, section=None, rebuild=False):
         if self.workspace:
@@ -1498,6 +1510,12 @@ class Window(DesktopHost):
         self.change_units()
         self.project_title = title
         self.title_path = str(path or "pyCME")
+        from .lesson_ui import BASIC
+        self.basic_lesson = None
+        if path and Path(path).stem in BASIC:
+            key = Path(path).stem
+            if Path(path).resolve() == (EXAMPLES / (key + ".json")).resolve():
+                self.basic_lesson = key
         self.changed = changed_conditions(project, project)
         self.update_exploration()
         self.ready_summary(project)

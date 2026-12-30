@@ -119,12 +119,15 @@ def edit_menu(menu, window):
     ButtonAction(menu, "恢复载入的参数与初态", window.editor.reset_button)
 
 
-def examples_menu(menu, open_file, open_case, open_study):
+def examples_menu(menu, open_file, open_case, open_study, workspace=None):
     """Documents and research tabs offer the same presets and study entry points."""
     from .literature import EXAMPLE_GROUPS, TITLES, preset_title
+    from .lesson_ui import BASIC, RESEARCH_PAGES
     documents = {}
-    for title, name in (("七模短时验证", "seven_modes.json"), ("固定功率扫频", "fixed_power.json")):
-        documents[command(menu, title, lambda path=name: open_file(path))] = title
+    for name, title in BASIC.items():
+        documents[command(menu, title, lambda path=name: open_file(path + ".json"))] = title
+    if workspace:
+        command(menu, "查找教材示例…", workspace.find_lesson)
     menu.addSeparator()
     groups = {}
     for case, name in EXAMPLE_GROUPS.items():
@@ -135,8 +138,8 @@ def examples_menu(menu, open_file, open_case, open_study):
         case = key[:3]
         actions[key] = command(groups[case], preset_title(key), lambda preset=key: open_case(preset), topic=case)
         documents[actions[key]] = case
-    command(groups["E03"], "E03   多种子统计…", lambda: open_study(0), topic="E03")
-    command(groups["E04"], "E04   工作区间与复核…", lambda: open_study(2), topic="E04")
+    command(groups["E03"], RESEARCH_PAGES["E03-study"], lambda: open_study(0), topic="E03")
+    command(groups["E04"], RESEARCH_PAGES["E04-study"], lambda: open_study(2), topic="E04")
     return actions, documents
 
 

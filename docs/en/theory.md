@@ -2,7 +2,7 @@
 
 [简体中文](../theory.md) · **English**
 
-On a first reading, start with the [shared fundamentals](../../examples/guide/en/chapters/01.md) or the [online guide](https://psiqaq.github.io/pyCME/guide/en/). Use three spectral lines to examine the waveform over one round trip, then put the equations below into dimensionless form. E01–E05 cover parameter conversion, manual reproduction and the limits of the evidence. The source edition adds [dark fronts](../../examples/guide/en/chapters/cases/E06.md), [excitation with prescribed mode shifts](../../examples/guide/en/chapters/cases/E07.md) and [bright versus dark conversion](../../examples/guide/en/chapters/cases/E08.md).
+On a first reading, start with the [reader’s guide](../../examples/guide/en/chapters/preface.md) or the [online guide](https://psiqaq.github.io/pyCME/guide/en/). Use three spectral lines to examine the waveform over one round trip, then put the equations below into dimensionless form. E01–E05 cover parameter conversion, manual reproduction and the limits of the evidence. The [source edition includes twelve experiments](../../examples/guide/en/appendices/J.md), including [dark fronts](../../examples/guide/en/chapters/cases/E06.md), [excitation with prescribed mode shifts](../../examples/guide/en/chapters/cases/E07.md) and [bright versus dark conversion](../../examples/guide/en/chapters/cases/E08.md).
 
 ## From mode index to complex amplitude
 
@@ -61,7 +61,7 @@ Every index in a triplet and every output index must lie in the finite set of re
 
 For a retained interval $[l,r]$ with $N=r-l+1$, the full support of the cubic term is $[2l-r,2r-l]$. The largest distance in index between a point in this support and a retained mode is $2N-2$. Choosing $M\ge 2N-1$ prevents any out-of-band term from folding onto a retained mode at a distance equal to a nonzero multiple of $M$. Place the coefficients in bins $\mu\bmod M$, compute $A=M\,\mathrm{IFFT}(a)$ and extract the retained coefficients of $\mathrm{FFT}(|A|^2A)/M$. This bound applies specifically to contiguous modes and the cubic nonlinearity. A longer FFT cannot supply the physics of a wider mode window.
 
-When checking convergence with mode window, the default padded length may change with the number of modes. First fix $M$ at a legal value for both windows and vary $N$. Next, hold $N$ fixed and vary only $M$. Changing $M$ can change the order of rounding operations. For short restarts from a common state and continuous integration, see the [error propagation formula](../../examples/guide/en/chapters/27.md) and the [controlled tests at the three-peak point in E04](../../examples/guide/en/chapters/cases/E04-lab.md).
+When checking convergence with mode window, the default padded length may change with the number of modes. First fix $M$ at a legal value for both windows and vary $N$. Next, hold $N$ fixed and vary only $M$. Changing $M$ can change the order of rounding operations. For short restarts from a common state and continuous integration, see the [error propagation formula](../../examples/guide/en/chapters/24.md) and the [controlled tests at the three-peak point in E04](../../examples/guide/en/chapters/cases/E04-lab.md).
 
 ## Reading the plots
 

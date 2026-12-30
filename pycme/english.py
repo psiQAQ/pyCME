@@ -3,6 +3,14 @@
 from .case_readings import PRESETS
 
 EN = {
+    "查找教材示例…": "Find a textbook example…",
+    "查找教材示例": "Find a textbook example",
+    "输入教材编号、中文或英文名称": "Enter a textbook ID or a name in English or Chinese",
+    "打开示例": "Open example",
+    "研究": "Study",
+    "选择示例后打开对应页面，保留已有工作。计算需另行启动。":
+        "Open the selected example without replacing your work. Start the calculation when ready.",
+    "未找到内置示例。请检查编号或换用名称。": "No built-in example found. Check the ID or try a name.",
     "{0} 条轨迹 · 内存约 {1:.0f} MiB · 存档约 {2:.1f} MiB": "{0} runs · Estimated {1:.0f} MiB RAM · {2:.1f} MiB storage",
     "{0} 条轨迹 · 批次内存约 {1:.0f} MiB · 显存缓冲约 {2:.1f} MiB · 存档约 {3:.1f} MiB":
         "{0} runs · Estimated batch {1:.0f} MiB RAM · {2:.1f} MiB VRAM buffers · {3:.1f} MiB storage",
@@ -679,7 +687,10 @@ EN = {
     "使用本机 Node.js 和已安装的教材构建工具。不会自动下载依赖。":
         "Use local Node.js and the installed guide tools. No dependencies will be downloaded.",
     "构建并打开": "Build and open",
-    "请检查离线教程和系统浏览器    {0}": "Check the offline guide and default browser    {0}",
+    "缺少离线教材，请检查文件    {0}": "Offline textbook missing. Check the file    {0}",
+    "浏览器未能打开教材。请手动打开 {0}，在网址末尾加 #{1}":
+        "The browser could not open the textbook. Open {0} manually and append #{1} to the address.",
+    "已切回 {0}，原任务仍在运行或排队。": "Back on {0}. The existing job is still running or queued.",
     "正在构建离线教材，请稍候。": "The offline guide is being built. Please wait.",
     "正在构建离线教材…": "Building the offline guide…",
     "教材构建失败。请检查 Node.js 24 和构建依赖，见 examples/guide/README.md。":

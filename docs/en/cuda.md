@@ -60,7 +60,7 @@ The [CUDA kernel](../../native/cme.cu) fixes N, M, the FFT radices and thread co
 
 ### All 15 windows in the source build
 
-[Chapter 25](../../examples/guide/en/chapters/25.md) uses [these measurements](../../examples/guide/data/windows.json) for GPU batches of 1, 8, 32 and 64 alongside one CPU trajectory. Relative to the historical experiment below, noise draws start at the center and the step is 1/32768. Medians use three to seven timed calls after warm-up. At 1025 modes one CPU trajectory took 4.63 s, one GPU trajectory took 5.63 s, and a whole batch of 32 GPU trajectories took 5.90 s. The GPU can have higher throughput even when a single trajectory takes longer.
+[Chapter 18](../../examples/guide/en/chapters/18.md) uses [these measurements](../../examples/guide/data/windows.json) for GPU batches of 1, 8, 32 and 64 alongside one CPU trajectory. Relative to the historical experiment below, noise draws start at the center and the step is 1/32768. Medians use three to seven timed calls after warm-up. At 1025 modes one CPU trajectory took 4.63 s, one GPU trajectory took 5.63 s, and a whole batch of 32 GPU trajectories took 5.90 s. The GPU can have higher throughput even when a single trajectory takes longer.
 
 Real workloads depend on step counts, frame transfers and host analysis. See the [study workflow and numerical limits](dynamics.md). Host estimates include concurrent trajectories and the shared step schedule. The VRAM estimate covers buffers and excludes the driver context. Independent points can run together. Each continuation path waits for its preceding point. No automatic switch to the CPU takes place.
 

@@ -469,6 +469,14 @@ class CasePanel(W.QSplitter):
         finally:
             self.set_controls()
 
+    def guide_section(self):
+        from .lesson_ui import study_key
+
+        focus = W.QApplication.focusWidget()
+        reading = focus is self.views or (focus is not None and self.views.isAncestorOf(focus))
+        name = self.report.name if reading and self.report is not None else self.study.currentData()
+        return "run-" + study_key(name)
+
     def restore(self):
         report = self.report
         saved = report.manifest

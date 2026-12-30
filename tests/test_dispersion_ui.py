@@ -428,8 +428,11 @@ def test_both_textbooks_exchange_the_five_mode_curve_in_the_correct_units(page, 
     from pycme.mode_import import ModeImport
 
     def inputs(language):
-        path = Path("examples/guide")/language/"chapters/03.md"
-        return re.findall(r"```(?:csv|json)\n([\s\S]*?)\n```", path.read_text(encoding="utf-8"))
+        chapters = Path("examples/guide") / language / "chapters"
+        marker = "<!-- anchor:five-modes -->"
+        lesson, = (text.split(marker, 1)[1] for path in chapters.glob("*.md")
+                   if marker in (text := path.read_text(encoding="utf-8")))
+        return re.findall(r"```(?:csv|json)\n([\s\S]*?)\n```", lesson.split("\n## ", 1)[0])
 
     csv, device, normalized = inputs("")
     assert inputs("") == inputs("en")

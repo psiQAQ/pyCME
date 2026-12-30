@@ -117,9 +117,9 @@ def test_example_self_test_checks_the_actual_local_guide_link(qt_app, monkeypatc
     links = _GuideLink()
     try:
         window.load_example("E01-pair-v1")
-        links.check(window.guide_button.click, guide_file, "E01")
+        links.check(window.guide_button.click, guide_file, "run-E01-pair-v1")
         window.set_language("en")
-        links.check(window.guide_button.click, guide_file.parents[1] / "en/index.html", "E01")
+        links.check(window.guide_button.click, guide_file.parents[1] / "en/index.html", "run-E01-pair-v1")
         window.set_language("zh-CN")
         with pytest.raises(ValueError, match="E02"):
             links.check(window.guide_button.click, guide_file, "E02")

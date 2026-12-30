@@ -2,6 +2,8 @@
 
 Run from the checkout with python -m examples.seven_modes.
 The first row of the complex trajectory is the complete initial state.
+Compare frames 1, 41 and 81 in guide/chapters/03.md, section 3.3.
+The matching reader bookmark is #run-seven_modes in either offline book.
 """
 
 import json

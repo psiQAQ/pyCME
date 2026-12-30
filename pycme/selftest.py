@@ -229,13 +229,15 @@ class _GuideLink(QtCore.QObject):
 
 
 def _check_book(path):
+    from .lesson_ui import lesson_titles
     guide = path.read_text(encoding="utf-8")
     for section in ("E01", "E02", "E03", "E04", "E05", "E06", "E07", "E08", "model", "units",
                     "panel", "drive", "noise", "grid", "hold", "storage", "gpuWindows",
                     "numerics", "observations", "replay", "evidence", "search", "printBook",
                     "fig-causal", "fig-steps", "fig-waveform", "answers", "J",
                     "windowModes", "data-staircase-rk4", "data-windows",
-                    "data-darkCases", "front-path", "shift-path", "port-path"):
+                    "data-darkCases", "front-path", "shift-path", "port-path", "welcome",
+                    "E09", "E10", "E11", "E12", *("run-" + key for key in lesson_titles())):
         if f'id="{section}"' not in guide:
             raise ValueError(f"Missing offline chapter {section}")
     if "<math " not in guide or "data:font/woff2;base64," not in guide:
@@ -277,13 +279,13 @@ def _exercise_examples(window, app, folder, report):
     if missing := required.difference(TITLES):
         raise ValueError(f"Missing presets: {sorted(missing)}")
     links = _GuideLink()
-    links.check(window.help_action.trigger, path, "model")
+    links.check(window.help_action.trigger, path, "run-seven_modes")
     links.check(window.gpu_guide_action.trigger, path, "gpuWindows")
     window.set_language("en")
-    links.check(window.help_action.trigger, alternate, "model")
+    links.check(window.help_action.trigger, alternate, "run-seven_modes")
     links.check(window.gpu_guide_action.trigger, alternate, "gpuWindows")
     window.set_language("zh-CN")
-    report["guide_links"] = ["model", "gpuWindows"]
+    report["guide_links"] = ["run-seven_modes", "gpuWindows"]
     report["guide_languages"] = ["zh-CN", "en"]
     report["presets"] = {}
     chosen = window.backend.currentData()
@@ -302,13 +304,13 @@ def _exercise_examples(window, app, folder, report):
         project = window.editor.snapshot()
         if project.preset != name or not window.guide_button.isVisible():
             raise ValueError(f"Missing example or guide for {name}")
-        links.check(window.guide_button.click, path, name[:3])
+        links.check(window.guide_button.click, path, "run-" + name)
         window.set_language("en")
-        links.check(window.guide_button.click, alternate, name[:3])
+        links.check(window.guide_button.click, alternate, "run-" + name)
         if window.editor.snapshot().to_json() != project.to_json():
             raise ValueError(f"Language change modified {name}")
         window.set_language("zh-CN")
-        report["guide_links"].append(name[:3])
+        report["guide_links"].append("run-" + name)
         if name == "E03-ramp-v1":
             ramp = project
         _run(window, app, "completed", timeout=1800)

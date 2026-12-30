@@ -596,8 +596,8 @@ def test_noise_readings_export_and_guide_url(window, tmp_path, monkeypatch, guid
     opened = []
     monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
     window.guide_button.click()
-    assert opened[0].fragment() == "E01"
-    assert 'id="E01"' in Path(opened[0].toLocalFile()).read_text(encoding="utf-8")
+    assert opened[0].fragment() == "run-E01-noise-v1"
+    assert 'id="run-E01-noise-v1"' in Path(opened[0].toLocalFile()).read_text(encoding="utf-8")
     window.run_button.click()
     assert window.worker.wait(15000)
     wait_until(lambda: window.status != "running")
@@ -623,7 +623,7 @@ def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, mon
     assert not any("教程" in a.text() for a in menu.actions())
     window.help_action.trigger()
     assert len(opened) == 1
-    assert opened[-1].isLocalFile() and opened[-1].fragment() == "model"
+    assert opened[-1].isLocalFile() and opened[-1].fragment() == "run-seven_modes"
     assert window.editor.snapshot().to_json() == project
     guide = Path(opened[-1].toLocalFile()).read_text(encoding="utf-8")
     for section in ("model", "units", "numerics", "observations", "replay", "evidence"):
@@ -633,8 +633,8 @@ def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, mon
         window.guide_button.click()
         assert len(opened) == n
         assert opened[-1].toLocalFile() == opened[0].toLocalFile()
-        assert opened[-1].fragment() == name[:3]
-        assert f'id="{name[:3]}"' in guide
+        assert opened[-1].fragment() == "run-" + name
+        assert f'id="run-{name}"' in guide
 
 
 def test_guide_uses_the_same_distribution_as_the_desktop(qt_app, guide_file):

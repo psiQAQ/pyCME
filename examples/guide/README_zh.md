@@ -8,11 +8,19 @@
 
 ## 从哪一章开始
 
-- 第一次做微腔仿真，先读[第 1 章](chapters/01.md)和[第 2 章](chapters/02.md)。在桌面程序运行七模验证和固定功率扫频，回到教材核对停扫点、末帧和脉冲计数。
-- 要推导方程，从[开放腔](chapters/06.md)走到[耦合模方程](chapters/09.md)，再从[环形腔逐圈传播](chapters/10.md)推到 [LLE 与模态投影](chapters/11.md)。[附录 I](appendices/I.md)对照常用约定。
-- 在[第 10 章](chapters/10.md)跟着一个样本经过耦合器，比较快时间、慢时间和圈号，再改变带宽检查平均场近似的条件。[附录 C](appendices/C.md)从 Ikeda 映射逐步推导 LLE，并核对线性稳态误差。
-- 要验证文献，先读[物理边界](chapters/26.md)和[可预测性](chapters/28.md)，再按[研究设计](chapters/31.md)写出可测量量、判据和数值对照。用[已有实验](chapters/32.md)练习区分复场和强度谱。
-- [练习选答](appendices/answers.md)、[参考文献和教学数据](appendices/J.md)与[公开书目](references/bibliography.json)可以独立阅读。目录和顺序由 [book.json](book.json) 指定。
+从[卷首](chapters/preface.md)进入。全书按物理问题分为八篇，32 章中穿插 12 个实验，最后是附录 A–J。卷首详目给出先修、学完能判断什么、下一站，也可以从台阶、漂移、暗脉冲或效率反查。实验沿用程序编号，下面的查找表按编号排列。
+
+- **先看懂图。** 从[测量光路](chapters/01.md)到[拍频](chapters/02.md)，再用[七个模式](chapters/03.md)拼出一圈波形。想看一次完整扫描，按[第 18 章](chapters/18.md)比较第 241 帧停扫和第 641 帧末态。
+- **跟着推导。** 从[开放腔](chapters/04.md)和[端口](chapters/05.md)出发，补齐色散与 Kerr 效应，再读[耦合模方程](chapters/08.md)、[逐圈传播](chapters/09.md)、[平均场与模态投影](chapters/10.md)和[单位换算](chapters/11.md)。[附录 C](appendices/C.md)检查平均场近似，[附录 I](appendices/I.md)对照各家记号。
+- **复查论文。** 在[附录 J](appendices/J.md)按作者或观测量选实验，核对原文条件、本地制备和读数。再查[模型边界](chapters/30.md)与[收敛判据](chapters/31.md)，按[两种扫速的配对实验](chapters/32.md)写一份有反例和限制的研究记录。[六项自测和章末选答](appendices/answers.md)提供判读依据。
+
+## 在书和程序之间往返
+
+1. 在本版 HTML 中搜 `E05.3` 到小节，搜 `式（E05.3）` 到方程。找到 `E05-x10d10-v1`，复制编号或记下名称。
+2. 在对应源码版 pyCME 选择“示例 → 查找教材示例…”。按编号或任一语言的名称打开，确认输入后再按 F5 运行普通预设。研究方案在各自面板启动。查找不会提交计算，已有的多种子统计或工作区间页会保留。
+3. 用 **F1** 或“离线教程”回到同一行。研究设置区对应当前选择，报告区对应产生报告的方案。已改过的工程应分开核对书中原条件、当前输入和已完成结果。未标来源的工程回到卷首。旧版便携包的功能以包内说明为准。
+
+教材公开供学习和研究使用。附录 J 的图目与各图注标明作者、来源、原图号、许可和改动。[论文原图](references/papers.json)沿用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，不随程序改用 MIT 许可。其余比较采用独立推导、计算、示意或有出处的读数，具体条件见各实验。
 
 | 文献案例 | 物理背景与推导 | 操作和现有证据 |
 |---|---|---|
@@ -72,9 +80,11 @@ npm.cmd --prefix tools/guide test
 - 行内公式用 `$...$`。独立公式前后各写一行 `$$`。在公式前单独写 `<!-- eq:键 -->`，正文以 `[[eq:键]]` 引用。公式编号按章节顺序生成，使用 KaTeX 支持的 LaTeX 语法。反引号和代码围栏内的公式保留原样。
 - 图片和实验分别用 `<!-- figure:名称 -->`、`<!-- lab:名称 -->` 引用本地 SVG 或模板，图注在清单的 `captions` 中定义。正文可以写 `[[fig:名称]]`、`[[table:章节ID-序号]]`、`[[ex:章节ID-序号]]`。例题标题以“例题”和一个全角空格开头。
 - 用 `<!-- open:标题 -->` 和 `<!-- close -->` 包围可选推导和长操作。`<!-- experiment:E01 -->` 会插入同目录下的 `E01-lab.md`。附录 J 的 `<!-- references -->` 和 `<!-- solutions -->` 分别插入按首次引用编号的书目和选答。
+- 用 `<!-- routes:E05.3 -->` 插入[示例清单](lessons.json)里的对应行。`<!-- paper:名称 -->` 插入经核对的原图和图注。附录 J 的 `<!-- directory -->` 和 `<!-- illustrations -->` 汇总示例和图目。盲判解答用 `<!-- blind:标题 -->` 与 `<!-- close -->` 折叠，避免搜索摘要泄露答案。
 - 文献使用 `[@条目标识]`。把版次、图号、公式号、来源页和适用条件写在对应论述附近。公开资料不含个人文献库标识、附件路径或未获授权的原图。
 - 日常生成 HTML 使用已有数据。重算时在仓库根目录执行相应模块，例如 `python -m examples.guide.data.sidebands`。各生成器会替换同目录下对应的 JSON。核对仿真协议，单独保留文献估读值。
-- [边带谱](data/sidebands.py)和[功率台阶](data/staircase.py)生成 E01、E02 的同帧读数。[第 32 章的对照程序](data/controlled.py)只打印 CPU 比较结果，加入 `--legacy` 可使用旧升序抽样。
+- [边带谱](data/sidebands.py)和[功率台阶](data/staircase.py)生成 E01、E02 的同帧读数。[第 31 章的对照程序](data/controlled.py)默认打印 CPU 比较结果。`--legacy` 选旧升序抽样，`--write-traces` 用当前抽样替换 `controlled.json`，两者互斥。
+- [第 32 章](data/scanrate.py)用两对种子做数值对照，另取八对作教学比较。`python -m examples.guide.data.scanrate` 完成 28 次 CPU 积分后替换 `scanrate.json`。其余生成方式和数据边界见[附录 J.4](appendices/J.md)。
 - [E03 直方图](data/histograms.py)用种子 10000 至 10999。五个读数时刻共用这 1000 条轨迹，逐条与各自末帧比较后统计改变数。[E04 网格](data/atlas.py)计算 340 个不同坐标。两项都需要受支持的 GPU，耗时较长。生成的 JSON 只保留频数或标量，不保存逐帧复场。
 - 在仓库根目录运行 `python -m examples.guide.data.histograms --paired 2`，可用 10000、10001 号种子核对两种微扰顺序。去掉末尾的 `2` 可运行完整 1000 对。程序只打印频数、按种子配对的峰区转移和单峰率差等统计量，不改教学文件。省略整个 `--paired` 选项才会用新版的 1000 条轨迹更新 `histograms.json`。
 - 更新配对表时运行 `python -m examples.guide.data.histograms --paired 1000 --save-pairs`。这条命令只替换 `seed-transitions.json`。每行三个数依次是旧顺序的峰区数、新顺序的峰区数和该组合的种子对数。重新构建前，按新顺序汇总，与 2.00 µs 直方图逐项核对。

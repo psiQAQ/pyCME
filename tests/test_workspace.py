@@ -263,6 +263,15 @@ def test_singletons_capacity_and_explicit_grid_refresh(desk, qt_app):
     before = desk.documents
     assert desk.duplicate() is None and desk.tabs.count() == 13
     assert "10" in desk.statusBar().currentMessage() and desk.documents == before
+    desk.find_lesson()
+    qt_app.processEvents()
+    finder = qt_app.activeModalWidget()
+    finder.query.setText("E10-study-selection")
+    finder.open_button.click()
+    assert "10" in finder.note.text() and desk.current is a and desk.documents == before
+    finder.query.setText("E03-study")
+    finder.open_button.click()
+    assert desk.current is e3 and e3.seed.value() == 93 and desk.documents == before
     desk.close_page(b)
     qt_app.processEvents()
     desk.tabs.setCurrentWidget(a)
@@ -408,6 +417,132 @@ def test_hold_uses_submitted_indices_and_fields_while_selection_changes(desk):
     assert len(g.maps["grid"].points) == 12 and g.maps["hold"] is g.result
 
 
+def test_find_a_lesson_by_id_or_either_title_keeps_unsaved_edits(desk, qt_app):
+    original = desk.current
+    original.edits["detuning"].setText(str(.45 / (2*np.pi*1e6)))
+    edited = original.editor.snapshot().to_json()
+    menu = original.examples_button.menu()
+    next(a for a in menu.actions() if a.text() == "查找教材示例…").trigger()
+    qt_app.processEvents()
+    dialog = qt_app.activeModalWidget()
+    for query in ("E05-x10d10-v1", "单脉冲 X = 10，Δ = 10", "Single pulse X = 10, Δ = 10"):
+        dialog.query.setText(query)
+        assert dialog.results.count() == 1
+        assert "E05-x10d10-v1" in dialog.results.item(0).text()
+    dialog.query.setText("../seven_modes.json")
+    assert not dialog.results.count() and not dialog.open_button.isEnabled()
+    dialog.query.setText("E05")
+    assert dialog.results.count() == 6 and not dialog.open_button.isEnabled()
+    for key in ("E05-x10d10-v10", "E11-study-selection", "E03-study/../other"):
+        dialog.query.setText(key)
+        assert dialog.results.count() == 0 and not dialog.open_button.isEnabled()
+        with pytest.raises(ValueError, match="Unknown"):
+            desk.open_lesson(key)
+    dialog.query.setText("E05-x10d10-v1")
+    dialog.open_button.click()
+    qt_app.processEvents()
+    assert len(desk.documents) == 2
+    assert desk.current.editor.base.preset == "E05-x10d10-v1"
+    assert desk.current.result is None and desk.queue.active is None
+    assert desk.current.guide_section() == "run-E05-x10d10-v1"
+    assert original.editor.snapshot().to_json() == edited
+
+
+@pytest.mark.parametrize("language", ["zh-CN", "en"])
+def test_each_book_entry_opens_its_own_input_and_returns_to_the_same_row(
+        language, desk, qt_app, guide_file, monkeypatch):
+    import json
+
+    from pycme.lesson_ui import lesson_titles, search_text
+    from pycme.literature import example
+
+    entries = json.loads((EXAMPLES / "guide/lessons.json").read_text("utf8"))
+    book = {key: names for group in entries.values() for key, names in group.items()}
+    titles = lesson_titles()
+    assert len(book) == len(titles) == sum(len(group) for group in entries.values()) == 75
+    assert {key: list(map(search_text, names)) for key, names in titles.items()} == {
+        key: list(map(search_text, names)) for key, names in book.items()
+    }
+    seen = []
+    monkeypatch.setattr("pycme.desktop.EXAMPLES", guide_file.parents[2])
+    monkeypatch.setattr("pycme.workspace.EXAMPLES", guide_file.parents[2])
+    monkeypatch.setattr(QtGui.QDesktopServices, "openUrl",
+                        lambda url: seen.append((url.toLocalFile(), url.fragment())) or True)
+    desk.set_language(language)
+    first = desk.current
+    first.edits["detuning"].setText(str(.45 / (2*np.pi*1e6)))
+    edited = first.editor.snapshot().to_json()
+    for key, names in book.items():
+        desk.find_lesson()
+        qt_app.processEvents()
+        finder = qt_app.activeModalWidget()
+        for query in (*names, key):
+            finder.query.setText(query)
+            hits = [finder.results.item(i).data(QtCore.Qt.UserRole) for i in range(finder.results.count())]
+            assert key in hits, (query, key, hits)
+        assert hits == [key] and finder.open_button.isEnabled()
+        finder.open_button.click()
+        qt_app.processEvents()
+        page = desk.current
+        assert page is not first and desk.queue.active is None
+        if "-study-" in key:
+            assert page.case_panel.isVisible()
+            assert page.case_panel.study.currentData() == key.split("-study-")[1]
+            assert page.case_panel.report is None
+        elif key.endswith("-study"):
+            assert page.section == key[:3] and desk.open_lesson(key) is page
+        elif key.startswith("E"):
+            assert page.editor.base.to_json() == example(key).to_json()
+            assert page.result is None
+        else:
+            assert page.basic_lesson == key
+        desk.activateWindow()
+        qt_app.processEvents()
+        page.guide_button.setFocus()
+        press("F1")
+        page.guide_button.click()
+        assert len(seen) == 2 and all(section == "run-" + key for _, section in seen), (key, seen)
+        assert all(("/en/" if language == "en" else "/zh/") in path.replace("\\", "/")
+                   for path, _ in seen)
+        seen.clear()
+        desk.close_page(page)
+        qt_app.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+        qt_app.processEvents()
+        assert desk.current is first and first.editor.snapshot().to_json() == edited
+
+
+def test_built_in_origin_is_not_inferred_from_an_external_filename(desk, tmp_path):
+    from shutil import copyfile
+
+    assert desk.current.guide_section() == "run-seven_modes"
+    assert desk.duplicate().guide_section() == "run-seven_modes"
+    assert desk.open_path(EXAMPLES / "fixed_power.json").guide_section() == "run-fixed_power"
+    external = tmp_path / "fixed_power.json"
+    copyfile(EXAMPLES / "fixed_power.json", external)
+    assert desk.open_path(external).guide_section() == "welcome"
+
+
+def test_missing_file_and_browser_error_give_distinct_recovery_paths(desk, tmp_path, monkeypatch):
+    import sys
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr("pycme.desktop.EXAMPLES", tmp_path)
+    attempts = []
+    monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", lambda url: attempts.append(url) or False)
+    for lang, folder, word in (("zh-CN", "zh", "浏览器"), ("en", "en", "browser")):
+        desk.set_language(lang)
+        attempts.clear()
+        desk.open_guide()
+        file = tmp_path / "guide" / folder / "index.html"
+        missing = desk.statusBar().currentMessage()
+        assert not attempts and str(file) in missing and word not in missing.split(str(file))[0]
+        file.parent.mkdir(parents=True)
+        file.write_text("local file", encoding="utf8")
+        desk.open_guide()
+        message = desk.statusBar().currentMessage()
+        assert len(attempts) == 1 and attempts[0].fragment() == "run-seven_modes"
+        assert word in message.split(str(file))[0] and str(file) in message and "#run-seven_modes" in message
+
+
 def test_guides_follow_each_active_tab_even_after_a_language_change(desk, monkeypatch, tmp_path):
     seen = []
     for folder in ("en", "zh"):
@@ -420,8 +555,8 @@ def test_guides_follow_each_active_tab_even_after_a_language_change(desk, monkey
                         lambda url: seen.append((url.toLocalFile(), url.fragment())) or True)
     doc = desk.current
     case = doc.load_example("E04-prep-v1")
-    pages = [(doc, "model"), (case, "E04"), (desk.open_grid(case), "grid"),
-             (desk.open_study(0), "E03"), (desk.open_study(2), "E04")]
+    pages = [(doc, "run-seven_modes"), (case, "run-E04-prep-v1"), (desk.open_grid(case), "grid"),
+             (desk.open_study(0), "run-E03-study"), (desk.open_study(2), "run-E04-study")]
     for lang in ("en", "zh-CN"):
         desk.set_language(lang)
         for page, target in pages:
@@ -457,7 +592,7 @@ def test_in_progress_guide_build_keeps_the_requested_page_and_language(desk, tmp
     assert desk.guide_job is not None
     print("Guide process", desk.guide_job.processId())
     wait(lambda: desk.guide_job is None)
-    assert len(seen) == 1 and seen[0].endswith("/zh/index.html#E01")
+    assert len(seen) == 1 and seen[0].endswith("/zh/index.html#run-E01-noise-v1")
 
 
 @pytest.mark.parametrize("hook", ["begin", "finish"])
@@ -621,6 +756,9 @@ def test_reopening_a_queued_archive_rechecks_ordered_tasks_before_dispatch(desk,
     try:
         e3.reopen(path)
         document.start()
+        desk.tabs.setCurrentWidget(document)
+        assert desk.open_lesson("E03-study") is e3
+        assert desk.queue.waiting == [e3, document] and "E03" in desk.statusBar().currentMessage()
         for name in ("000000.json", "000000.h5"):
             (path/name).write_bytes((other/name).read_bytes())
     finally:
@@ -889,7 +1027,7 @@ def test_all_dynamics_presets_open_and_preserve_equation_and_time_grid(desk, qt_
         assert p.same_calculation(q), key
         assert p.postprocess_eta == q.postprocess_eta
         assert not changed_conditions(p, q), key
-        assert page.guide_section() == key[:3]
+        assert page.guide_section() == "run-" + key
         assert not page.worker.isRunning()
         desk.close_current()
         wait(lambda: desk.current is home)

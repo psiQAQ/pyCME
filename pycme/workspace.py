@@ -8,6 +8,7 @@ from . import preferences
 from .desktop import DesktopHost, EXAMPLES, STYLE, Window, button, diagnostic
 from .grid_ui import GridDialog
 from .hints import HoverHelp, bind
+from .lesson_ui import BASIC, RESEARCH_PAGES, STUDY_PRESETS, LessonFinder, study_key
 from .literature import TITLES, example, preset_title
 from .localization import translate_widgets
 from .menus import command, examples_menu, hover_action
@@ -118,14 +119,42 @@ class Workspace(DesktopHost):
         menu = page.bar.addMenu("示例")
         page.case_actions, page.document_actions = examples_menu(
             menu, lambda name: self.open_path(EXAMPLES / name),
-            lambda key: self.add_document(example(key), title=key), self.open_study)
+            lambda key: self.add_document(example(key), title=key), self.open_study, self)
         if isinstance(page, StudyDialog):
             page.grid_action = command(simulation, "二维扫描", lambda: self.open_grid(self.last_document))
 
     def guide_section(self):
         if isinstance(self.current, Window):
             return self.current.guide_section()
+        if isinstance(self.current, StudyDialog):
+            return self.current.guide_section()
         return self.current.section
+
+    def find_lesson(self):
+        LessonFinder(self).open()
+
+    def open_lesson(self, key):
+        """Only dispatch known entries. A search string is never a path."""
+        if key in RESEARCH_PAGES:
+            page = self.open_study(0 if key == "E03-study" else 2)
+            if self.queue.busy(page):
+                self.statusBar().showMessage(tr("已切回 {0}，原任务仍在运行或排队。", page.section), 7000)
+            return page
+        if key in BASIC:
+            return self.open_path(EXAMPLES / (key + ".json"))
+        if key in TITLES:
+            return self.add_document(example(key), title=key)
+        name = key.partition("-study-")[2]
+        if name not in STUDY_PRESETS or study_key(name) != key:
+            raise ValueError("Unknown study or example")
+        from .case_ui import open_study
+        preset = STUDY_PRESETS[name]
+        page = self.add_document(example(preset), title=preset)
+        if page is not None:
+            panel = open_study(page)
+            panel.study.setCurrentIndex(panel.study.findData(name))
+            panel.study.setFocus()
+        return page
 
     def activate(self):
         self.hints.hide()

@@ -180,6 +180,32 @@ def short_studies(monkeypatch):
     monkeypatch.setattr(case_study, "experiments", quick)
 
 
+def test_lesson_help_distinguishes_the_visible_report_from_the_next_study(
+        host, tmp_path, short_studies, monkeypatch, qt_app):
+    opened = []
+    monkeypatch.setattr(host, "open_guide", lambda *, section, rebuild=False: opened.append(section))
+    page = host.open_lesson("E10-study-selection")
+    panel = page.case_panel
+    panel.pairs.setValue(2)
+    panel.submit_study(tmp_path / "两对")
+    wait_for(lambda: not host.queue.busy(page))
+    assert panel.report.status == "completed"
+    panel.study.setCurrentIndex(panel.study.findData("alternating"))
+    assert panel.report.name == "selection" and panel.study.currentData() == "alternating"
+    host.activateWindow()
+    for lang in ("zh-CN", "en"):
+        host.set_language(lang)
+        for control, target in ((panel.study, "alternating"), (panel.table, "selection")):
+            control.setFocus()
+            qt_app.processEvents()
+            QtTest.QTest.keyClick(control, QtCore.Qt.Key_F1)
+            QtTest.QTest.mouseClick(page.guide_button, QtCore.Qt.LeftButton)
+            assert opened == ["run-E10-study-" + target] * 2
+            opened.clear()
+    panel.back.click()
+    assert page.guide_section() == "run-E10-free-v1"
+
+
 def test_paired_study_queued_cancelled_reopened_and_replayed(host, tmp_path, short_studies):
     page, panel = study_page(host, "E10-free-v1")
     assert panel.study.currentData() == "selection"

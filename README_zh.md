@@ -182,7 +182,9 @@ $$
 +\delta_{\mu0}\sqrt{\frac{\kappa_{\mathrm{ex},0}P_{\mathrm{in}}}{\hbar\omega_p}}e^{i\phi}.
 $$
 
-其中 $|a_\mu|^2$ 是模态光子数，$\Delta_0=\omega_0-\omega_p$ 在红失谐时取正。先读[模型与单位](docs/theory.md)，再按[交互教材](https://psiqaq.github.io/pyCME/guide/zh/)的 32 章、5 个案例与 10 个附录，学习 Lugiato–Lefever 方程的来源、向腔模投影的过程，以及怎样检查 FFT 补零、步长和模式窗口收敛性。
+其中 $|a_\mu|^2$ 是模态光子数，$\Delta_0=\omega_0-\omega_p$ 在红失谐时取正。[模型与单位](docs/theory.md)给出公式约定。[源码版教材](examples/guide/README_zh.md)从一张光谱讲起，在 32 章中穿插 12 个实验，另有卷首与 10 个附录。按[详目](examples/guide/chapters/preface.md)可从测量、方程推导或文献复核进入。第 9–10 章从逐圈传播推到 Lugiato–Lefever 方程，再投影回腔模。第 15–16、24、31 章检查 FFT 补零、步长和模式窗收敛性。
+
+构建后，复制教材中的示例编号，在“示例 → 查找教材示例…”打开输入。例如 `E05-x10d10-v1` 可用来检查单脉冲的宽度。按 **F1** 返回对应条件和读数。附录 J 和图注列出论文原图各自的来源与许可。
 
 ## 仓库结构
 

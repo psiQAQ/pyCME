@@ -68,7 +68,7 @@ print(len(loaded.points), len(held.points), held.status)
 | 导入与导出参数 | `*.parameters.json` | `pycme-parameters` v1。工程为 `physical` 与 `SI`，归一化为 `dimensionless` 与 `1`，后者使用 T、X、α 与 u |
 | 导入与导出色散 | `*.dispersion.json` | `pycme-dispersion` v1。工程为 `physical`、`Hz`、`dint_hz`，归一化为 `dimensionless`、`1`、`dint_normalized` |
 
-色散文件要求连续递增整数 `mu`，含 μ=0 且该模色散为零。数值逐项有限，`active_window` 给出闭区间首尾模号，必须落在表内并含零。可加 `source`、`notes`、`date`、`case`、`description`，工程侧另可给 `omega0_hz` 和 `d1_hz`。两种表示不能混用。已有四列 CSV 用于同时导入色散与损耗，详见下文。两列无表头 CSV 不属于任何一种格式。见[五模文件示例](../examples/guide/chapters/03.md)。
+色散文件要求连续递增整数 `mu`，含 μ=0 且该模色散为零。数值逐项有限，`active_window` 给出闭区间首尾模号，必须落在表内并含零。可加 `source`、`notes`、`date`、`case`、`description`，工程侧另可给 `omega0_hz` 和 `d1_hz`。两种表示不能混用。已有四列 CSV 用于同时导入色散与损耗，详见下文。两列无表头 CSV 不属于任何一种格式。见[五模文件示例](../examples/guide/chapters/06.md)。
 
 以下从仓库根目录运行，输出文件名须尚不存在。第 51 个零基索引是 μ = +1，12 MHz 除以 100 MHz 的半线宽得到 0.12。输出应为 `97 (-48, 48)`。
 

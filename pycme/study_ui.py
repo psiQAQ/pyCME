@@ -508,9 +508,12 @@ class StudyDialog(W.QDialog):
             self.estimate.setText(tr("检查轴范围和任务编号（从 1 起）  ·  {0}", translate_error(error)))
             self.run_button.setEnabled(False)
 
-    def open_guide(self):
+    def guide_section(self):
         spatial = self.report.spatial if self.report else self.mode.currentData() >= 2
-        (self.workspace or self.parent()).open_guide(section="E04" if spatial else "E03")
+        return "run-E04-study" if spatial else "run-E03-study"
+
+    def open_guide(self):
+        (self.workspace or self.parent()).open_guide(section=self.guide_section())
 
     def progress(self, _caption):
         if not self.closing:

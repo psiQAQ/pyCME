@@ -33,7 +33,7 @@ def test_all_presets_reopen_without_losing_switches_or_initial_fields(window):
         assert window.eta_value() == p.postprocess_eta
         assert not window.exploring
         assert window.editor.timeline.isVisible() == key.startswith("E07")
-        assert window.guide_section() == key[:3]
+        assert window.guide_section() == "run-" + key
         assert window.guide_button.text().endswith(key[:3])
         assert not window.editor.modes.isEnabled()
         if p.protocol is not None:
