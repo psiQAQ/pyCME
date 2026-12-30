@@ -19,6 +19,18 @@ def translate_error(error):
 
 
 ZH_ERRORS = {
+    "use 1 to 6 increasing perturbation levels up to 0.1": "请按升序填写 1 至 6 个扰动幅度，最大为 0.1。",
+    "relative perturbation must be positive": "相对扰动幅度必须为正。",
+    "select a pumped sweep with four interior holds": "请选择带泵浦且包含四段内部驻留的扫频工程。",
+    "increase the smallest kick. It vanishes at double precision": "最小扰动在双精度下会舍入为零，请增大扰动幅度。",
+    "capture needs a nonzero, seeded initial field": "捕获研究需要种子生成的非零初场。",
+    "exclude the source seed from the independent trials": "请让独立种子范围避开来源工程的种子。",
+    "choose a frame inside the verified single-soliton window": "请在已检出的单孤子窗口内选择起始帧。",
+    "pairing requires identical capture plans": "配对比较需要相同的扫频条件、扰动和种子计划。",
+    "paired trials have different initial fields": "配对试验的实际复初场不同。",
+    "unsupported sweep study or criteria version": "这份扫频研究的格式或判据版本不受支持。",
+    "study archive budget exceeded. Reduce seeds, levels, duration or modes": "预计研究记录过大，请减少种子、扰动级数、驻留时长或模式数。",
+    "the unperturbed control did not retain one stable soliton": "未扰动对照未保持稳定单孤子，无法继续判读恢复。",
     "scan knots must increase strictly between start_s and stop_s": "节点时间须严格递增，且位于起扫和停扫时刻之间。",
     "scan knots must be time and detuning pairs": "每个扫频节点需要时间和失谐。",
     "scan detuning exceeds drive range": "扫频失谐超出驱动范围。",
