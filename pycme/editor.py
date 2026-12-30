@@ -15,8 +15,7 @@ from .herr import D2_HZ, D3_HZ
 from .hints import bind
 from .literature import EXCITATION, HERR_PRESETS, TITLES, example
 from .messages import tr, translate_error
-from .model import Scan
-from .normalized import from_device
+from .normalized import from_device, scales
 from .parameters import exchange_coordinates
 from .project import CENTER_NOISE, MAX_JSON_BYTES, check_budget
 from .segment_editor import SegmentTable
@@ -164,6 +163,9 @@ class Editor(W.QWidget):
         self.row("end_rad_s", "终点 Δ₁/2π · MHz")
         self.row("start_s", "起扫时刻 · μs")
         self.row("stop_s", "停扫时刻 · μs")
+        self.scan_button = W.QPushButton()
+        self.scan_button.clicked.connect(self.edit_scan)
+        self.form.addRow(self.scan_button)
         self.row("finish_s", "结束时刻 · μs")
         self.row("samples", "输出点数")
         self.card("noise", "一次性初始微扰")
@@ -262,8 +264,34 @@ class Editor(W.QWidget):
         self.eta_edit.setText("" if eta is None else str(eta))
         self.edited.emit()
 
+    def edit_scan(self):
+        from .scan_editor import ScanDialog
+
+        try:
+            scan = self.read_scan()
+            initial = self.value("detuning")
+            rate = scales(self.base.model)[0] if self.base.normalized else None
+        except ValueError as error:
+            W.QMessageBox.warning(self, tr("扫频路径"), translate_error(error))
+            return
+        dialog = ScanDialog(self, scan, initial, rate)
+        if dialog.exec() == W.QDialog.Accepted:
+            self.knots = dialog.scan().knots
+            self.update_scan_button()
+            self.edited.emit()
+        dialog.deleteLater()
+
+    def read_scan(self):
+        return replace(self.base.scan, knots=self.knots,
+                       **{k: self.value(k) for k in ("start_s", "stop_s", "end_rad_s")})
+
+    def update_scan_button(self):
+        self.scan_button.setVisible(self.base.scan is not None)
+        self.scan_button.setText(tr("编辑扫频路径 · {0} 个内部节点…", len(self.knots)))
+
     def load(self, project, *, path=None):
         self.base = self.loaded = project
+        self.knots = project.scan.knots if project.scan else ()
         self.invalid.clear()
         self.preset = preset_for(project)
         self.modal = ModalData.from_project(project)
@@ -343,7 +371,7 @@ class Editor(W.QWidget):
                     curve=self.curve, source=self.source.currentData(), drive=self.drive.currentData(),
                     method=self.method.currentData(), units={k: self.units[k].currentText() for k in COEFFICIENTS},
                     modes=self.modes.text(), exact=self.exact, layout=self.layout_state(),
-                    schedule=self.timeline.capture())
+                    schedule=self.timeline.capture(), knots=self.knots)
 
     def restore(self, state):
         with Qt.QSignalBlocker(self):
@@ -364,6 +392,7 @@ class Editor(W.QWidget):
             with Qt.QSignalBlocker(self.modes):
                 self.modes.setText(state["modes"])
             self.timeline.restore(state["schedule"])
+            self.knots = state["knots"]
             self.restore_layout(state["layout"])
             self.select_source()
             self.translate_controls()
@@ -489,6 +518,7 @@ class Editor(W.QWidget):
     def translate_controls(self):
         norm = self.base.normalized
         self.timeline.translate()
+        self.update_scan_button()
         self.describe_segments()
         bind(self.cards["noise"].header, "norm.rms" if norm else "rms")
         bind(self.cards["device"].header, "modes" if norm else "omega0")
@@ -653,7 +683,7 @@ class Editor(W.QWidget):
         draft.solver = solver
         draft.time_s = draft.requested_time_s = self.time_grid(bounds[1]-bounds[0]+1)
         if base.scan is not None:
-            draft.scan = Scan(**{k: self.value(k) for k in ("start_s", "stop_s", "end_rad_s")})
+            draft.scan = self.read_scan()
         changes = {key: self.value(key) for key in FIELDS if key != "d2"}
         if self.timeline.protocol is not None:
             draft.protocol = self.timeline.read()

@@ -105,3 +105,50 @@ def test_evolution_maps_preserve_global_levels_and_five_windows(tmp_path):
         export_stages(path, data)
     with pytest.raises(InterruptedError):
         evolution(project, result, cancelled=lambda: True)
+
+
+def test_stage_navigation_follows_this_trajectory(qt_app, tmp_path, monkeypatch):
+    from pycme.desktop import Window, DEFAULT_EXAMPLE, _tail_measurement
+    from pycme.localization import install_language
+    from pycme import messages
+    from PySide6 import QtWidgets as W
+
+    previous = messages.language
+    win = Window(DEFAULT_EXAMPLE, config_path=tmp_path/"window.ini", language="en")
+    try:
+        project, result, _ = fixture()
+        assert win.result is None and win.sweep_panel.isHidden()
+        win.worker.project = project
+        win.worker.result = replace(result, runtime={"backend": "cpu", "device": "test"})
+        win.worker.hold = _tail_measurement(project, win.worker.result, None)
+        win.show_result()
+        view = win.sweep_panel
+        assert not view.isHidden() and win.sample_slider.value() == view.data.preferred
+        assert "T = 197" in win.sample_info.text()
+        details = []
+        monkeypatch.setattr(W.QDialog, "exec", lambda d: details.append(d.findChild(W.QTextBrowser).toPlainText()))
+        view.info.click()
+        assert "Seed 54\n" in details[-1]
+        assert "Three-bin AC fraction" in details[-1] and "r3" in details[-1]
+        assert "FWHM" in details[-1] and "fwhm_turns" in details[-1]
+        for button, stage in zip(view.buttons, view.data.report.stages, strict=True):
+            button.click()
+            assert win.sample_slider.value() == stage.frame
+            assert view.cursor.value() == pytest.approx(view.data.time[stage.frame])
+        view.mode.setCurrentIndex(1)
+        assert np.array_equal(view.image.image, view.data.spectrum)
+        win.sample_slider.setValue(20)
+        assert view.cursor.value() == pytest.approx(1.)
+        view.toggle.click()
+        assert view.plot.isHidden()
+        win.set_language("zh-CN")
+        assert "单孤子" in view.buttons[3].text()
+        view.info.click()
+        assert "交流主峰三格占比" in details[-1] and "平均半高全宽" in details[-1]
+        win.save_file(tmp_path/"data.csv", "stages")
+        win.load_project("examples/seven_modes.json")
+        assert view.isHidden() and view.data is None
+    finally:
+        win.close()
+        win.deleteLater()
+        install_language(previous)

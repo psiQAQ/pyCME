@@ -23,6 +23,7 @@ from .cuda_plan import RADICES
 from .dark import Tail, observe_tail, profile_size
 from .dispersion import Dispersion, dispersion_curve
 from .editor import Editor, preset_for
+from .evolution import Evolution, evolution, export_stages
 from .normalized import from_device, normalized_project, scales
 from .parameters import load_parameters, save_parameters
 from .run_queue import RunQueue
@@ -30,11 +31,14 @@ from .literature import (CONVERSION, DARK_PRESETS, DYNAMICS_PRESETS, FRONT_MEASU
                          example, observation, preset_title, reading, references, tail_description)
 from .observables import HoldStatistics, hold_statistics, pulse_metrics
 from .solve import Trajectory
+from .sweep import internal_holds
+from .sweep_ui import SweepPanel
 from .version import __version__
 from .units import analysis_eta
 
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+DEFAULT_EXAMPLE = EXAMPLES / "soliton_sweep.json"
 
 
 def guide_build_reason(path):
@@ -214,6 +218,8 @@ def _tail_measurement(project, result, cancelled):
     if result.status != "completed":
         return None
     if project.scan is not None:
+        if project.scan.knots and project.model.g0 > 0 and project.model.kappa[project.model.pump_index] > 0:
+            return evolution(project, result, cancelled=cancelled)
         return hold_statistics(project, result, cancelled=cancelled)
     if project.preset in FRONT_MEASUREMENTS:
         return observe_tail(project, result, cancelled=cancelled)
@@ -268,6 +274,13 @@ class ArchivedHold(Qt.QThread):
             self.hold = _tail_measurement(self.project, self.result, self.isInterruptionRequested)
         except Exception as error:
             self.error = str(error) or type(error).__name__
+
+
+class PlotRows(W.QVBoxLayout):
+    def hasHeightForWidth(self):
+        # Scroll only below the plots' minimum heights. Word-wrapped readings
+        # would otherwise ask the scroll area for a full-size chart per row.
+        return False
 
 
 class DesktopHost(W.QMainWindow):
@@ -516,7 +529,7 @@ class Draft:
     preview: Project | None
     changed: tuple[str, ...]
     pending: bool
-    hold: HoldStatistics | Tail | None
+    hold: HoldStatistics | Tail | Evolution | None
     error: str
     failure: tuple | None
     reading: bool
@@ -625,9 +638,17 @@ class Window(DesktopHost):
         self.panels = []
         self.layouts = {}
         self.plot_protocol = None
-        self.plot_rows = W.QVBoxLayout()
+        charts = W.QWidget()
+        self.plot_rows = PlotRows(charts)
+        self.plot_rows.setContentsMargins(0, 0, 0, 0)
         self.plot_rows.setSpacing(5)
-        right.addLayout(self.plot_rows, 1)
+        self.chart_scroll = W.QScrollArea()
+        self.chart_scroll.setWidgetResizable(True)
+        self.chart_scroll.setFrameShape(W.QFrame.NoFrame)
+        self.chart_scroll.setWidget(charts)
+        self.chart_scroll.setMinimumWidth(400)
+        self.chart_scroll.setMinimumHeight(175)
+        right.addWidget(self.chart_scroll, 1)
         self.active_spectrum = None
         footer = W.QHBoxLayout()
         self.sample_info = label("")
@@ -638,6 +659,9 @@ class Window(DesktopHost):
         footer.addWidget(self.add_plot)
         right.addLayout(footer)
         self.playback = PlaybackBar(self.present_frame)
+        self.sweep_panel = SweepPanel(self.playback, self.save_dialog)
+        right.insertWidget(0, self.sweep_panel, 1)
+        right.setStretch(1, 3)
         self.sample_slider = self.playback.slider
         bind(self.sample_info, "frame")
         self.sample_slider.valueChanged.connect(self.select_sample)
@@ -698,6 +722,7 @@ class Window(DesktopHost):
         from .analysis_ui import translate_analysis
         translate_widgets(self)
         translate_analysis(self)
+        self.sweep_panel.translate()
         if self.case_panel is not None:
             self.case_panel.translate()
         for key, action in self.presets.items():
@@ -830,6 +855,7 @@ class Window(DesktopHost):
         if result is None:
             return
         t = result.time[index]
+        self.sweep_panel.mark(index)
         self.draw(self.project, result.amplitudes[index], t)
         if (self.project.preset in HERR_PRESETS or self.project.preset in DARK_PRESETS or
                 self.project.preset in DYNAMICS_PRESETS) and result.status == "completed":
@@ -926,6 +952,7 @@ class Window(DesktopHost):
             self.backend_menu.setEnabled(not busy)
         self.sample_info.setVisible(self.result is not None)
         self.playback.setEnabled(not busy)
+        self.sweep_panel.setEnabled(not busy)
         self.hold_text.setVisible(self.result is not None and bool(self.hold_text.text()))
         self.cancel_button.setEnabled(busy)
         self.restore_action.setEnabled(not busy and self.editor.preset is not None)
@@ -997,7 +1024,7 @@ class Window(DesktopHost):
             self.worker.result = result
             self.changed = changed_conditions(project, project)
             if result.status == "completed" and (
-                    (project.scan is not None and result.time[-2] >= project.scan.stop_s)
+                    (project.scan is not None and (project.scan.knots or result.time[-2] >= project.scan.stop_s))
                     or (project.scan is None and project.preset in FRONT_MEASUREMENTS)):
                 self.read_hold(project, result)
             self.show_result()
@@ -1017,6 +1044,10 @@ class Window(DesktopHost):
             return
         self.hold_reader = None
         self.hold, self.hold_error = reader.hold, reader.error
+        if isinstance(self.hold, Evolution):
+            self.sweep_panel.display(self.hold)
+            if self.sample_slider.value() == len(self.result.time)-1:
+                self.sweep_panel.seek(self.hold.preferred)
         self.show_hold()
         self.hold_text.setVisible(bool(self.hold_text.text()))
 
@@ -1123,6 +1154,7 @@ class Window(DesktopHost):
         self.traces = SlowTraces(self.project, self.result) if self.result is not None else None
         self.update_eta(redraw=False)
         self.playback.set_frames(len(self.result.time) if self.result is not None else 0, state.frame)
+        self.sweep_panel.display(self.hold if isinstance(self.hold, Evolution) else None)
         self.set_panels(state.panels)
         for panel, ranges in zip(self.panels, state.views, strict=True):
             panel.restore_ranges(*ranges)
@@ -1455,6 +1487,9 @@ class Window(DesktopHost):
         self.restore_action.setVisible(project.preset in TITLES)
         self.guide_button.setText(tr("离线教程") + (" · "+project.preset[:3] if project.preset in TITLES else ""))
         bind(self.guide_button, "离线教程")
+        if result is None and len(internal_holds(project)) == 4 and not project.preset:
+            self.guide_info.show()
+            self.guide_info.setText(tr("按 F5 从当前初场连续扫频。计算后可在演化图上查找单孤子和消失后的末帧。"))
         if project.preset in TITLES:
             bind(self.guide_info, project.preset[:3])
             text = project.preset + " · "
@@ -1470,6 +1505,7 @@ class Window(DesktopHost):
         from .analysis_ui import release_analysis
         release_analysis(self)
         self.playback.set_frames(0)
+        self.sweep_panel.display(None)
         self.cancel_hold_reader()
         self.preview = project
         self.project = self.worker.project = project
@@ -1636,6 +1672,7 @@ class Window(DesktopHost):
         release_analysis(self)
         self.project = self.worker.project
         self.hold, self.hold_error = self.worker.hold, self.worker.error
+        self.sweep_panel.display(None)
         self.reset_plots()
         self.result = self.worker.result
         if self.result is None:
@@ -1644,11 +1681,14 @@ class Window(DesktopHost):
             return
         result = self.result
         try:
-            self.playback.set_frames(len(result.time), len(result.time)-1)
+            data = self.hold if isinstance(self.hold, Evolution) else None
+            frame = data.preferred if data else len(result.time)-1
+            self.playback.set_frames(len(result.time), frame)
+            self.sweep_panel.display(data)
             self.traces = SlowTraces(self.project, result)
             self.update_eta(redraw=False)
             self.draw_traces()
-            self.select_sample(len(result.time)-1)
+            self.select_sample(frame)
         except (ValueError, ArithmeticError) as error:
             self.show_status("failed", "绘图失败    {0}", partial(translate_error, str(error)))
             return
@@ -1673,6 +1713,8 @@ class Window(DesktopHost):
         if self.hold_reader is not None:
             self.hold_text.setText(tr("正在从存档复场分析暗谷…") if self.project.scan is None
                                    else tr("正在从存档复场计算停扫统计…"))
+        elif isinstance(hold, Evolution):
+            self.hold_text.clear()
         elif isinstance(hold, Tail):
             self.hold_text.setText(tail_description(hold))
         elif hold is not None and self.normalized_view(self.project):
@@ -1767,7 +1809,7 @@ class Window(DesktopHost):
 
     def export_destination(self, kind):
         documents = preferences.folder(self.preferences, "export")
-        ext = {"parameters": "parameters.json", "dispersion": "dispersion.json",
+        ext = {"parameters": "parameters.json", "dispersion": "dispersion.json", "stages": "csv",
                "active": "dispersion.json"}.get(kind, kind)
         path, _ = W.QFileDialog.getSaveFileName(
             self, tr("保存到新文件"), documents, f"pyCME (*.{ext})",
@@ -1815,6 +1857,11 @@ class Window(DesktopHost):
                 raise ValueError(tr("结果已更换，请重新导出。"))
             project = original.with_analysis_eta(self.eta_value())
             save_result(path, project, result)
+        elif kind == "stages":
+            if snapshot[1] is not self.result or not isinstance(self.hold, Evolution):
+                raise ValueError(tr("结果已更换，请重新导出。"))
+            export_stages(path, self.hold)
+            return
         elif kind == "csv":
             export_spectrum(path, *snapshot)
             return
