@@ -45,6 +45,10 @@ FRONT_MEASUREMENTS = FRONTS.keys() | EXCITATION.keys()
 DARK_GROUPS = {"E06": "暗脉冲的维持与呼吸", "E07": "分段频移辅助激发", "E08": "亮暗脉冲的转换效率"}
 DYNAMICS_GROUPS = case_readings.GROUPS
 DYNAMICS_PRESETS = case_readings.PRESETS
+EXAMPLE_GROUPS = {
+    "E01": "增益与起振", "E02": "扫频功率台阶", "E03": "多种子统计",
+    "E04": "工作区间与复核", "E05": "单脉冲标度", **DARK_GROUPS, **DYNAMICS_GROUPS,
+}
 
 TITLES = {
     "E01-pair-v1": "E01   小信号增益",

@@ -659,7 +659,7 @@ class Window(DesktopHost):
         self.hints = workspace.hints if workspace else HoverHelp(self)
         main_menu(self, menu)
         if isinstance(path, Project):
-            self.display_project(path)
+            self.display_project(path, title=path.preset if path.preset in TITLES else None)
         else:
             self.load_project(path)
         body.setSizes([374, max(self.width()-405, 400)])
@@ -1858,7 +1858,7 @@ class Window(DesktopHost):
             event.accept()
 
 
-def launch(path=None, *, language=None):
+def launch(path=None, *, language=None, config_path=None):
     from .workspace import Workspace
 
     app = W.QApplication.instance() or W.QApplication(sys.argv)
@@ -1866,6 +1866,6 @@ def launch(path=None, *, language=None):
     app.setApplicationVersion(__version__)
     app.setWindowIcon(QtGui.QIcon(str(Path(__file__).with_name("icon.svg"))))
     example = EXAMPLES / "seven_modes.json"
-    win = Workspace(path or example, config_path=default_config(), language=language)
+    win = Workspace(path or example, config_path=config_path or default_config(), language=language)
     win.show()
     return app.exec()

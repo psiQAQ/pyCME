@@ -2,6 +2,8 @@
 
 [English](README.md) · [中文官网](https://psiqaq.github.io/pyCME/zh/) · [下载 Windows 版](https://github.com/psiQAQ/pyCME/releases/latest) · [交互教材](https://psiqaq.github.io/pyCME/guide/zh/) · [版本记录](CHANGELOG.md)
 
+**Windows 源码启动** · 在仓库根目录双击 [start-pyCME.cmd](start-pyCME.cmd)，按序号选择界面语言、计算后端和起始工程。各步直接按回车采用英文、CPU 和七模示例。[首次配置](#从源码安装和启动)
+
 **从第一对边带的增长，到微腔里出现局域脉冲，跟踪 Kerr 光频梳的形成过程。** 你可以在桌面程序里拖动时间轴，回到 Python 重算同一工程，也可以批量改变初始微扰，比较不同轨迹的统计结果。
 
 ## 从连续光到微腔孤子
@@ -72,10 +74,16 @@ uv run --no-sync python -m pycme run examples/seven_modes.json --output seven.h5
 
 **桌面程序**
 
+首次使用先配置图形界面，以后只需运行第二条命令。
+
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui
-uv run --no-sync python -m pycme --lang zh-CN gui
+.\start-pyCME.cmd
 ```
+
+启动脚本使用仓库的 `.venv`。已激活项目环境时，运行 `python pycme_app.py` 可进入同一菜单。英文提示的第一步选 **2** 可用简体中文界面。起始工程可选七模、固定功率扫频、E01–E12 文献预设或已有 JSON。最后核对选项，按 **1** 启动、**2** 只检查环境、**3** 重新选择。任一步输入 **0** 退出。进入桌面后由你启动仿真。
+
+菜单为 CPU 和 GPU 分别保存设置，放在 `build/source/` 下。选择 GPU 时优先使用 `PYCME_CUDA_IMAGE`，未设置时依次检查 `.venv/cme-device/pycme_sm89.cubin` 和 `build/gpu/dynamics-sm89/pycme_sm89.cubin`。CUDA 检查失败会显示原因并返回菜单。配置方法见 [GPU 计算指南](docs/cuda.md)。要跳过菜单并沿用常规桌面设置，可运行 `uv run --no-sync python -m pycme --lang zh-CN gui`。
 
 要生成离线教材或运行桌面测试，还需准备 Node.js 24。第一条命令会按锁文件重装本地教材构建依赖。详见[教材源码说明](examples/guide/README_zh.md)。
 

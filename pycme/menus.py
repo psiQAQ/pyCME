@@ -121,16 +121,13 @@ def edit_menu(menu, window):
 
 def examples_menu(menu, open_file, open_case, open_study):
     """Documents and research tabs offer the same presets and study entry points."""
-    from .literature import DARK_GROUPS, DYNAMICS_GROUPS, TITLES, preset_title
+    from .literature import EXAMPLE_GROUPS, TITLES, preset_title
     documents = {}
     for title, name in (("七模短时验证", "seven_modes.json"), ("固定功率扫频", "fixed_power.json")):
         documents[command(menu, title, lambda path=name: open_file(path))] = title
     menu.addSeparator()
     groups = {}
-    for case, name in {
-        "E01": "增益与起振", "E02": "扫频功率台阶", "E03": "多种子统计",
-        "E04": "工作区间与复核", "E05": "单脉冲标度", **DARK_GROUPS, **DYNAMICS_GROUPS,
-    }.items():
+    for case, name in EXAMPLE_GROUPS.items():
         group = groups[case] = menu.addMenu(f"{case} · {name}")
         bind(group.menuAction(), case)
     actions = {}

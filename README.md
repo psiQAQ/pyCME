@@ -2,6 +2,8 @@
 
 [简体中文](README_zh.md) · [Website](https://psiqaq.github.io/pyCME/) · [Download for Windows](https://github.com/psiQAQ/pyCME/releases/latest) · [Interactive textbook](https://psiqaq.github.io/pyCME/guide/en/) · [Release notes](CHANGELOG.md)
 
+**Run from source on Windows** · Double-click [start-pyCME.cmd](start-pyCME.cmd) in the repository root. Choose the desktop language, backend and starting project by number. Press Enter at each prompt for English, CPU and the seven-mode example. [First-time setup](#installation-from-source)
+
 **Simulate Kerr frequency combs in a microresonator, from the first pair of sidebands to a localized pulse.** Follow a frequency sweep in the desktop application, repeat it from Python, or compare many initial fields in a batch.
 
 ## From a continuous wave to a soliton
@@ -72,10 +74,16 @@ A successful short run reports `completed` and 81 samples. Existing result files
 
 **Desktop**
 
+Set up the GUI once, then run the second command whenever you want the menu.
+
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui
-uv run --no-sync python -m pycme --lang en gui
+.\start-pyCME.cmd
 ```
+
+The launcher uses the repository's `.venv`. From an active project environment, `python pycme_app.py` opens the same menu. Pick a seven-mode check, a fixed-power sweep, a literature preset (E01–E12) or an existing JSON project. At the summary choose **1** to start, **2** to check the setup without opening a window, or **3** to change your choices. **0** quits at any prompt. Starting the desktop leaves the simulation idle.
+
+The menu uses separate CPU and GPU profiles in `build/source/`. For GPU mode it checks `PYCME_CUDA_IMAGE` first, then `.venv/cme-device/pycme_sm89.cubin` and `build/gpu/dynamics-sm89/pycme_sm89.cubin` if the variable is unset. A failed CUDA check returns to the menu. See [GPU setup](docs/en/cuda.md#running-from-source). To skip the menu and use the regular desktop preferences, run `uv run --no-sync python -m pycme --lang en gui`.
 
 To build the offline textbook or run the desktop tests, also prepare Node.js 24. The first command reinstalls the locked local builder dependencies. See the [book sources](examples/guide/README.md).
 
