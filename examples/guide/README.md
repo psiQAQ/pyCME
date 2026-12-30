@@ -6,6 +6,8 @@ Press **F1** in the desktop application or open `_internal/examples/guide/en/ind
 
 ## Where to start
 
+**Follow one field through a complete sweep.** Start with [Section 18.6](en/chapters/18.md), ID `soliton_sweep`. Compare the single soliton at frame 3941 with the continuous wave at frame 4761. In [Section 20.5](en/chapters/20.md), `sweep-stability` asks if a captured pulse recovers after a perturbation. In [Section 25.6](en/chapters/25.md), `sweep-capture` asks how often fresh noise leads to another capture. The offline figures use measurements from both CPU and CUDA. The app opens only the inputs and waits for you to start.
+
 The [preface](en/chapters/preface.md) maps eight parts, 32 chapters, 12 experiments and ten appendices. Each entry gives prerequisites, a question you can answer and a next step. You can also start with an observation such as a step, drift, a dark pulse or an unexpected efficiency. Experiments appear beside the relevant theory. The lookup table below follows their program IDs.
 
 - **Read a trace.** Start with [the optical bench](en/chapters/01.md), [beats](en/chapters/02.md) and [seven modes](en/chapters/03.md). In the [fixed-power sweep](en/chapters/18.md) compare the stop at sample 241 with the final sample, 641.
@@ -51,6 +53,12 @@ npm --prefix tools/guide test
 ```
 
 After installation the builder works offline. The output files are `examples/guide/en/index.html` and `examples/guide/zh/index.html`. Use `node tools/guide/build.mjs --out build/guide` to generate the same directory structure elsewhere. To check an extracted copy, run `node tools/guide/validate.mjs path/to/pyCME/_internal/examples/guide`. The source GUI can rebuild the book with **Help → Build and open the offline guide**. A failed build reports the cause and leaves validated previews in place when input checks fail. Windows packaging always builds fresh copies.
+
+## Rebuild the sweep figures
+
+Reading and building the HTML reuse [the display data](data/soliton.json). To calculate the sweep alone from the repository root, run `python -m examples.soliton_sweep --run` in the project environment. To reproduce the display data from scratch, run `python -m tools.guide.soliton_data measured.json --compute` with CPU and CUDA available. Each backend runs the main sweep and 102 study trials. Choose a new output filename.
+
+For a faster check, export the default sweep HDF5 and the two study JSON files from each backend. In one folder named `records`, use `sweep-cpu.h5`, `stability-cpu.json` and `capture-cpu.json` and their `-cuda` counterparts. Run `python -m tools.guide.soliton_data measured.json --records records`. The tool checks the project, control, trial inputs and backend before writing. The images use one byte per display sample. Stage decisions and recovery maxima use the original numerical data.
 
 ## Replay the dark-pulse studies
 

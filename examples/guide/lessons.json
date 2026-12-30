@@ -11,6 +11,24 @@
       "Fixed-power sweep"
     ]
   },
+  "18.6": {
+    "soliton_sweep": [
+      "孤子形成与消失",
+      "Soliton formation and extinction"
+    ]
+  },
+  "20.5": {
+    "sweep-stability": [
+      "单孤子抗扰稳定性",
+      "Single-soliton stability"
+    ]
+  },
+  "25.6": {
+    "sweep-capture": [
+      "单孤子捕获鲁棒性",
+      "Single-soliton capture"
+    ]
+  },
   "E01.3": {
     "E01-pair-v1": [
       "E01 小信号增益",

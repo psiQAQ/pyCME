@@ -1,24 +1,25 @@
-"""Native tabs for independent documents and the three long-running studies."""
+"""Native tabs for independent documents and long-running studies."""
 
 from pathlib import Path
 
 from PySide6 import QtCore as Qt, QtWidgets as W
 
 from . import preferences
-from .desktop import DesktopHost, EXAMPLES, STYLE, Window, button, diagnostic
+from .desktop import DEFAULT_EXAMPLE, DesktopHost, EXAMPLES, STYLE, Window, button, diagnostic
 from .grid_ui import GridDialog
 from .hints import HoverHelp, bind
-from .lesson_ui import BASIC, RESEARCH_PAGES, STUDY_PRESETS, LessonFinder, study_key
+from .lesson_ui import BASIC, RESEARCH_PAGES, STUDY_PRESETS, SWEEP_STUDIES, LessonFinder, study_key
 from .literature import TITLES, example, preset_title
 from .localization import translate_widgets
 from .menus import command, examples_menu, hover_action
 from .messages import tr, translate_error
 from .run_queue import RunQueue
 from .study_ui import StudyDialog
+from .sweep_study_ui import SweepStudyPage
 
 
 LIMIT = 10
-RESEARCH = {"grid": "二维扫描", "E03": "多种子统计", "E04": "工作区间与复核"}
+RESEARCH = {"grid": "二维扫描", "E03": "多种子统计", "E04": "工作区间与复核", **SWEEP_STUDIES}
 TABS = """
 QTabWidget::pane {border: none}
 QTabBar::tab {background: #dde6ed; margin-right: 2px; padding: 5px 8px;
@@ -68,7 +69,7 @@ class Workspace(DesktopHost):
         self.statusBar().hide()
         self.statusBar().messageChanged.connect(lambda text: self.statusBar().setVisible(bool(text)))
         self.translate_controls()
-        first = self.add_document(path or EXAMPLES/"seven_modes.json")
+        first = self.add_document(path or DEFAULT_EXAMPLE)
         self.resize(first.initial_size)
 
     @property
@@ -124,9 +125,7 @@ class Workspace(DesktopHost):
             page.grid_action = command(simulation, "二维扫描", lambda: self.open_grid(self.last_document))
 
     def guide_section(self):
-        if isinstance(self.current, Window):
-            return self.current.guide_section()
-        if isinstance(self.current, StudyDialog):
+        if isinstance(self.current, (Window, StudyDialog, SweepStudyPage)):
             return self.current.guide_section()
         return self.current.section
 
@@ -135,6 +134,14 @@ class Workspace(DesktopHost):
 
     def open_lesson(self, key):
         """Only dispatch known entries. A search string is never a path."""
+        if key in SWEEP_STUDIES:
+            if key in self.research:
+                page = self.research[key]
+                self.tabs.setCurrentWidget(page)
+                return page
+            page = SweepStudyPage(self, key)
+            self.research[key] = page
+            return self.attach(page)
         if key in RESEARCH_PAGES:
             page = self.open_study(0 if key == "E03-study" else 2)
             if self.queue.busy(page):
@@ -164,6 +171,8 @@ class Workspace(DesktopHost):
             return
         if isinstance(page, Window):
             self.last_document = page
+        elif isinstance(page, SweepStudyPage):
+            page.refresh_sources()
         self.update_commands()
         self.menuBar().addActions(page.bar.actions())
         self.label_page(page)
@@ -383,6 +392,9 @@ class Workspace(DesktopHost):
             box = W.QMessageBox
             return box.question(self, tr("二维扫描"), tr("放弃未另存的网格、停扫结果和复核记录？"),
                                 box.Discard | box.Cancel, box.Cancel) == box.Discard
+        if isinstance(page, SweepStudyPage) and page.unsaved:
+            self.tabs.setCurrentWidget(page)
+            return page.confirm_discard()
         return True
 
     def confirm_stop(self):
@@ -407,6 +419,10 @@ class Workspace(DesktopHost):
         for page in pages:
             if isinstance(page, Window) and not self.confirm_page(page):
                 return False
+        studies = {p: p.study for p in pages if isinstance(p, SweepStudyPage)}
+        for page in studies:
+            if not self.confirm_page(page):
+                return False
         reviewed = {}
         if grid:
             reviewed = {kind: grid.maps[kind] for kind in grid.unsaved}
@@ -417,8 +433,9 @@ class Workspace(DesktopHost):
         # Modal prompts process queued completion signals. A newly finished map
         # was never part of the user's previous discard decision.
         if grid and any(reviewed.get(k) is not grid.maps[k] for k in grid.unsaved):
-            return self.confirm_page(grid)
-        return True
+            if not self.confirm_page(grid):
+                return False
+        return all(page.study is before or self.confirm_page(page) for page, before in studies.items())
 
     def close_current(self):
         self.close_page(self.current)

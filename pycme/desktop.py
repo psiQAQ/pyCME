@@ -1399,6 +1399,10 @@ class Window(DesktopHost):
         preset = self.editor.base.preset
         if preset in TITLES:
             return "run-" + preset
+        if self.basic_lesson in ("sweep-stability", "sweep-capture"):
+            return "run-" + self.basic_lesson
+        if self.editor.knots or isinstance(self.hold, Evolution):
+            return "run-soliton_sweep"
         return "run-" + self.basic_lesson if self.basic_lesson else "welcome"
 
     def open_guide(self, checked=False, *, section=None, rebuild=False):
@@ -1930,7 +1934,6 @@ def launch(path=None, *, language=None, config_path=None):
     app.setApplicationName("pyCME")
     app.setApplicationVersion(__version__)
     app.setWindowIcon(QtGui.QIcon(str(Path(__file__).with_name("icon.svg"))))
-    example = EXAMPLES / "seven_modes.json"
-    win = Workspace(path or example, config_path=config_path or default_config(), language=language)
+    win = Workspace(path, config_path=config_path or default_config(), language=language)
     win.show()
     return app.exec()

@@ -557,11 +557,14 @@ def test_changing_only_rms_scales_loaded_older_numpy_perturbation(window):
 def test_bundled_examples_load_from_a_foreign_directory_without_creating_outputs(window, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     menu = window.examples_button.menu()
-    for action, expected in zip(menu.actions()[:2], (7, 97), strict=True):
+    projects = [("孤子形成与消失", 97, 54), ("七模短时验证", 7, None), ("固定功率扫频", 97, 42)]
+    for action, (title, modes, seed) in zip(menu.actions()[:3], projects, strict=True):
+        assert action.text() == title
         action.trigger()
-        assert window.editor.base.model.mu.size == expected
+        assert window.editor.base.model.mu.size == modes
+        if seed is not None:
+            assert window.editor.base.perturbation.seed == seed
         assert window.status == "ready"
-    assert window.editor.base.perturbation.seed == 42
     assert not list(tmp_path.iterdir())
 
 

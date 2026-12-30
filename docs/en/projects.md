@@ -46,6 +46,25 @@ print(len(loaded.points), len(held.points), held.status)
 
 The first run should print `6 2 completed`. Change the path before saving again. This short example checks data flow. The 11 hold samples are insufficient for classification. The Python scan API measures duration in the solver’s internal seconds, so divide dimensionless time by rate. The desktop uses T directly.
 
+## Sweep from noise to soliton extinction
+
+The source launcher opens [Soliton formation and extinction](../../examples/soliton_sweep.json) with 97 modes and the complex initial field for seed 54. Press **F5** to integrate. Reopen the project under **Examples**. Run the defaults first.
+
+1. Read slow time T along the evolution map. Detuning α is marked above the observation windows. Switch between intensity and spectrum without losing the current frame. Click a time to move all three plots together. The color scale stays fixed throughout each view.
+2. Visit the primary comb, irregular MI, breather, single soliton and final continuous wave. If a stable single soliton is detected, the display opens in that window. The reference run has 4761 frames and selects frame 3941. The pump remains on after extinction. Changing the inputs may remove a stage. Use **Evidence** and the stage CSV for the measured windows, criteria and readings.
+3. Use **Edit sweep path** to inspect, insert or remove interior points. Enter T and α in the normalized panel or μs and MHz in the device panel. Set the start, end of the ramp and final simulation time on the main panel. Equal successive detunings make a hold. Other segments are linear. The same field evolves continuously. Stage classification needs four internal holds followed by a final observation window. Insufficient sampling leaves decisions unresolved.
+4. Save the inputs as a project JSON. The optional `scan.knots` array stores increasing `[time in s, detuning in rad/s]` pairs strictly between `start_s` and `stop_s`. Omitting it selects a single linear ramp. Export the result HDF5 to retain every complex field. Reopening it runs the window analysis again.
+
+### Can the captured pulse recover?
+
+Keep the completed run open or load its result HDF5. Under **Examples → Single-soliton stability**, select a source, a frame inside the stable window and a duration. The defaults evolve a control and 18 perturbed fields at the pump and detuning of that frame. Select **Run study**, then choose a row to compare the raw and translation-aligned relative errors in the complex field. One soliton must persist throughout the final window and the maximum aligned error must be at most one tenth of the initial perturbation. See [Section 20.5](../../examples/guide/en/chapters/20.md).
+
+### Does a new initial field lead to capture?
+
+Choose **Examples → Single-soliton capture**. Check the project input, first seed, number of trials, perturbation levels, backend and budget. Select **Run study**. The defaults repeat 83 sweeps from the beginning, with one control, 18 nearby initial fields and independent seeds 1000–1063. Read the single-soliton and all-five counts separately. A run can reach a single soliton even when breathing is unresolved. See [Section 25.6](../../examples/guide/en/chapters/25.md).
+
+Start either study separately. Stopping keeps the trials already analyzed. The study JSON stores actual initial fields, settings, runtime information and readings. Stability records include both error traces and shifts. Use **Open trial input** to inspect the conditions or **Replay selected** to recalculate a full trajectory and export its HDF5. In a capture study, **Compare runs** reads another matching JSON, checks the paired initial fields and compares decisions. The CSV keeps one row for every trial, including pending ones.
+
 ## Compare runs in tabs
 
 - Opening a project, example or literature preset creates a tab. These share a limit of ten. The 2D scan, seed ensemble and operating-region review each have one additional tab.

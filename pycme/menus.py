@@ -122,11 +122,13 @@ def edit_menu(menu, window):
 def examples_menu(menu, open_file, open_case, open_study, workspace=None):
     """Documents and research tabs offer the same presets and study entry points."""
     from .literature import EXAMPLE_GROUPS, TITLES, preset_title
-    from .lesson_ui import BASIC, RESEARCH_PAGES
+    from .lesson_ui import BASIC, RESEARCH_PAGES, SWEEP_STUDIES
     documents = {}
     for name, title in BASIC.items():
         documents[command(menu, title, lambda path=name: open_file(path + ".json"))] = title
     if workspace:
+        for key, title in SWEEP_STUDIES.items():
+            command(menu, title, lambda name=key: workspace.open_lesson(name))
         command(menu, "查找教材示例…", workspace.find_lesson)
     menu.addSeparator()
     groups = {}

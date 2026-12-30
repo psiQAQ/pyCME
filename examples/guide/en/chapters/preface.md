@@ -1,6 +1,6 @@
 # What can I learn from this spectrum?
 
-[Start with Chapter 1](#model) · [Try seven modes](#firstRun) · [Find a phenomenon](#symptoms) · [Detailed contents](#overview) · [Look up a program ID](#example-index)
+[Start with Chapter 1](#model) · [Watch a single soliton form and disappear](#step-18-6) · [Try seven modes](#firstRun) · [Find a phenomenon](#symptoms) · [Detailed contents](#overview) · [Look up a program ID](#example-index)
 
 ## Introduction · Why turn a continuous laser into a frequency ruler?
 
@@ -23,6 +23,8 @@ Now turn on just one laser. Send light along a waveguide next to a ring and spli
 | Review a study | Enter via the [experiment index](#example-index) or F1. Check version, preparation, observation window and definition. Use prerequisites below, then [Chapters 30–32](#limits). | Explain discrepancies between estimates from a graph, analytic approximations and independent runs. Design a counterexample test. |
 
 To find out whether detuning narrows a pulse, first read the separation of the two dots on the [width plot](#fig-scaling). Next follow the [conversion in Chapter 19](#step-19-4). In [E05.4](#step-E05-4) separate approximation, graph reading and numerical errors. You can stop after any of these questions.
+
+**Start with the default project.** The source launcher loads only the inputs. Press F5, then use the [evolution map in Chapter 18](#fig-solitonPath) to compare frame 3941 with the last frame. How much disturbance can one pulse survive? Hold detuning fixed and perturb an established soliton in [Chapter 20](#step-20-5). Will fresh noise lead to capture again? Repeat the sweep with 64 seeds in [Chapter 25](#step-25-6). All three figures contain measured records and work offline.
 
 ## Your first trip between book and program
 

@@ -23,13 +23,14 @@
 | [E08](#E08) | 新梳光从哪个端口取出？ | Xue [@sol-xue-efficiency] | [29](#conversion) |
 | [E11](#E11) | 只移动泵模能提高效率吗？ | Helgason [@case-helgason2023] | [29](#conversion) |
 
-第一次动手先用[七模短时验证](#run-seven_modes)，想看一次从扫描到停扫的全程就选[固定功率扫频](#run-fixed_power)。若只想核对量纲，可直接查[附录 I](#I)。
+想看一趟扫描中脉冲的来去，先选默认的[孤子形成与消失](#run-soliton_sweep)。练习读单帧用[七模短时验证](#run-seven_modes)。对比停扫之后的演化，用[固定功率扫频](#run-fixed_power)。若只想核对量纲，可直接查[附录 I](#I)。
 
 ## J.2　基础工程、预设与研究方案
 
-共 75 个入口。按下 `/` 可用编号、中英文名称或作者搜索。选下列任一项可跳到相应参数行，那里列出两种名称。在 pyCME 选择“示例 → 查找教材示例…”，粘贴或键入编号。回到程序时按 `F1` 或点“离线教程”。
+共 78 个入口。按下 `/` 可用编号、中英文名称或作者搜索。选下列任一项可跳到相应参数行，那里列出两种名称。在 pyCME 选择“示例 → 查找教材示例…”，粘贴或键入编号。回到程序时按 `F1` 或点“离线教程”。
 
-- 两个基础工程和 56 个版本化预设打开计算输入。先确认模型、初态和时刻，再自行启动计算。
+- 三个基础工程和 56 个版本化预设打开计算输入。先确认模型、初态和时刻，再自行启动计算。
+- [单孤子抗扰稳定性](#run-sweep-stability)需要先有稳定单孤子的实算复场。[单孤子捕获鲁棒性](#run-sweep-capture)从初场开始，每次重走同一条路径。
 - `E03-study` 和 `E04-study` 分别打开统计页与判读页。再次进入时先看已有设置。做 E04 时，先写自己的判读，再展开对照。
 - 另有 15 项案例研究方案，分布在 E09、E10、E11 和 E12。查找后程序选中方案，等待你启动。已打开的报告可能来自另一方案，先读报告名称。
 
@@ -68,7 +69,8 @@
 | 读数 | 内容与条件 | 复算入口和输出 |
 |---|---|---|
 | [3](#seven) | 7 模的 81 帧复场，教学输入 | `python -m examples.seven_modes` 打印 JSON，原表 `seven.json` |
-| [18](#start) | 97 模、641 帧、32 000 步，保留七个代表帧的复场 | `python -m examples.guide.data.scan` 替换 `scan.json` |
+| [18.1](#step-18-1) | 固定功率扫频。97 模、641 帧、32 000 步，保留七个代表帧的复场 | `python -m examples.guide.data.scan` 替换 `scan.json` |
+| [18.6](#step-18-6)、[20.5](#step-20-5)、[25.6](#step-25-6) | CPU 与 CUDA 各一条 4761 帧的连续扫描、19 条恢复和 83 条捕获记录，含对照 | `python -m tools.guide.soliton_data measured.json --compute` 另写一份数据，须有两个后端。仅检查主例用 `python -m examples.soliton_sweep --run` |
 | [24](#sensitivity) | 从停扫帧接续的 401 个时刻，局部与连续半步 | `python -m examples.guide.data.restart` 替换 `restart.json` |
 | [31](#goals) | 两个种子，各四组 CPU 计算 | `python -m examples.guide.data.controlled` 打印对照。加 `--write-traces` 替换 `controlled.json` |
 | [32](#evidence) | 两种扫速的预检与独立示例 | `python -m examples.guide.data.scanrate` 替换 `scanrate.json` |

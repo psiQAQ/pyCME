@@ -39,7 +39,7 @@ def source(monkeypatch, tmp_path):
     return tmp_path
 
 
-def test_two_choices_open_seven_modes_then_examples_are_available(source, monkeypatch, qt_app, capsys):
+def test_two_choices_load_only_the_sweep_then_examples_are_available(source, monkeypatch, qt_app, capsys):
     from pycme import messages
     from pycme.workspace import Workspace
 
@@ -52,12 +52,16 @@ def test_two_choices_open_seven_modes_then_examples_are_available(source, monkey
             assert not win.queue.active and page.result is None
             assert Path(win.preferences.fileName()).parent == pycme_app.PROFILE_DIR
             assert win.pages == [page]
-            assert page.filename.caption == "seven_modes.json"
-            assert page.editor.base.model.mu.size == 7
+            assert page.filename.caption == "soliton_sweep.json"
+            assert page.guide_section() == "run-soliton_sweep"
+            assert page.editor.base.model.mu.size == 97
+            assert page.editor.snapshot().perturbation.seed == 54
+            assert len(page.editor.snapshot().scan.knots) == 8
             seen.append((messages.language, page.backend.currentData()))
             page.presets["E09-yu-v1"].trigger()
             assert win.current.editor.base.preset == "E09-yu-v1"
             assert win.pages == [page, win.current]
+            assert win.open_lesson("seven_modes").editor.base.model.mu.size == 7
         finally:
             win.close()
             win.deleteLater()
@@ -67,7 +71,7 @@ def test_two_choices_open_seven_modes_then_examples_are_available(source, monkey
     answers(monkeypatch, "", "")
     assert pycme_app.main([]) == 0
     out = capsys.readouterr().out
-    assert "English" in out and "CPU" in out and "Seven" in out
+    assert "English" in out and "CPU" in out and "Soliton" in out
     answers(monkeypatch, "bad", "-1", "4", "2", "1")
     assert pycme_app.main([]) == 0
     assert "Choose a number" in capsys.readouterr().out
@@ -106,5 +110,5 @@ def test_batch_finds_its_own_environment_from_another_directory(source):
                             cwd=elsewhere, input="\n0\n", capture_output=True,
                             encoding="utf-8", timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "Seven-mode" in result.stdout and "Compute backend" in result.stdout
+    assert "Soliton" in result.stdout and "Compute backend" in result.stdout
     assert "Exiting the launcher" in result.stdout

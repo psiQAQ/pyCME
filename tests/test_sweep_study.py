@@ -133,3 +133,70 @@ def test_capture_rates_keep_unresolved_and_mismatched_inputs_out_of_switches(tmp
     path.write_text(json.dumps(data), encoding="utf8")
     with pytest.raises(ValueError, match="input"):
         StudyResult.load(path)
+
+
+def test_study_tabs_use_distinct_sources_and_never_run_on_open(qt_app, tmp_path, monkeypatch):
+    from PySide6 import QtWidgets as W
+    from pycme.workspace import Workspace
+    from pycme import messages
+    from pycme.localization import install_language
+    from pycme.evolution import evolution
+    from test_sweep_evidence import fixture
+
+    previous = messages.language
+    desk = Workspace(config_path=tmp_path/"settings.ini", language="en")
+    monkeypatch.setattr(W.QMessageBox, "question", lambda *a: W.QMessageBox.Discard)
+    try:
+        desk.show()
+        qt_app.processEvents()
+        doc = desk.current
+        page = desk.open_lesson("sweep-stability")
+        assert not page.run_button.isEnabled() and desk.queue.active is None
+        assert desk.guide_section() == "run-sweep-stability"
+        capture = desk.open_lesson("sweep-capture")
+        assert capture.run_button.isEnabled() and capture.study is None
+        assert desk.guide_section() == "run-sweep-capture"
+        assert capture.make_plan().base.same_calculation(doc.editor.snapshot())
+        desk.tabs.setCurrentWidget(doc)
+        p, result, _ = fixture()
+        doc.worker.project = p
+        doc.worker.result = replace(result, runtime={"backend": "cpu", "device": "test"})
+        doc.worker.hold = evolution(p, result)
+        doc.show_result()
+        assert desk.open_lesson("sweep-stability") is page
+        assert page.run_button.isEnabled()
+        assert page.make_plan().frame == doc.hold.preferred
+        page.frame.setValue(doc.hold.preferred+4)
+        page.levels.setText("1e-19")
+        assert not page.run_button.isEnabled() and "precision" in page.budget.text()
+        page.levels.setText("0, 1")
+        assert not page.run_button.isEnabled()
+        page.levels.setText("1e-4")
+        desk.set_language("zh-CN")
+        assert len(page.make_plan().cases) == 7
+        assert page.make_plan().frame == doc.hold.preferred+3
+        # A path created in the editor is eligible even before saving it.
+        from pycme import Project
+        linear = Project(p.model, p.perturbation, p.time_s, normalized=True,
+                         scan=replace(p.scan, knots=()), **p.solver)
+        drafted = desk.add_document(linear, title="Ramp")
+        drafted.editor.knots = p.scan.knots
+        drafted.editor.edited.emit()
+        assert drafted.guide_section() == "run-soliton_sweep"
+        desk.open_lesson("sweep-capture")
+        capture.source.setCurrentIndex(capture.source.findData(drafted.serial))
+        assert capture.document() is drafted
+        assert capture.make_plan().base.same_calculation(drafted.editor.snapshot())
+        # Capture uses the current draft. Recovery continues from the measured field.
+        doc.editor.knots = doc.editor.knots[:-1]
+        doc.editor.edited.emit()
+        capture.source.setCurrentIndex(capture.source.findData(doc.serial))
+        assert not capture.run_button.isEnabled()
+        assert desk.open_lesson("sweep-stability").make_plan().source.same_calculation(p)
+        page.display(StudyResult(page.make_plan(), "cpu", "cancelled", (), {}), saved=True)
+        assert "已取消" in page.status.text()
+        assert desk.queue.active is None and not desk.queue.waiting
+    finally:
+        desk.close()
+        desk.deleteLater()
+        install_language(previous)

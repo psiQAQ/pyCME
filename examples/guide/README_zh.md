@@ -8,6 +8,8 @@
 
 ## 从哪一章开始
 
+**看同一个场怎样扫出孤子。** 打开 [18.6 节](chapters/18.md)的 `soliton_sweep`，对比第 3941 帧的单孤子和第 4761 帧的连续波。[20.5 节](chapters/20.md)的 `sweep-stability` 检查已形成的脉冲受扰后能否恢复。[25.6 节](chapters/25.md)的 `sweep-capture` 检查换一份噪声再扫时能否捕获单孤子。书中可直接查看 CPU 和 CUDA 实算记录。程序只加载工程输入，等待手动运行。
+
 从[卷首](chapters/preface.md)进入。全书按物理问题分为八篇，32 章中穿插 12 个实验，最后是附录 A–J。卷首详目给出先修、学完能判断什么、下一站，也可以从台阶、漂移、暗脉冲或效率反查。实验沿用程序编号，下面的查找表按编号排列。
 
 - **先看懂图。** 从[测量光路](chapters/01.md)到[拍频](chapters/02.md)，再用[七个模式](chapters/03.md)拼出一圈波形。想看一次完整扫描，按[第 18 章](chapters/18.md)比较第 241 帧停扫和第 641 帧末态。
@@ -63,6 +65,12 @@ npm.cmd --prefix tools/guide test
 源码桌面版可选择“帮助 → 构建并打开离线教程”。打开普通教程和案例时遇到文件缺失或发现源文件比预览新，会先提示。切换源码版本、删除文件或更换排版工具后请主动重建。若出现模块缺失提示，确认 `node --version` 和当前环境的模块位置，按上面的方法准备。若提示具体章节、公式或链接，修正后重试。构建失败不会打开旧文件冒充本次结果。
 
 指定 `--out build/guide` 可以单独生成到构建目录。Windows 打包走相同入口，每次从受版本控制的源文件生成，保留当次 `guide.log`。便携版只携带校验过的 HTML。依赖故障或内容不一致会中止打包。
+
+## 复算完整扫频和两项研究
+
+阅读和构建 HTML 时直接使用[书内数据](data/soliton.json)。要单独核对主例，在仓库根目录用项目环境运行 `python -m examples.soliton_sweep --run`。要从头生成双后端图表，运行 `python -m tools.guide.soliton_data measured.json --compute`。须同时具备 CPU 和 CUDA，每端各运行主例一次和研究试验 102 次。输出请用新文件名。
+
+已有记录时，把两端默认工程的结果 HDF5、两项研究的 JSON 放入 `records` 目录。文件名用 `sweep-cpu.h5`、`stability-cpu.json`、`capture-cpu.json`，另三份把 `-cpu` 换成 `-cuda`。运行 `python -m tools.guide.soliton_data measured.json --records records`。工具先核对工程、对照、逐次初场和后端，再生成数据。热图每个显示点用一个字节，阶段判定与恢复误差最大值均从原始数值记录读取。
 
 ## 暗脉冲复算
 

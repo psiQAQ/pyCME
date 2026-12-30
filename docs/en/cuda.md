@@ -12,6 +12,7 @@ The current kernels target NVIDIA device 0 with compute capability 8.9. Earlier 
 
 | Workload | Backend |
 |---|---|
+| [Soliton sweep, stability and capture](projects.md#sweep-from-noise-to-soliton-extinction) in the source edition | CPU or GPU. Both default to seed 54. Pair independent trials by initial field and report capture and all five stages separately |
 | Seven-mode check, fixed-power sweep, E01, E02 RK4, E03, E04, E05 | CPU or GPU. Use the same initial field, mode window, step size and output times |
 | Original E02 reference, direct summation, DOP853, off-center windows | CPU |
 | Built-in RK4 presets in E06–E12, source edition | CPU or GPU. The 15 [case studies](dynamics.md) in E09–E12 have independent backend and storage controls |

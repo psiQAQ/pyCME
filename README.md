@@ -2,7 +2,7 @@
 
 [简体中文](README_zh.md) · [Website](https://psiqaq.github.io/pyCME/) · [Download for Windows](https://github.com/psiQAQ/pyCME/releases/latest) · [Interactive textbook](https://psiqaq.github.io/pyCME/guide/en/) · [Release notes](CHANGELOG.md)
 
-**Run from source on Windows** · Double-click [start-pyCME.cmd](start-pyCME.cmd) in the repository root. Choose the language and backend, or press Enter twice for English and CPU. The desktop opens the seven-mode project. Choose other cases from **Examples**. [First-time setup](#installation-from-source)
+**Run from source on Windows** · Double-click [start-pyCME.cmd](start-pyCME.cmd) in the repository root. Choose the language and backend by number, or press Enter twice for English and CPU. The desktop loads the editable [soliton sweep](examples/soliton_sweep.json). Press **F5** to start the calculation. [First-time setup](#installation-from-source)
 
 **Simulate Kerr frequency combs in a microresonator, from the first pair of sidebands to a localized pulse.** Follow a frequency sweep in the desktop application, repeat it from Python, or compare many initial fields in a batch.
 
@@ -83,7 +83,9 @@ uv sync --locked --inexact --python 3.12 --extra gui
 
 The launcher uses the repository's `.venv`. From an active project environment, `python pycme_app.py` opens the same menu. Choose **1** for English or **2** for Simplified Chinese, then **1** for CPU or **2** for NVIDIA GPU. Enter **0** at either prompt to quit.
 
-The seven-mode project opens immediately after the second choice. Press **F5** to run it, use **Examples** for a fixed-power sweep or a literature case (E01–E12), or press **Ctrl+O** to open your own project.
+The [default experiment](examples/guide/en/chapters/18.md) follows the same field from noise through a primary comb, irregular modulation instability, breathing, a stable single soliton and extinction. Run it once, then click the stage buttons or the evolution map to move all three plots together. Compare the single soliton at frame 3941 with **Last frame** (4761). Press **F1** for the corresponding textbook section.
+
+Under **Examples**, **Single-soliton stability** perturbs the captured pulse at fixed detuning. **Single-soliton capture** repeats the sweep with different initial fields. **Seven-mode check** remains available for the short 81-frame exercise in Chapter 3, alongside **Fixed-power sweep** and E01–E12. Use **Ctrl+O** to open your own project.
 
 The menu uses separate CPU and GPU profiles in `build/source/`. For GPU mode it checks `PYCME_CUDA_IMAGE` first, then `.venv/cme-device/pycme_sm89.cubin` and `build/gpu/dynamics-sm89/pycme_sm89.cubin` if the variable is unset. A failed CUDA check returns to the menu. See [GPU setup](docs/en/cuda.md#running-from-source). To skip the menu and use the regular desktop preferences, run `uv run --no-sync python -m pycme --lang en gui`.
 

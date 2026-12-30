@@ -49,7 +49,7 @@ def check_cuda(project):
 
 
 def source_menu():
-    print("pyCME | Seven-mode check")
+    print("pyCME | Soliton formation and extinction")
     print("Enter a number or press Enter for option 1.")
     language = choose("Desktop language", {"en": "English", "zh-CN": "Simplified Chinese"})
     backends = {"cpu": "CPU", "cuda": "NVIDIA GPU (CUDA)"}
@@ -57,11 +57,11 @@ def source_menu():
 
     from PySide6.QtCore import QSettings
     from pycme import Project
-    from pycme.desktop import EXAMPLES, launch
+    from pycme.desktop import DEFAULT_EXAMPLE, launch
     from pycme.preferences import backend_key
 
     while backend == "cuda":
-        project = Project.load(EXAMPLES / "seven_modes.json")
+        project = Project.load(DEFAULT_EXAMPLE)
         try:
             check_cuda(project)
             break

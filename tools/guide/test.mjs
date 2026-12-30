@@ -299,7 +299,7 @@ test('complete book preserves the original experiments and can be printed offlin
   assert.deepEqual(en, zh);
   const lessons = JSON.parse(readFileSync(join(root, 'examples/guide', book.lessons), 'utf8'));
   const experiments = Object.values(lessons).flatMap(group => Object.keys(group));
-  assert.equal(new Set(experiments).size, 75);
+  assert.equal(new Set(experiments).size, 78);
   for (const guide of [html, english]) {
     const pages = [...guide.matchAll(/<section id="([\w-]+)"/g)].map(m => m[1]);
     assert.equal(pages[0], 'welcome');

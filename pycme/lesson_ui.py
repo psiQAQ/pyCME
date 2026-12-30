@@ -9,7 +9,8 @@ from .literature import TITLES, preset_title
 from .messages import EN, tr
 
 
-BASIC = {"seven_modes": "七模短时验证", "fixed_power": "固定功率扫频"}
+BASIC = {"soliton_sweep": "孤子形成与消失", "seven_modes": "七模短时验证", "fixed_power": "固定功率扫频"}
+SWEEP_STUDIES = {"sweep-stability": "单孤子抗扰稳定性", "sweep-capture": "单孤子捕获鲁棒性"}
 RESEARCH_PAGES = {"E03-study": "E03   多种子统计…", "E04-study": "E04   工作区间与复核…"}
 # Open the same project as the example menu. The panel owns the protocol and its settings.
 STUDY_PRESETS = {
@@ -28,6 +29,7 @@ def study_key(name):
 
 def lesson_titles():
     titles = {key: (title, EN[title]) for key, title in BASIC.items()}
+    titles.update({key: (title, EN[title]) for key, title in SWEEP_STUDIES.items()})
     for key, title in TITLES.items():
         titles[key] = (title, preset_title(key, english=True))
     for key, title in RESEARCH_PAGES.items():
@@ -78,7 +80,7 @@ class LessonFinder(W.QDialog):
             if needle and not any(needle in search_text(s) for s in (key, *titles)):
                 continue
             name = titles[1 if messages.language == "en" else 0]
-            if "-study" in key:
+            if "-study" in key or key in SWEEP_STUDIES:
                 name = tr("研究") + " · " + name
             item = W.QListWidgetItem(f"{key}    {name}")
             item.setData(Qt.Qt.UserRole, key)

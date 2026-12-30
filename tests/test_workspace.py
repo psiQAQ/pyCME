@@ -105,7 +105,8 @@ def test_example_submenus_match_documents_and_research_in_both_languages(desk):
         menu = next(a.menu() for a in page.bar.actions() if a.text() in ("示例", "Examples"))
         groups = {a.text()[:3]: a.menu() for a in menu.actions() if a.menu()}
         assert list(groups) == [f"E{i:02d}" for i in range(1, 13)]
-        assert menu.actions()[0].text() in ("七模短时验证", "Seven-mode check")
+        assert menu.actions()[0].text() in ("孤子形成与消失", "Soliton formation and extinction")
+        assert menu.actions()[1].text() in ("七模短时验证", "Seven-mode check")
         presets = page.presets if hasattr(page, "presets") else page.case_actions
         assert list(presets) == list(TITLES)
         for key, action in presets.items():
@@ -459,7 +460,7 @@ def test_each_book_entry_opens_its_own_input_and_returns_to_the_same_row(
     entries = json.loads((EXAMPLES / "guide/lessons.json").read_text("utf8"))
     book = {key: names for group in entries.values() for key, names in group.items()}
     titles = lesson_titles()
-    assert len(book) == len(titles) == sum(len(group) for group in entries.values()) == 75
+    assert len(book) == len(titles) == sum(len(group) for group in entries.values()) == 78
     assert {key: list(map(search_text, names)) for key, names in titles.items()} == {
         key: list(map(search_text, names)) for key, names in book.items()
     }
@@ -489,6 +490,8 @@ def test_each_book_entry_opens_its_own_input_and_returns_to_the_same_row(
             assert page.case_panel.isVisible()
             assert page.case_panel.study.currentData() == key.split("-study-")[1]
             assert page.case_panel.report is None
+        elif key in ("sweep-stability", "sweep-capture"):
+            assert page.section == key and desk.open_lesson(key) is page and page.study is None
         elif key.endswith("-study"):
             assert page.section == key[:3] and desk.open_lesson(key) is page
         elif key.startswith("E"):

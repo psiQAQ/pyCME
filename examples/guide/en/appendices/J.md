@@ -23,13 +23,14 @@ The rows follow reading order. The author column identifies a starting paper. Ea
 | [E08](#E08) | Where do we measure the new lines? | Xue [@sol-xue-efficiency] | [29](#conversion) |
 | [E11](#E11) | Does shifting only the pump help? | Helgason [@case-helgason2023] | [29](#conversion) |
 
-Begin with the [seven-mode check](#run-seven_modes). For a complete ramp and hold, open the [fixed-power scan](#run-fixed_power). For dimensions and conversions use [Appendix I](#I).
+Follow one sweep in the default [soliton formation and extinction](#run-soliton_sweep) project. For practice reading one frame, try the [seven-mode check](#run-seven_modes). For evolution after a ramp ends, open the [fixed-power scan](#run-fixed_power). For dimensions and conversions use [Appendix I](#I).
 
 ## J.2 Base projects, presets and studies
 
-There are 75 entries. Press `/` and search by ID, Chinese or English name, or author. Choose a link below to reach a parameter row containing both names. In pyCME choose Examples → Find a textbook example… and paste or type the ID. Use `F1` or the offline guide button to return to the book.
+There are 78 entries. Press `/` and search by ID, Chinese or English name, or author. Choose a link below to reach a parameter row containing both names. In pyCME choose Examples → Find a textbook example… and paste or type the ID. Use `F1` or the offline guide button to return to the book.
 
-- Two base projects and 56 versioned presets open calculation inputs. Confirm the model, initial state and timing before starting.
+- Three base projects and 56 versioned presets open calculation inputs. Confirm the model, initial state and timing before starting.
+- [Single-soliton stability](#run-sweep-stability) requires a computed field with a stable single soliton. [Single-soliton capture](#run-sweep-capture) starts from the initial field and repeats the path for each trial.
 - `E03-study` and `E04-study` open the statistics and classification tabs. Check existing settings when returning. Record your own E04 decisions before expanding the comparison.
 - Another 15 schemes belong to E09, E10, E11 and E12. The finder selects a study for you to start. A displayed report may be from another scheme. Check its name first.
 
@@ -68,7 +69,8 @@ The commands below are for readers with a source checkout. Run from the reposito
 | Readout | Data and conditions | Command and output |
 |---|---|---|
 | [3](#seven) | 81 frames of seven complex modes, teaching input | `python -m examples.seven_modes` prints JSON, stored as `seven.json` |
-| [18](#start) | 97 modes, 641 frames, 32,000 steps, complex fields for seven selected frames | `python -m examples.guide.data.scan` replaces `scan.json` |
+| [18.1](#step-18-1) | Fixed-power sweep. 97 modes, 641 frames, 32,000 steps, complex fields for seven selected frames | `python -m examples.guide.data.scan` replaces `scan.json` |
+| [18.6](#step-18-6), [20.5](#step-20-5), [25.6](#step-25-6) | Per backend, one 4761-frame sweep, 19 recovery and 83 capture trials including controls | `python -m tools.guide.soliton_data measured.json --compute` writes a new file and needs both CPU and CUDA. For just the main scan use `python -m examples.soliton_sweep --run` |
 | [24](#sensitivity) | 401 times from the stop, local and continuous half steps | `python -m examples.guide.data.restart` replaces `restart.json` |
 | [31](#goals) | Two seeds with four CPU runs each | `python -m examples.guide.data.controlled` prints the comparison. Add `--write-traces` to replace `controlled.json` |
 | [32](#evidence) | Numerical checks and separate paired scans | `python -m examples.guide.data.scanrate` replaces `scanrate.json` |
