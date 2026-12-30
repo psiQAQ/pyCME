@@ -32,6 +32,11 @@
   p,li{orphans:3;widows:3}
   p{margin:2.3mm 0}
   p:has(>a:only-child[href^="#answer-"]){display:none}
+  section>p:has(+p:last-child>a:only-child[href^="#key-"]){break-after:avoid}
+  section>p:last-child:has(>a:only-child[href^="#key-"]){break-before:avoid}
+  #J [id^="key-"]+details{break-inside:avoid}
+  #J details p:has(>a:only-child:is([href^="#practice-"],[href="#reader-check"])){break-before:avoid}
+  .credit a:last-child{white-space:nowrap}
   section>ol:last-of-type:not(:has(li:nth-child(5))){break-inside:avoid}
   section>ol:has(+p:last-child){break-after:avoid}
   .equation{display:grid;grid-template-columns:minmax(0,1fr) auto;break-inside:avoid;font-size:calc(11.6pt * var(--fit,1));margin:3mm 0;gap:2mm}

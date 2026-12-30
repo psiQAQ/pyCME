@@ -1,0 +1,8 @@
+<div class="box first-lab">
+  <label>Initial field ratio of pair 9 to pair 8 <output id="seed-ratio-out"></output>
+    <input type="range" id="seed-ratio" min="0.2" max="5" value="2" step=".05">
+  </label>
+  <svg id="seed-growth" role="img" aria-label="Log field amplitudes of two pairs in the linear regime with a horizontal detection threshold"></svg>
+  <output id="seed-times" aria-live="polite"></output>
+  <p class="figure">Pair 8 is solid, pair 9 dashed. The horizontal line is a field threshold of 0.001. Both traces assume a fixed, undepleted continuous wave.</p>
+</div>

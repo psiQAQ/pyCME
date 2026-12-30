@@ -1,0 +1,12 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Coupling fraction η <output id="flow-coupling-value"></output><input id="flow-coupling" type="range" min="0.1" max="1" step="0.05" value="0.75"></label>
+    <label>Non-pump population I<sub>c</sub> <output id="flow-comb-value"></output><input id="flow-comb" type="range" min="0" max="1.6" step="0.05" value="0.8"></label>
+  </div>
+  <div class="twin">
+    <svg id="flow-pump" viewBox="0 0 350 182" role="img" aria-label="Subtract the leakage phasor from the incident pump"></svg>
+    <svg id="flow-bars" viewBox="0 0 350 182" role="img" aria-label="Incident, released, transmitted, converted, lost and stored fractions to the same scale"></svg>
+  </div>
+  <output id="flow-reading" aria-live="polite"></output>
+  <p class="figure">F = 2, u₀ = 0.8 + 0.4i. Start at 1 on the real axis and subtract the leakage along the orange segment. Right, flux per unit input with a dotted line at one. Released photons join the supply when storage decreases.</p>
+</div>

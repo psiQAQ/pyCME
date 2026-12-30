@@ -1,0 +1,15 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>三阶色散比 <select id="velocity-sign"><option value="1">+0.0075</option><option value="-1">−0.0075</option></select></label>
+    <label>速度大小 <select id="velocity-model"><option value="0.025">0.025</option><option value="0">0</option><option value="0.027794">0.027794</option></select></label>
+    <label>经过的时间 <output id="velocity-at"></output><input id="velocity-time" type="range" min="0" max="10" value="5" step=".1"></label>
+  </div>
+  <div class="twin">
+    <svg id="velocity-cold" role="img" aria-label="积分色散全图，竖线标出曲率零点"></svg>
+    <svg id="velocity-zoom" role="img" aria-label="放大冷腔根，比较冷腔和随动网格的零点"></svg>
+    <svg id="velocity-wrap" role="img" aria-label="同一个匀速点在一圈内的角位置"></svg>
+    <svg id="velocity-turn" role="img" aria-label="对同一位置解绕后，相对出发点的位移"></svg>
+  </div>
+  <output id="velocity-reader" aria-live="polite"></output>
+  <p class="figure">上排实线为冷腔色散，左图竖虚线标曲率零点。右图虚线加上失谐与运动项，点标出它与零线的交点。下排两图给出同一匀速运动的两种读法，左边遇到坐标接缝就断线，右边连续计角。</p>
+</div>

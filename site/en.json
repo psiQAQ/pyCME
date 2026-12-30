@@ -139,7 +139,7 @@
   "verify": "Use the files listed on GitHub. The Windows builds are unsigned. Verify the ZIP against its matching SHA-256 file before extraction.",
   "source": "Install from source",
   "versions": "Releases and checksums",
-  "book": "32 chapters · 5 experiments · 10 appendices",
+  "book": "32 chapters · 12 experiments · 10 appendices",
   "license": "MIT license",
   "back": "Back to top"
 }

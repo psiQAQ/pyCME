@@ -1,0 +1,14 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Samples per turn <select id="motion-size"><option>64</option><option>128</option><option>256</option></select></label>
+    <label>Time <output id="motion-now"></output><input id="motion-time" type="range" min="0" max="8" step=".03125" value="2.5"></label>
+  </div>
+  <div class="twin">
+    <svg id="motion-decay" role="img" aria-label="True peak heights in a damped transient and sustained breathing"></svg>
+    <svg id="motion-translate" role="img" aria-label="True and sampled maxima during translation"></svg>
+    <svg id="motion-shapes" role="img" aria-label="Fixed and moving intensity profiles in turns at one time"></svg>
+    <svg id="motion-lines" role="img" aria-label="Change in spectral phase under translation at fixed modal powers"></svg>
+  </div>
+  <output id="motion-check" aria-live="polite"></output>
+  <p class="figure">Top left, solid is ringing and dashed is breathing. Top right, solid is the sampled maximum and dashed is the actual one. Below, pure translation. The initial profile is solid and the selected profile dashed, alongside the unwrapped phase change.</p>
+</div>

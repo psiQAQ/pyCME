@@ -1,0 +1,75 @@
+.first-lab .twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:center}
+section[tabindex="-1"]:focus{outline:none}
+section[tabindex="-1"]:focus-visible>h2 small{color:var(--teal)}
+figure svg[aria-haspopup=dialog]{cursor:zoom-in}
+.first-lab>output{display:block;white-space:pre-line;text-align:center;padding:9px 6px;background:#edf6f3;overflow-wrap:anywhere}
+.first-lab .twin svg{font:15px var(--ui);fill:#19344c;max-width:410px}
+.first-lab #seven-spectrum path{stroke-width:4}
+.profile-legend{display:flex;flex-wrap:wrap;gap:.25em 1em;font-size:.9em}
+.curve-key::before{content:"";display:inline-block;width:26px;height:2px;margin-right:.4em;vertical-align:middle;background:#14665f;print-color-adjust:exact}
+.curve-key.high::before{background:repeating-linear-gradient(90deg,#a74521 0 5px,transparent 5px 8px)}
+.curve-key.core::before{background:repeating-linear-gradient(90deg,#95a3a9 0 3px,transparent 3px 7px)}
+#fig-blind .point-metrics,#blind-review{font:14px/1.7 var(--ui);overflow-wrap:anywhere}
+.point-choice{display:flex;flex-wrap:wrap;gap:1em;align-items:baseline}
+.point-choice label:last-child{flex:1 1 18em;min-width:0}
+.point-choice textarea{display:block;padding:6px;width:100%;resize:vertical;color:inherit;border:1px solid #a8c0bf;border-radius:4px;font:14px/1.5 var(--ui)}
+.blind-key>summary{color:#804025}
+@media print{
+  #fig-blind{break-inside:auto}
+  #fig-blind .observation{break-inside:avoid;margin:4mm 0}
+  #fig-blind .point-choice{display:none}
+  #fig-blind .point-metrics{font-size:9pt}
+  #fig-blind .twin{grid-template-columns:repeat(2,minmax(0,1fr));gap:0}
+  #fig-blind .twin svg{max-height:44mm}
+  #blind-review{font-size:9pt}
+}
+@media screen and (max-width:690px){
+  #beat-clock text{font-size:23px}
+  .first-lab .twin{grid-template-columns:1fr;gap:0}
+  .first-lab .stack{grid-template-columns:1fr}
+}
+.journal-figure img{display:block;max-width:100%;max-height:78vh;margin:auto;cursor:zoom-in;background:white}
+.journal-figure img:focus-visible{outline:3px solid var(--orange)}
+.credit{display:block;overflow-wrap:anywhere;margin-top:.55em;font-size:.92em;line-height:1.55}
+.figure-index{font:14px/1.55 var(--ui)}
+.figure-index li{break-inside:avoid;margin:.5em 0}
+.figure-index small{color:#526971}
+#paper-view{max-width:96vw;width:96vw;max-height:94vh;border:0;border-radius:8px;padding:12px}
+#paper-view::backdrop{background:rgb(8 23 32 / 80%)}
+#paper-view>div:first-child{display:flex;justify-content:flex-end;gap:10px;margin-bottom:10px}
+.paper-scroll{overflow:auto;max-height:calc(92vh - 76px)}
+.paper-scroll img{display:block;margin:auto}
+.paper-scroll:not(.actual) img{width:100%;max-height:calc(92vh - 76px);object-fit:contain}
+.lesson-rows,.lesson-index{font:15px/1.6 var(--ui);margin:1.4em 0}
+.lesson-rows>div{padding:.65em .9em;background:#e3efeb;color:#164b4a}
+.lesson-rows ul,ul.lesson-index{list-style:none;margin:0;padding:0}
+.lesson-rows li,.lesson-index li{
+  display:flex;gap:1em;align-items:center;justify-content:space-between;
+  padding:.8em;border-bottom:1px solid var(--line);margin:0;break-inside:avoid
+}
+.lesson-rows li:target,.lesson-rows li:focus{background:#fff2db;box-shadow:inset 4px 0 #bc5d28}
+.lesson-rows small,.lesson-rows li b,.lesson-rows [lang]{display:block}
+.lesson-rows small,.lesson-rows [lang]{font-size:.88em;color:#526971}
+.lesson-rows li>span:last-child{flex-shrink:0;white-space:nowrap}
+.lesson-rows code,.lesson-index code{user-select:all;font-size:.92em;overflow-wrap:anywhere}
+.copy-id{padding:.32em .62em;font-size:.88em}
+.lesson-index li{align-items:baseline;justify-content:flex-start}
+.lesson-index li>b{min-width:4.2em}
+.lesson-index a{display:block;padding:.15em 0}
+#scaling-profile{display:block;width:100%;max-width:780px;margin:auto}
+#scaling-width{display:block;text-align:center;font:600 15px/1.6 var(--ui);color:var(--teal);margin-bottom:1.5em}
+#points .chosen td{background:#e4f3ee;color:#114d49;font-weight:600}
+@media screen and (max-width:740px){
+  .lesson-rows li,.lesson-index li{display:block;padding:.7em .4em}
+  .lesson-rows li>span:last-child{margin-top:.4em;display:block;white-space:normal}
+}
+@media print{
+  #paper-view{display:none!important}
+  .journal-figure img{max-height:158mm;max-width:157mm}
+  .figure-index{font-size:9pt}
+  .lesson-rows,.lesson-index{font-size:9pt}
+  .lesson-rows li,.lesson-index li{padding:1.5mm 0}
+  .lesson-rows li:target,.lesson-rows li:focus{box-shadow:none;background:none}
+  .lesson-rows>div{break-after:avoid}
+  .lesson-rows button{display:none}
+}

@@ -1,0 +1,17 @@
+<div class="box first-lab">
+  <div class="stack">
+    <label>Initial phase difference <output id="beat-phase-value"></output>
+      <input id="beat-phase" type="range" min="-180" max="180" step="15" value="0">
+    </label>
+    <label>Detection time <output id="beat-time-value"></output>
+      <input id="beat-time" type="range" min="0" max="20" step=".25" value="0">
+    </label>
+  </div>
+  <div class="twin">
+    <svg id="beat-vectors" role="img" viewBox="0 0 350 190" aria-label="The second phasor rotates relative to the first. The dashed vector is the sum."></svg>
+    <svg id="beat-trace" role="img" aria-label="Optical power against time with its mean"></svg>
+  </div>
+  <output id="beat-value" aria-live="polite"></output>
+  <svg id="beat-clock" role="img" viewBox="0 0 650 86" aria-label="Position of the sample within two round trips"></svg>
+  <p class="figure">Two coherent waves of the same polarization carry 1 mW each and differ by 100 GHz. The vectors rotate with the first wave. The reference ring below takes 10 ps per turn.</p>
+</div>

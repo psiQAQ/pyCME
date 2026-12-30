@@ -1,0 +1,13 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Configuration <select id="array-model"><option value="two">Two pulses</option><option value="ring">Eight equal slots</option><option value="hole">One vacancy</option><option value="a">Quartet A</option><option value="b">Quartet B</option></select></label>
+    <label>Position of second pulse (turns) <output id="array-gap-value"></output><input type="range" id="array-gap" min="0.0625" max=".9375" step=".0625" value=".25"></label>
+  </div>
+  <div class="twin">
+    <svg id="array-wave" role="img" aria-label="Relative pulse positions around the ring"></svg>
+    <svg id="array-power" role="img" aria-label="Squared interference factor before applying the single-pulse envelope"></svg>
+  </div>
+  <label>Inspect mode μ <output id="array-mode-value"></output><input id="array-mode" type="range" min="-12" max="12" value="1" step="1"></label>
+  <output id="array-values" aria-live="polite"></output>
+  <p class="figure">A turn starts at zero and repeats its first point only to show the seam. Narrow pulses mark the positions. The second panel sums their phasors without a continuous background. Its vertical scale follows the number of pulses.</p>
+</div>

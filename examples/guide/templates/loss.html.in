@@ -1,0 +1,11 @@
+<div class="box first-lab">
+  <label>加载全线宽 <output id="loss-width"></output>
+    <input id="loss-line" type="range" min="100" max="400" step="10" value="200">
+  </label>
+  <div class="twin">
+    <svg id="loss-profile" role="img" aria-label="共振强度与半高线，横轴为普通频率偏差"></svg>
+    <svg id="loss-decay" role="img" aria-label="关泵后归一化能量和场幅，竖线为一个能量寿命"></svg>
+  </div>
+  <output id="loss-values" aria-live="polite"></output>
+  <p class="figure">左图用两处半高交点量线宽。右图实线是能量，虚线是场幅，竖线是一个能量寿命。取中心频率 193 THz、齿距 100 GHz。</p>
+</div>

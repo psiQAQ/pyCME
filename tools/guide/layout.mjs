@@ -31,10 +31,12 @@ export function layout(root, book, pages, article, assets, english) {
       lang: 'en', alternate: 'zh', otherLang: 'zh-CN', otherName: '简体中文',
       skip: 'Skip to text', menu: 'Contents', expand: 'Full book', print: 'Print',
       search: 'Search the book', hint: 'Equations, terms, authors', chapters: 'Chapters',
+      scale: 'Original size', close: 'Close',
     } : {
       lang: 'zh-CN', alternate: 'en', otherLang: 'en', otherName: 'English',
       skip: '跳到正文', menu: '目录与搜索', expand: '展开全书', print: '打印整书',
       search: '搜索教材', hint: '章节、公式、术语、作者', chapters: '章节',
+      scale: '原始尺寸', close: '关闭',
     }),
     title: esc(book.title || 'pyCME'), subtitle: esc(book.subtitle || ''),
     styles: styles.join('\n').replace('{{runningTitle}}',

@@ -1,0 +1,13 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>相对位置 <select id="array-model"><option value="two">两枚</option><option value="ring">八等分</option><option value="hole">空一个位置</option><option value="a">四枚 A</option><option value="b">四枚 B</option></select></label>
+    <label>第二枚的位置（圈）<output id="array-gap-value"></output><input type="range" id="array-gap" min="0.0625" max=".9375" step=".0625" value=".25"></label>
+  </div>
+  <div class="twin">
+    <svg id="array-wave" role="img" aria-label="一圈内脉冲中心的相对位置"></svg>
+    <svg id="array-power" role="img" aria-label="未乘单脉冲包络的干涉因子模方"></svg>
+  </div>
+  <label>读取第 μ 根线 <output id="array-mode-value"></output><input id="array-mode" type="range" min="-12" max="12" value="1" step="1"></label>
+  <output id="array-values" aria-live="polite"></output>
+  <p class="figure">一圈从 0 开始，末端重复起点只为显示接缝。左图用窄脉冲标出位置，右图只算各位置贡献的相位和，不含连续波背景。改变脉冲数时纵轴上限随之变化。</p>
+</div>

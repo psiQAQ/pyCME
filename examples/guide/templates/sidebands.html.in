@@ -4,7 +4,8 @@
       <select id="pair-time">
         <option value="0">两个预设的初场</option>
         <option value="4" selected>两个预设在 T = 4</option>
-        <option value="49">小噪声首次越线</option>
+        <option value="48.5">小噪声 · T = 48.5</option>
+        <option value="49">小噪声 · T = 49</option>
         <option value="100">小噪声形成主梳</option>
       </select>
     </label>
@@ -12,5 +13,7 @@
   </div>
   <svg id="sideband-spectra" viewBox="0 0 690 414" role="img" aria-label="上图为增长本征向量预设，下图为噪声预设。两条光谱共用同一光子数标尺。"></svg>
   <output id="sideband-values" aria-live="polite"></output>
+  <svg id="onset-history" role="img" aria-label="小噪声组每一帧最强非泵模的归一化模方，单位 dB"></svg>
+  <p class="figure">下方曲线取小噪声组全部 201 帧。逐帧排除泵模，取该帧最强的一根线。圆点与下幅频谱同一时刻，未必对应输入框中选的那根线。</p>
   <p class="figure">纵轴为 10 log₁₀ |uμ|²，单位 dB，零分贝取 |uμ|² = 1。低于 −160 dB 的谱线不画。水平虚线标记归一化场幅 0.001，竖线标记选中的模号。受控实验在 T = 4 停止。</p>
 </div>

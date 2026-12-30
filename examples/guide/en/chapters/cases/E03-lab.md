@@ -1,8 +1,6 @@
-## Test the prediction in pyCME
+### Test the prediction in pyCME
 
 [Device parameters and conversions](#ringUnits) · [Counting at half maximum](#observations) · [Seed manifests](#replay)
-
-> On the GPU, 10 of 1000 trajectories had one peak region at 2 µs. The largest cumulative difference from the paper estimate was D = 0.039. Long-time trajectory checks failed. The distribution is descriptive and does not establish statistical reproduction.
 
 <!-- open:Drive and initial noise at fixed power in watts · Substitute the parameters -->
 
@@ -24,12 +22,12 @@ Here σ is the RMS complex amplitude. Each real component has standard deviation
 
 <!-- close -->
 
+<!-- routes:E03.2 -->
+
 ### Two experiments, each changing one input
 
 1. Open “Examples → E03 → Fixed-power sweep · Single trajectory”. Note seed 42 and the final detuning of about 719.24366051 MHz. The detuning stays at zero for 1 µs, ramps linearly for 0.3 µs and is held for 0.7 µs. Counting at 2 µs is a choice made here. The output contains 801 frames at intervals of 2.5 ns. Compare the end of the sweep and the final frame on the same time axis.
 1. Keep the initial state fixed and change the final detuning to 694.921411121 MHz, or $\Delta=12$. When comparing the counts, mention that the sweep rate changed too. This addresses the question in Fig. 1(a). Restore the preset, then change the PCG64 seed while retaining the endpoint for comparison with Fig. 1(b).
-1. Choose “Examples → E03 → Multi-seed statistics”. The quick teaching run defaults to two trajectories starting at 42. Try two starting at 43 instead. Check the resource estimate and enter a new directory name. A single CPU trajectory may take several minutes. Switch between relative frequency and cumulative proportion. Select a row and play the retained frames on the right. When switching rows, check the seed and time range. If you saved only the input manifest, recompute the selected row after reopening.
-1. The full research run defaults to seeds 10000 through 10999, separate from the teaching trials. Preview the time and storage estimates first. After completion or cancellation, check each task’s status and the effective denominator in the current session and export what you need. Reopening the default manifest requires recalculation. Repeated seeds and runs with different protocols cannot be pooled as one set of independent samples.
 
 <!-- open:CPU reference readings for the first exercise, seed 42 -->
 
@@ -44,9 +42,34 @@ For each of these two CPU trajectories, the count agrees at the sweep stop, duri
 
 <!-- close -->
 
+## E03.3 One trajectory, a distribution and two assignments of the same draws
+
+Use the two tutorial trials to learn the controls. The full batch below comes from previously completed GPU runs. The tutorial seeds are outside the formal thousand. Both draw orders use the same identifiers and cannot be pooled as two thousand independent trials.
+
+<!-- routes:E03.3 -->
+
+1. Choose “Examples → E03 → Multi-seed statistics”. The quick teaching run defaults to two trajectories starting at 42. Try two starting at 43 instead. Check the resource estimate and enter a new directory name. A single CPU trajectory may take several minutes. Switch between relative frequency and cumulative proportion. Select a row and play the retained frames on the right. When switching rows, check the seed and time range. If you saved only the input manifest, recompute the selected row after reopening.
+1. The full research run defaults to seeds 10000 through 10999, separate from the teaching trials. Preview the time and storage estimates first. After completion or cancellation, check each task’s status and the effective denominator in the current session and export what you need. Reopening the default manifest requires recalculation. Repeated seeds and runs with different protocols cannot be pooled as one set of independent samples.
+
 ### From one count to a probability distribution
 
 <!-- lab:histogram -->
+
+Calibrate the vertical axis of Fig. 1(b) by its 0–400 spacing. The four-peak bar measures about 0.693 of that length, or about 277 after multiplying by 400. The second column gives rounded estimates. The third is the local centre-out result. Use the final column to check the old assignment later.
+
+| Regions | Figure estimate | Centre out | Cumulative difference, centre out minus figure | Old order |
+|---|---|---|---|---|
+| 0 | 6 | 0 | −6 | 0 |
+| 1 | 12 | 10 | −8 | 11 |
+| 2 | 38 | 46 | 0 | 34 |
+| 3 | 117 | 125 | 8 | 139 |
+| 4 | 277 | 230 | −39 | 231 |
+| 5 | 312 | 312 | −39 | 300 |
+| 6 | 194 | 207 | −26 | 202 |
+| 7 | 37 | 63 | 0 | 71 |
+| 8 | 7 | 7 | 0 | 12 |
+
+The difference through three peaks is 8. Add the four-peak difference $230-277=-47$ to obtain $8-47=-39$. Both five-peak bins match. Thus two cuts attain the largest cumulative difference, $D=39/1000=0.039$. Taking the largest difference between individual bars gives another statistic.
 
 We count connected regions of the ring strictly above half of the global maximum intensity. The boundary wraps around and we do not subtract the background. Include zero peaks and every observed value above eight. Let n be the number of independent tasks that completed with a measurable count. The cumulative proportion is F(k) = $\sum_{j\le k}$ $n_{j}$/n, and D = max |F(k) − $F_{\rm fig}$(k)|. The application also reports a two-sided 95% exact binomial interval for the single-peak fraction. It quantifies uncertainty from independent repeated sampling alone. Incomplete batches may be subject to selection bias.
 
@@ -65,6 +88,8 @@ In 227 trajectories the count at the end of the sweep differed from its final va
 We ran the same seed numbers again in the same environment, assigning the complex draws in ascending mode order. The earlier order gave 733 runs with four to six regions and 11 with one. The largest cumulative difference between draw orders was 0.013. Only 222 of 1000 pairs had the same final count. Each pair shares a seed, but the draws land on different modes.
 
 <!-- lab:pairing -->
+
+**Read rows and columns separately.** The 11 old one-region trials move to 3, 5, 6 and 7 regions with counts 3, 4, 2 and 2. The 10 new one-region outcomes came from 2, 3, 4, 5, 6 and 7 regions with counts 1, 1, 3, 1, 2 and 2. With old counts in rows and new counts in columns the 54 nonzero cells sum to 1000. The diagonal sum is $0+0+3+13+52+103+46+8+0=222$.
 
 Select one peak region. None of the 11 seeds in the old group occurs among the 10 in the new group. With so few single-region outcomes, a lack of overlap does not imply mutual exclusion. The difference in rates (new minus old) was −0.1 percentage points. Resampling 1000 seed pairs with replacement 20000 times gave a 95% percentile interval of −1.0 to 0.8 percentage points. Including zero does not establish equivalence within a tolerance. This interval also excludes discretization and experimental uncertainty. [Appendix H](#H) derives the symmetry of the ideal input distribution and explains its limits.
 
@@ -240,3 +265,5 @@ All 128 pairs crossed the threshold during the run, including when we considered
 None of the three groups had a single peak at 2 µs. For group A, the upper limit of the exact 95% binomial interval for 0/64 is still about 5.60%. This leaves room for an event with probability near 1%. The groups share their initial fields and therefore do not give 192 independent trials. Report the rate in the formal sample above separately, using its own seed range and fixed configuration.
 
 <!-- close -->
+
+> On the GPU, 10 of 1000 trajectories had one peak region at 2 µs. The largest cumulative difference from the paper estimate was D = 0.039. Long-time trajectory checks failed. The distribution is descriptive and does not establish statistical reproduction.

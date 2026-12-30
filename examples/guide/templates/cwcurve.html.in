@@ -6,4 +6,6 @@
   </div>
   <svg id="cw-plot" viewBox="0 0 660 248" role="img" aria-label="横轴为腔内强度，纵轴为所需驱动。水平线与三次曲线的交点给出各稳态。"></svg>
   <output id="cw-answers" aria-live="polite"></output>
+  <svg id="cw-vectors" viewBox="0 0 450 192" role="img" aria-label="各交点对应的复数 b/F。左图为相量，右侧按腔内强度递增排列。"></svg>
+  <p class="figure">各箭头从原点指向复数 b/F，右侧按腔内强度由小到大列出。若两个交点靠得很近，优先读数值。</p>
 </div>

@@ -1,0 +1,11 @@
+<div class="box first-lab">
+  <label>选一对镜像模 <output id="mirror-index"></output>　α = 1，d₂ = 0.02，ρ = 1.2
+    <input id="mirror-mode" type="range" min="5" max="12" step="1" value="8">
+  </label>
+  <div class="twin">
+    <svg id="mirror-gain" role="img" aria-label="连续增益和第 5 至 12 对镜像模的整数采样"></svg>
+    <svg id="mirror-phase" role="img" aria-label="等幅镜像模相位组合对慢时间的导数，零点为相位锁定位置"></svg>
+  </div>
+  <output id="mirror-value" aria-live="polite"></output>
+  <p class="figure">增益图的虚线把模号看成连续数，绿点才是腔模。另一幅图只画 sin Φ ≥ 0 的半圈。橙色水平线表示零。</p>
+</div>

@@ -1,0 +1,13 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>保存帧 <select id="scan-frame"></select></label>
+    <label>一圈采样点 <select id="scan-size"><option>128</option><option selected>1024</option><option>4096</option></select></label>
+  </div>
+  <svg id="scan-power" role="img" aria-label="641 帧的腔内总循环功率和非泵循环功率，竖虚线表示停扫"></svg>
+  <div class="twin">
+    <svg id="scan-spectrum" role="img" aria-label="所选一帧的模谱，相对固定的单位归一化模方"></svg>
+    <svg id="scan-wave" role="img" aria-label="同一复场合成的单圈强度和半高线"></svg>
+  </div>
+  <output id="scan-values" aria-live="polite"></output>
+  <p class="figure">上图实线含泵，虚线去泵。竖虚线在第 241 帧，圆点跟随所选帧。下方左图 0 dB 取 |u|² = 1，低于 −160 dB 不画。右图以当帧最大值为 1，虚线标半高。重建点数只影响右图和对应测量。</p>
+</div>

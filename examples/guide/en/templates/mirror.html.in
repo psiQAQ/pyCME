@@ -1,0 +1,11 @@
+<div class="box first-lab">
+  <label>Choose a pair <output id="mirror-index"></output>　α = 1, d₂ = 0.02, ρ = 1.2
+    <input id="mirror-mode" type="range" min="5" max="12" step="1" value="8">
+  </label>
+  <div class="twin">
+    <svg id="mirror-gain" role="img" aria-label="Continuous gain sampled at integer pairs 5 through 12"></svg>
+    <svg id="mirror-phase" role="img" aria-label="Phase derivative for equal sidebands. Its zero is the locked phase."></svg>
+  </div>
+  <output id="mirror-value" aria-live="polite"></output>
+  <p class="figure">The dashed gain curve treats the index as continuous. Green dots are cavity modes. The phase plot shows the half-circle with sin Φ ≥ 0. The horizontal orange line marks zero.</p>
+</div>

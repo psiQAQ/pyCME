@@ -1,0 +1,14 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>初宽 w <output id="tails-width-value"></output><input id="tails-width" type="range" min="1" max="16" step="0.25" value="6"></label>
+    <label><input type="checkbox" id="tails-flat"> 把两支相位都置零</label>
+  </div>
+  <div class="twin">
+    <svg id="tails-field" viewBox="0 0 350 182" role="img" aria-label="两支连续波场及其相干平均"></svg>
+    <svg id="tails-pair" role="img" aria-label="高低平台拼成的环形初场强度"></svg>
+  </div>
+  <output id="tails-mean"></output>
+  <svg id="tails-tail" role="img" aria-label="线性衰减振荡投影与另一前沿所在位置"></svg>
+  <output id="tails-reading" aria-live="polite"></output>
+  <p class="figure">虚线连接两支场，橙点是场平均。下图从下降沿起算，竖线移到另一前沿。上方改相位只改矩形初值，下面始终画原连续波附近的线性尾部。</p>
+</div>

@@ -1,8 +1,9 @@
-"""Reproduce chapter 32 from the checkout root. Does not write or replace data."""
+"""Chapter 31. Print comparisons or use --write-traces to refresh the offline chart."""
 
 import argparse
 from dataclasses import replace
 import json
+from pathlib import Path
 import platform
 
 import numpy as np
@@ -27,7 +28,7 @@ def relative(actual, reference):
     return np.linalg.norm(actual - reference, axis=-1) / norm
 
 
-def measure(seed, *, legacy=False):
+def measure(seed, *, legacy=False, traces=False):
     base = Project.load("examples/fixed_power.json")
     model, solver = base.model, dict(base.solver)
     noise = replace(base.perturbation, seed=seed)
@@ -63,15 +64,27 @@ def measure(seed, *, legacy=False):
             "peaks": [m.count for m in metrics],
             "width_fs": [None if m.fwhm_s is None else m.fwhm_s * 1e15 for m in metrics],
         })
+        if traces:
+            records[-1]["counts"] = [pulse_metrics(model, a, size=1024).count for a in run.amplitudes]
+            if name != "baseline":
+                records[-1]["errors"] = [float(f"{value:.10g}") for value in delta]
     return {"seed": seed, "algorithm": noise.algorithm, "padding_l2": padding, "runs": records}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--legacy", action="store_true", help="Repeat the earlier negative-to-positive assignment")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--legacy", action="store_true", help="Repeat the earlier negative-to-positive assignment")
+    mode.add_argument("--write-traces", action="store_true", help="Replace the adjacent controlled.json")
     args = parser.parse_args()
-    print(json.dumps({
+    report = {
         "python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__,
         "platform": platform.system(), "backend": "CPU complex128",
-        "data": [measure(seed, legacy=args.legacy) for seed in (42, 64)],
-    }, indent=2, allow_nan=False))
+        "data": [measure(seed, legacy=args.legacy, traces=args.write_traces) for seed in (42, 64)],
+    }
+    if args.write_traces:
+        Path(__file__).with_suffix(".json").write_text(
+            json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
+        )
+    else:
+        print(json.dumps(report, indent=2, allow_nan=False))

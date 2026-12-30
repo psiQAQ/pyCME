@@ -1,0 +1,17 @@
+<div class="box first-lab">
+  <div class="stack">
+    <label>相对初相位 <output id="beat-phase-value"></output>
+      <input id="beat-phase" type="range" min="-180" max="180" step="15" value="0">
+    </label>
+    <label>探测时刻 <output id="beat-time-value"></output>
+      <input id="beat-time" type="range" min="0" max="20" step=".25" value="0">
+    </label>
+  </div>
+  <div class="twin">
+    <svg id="beat-vectors" role="img" viewBox="0 0 350 190" aria-label="固定第一束光的相位，第二束的相量相对它转动，虚线为场的和"></svg>
+    <svg id="beat-trace" role="img" aria-label="光功率随时间的变化和平均值"></svg>
+  </div>
+  <output id="beat-value" aria-live="polite"></output>
+  <svg id="beat-clock" role="img" viewBox="0 0 650 86" aria-label="探测时刻在两个绕行周期内的相对位置"></svg>
+  <p class="figure">两束同偏振相干光各 1 mW，频差 100 GHz。左图在第一束光的旋转系中画矢量。下排假设参考环一圈恰为 10 ps。</p>
+</div>

@@ -1,0 +1,15 @@
+<div class="box first-lab">
+  <label>Seven-mode check　<output id="seven-time"></output>
+    <input id="seven-frame" type="range" min="1" max="81" step="1" value="1">
+  </label>
+  <div class="line">
+    <label>Inspect mode <select id="seven-mode"></select></label>
+    <label>Azimuth <select id="seven-angle"><option value="0">0</option><option value="0.5">π/2</option><option value="1">π</option><option value="1.5">3π/2</option></select></label>
+  </div>
+  <div class="twin">
+    <svg id="seven-spectrum" role="img" aria-label="Intracavity photon numbers of the seven modes"></svg>
+    <svg id="seven-field" role="img" aria-label="Round-trip intensity synthesized from the complex modes in this frame, with its mean"></svg>
+  </div>
+  <output id="seven-read" aria-live="polite"></output>
+  <p class="figure">Only the seven integer modes have bars. The right panel shows 256 equally spaced samples plus the periodic endpoint. The dashed line marks the mean and dots mark the selections. The book sums stored CPU double-precision amplitudes.</p>
+</div>

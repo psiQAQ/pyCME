@@ -1,0 +1,18 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Cut k <input type="range" min="1" max="6" value="1" id="pairs-limit"><output id="pairs-k"></output></label>
+    <label>Column B <select id="pairs-order"><option value="paired">Keep the pairs</option><option value="sorted">Sort alone, breaking the pairs</option></select></label>
+  </div>
+  <p id="pairs-data"></p>
+  <div class="twin">
+    <svg id="pairs-hist" role="img" aria-label="Counts per bin, A on the left in green and B on the right in brown" viewBox="0 0 350 182"></svg>
+    <svg id="pairs-cdf" role="img" aria-label="Empirical cumulative distributions" viewBox="0 0 350 182"></svg>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>A ↓ / B →</th><th>B ≤ k</th><th>B &gt; k</th></tr></thead>
+    <tbody><tr><th>A ≤ k</th><td id="pairs-11"></td><td id="pairs-10"></td></tr>
+      <tr><th>A &gt; k</th><td id="pairs-01"></td><td id="pairs-00"></td></tr></tbody>
+  </table></div>
+  <output aria-live="polite" id="pairs-answer"></output>
+  <p class="figure">A is the left bar and solid curve. B is the right bar and dashed curve. The table counts regions at or below k as a hit. Only the original row order preserves the actual paired changes.</p>
+</div>

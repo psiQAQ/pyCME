@@ -1,0 +1,17 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>样本数 K <select id="dual-count"><option>32</option><option>48</option><option selected>64</option></select></label>
+    <label>间隔 ΔT <select id="dual-spacing"><option>0.125</option><option>0.25</option><option>1</option></select></label>
+  </div>
+  <label>同一帧 <output id="dual-time"></output>
+    <input id="dual-frame" type="range" min="0" max="63" step="1" value="0">
+  </label>
+  <div class="twin">
+    <svg id="dual-modes" role="img" aria-label="选定一帧的模态强度，只有零模和正三模非零"></svg>
+    <svg id="dual-wave" role="img" aria-label="由同一帧复振幅合成的一圈强度"></svg>
+    <svg id="dual-trace" role="img" aria-label="逐帧取非泵强度，橙线为选中帧"></svg>
+    <svg id="dual-bins" role="img" aria-label="去均值、加 Hann 窗后的慢时间单边幅度谱"></svg>
+  </div>
+  <output id="dual-values" aria-live="polite"></output>
+  <p class="figure">前两图读一帧，后两图读一段。慢时间谱横轴以每单位 T 的周期数计。滑块只选中一个样本，全段频谱不随它移动。</p>
+</div>

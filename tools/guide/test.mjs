@@ -6,10 +6,35 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
+import { bibliography } from './references.mjs';
+import { journalFigure, figureIndex } from './papers.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const builder = fileURLToPath(new URL('build.mjs', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, [builder, ...args], { cwd: root, encoding: 'utf8' });
+
+test('journal figures require the corresponding attribution, licence page and source version', () => {
+  const source = join(root, 'examples/guide');
+  const book = JSON.parse(readFileSync(join(source, 'book.json'), 'utf8'));
+  const papers = JSON.parse(readFileSync(join(source, book.papers), 'utf8'));
+  const refs = bibliography(source, book.references);
+  const key = 'guo-2017-fig4';
+  const context = { source, book, papers, refs, english: true, figures: new Map([[key, '20.1']]) };
+  const html = journalFigure(context, key, '20', '20.1');
+  assert.ok(html.includes('https://journals.aps.org/prx/pdf/10.1103/PhysRevX.7.041055#page=6'));
+  assert.ok(html.includes('Physical Review X, 7, 041055 (2017)'));
+  assert.ok(html.includes('Hairun Guo') && html.includes('CC BY 4.0') && html.includes('PDF'));
+  assert.match(figureIndex(context), /Guo.*2017/);
+  const invalid = [
+    { authors: '' }, { credit: ' ' }, { license: 'free to read' }, { page: 0 }, { figure: -1 },
+    { ref: 'sol-yu' }, { licensePage: papers['yu-2017-fig1'].licensePage },
+    { file: '../guo-2017-fig4.png' }, { sourceFormat: 'web' }, { ref: 'missing' },
+  ];
+  for (const change of invalid) {
+    const bad = { ...context, papers: { [key]: { ...papers[key], ...change } } };
+    assert.throws(() => journalFigure(bad, key, '20', '20.1'), /permission record/);
+  }
+});
 
 function ringPhysics() {
   const source = readFileSync(join(root, 'examples/guide/interactions/ringPhysics.js'), 'utf8');
@@ -36,6 +61,102 @@ test('E03 counts both directions of movement even with equal frequencies', () =>
 function close(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-12, actual + ' vs ' + expected);
 }
+
+test('three-mode exchange conserves photon number and the locked phase gives the modal gain', () => {
+  const code = readFileSync(join(root, 'examples/guide/interactions/mixing.js'), 'utf8');
+  const controls = { 'kerr-power': {value:159}, 'mix-angle': {value:90}, 'mirror-mode': {value:8} };
+  const element = id => controls[id] ??= {};
+  const document = { getElementById: element, documentElement: { lang: 'en' } };
+  const graphs = {};
+  const guideChart = (id, y, xLabel, yLabel, xRange, yRange, options) => {
+    graphs[id] = { y, xRange, options };
+  };
+  runInNewContext(code, {document, guideChart});
+  // Independent frequency form with the group index in the denominator.
+  close(graphs['kerr-detuning'].options.cursor[0], -193e6 * 2.4e-19 * .159 / 1e-12 / 2);
+  for (const angle of [-90, -30, 0, 30, 90, 180]) {
+    controls['mix-angle'].value = angle;
+    controls['mix-angle'].oninput();
+    const [left, pump, right] = graphs['mix-flux'].y;
+    close(left, Math.sin(Math.PI*angle/180));
+    close(right, left);
+    close(left + pump + right, 0);
+  }
+  for (let m=5; m<=12; m++) {
+    const mode = controls['mirror-mode'];
+    mode.value = m;
+    mode.oninput();
+    const h = 1 + .02*m*m - 2.4;
+    const gain = -1+Math.sqrt(Math.max(0,1.44-h*h));
+    const [index, value] = graphs['mirror-gain'].options.cursor;
+    close(m, index);
+    close(value, gain);
+    const lock = graphs['mirror-phase'].options.cursor;
+    if (Math.abs(h)>1.2) assert.ok(!lock);
+    else {
+      const angle = lock[0] * Math.PI/180;
+      close(1.2*Math.cos(angle), h);
+      close(-1+1.2*Math.sin(angle), gain);
+      close(lock[1], 0);
+    }
+  }
+});
+
+test('the two Fourier axes agree with the analytic field and the desktop slow-time spectrum', () => {
+  const controls = { 'dual-frame': {value:0}, 'dual-count': {}, 'dual-spacing': {} };
+  const document = {getElementById: id => controls[id] ??= {}, documentElement: {lang:'zh-CN'}};
+  const plots = {};
+  const guideChart = (id, y, xLabel, yLabel, xRange) => { plots[id] = {y, xRange}; };
+  const code = readFileSync(join(root, 'examples/guide/interactions/twoAxes.js'), 'utf8');
+  controls['dual-count'].value = 64;
+  controls['dual-spacing'].value = .125;
+  runInNewContext(code, {document, guideChart});
+  // pycme.oscillations.slow_spectrum on y = 1 + .4 cos(2π·.75 T).
+  for (const [count, spacing, bin, amplitude] of [
+    [64,.125,6,.40003562145293714], [48,.125,4,.3420203353436986], [32,1,8,.4],
+  ]) {
+    controls['dual-count'].value = count;
+    controls['dual-spacing'].value = spacing;
+    controls['dual-spacing'].oninput();
+    const {y, xRange} = plots['dual-bins'];
+    assert.equal(y.length,count/2+1);
+    close(y[0],0);
+    close(xRange[1],.5/spacing);
+    assert.equal(y.indexOf(Math.max(...y)),bin);
+    close(y[bin],amplitude);
+    close(plots['dual-wave'].y[0],(1+Math.sqrt(1.4))**2);
+    close(plots['dual-trace'].xRange[1],(count-1)*spacing);
+  }
+});
+
+test('E05 rescales both axes of each stored pulse at the same detuning to drive ratio', () => {
+  const data = readFileSync(join(root, 'examples/guide/data/scaling.json'), 'utf8');
+  const controls = {'data-scaling': {textContent:data}, 'collapse-ratio': {value:'1'}};
+  const document = {getElementById:id=>controls[id] ??= {}, documentElement:{lang:'en'}};
+  const plots = {};
+  const guideChart = (id, y, xLabel, yLabel, xRange, yRange, options) => {
+    plots[id] = {y, xRange, ...options};
+  };
+  const code = readFileSync(join(root, 'examples/guide/interactions/collapse.js'), 'utf8');
+  runInNewContext(code, {document, guideChart});
+  for (const r of [.8,1,1.1]) {
+    controls['collapse-ratio'].value = String(r);
+    controls['collapse-ratio'].onchange();
+    const raw = plots['collapse-raw'], scaled = plots['collapse-shape'];
+    assert.deepEqual(Array.from(raw.xRange), [-1,1]);
+    for (const [drive, key] of [[10,'y'],[30,'overlay']]) {
+      const pulse = JSON.parse(data).rows.find(row=>row.x===drive && row.delta===drive*r);
+      assert.deepEqual(Array.from(raw[key]), pulse.profile);
+      const middle = (scaled[key].length-1)/2;
+      close(scaled[key][middle], pulse.profile[200]/pulse.delta);
+      close(scaled.baseline[middle], 2);
+      const right = scaled.xRange[1]/Math.sqrt(pulse.delta);
+      const grid = 200*(1+right), i = Math.floor(grid), frac = grid-i;
+      close(scaled[key].at(-1), (pulse.profile[i]*(1-frac)+pulse.profile[i+1]*frac)/pulse.delta);
+      close(scaled[key][0], scaled[key].at(-1));
+    }
+  }
+});
 
 test('a trip ends and the next one starts at the same event, with coherent field addition', () => {
   const { pulseSample } = ringPhysics();
@@ -174,12 +295,46 @@ test('complete book preserves the original experiments and can be printed offlin
   const english = readFileSync(join(f.dir, 'en', 'index.html'), 'utf8');
   const book = JSON.parse(readFileSync(join(root, 'examples/guide/book.json'), 'utf8'));
   const [zh, en] = validatePair(html, english, book);
-  assert.equal(en.pages, 54);
+  assert.equal(en.pages, 55);
   assert.deepEqual(en, zh);
-  // A blank line after a Markdown table header can leave both translations as plain text.
+  const lessons = JSON.parse(readFileSync(join(root, 'examples/guide', book.lessons), 'utf8'));
+  const experiments = Object.values(lessons).flatMap(group => Object.keys(group));
+  assert.equal(new Set(experiments).size, 75);
   for (const guide of [html, english]) {
-    const cases = [...guide.matchAll(/<section id="(E\d+)"/g)].map(m => m[1]);
-    assert.deepEqual(cases, ['E01', 'E02', 'E03', 'E04', 'E05', 'E06', 'E07', 'E08', 'E09', 'E10', 'E11', 'E12']);
+    const pages = [...guide.matchAll(/<section id="([\w-]+)"/g)].map(m => m[1]);
+    assert.equal(pages[0], 'welcome');
+    // Each case follows the physical question that motivates it.
+    const cases = pages.flatMap((id, i) => /^E\d+$/.test(id) ? [[pages[i - 1], id]] : []);
+    assert.deepEqual(cases, [
+      ['turing', 'E01'], ['pulse', 'E05'], ['stability', 'E09'], ['multiple', 'E02'],
+      ['recoil', 'E12'], ['statistics', 'E03'], ['grid', 'E04'], ['E04', 'E10'],
+      ['states', 'E06'], ['crossing', 'E07'], ['conversion', 'E08'], ['E08', 'E11'],
+    ]);
+    const ids = new Set([...guide.matchAll(/ id="([^"]+)"/g)].map(m => m[1]));
+    const links = new Set([...guide.matchAll(/ href="#([^"]+)"/g)].map(m => m[1]));
+    const checkLink = id => assert.ok(ids.has(id) && links.has(id), id);
+    for (const id of experiments) checkLink('run-' + id);
+    for (let n = 1; n <= 32; n++) {
+      const suffix = String(n).padStart(2, '0');
+      checkLink('try-' + suffix);
+      checkLink('key-' + suffix);
+    }
+    for (const id of ids) {
+      if (id.startsWith('practice-')) checkLink('answer-' + id.slice(9));
+      if (id.startsWith('answer-')) checkLink('practice-' + id.slice(7));
+      if (/^(?:fig|cite|ref)-/.test(id)) checkLink(id);
+    }
+    const citations = [...guide.matchAll(/id="cite-(\d+)-1" href="#ref-([\w-]+)"/g)];
+    const sources = [...guide.matchAll(/id="ref-([\w-]+)"/g)].map(m => m[1]);
+    assert.deepEqual(citations.map(m => m[2]), sources);
+    assert.ok(sources.length >= 66 && citations.every((m, i) => Number(m[1]) === i + 1));
+    const figures = [...guide.matchAll(/<figure class="journal-figure"[\s\S]*?<\/figure>/g)];
+    assert.ok(figures.length >= 19);
+    for (const [figure] of figures) {
+      assert.ok(figure.includes('data:image/') && figure.includes('class="credit"') &&
+        figure.includes('https://doi.org/') && figure.includes('https://creativecommons.org/licenses/by/4.0/'));
+    }
+    // A blank line after a Markdown table header can leave both translations as plain text.
     assert.doesNotMatch(guide, /<p>\s*\|(?:\s*:?-{3,}:?\s*\|){2,}/);
   }
   assert.match(english, /<html lang="en">/);
@@ -193,7 +348,7 @@ test('complete book preserves the original experiments and can be printed offlin
   assert.match(english, /Search the book/);
   const { required } = book;
   assert.ok(required.length >= 107);
-  assert.equal(validate(html, book).pages, 54);
+  assert.equal(validate(html, book).pages, 55);
   for (const [pattern, replacement, reason] of [
     ['id="resetField"', 'id="wrong"', /resetField/],
     ['data:font/woff2;base64,', 'data:wrong,', /font/i],
@@ -203,7 +358,7 @@ test('complete book preserves the original experiments and can be printed offlin
     assert.throws(() => validate(html.replace(pattern, replacement), book), reason);
   }
   for (const name of required) assert.ok(html.includes('id="' + name + '"'), name);
-  assert.equal(html.match(/<section id=/g).length, 54);
+  assert.equal(html.match(/<section id=/g).length, 55);
   assert.ok(html.includes('id="search"') && html.includes('id="printBook"'));
   assert.ok(html.includes('id="fig-causal"') && html.includes('id="fig-waveform"'));
   assert.ok(html.includes('@page') && html.includes('beforeprint'));
@@ -226,6 +381,12 @@ test('book-local datasets and scripts come from the same folder as the chapters'
   assert.match(html, /"angle":60/);
   assert.match(html, /window\.localBook = true/);
   assert.match(html, /h2\{font-size:2em\}/);
+
+  writeFileSync(join(f.dir, 'data', 'custom.json'), '{"angle":');
+  const rejected = f.build();
+  assert.notEqual(rejected.status, 0);
+  assert.match(rejected.stderr, /JSON/);
+  assert.equal(readFileSync(f.output, 'utf8'), html);
 });
 
 test('refuse a colliding staging file without deleting its contents', t => {

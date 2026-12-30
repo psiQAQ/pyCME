@@ -1,0 +1,12 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>耦合强度 <output id="gap-value"></output><input id="gap-rate" type="range" min="0" max="120" step="5" value="80"></label>
+    <label>仅移 +8 模 <output id="pair-shift-value"></output><input id="pair-shift" type="range" min="-2" max="2" step="0.05" value="1.6"></label>
+  </div>
+  <div class="twin">
+    <svg id="gap-branches" role="img" aria-label="两条裸共振与耦合后的上下支"></svg>
+    <svg id="pair-growth" role="img" aria-label="按整数模号比较单边移频后的十二对场增益"></svg>
+  </div>
+  <output id="gap-reading" aria-live="polite"></output>
+  <p class="figure">左图横轴为两裸模的频差，纵轴相对两者的平均频率，单位均为 MHz。灰虚线是裸模。右图各棒从 −1 起，橙色横线标零增益，圆点只标记第八对。两图各有一个独立控制量。</p>
+</div>

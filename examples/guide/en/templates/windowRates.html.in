@@ -1,0 +1,14 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Start after stop <output id="rate-start"></output><input type="range" id="rate-from" min="0" max="800" step="1" value="100"></label>
+    <button type="button" id="rate-default">Original · 350 ns</button>
+    <button type="button" id="rate-short">Use 300 ns</button>
+    <button type="button" id="rate-last">Last frame only</button>
+  </div>
+  <div class="twin">
+    <svg id="rate-curves" role="img" aria-label="Changing the observation start on the same eight pairs"></svg>
+    <svg id="rate-interval" viewBox="0 0 350 182" role="img" aria-label="Paired difference and conservative interval for one fixed window in percentage points"></svg>
+  </div>
+  <output id="rate-result" aria-live="polite"></output>
+  <p class="figure">Solid A, dashed B, plotted against window start. The dot is B minus A. The horizontal bar gives a conservative 95% interval for one fixed choice, without simultaneous coverage over all windows. All settings use seeds 32000–32007.</p>
+</div>

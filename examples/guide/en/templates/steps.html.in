@@ -4,7 +4,7 @@
 <option value="cpu">CPU RK4 · 42</option><option value="cuda">GPU RK4 · 42</option>
 </select></label><label>Vertical axis <select id="step-axis"><option value="energy_pj">Intracavity energy (pJ)</option><option value="trace">Normalized mean intensity</option></select></label></div>
 <label for="step-slider">Select a frame <output id="step-frame"></output></label>
-<input id="step-slider" type="range" min="0" max="6" value="2" step="1">
+<input id="step-slider" type="range" min="0" max="7" value="2" step="1">
 <svg id="step-plot" viewBox="0 0 680 396" role="img" aria-label="The upper plot shows the full intracavity energy or mean intensity trace. A vertical line marks the chosen frame. Below are its intensity around the ring and its modal spectrum."></svg>
 <output id="step-readout" aria-live="polite"></output>
 <p class="figure">Drag the slider or select a sample in the table to compare the two sides of a drop. The upper plot uses a normalized slow-time interval of 0.25. The dashed orange line marks the end of the sweep. The waveform scale adjusts to each frame. The spectrum is relative to the strongest line in that frame, with a cutoff at −60 dB.</p>

@@ -1,0 +1,15 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Dispersion ratio <select id="velocity-sign"><option value="1">+0.0075</option><option value="-1">−0.0075</option></select></label>
+    <label>Speed <select id="velocity-model"><option value="0.025">0.025</option><option value="0">0</option><option value="0.027794">0.027794</option></select></label>
+    <label>Elapsed time <output id="velocity-at"></output><input id="velocity-time" type="range" min="0" max="10" value="5" step=".1"></label>
+  </div>
+  <div class="twin">
+    <svg id="velocity-cold" role="img" aria-label="Integrated dispersion with a vertical line at zero curvature"></svg>
+    <svg id="velocity-zoom" role="img" aria-label="Cold and moving grids near the far root"></svg>
+    <svg id="velocity-wrap" role="img" aria-label="Angular position of a point moving at constant velocity on one turn"></svg>
+    <svg id="velocity-turn" role="img" aria-label="Unwrapped displacement from the same starting point"></svg>
+  </div>
+  <output id="velocity-reader" aria-live="polite"></output>
+  <p class="figure">Top row, solid lines show cold dispersion. The vertical dashed line at left marks zero curvature. At right the dashed curve adds detuning and motion, with its zero marked. The bottom panels show the same uniform motion, broken at the seam on the left and unwrapped on the right.</p>
+</div>

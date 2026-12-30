@@ -1,0 +1,14 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Seed <select id="apart-seed"><option>42</option><option>64</option></select></label>
+    <label>Change <select id="apart-method"><option value="half-step">Half step</option><option value="split">Split pump</option><option value="sparse">Sparse rerun</option></select></label>
+    <label>Reference frame <output id="apart-frame-value"></output><input type="range" id="apart-frame" min="1" max="641" value="241"></label>
+  </div>
+  <div class="twin">
+    <svg id="apart-error" role="img" aria-label="Base-ten logarithm of the relative complex-field difference"></svg>
+    <svg id="apart-peaks" role="img" aria-label="Half-maximum counts at matched reference and rerun times"></svg>
+  </div>
+  <output id="apart-reading" aria-live="polite"></output>
+  <div class="line"><button type="button" id="apart-first">First above 10⁻⁶</button><button type="button" id="apart-max">Largest difference</button><button type="button" id="apart-end">Last frame</button></div>
+  <p class="figure">Left, the dashed line is the field criterion. Zero differences are omitted on the logarithmic scale. Right, solid reference and dashed rerun use 1024 points per turn. Lines join discrete samples. The sparse comparison shows only shared frames.</p>
+</div>

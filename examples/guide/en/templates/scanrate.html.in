@@ -1,0 +1,15 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Paired seed <select id="speed-seed"><optgroup label="Illustration">
+      <option>32000</option><option>32001</option><option>32002</option><option>32003</option><option>32004</option><option>32005</option><option>32006</option><option>32007</option>
+    </optgroup><optgroup label="Numerical checks"><option>42</option><option>64</option></optgroup></select></label>
+    <label>Check settings <select id="speed-grid" disabled><option value="base">97 modes</option><option value="half">97 modes, half step</option><option value="window">129 modes, half step</option></select></label>
+    <label>After stop <output id="speed-elapsed"></output><input type="range" min="0" max="800" id="speed-frame" value="100"></label>
+  </div>
+  <div class="twin">
+    <svg id="speed-drives" role="img" aria-label="Two scans starting at the same clock time"></svg>
+    <svg id="speed-count" role="img" aria-label="Peak counts on a common clock relative to each stop"></svg>
+  </div>
+  <output id="speed-reading" aria-live="polite"></output>
+  <p class="figure">Solid A, dashed B. The left graph shows the fraction of the ramp completed since the start. At right, align the stops and use the dashed vertical line for the window start. Lines connect discrete region counts.</p>
+</div>

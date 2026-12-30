@@ -1,0 +1,12 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>外耦合占比 η <output id="flow-coupling-value"></output><input id="flow-coupling" type="range" min="0.1" max="1" step="0.05" value="0.75"></label>
+    <label>非泵总量 I<sub>c</sub> <output id="flow-comb-value"></output><input id="flow-comb" type="range" min="0" max="1.6" step="0.05" value="0.8"></label>
+  </div>
+  <div class="twin">
+    <svg id="flow-pump" viewBox="0 0 350 182" role="img" aria-label="入射泵相量减去泄漏场得到剩余泵"></svg>
+    <svg id="flow-bars" viewBox="0 0 350 182" role="img" aria-label="在相同刻度对比输入、释放、泵透射、转换、内损耗及存入"></svg>
+  </div>
+  <output id="flow-reading" aria-live="polite"></output>
+  <p class="figure">F = 2，u₀ = 0.8 + 0.4i。左图从实轴的 1 出发，沿橙线减去泄漏场。右图按单位入射画出每项光子流，点线标出 1。储量下降时，把释放量移到来源一侧。</p>
+</div>

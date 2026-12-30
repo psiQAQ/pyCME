@@ -1,0 +1,11 @@
+<div class="box first-lab">
+  <label>Loaded full linewidth <output id="loss-width"></output>
+    <input id="loss-line" type="range" min="100" max="400" step="10" value="200">
+  </label>
+  <div class="twin">
+    <svg id="loss-profile" role="img" aria-label="Resonance intensity and half maximum against ordinary frequency offset"></svg>
+    <svg id="loss-decay" role="img" aria-label="Normalized energy and field amplitude after switch-off. The vertical line marks one energy lifetime."></svg>
+  </div>
+  <output id="loss-values" aria-live="polite"></output>
+  <p class="figure">Read the width between the two half-height crossings. On the right the solid curve gives energy, the dashed curve field amplitude and the vertical line one energy lifetime. The resonance is at 193 THz and the local spacing is 100 GHz.</p>
+</div>

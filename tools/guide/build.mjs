@@ -7,6 +7,8 @@ import { parseArgs } from 'node:util';
 
 import { formula, mathAssets } from './math.mjs';
 import { layout } from './layout.mjs';
+import { experimentIndex, lessonRows } from './lessons.mjs';
+import { figureIndex, journalFigure } from './papers.mjs';
 import { validate, validatePair } from './validate.mjs';
 import { bibliography, escapeHtml as esc } from './references.mjs';
 
@@ -46,15 +48,31 @@ function directives(chapter, context, take) {
       (english ? 'Copy LaTeX for equation ' + n + '">Copy' : '复制公式 ' + n + ' 的 LaTeX">复制') + '</button></div>');
   }
   function command(kind, value) {
+    if (kind === 'blind' && label === 'E04' && value) {
+      depth++;
+      return take('<details class="blind-key"><summary>' + esc(value) + '</summary>');
+    }
+    if (kind === 'review' && label === 'E04' && depth > 0) return take('<ul id="blind-review"></ul>');
     if (kind === 'open' && value) {
       depth++;
       return take('<details><summary>' + esc(value) + '</summary>');
     }
     if (kind === 'close' && depth > 0) { depth--; return take('</details>'); }
-    if (kind === 'references') return take(context.refs.list());
+    if (kind === 'references') return take('<!-- bibliography -->');
+    if (kind === 'routes') {
+      if (!value?.startsWith(label + '.')) throw Error('Wrong chapter for ' + value);
+      return take(lessonRows(context.lessons, value, english));
+    }
+    if (kind === 'directory') return take(experimentIndex(context.lessons, english));
+    if (kind === 'illustrations') return take('<!-- figures -->');
     if (!/^[\w-]+$/.test(value || '')) throw Error('Invalid directive ' + kind);
     if (kind === 'anchor') return take('<span class="anchor" id="' + value + '"></span>');
     if (kind === 'eq' && !pendingEquation) { pendingEquation = value; return ''; }
+    if (kind === 'paper') {
+      const n = label + '.' + ++figure;
+      context.figures.set(value, n);
+      return take(journalFigure(context, value, label, n));
+    }
     if (kind === 'lab' || kind === 'figure') {
       const caption = book.captions?.[value];
       if (!caption) throw Error('Missing caption ' + value);
@@ -120,7 +138,12 @@ function render(chapter, context) {
       node.depth = Math.min(6, node.depth + 1);
       const first = node.children[0];
       const prefix = context.english ? 'Example' : '例题';
-      if (first?.type === 'text' && first.value.startsWith(prefix + '　')) {
+      const step = node.depth === 3 && first?.type === 'text' &&
+        first.value.match(/^(E?\d+|[A-J])\.(\d+)\s/);
+      if (step) {
+        if (chapter.label !== step[1]) throw Error('Misplaced section ' + step[0]);
+        node.data = { hProperties: { id: 'step-' + step[1] + '-' + step[2] } };
+      } else if (first?.type === 'text' && first.value.startsWith(prefix + '　')) {
         const key = chapter.id + '-' + ++example;
         const number = chapter.label + '.' + example;
         context.examples.set(key, number);
@@ -153,7 +176,8 @@ function build(source, book, english = false) {
     const parts = book.parts.map(part => {
       const title = labels.parts[part.chapters[0].id];
       if (!title) throw Error('Missing English part title ' + part.title);
-      return { ...part, title };
+      const chapters = part.chapters.map(c => c.id === 'welcome' ? { ...c, label: 'Preface' } : c);
+      return { ...part, title, chapters };
     });
     if (Object.keys(book.captions).sort().join() !== Object.keys(labels.captions).sort().join())
       throw Error('Mismatched caption keys');
@@ -166,6 +190,8 @@ function build(source, book, english = false) {
     return { ...c, title: title.trim(), file, body, part: part.title };
   }));
   const context = { files: new Map(pages.map(c => [c.file, c.id])), equations: new Map(),
+    lessons: book.lessons ? JSON.parse(read(join(source, book.lessons))) : {},
+    source, papers: book.papers ? JSON.parse(read(join(source, book.papers))) : {},
     book, folder, english, figures: new Map(), examples: new Map(), tables: new Map(),
     refs: bibliography(source, book.references, english) };
   let article = '';
@@ -187,6 +213,8 @@ function build(source, book, english = false) {
     const text = english ? words[type] + ' ' + map.get(key) : display + '（' + map.get(key) + '）';
     return '<a href="#' + type + '-' + key + '">' + text + '</a>';
   });
+  article = article.replace('<!-- bibliography -->', () => context.refs.list());
+  article = article.replace('<!-- figures -->', () => figureIndex(context));
   return layout(source, book, pages, article, mathAssets(english), english);
 }
 

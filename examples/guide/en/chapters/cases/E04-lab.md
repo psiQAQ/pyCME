@@ -1,62 +1,28 @@
-## Test the prediction in pyCME
+## E04.2 Read four final fields and the last 350 ns with suggestions hidden
+
+Separate observation from interpretation. Each quartet of panels is drawn from one trajectory. Read final regions, background and line spacing before the 350 ns histories of energy and count. Does a constant count imply steady energy? Does a similar energy range imply equally regular oscillations?
+
+| Paper label | Physical picture | Common pitfall |
+|---|---|---|
+| CW | Continuous wave, nearly flat in fast time, dominated by the pump mode | Assuming any constant energy trace implies a continuous wave |
+| SMI | Stable periodic pattern formed through modulational instability | Equally spaced peaks can also be narrow, so width alone does not distinguish them |
+| UMI | Unstable modulation pattern with irregular changes in energy and waveform | Transients and undersampling can also look irregular |
+| UCS | Unstable cavity solitons, possibly with localized pulses that breathe | A single frame at an extremum of a breathing cycle can look stationary |
+| SCS | Stable cavity solitons, with localized pulses persisting on a background | A weakly unstable state may change very little over a short observation interval |
+
+These observations guide interpretation. The program proposes candidates using a finite sample. The last frame cannot establish stability rigorously. Distinguish the count from the state. Even a single region above half maximum may be breathing.
+
+**Readouts.** As in [Section 26.2](#step-26-2), $E$ is final energy, $K$ the half-height region count, $r$ the relative energy range and $R_3$ the fractional power in the strongest non-DC bin and its neighbours. $C$ is peak to mean ratio, $B_{\rm rms}$ the photon-weighted RMS bandwidth, $\eta_s$ the non-pump photon fraction and $H$ the fraction of sideband photons at multiples of the count. The last applies for at least two regions.
+
+The following four points were recomputed for this edition with seed 42 assigned centre out, 513 modes and double-precision GPU RK4 with pump splitting at a maximum step of 2.5 ps. Copy the same complex field after 80,000 preparation steps, then advance each target by 720,009 steps. Fast time is in turns. The default view shows 129 central lines. Select 65 or all 513 without changing full-spectrum measurements.
+
+<!-- lab:blind -->
+
+### Test the prediction in pyCME
 
 [Round-trip quantities and power in watts](#ringUnits) · [Peak regions and observation windows](#observations) · [Saving and replaying](#replay)
 
-<!-- open:Why watch mode 13 during preparation? Substitute the parameters -->
-
-Select E04 “Preparation before the jump” and hold at $\Delta=0,\ F^2=6.3$ for 200 ns. First set the spatial and temporal derivatives in the normalized equation to zero. This gives $(1-i\rho)\psi_0=\sqrt{6.3}$. Taking the squared modulus on both sides and solving $\rho(1+\rho^2)=6.3$ yields $\rho\simeq1.66706$. Retain terms linear in the perturbation in the nonlinear term. The eigenvalues of the coupled mirror modes give
-
-$$
-\Gamma_\mu=-1+\operatorname{Re}\sqrt{\rho^2-[-2\rho+(D_2/\kappa)\mu^2]^2}
-$$
-
-With $D_2/\kappa\simeq0.018493$, modes $\mu=13,14$ have amplitude growth rates of about 0.654 and 0.642, respectively. These are close enough to warrant checking the actual calculation. Start on CPU with seed 42, center-out draws, 513 modes and a 2.5 ps step. Halve the step, then widen the window to 769 modes, initializing the extra modes to zero. All three runs have 13 half-height regions and about 14.725 pJ of intracavity energy at 200 ns. The strongest sidebands remain at ±13 after both refinements. The spacing is 13 × 226 GHz = 2.938 THz, corresponding to $t_r/13\simeq340$ fs. To inspect the conjugate terms in the matrix, open the [sideband gain derivation](#E01).
-
-<!-- close -->
-
-<!-- open:Can the instability of the continuous wave give us an operating map? -->
-
-Start at $\Delta=0$ with very weak perturbations and gradually increase $X$. Write $s=(D_2/\kappa)\mu^2$. Requiring $\Gamma_\mu>0$ in the expression above, rearranging and squaring gives $3\rho^2-4s\rho+s^2+1<0$. An interval of growth exists only for $s>\sqrt3$. Solve for the smaller root at the entrance to the interval and minimize over positive integer mode indices.
-
-$$
-\rho_{\mu,\rm on}=\frac{2s-\sqrt{s^2-3}}3,\quad X_{\rm on}=\rho_{\rm on}(1+\rho_{\rm on}^2)
-$$
-
-In a 513-mode window, modes ±10 become unstable first, at $\rho_{\rm on}\simeq1.016876$ and $X_{\rm on}\simeq2.068362$. As the drive increases further, the index of the fastest-growing mode also changes. For each point in the table, start with the corresponding continuous wave and a pair of weak sidebands directed along the eigenvector whose eigenvalue has the larger real part. The positive sideband has normalized amplitude 10⁻⁶. The first row of the [mirror-mode matrix](#E01) sets the negative sideband. Sample every 2.5 ns and fit the slope of ln √($|a_\mu|^2$ + |$a_{-\mu}$|²) against κt/2 over the first 25 ns. Use 513 modes and double-precision RK4 with a step of 2.5 ps.
-
-| Δ | X | Perturbed modes | Analytic Γ | Measured CPU slope | Absolute difference × 10⁻¹² |
-| --- | --- | --- | --- | --- | --- |
-| 0 | 1.96875 | ±10 | −0.01708911 | −0.01708911 | 1.72 |
-| 0 | Threshold | ±10 | 0.00000000 | −1.91 × 10⁻¹² | 1.91 |
-| 0 | 2.21 | ±11 | 0.04164491 | 0.04164491 | 3.92 |
-| 0 | 2.625 | ±11 | 0.13986380 | 0.13986380 | 9.20 |
-| 2.5 | 3.16 | ±1 | −0.82561323 | −0.82561323 | 24.87 |
-
-The threshold row uses the unrounded $X_{\rm on}$. The last row has a different detuning from the first four. When $\Delta\ne0$, the uniform solution satisfies $X=\rho[1+(\Delta-\rho)^2]$ and the mismatch term under the square root becomes $\Delta+s-2\rho$. At Δ = 2.5 and X = 3.16, the roots are ρ ≈ 0.84556, 1.31718 and 2.83727. The table uses the smallest root. Set B = Δ + s − 2ρ, ψ₀ = √X/[1+i(Δ−ρ)] and $a_{-\mu}$* / $a_\mu$ = (1 + $\Gamma_{\mu}$ + iB) / (iψ₀²). In each of the five rows the larger eigenvalue is real. For the lowest root at the last point, perturbations in the pump direction and all mirror-sideband directions decay in the linear approximation. Each of the other two roots has at least one growing direction.
-
-This historical CPU comparison uses ascending μ order for the prepared state. Start near the lower branch on the CPU. At 2 µs, the relative complex-field difference from that continuous wave is 1.13 × 10⁻¹³. There are no regions crossing half maximum, and the energy is 8.795 pJ. Now jump to the same target from the prepared state for seed 42, using the same integration settings. At 2 µs there are eight peak regions and 14.093 pJ. This explains why Δ and X alone are insufficient. Linear gain probes the response near a uniform background. The initial state in Fig. 2 already contains a modulation pattern and may reach a different state after the jump. See the eight-peak comparison at the end of this lab.
-
-Repeat the jump to Δ = 2.5 and X = 3.16 on the CPU with center-out draws for seed 42. At 2 µs there are seven regions and 13.155 pJ. Over the last 350 ns the relative energy span r is about 1.41 × 10⁻⁵. About 99.14% of sideband photons occupy multiples of seven in the last sample, giving an SMI candidate. Both preparations reach a modulated pattern, with different numbers of periods.
-
-<!-- close -->
-
-### What stays continuous at the jump?
-
-Let tₛ be the switching time and let R₋ and R₊ be the right-hand sides of the two constant-parameter equations. Integrate across a small interval containing the switch. A finite step has no impulse term, so the integral tends to zero as the interval shrinks.
-
-$$
-a(t_s+\epsilon)-a(t_s-\epsilon)=\int_{t_s-\epsilon}^{t_s} R_-\,dt+\int_{t_s}^{t_s+\epsilon}R_+\,dt\to0
-$$
-
-Thus each complex amplitude in the final frame of the first stage passes to the next stage. Its derivative can change. Adding new noise, passing photon numbers alone or continuing from the previous target’s final state to the next point would all change the preparation path.
-
-In the E04 interface, $X$ denotes the precisely prescribed drive intensity $F^2$. Solve $F^2=8g_0\kappa_{\rm ex}P/(\kappa^3\hbar\omega_p)$ for power, substituting $\omega_p=\omega_0-\Delta\kappa/2$ and $\omega_0=Q\kappa$. In the following expression, $Q$ is $1.67\times10^6$ and $P$ is in watts. Taking $\Delta=0,\ X=6.3$ gives about 59.984 mW.
-
-$$
-\Delta_0=\Delta\kappa/2,\qquad P=\frac{X[1-\Delta/(2Q)]}{105.02887465}\ \mathrm{W}
-$$
-
-<!-- lab:operating -->
+<!-- routes:E04.2 -->
 
 ### Observe the dynamics before and after the jump
 
@@ -77,7 +43,30 @@ Calculate r from the last 350 ns, comprising 141 frames spaced by 2.5 ns. Unifor
 
 <!-- close -->
 
-<!-- open:Reveal the paper labels and CPU and GPU results at the four development points -->
+In a CUDA-enabled source checkout, `python -m examples.guide.data.points` from the repository root recomputes these four points and replaces `examples/guide/data/points.json`. All readings needed here are embedded.
+
+## E04.3 Compare your evidence with the paper and both numerical backends
+
+[Return to the four points](#fig-blind) to record your observations first. Keep numerical suggestions, personal readings and the published record separate. A question mark is valid.
+
+<!-- blind:Reveal the four comparisons and review disagreements -->
+
+### My observations
+
+<!-- review -->
+
+### From the published panels to these four trajectories
+
+Read [journal Fig. 2(c–f), page 9622](https://engineering.purdue.edu/~fsoptics/articles/Deterministic_single_soliton-Jaramillo.pdf#page=5) top to bottom as A–D. Read one turn on the left, the spectrum in the middle and energy versus time on the right. Per-target fields and the full classification algorithm are unavailable. The following windows and thresholds belong to this book.
+
+| Point | Published evidence | GPU reading here | Interpretation |
+|---|---|---|---|
+| [A](#obs-card-0) | Periodic spacing, sparse strong lines and steady energy | 13 regions, $H\simeq1$, 14.720931 pJ | SMI, check period against line spacing |
+| [B](#obs-card-1) | Irregular waveform and spectrum, noisy energy | Final 3, late 1–12, 33.317356 pJ, $R_3=0.174301$ | UMI candidate. The other backend is unresolved |
+| [C](#obs-card-2) | Unequal local peaks and oscillating energy | 3 throughout 141 frames, 9.538736 pJ, $R_3=0.981955$ | UCS candidate, constant count with oscillating energy |
+| [D](#obs-card-3) | Three peaks near −0.7, +1.0 and +2.0 ps and steady energy | 1 region, 4.889416 pJ, $C\simeq23.99$ | Same SCS class, different count |
+
+B and C have relative ranges 0.465043 and 0.440729. A direct discrete Fourier sum gives strongest non-DC bins 65 and 43. C is concentrated near $43/(141\times2.5\,\mathrm{ns})$, about 122 MHz. B has broad fluctuations. Its strongest bin alone does not establish breathing.
 
 | Δ | X | Paper | CPU candidate | CPU regions in final window | CPU energy span r | GPU candidate | GPU regions in final frame |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -89,6 +78,25 @@ Calculate r from the last 350 ns, comprising 141 frames spaced by 2.5 ns. Unifor
 Seed 42, center-out draws, 513 modes, a 2.5 ps RK4 step and one sample per 2.5 ns. At the second point the CPU energy trace fluctuates strongly, but the dominant band contains a fraction of 0.325. This falls between the UMI cutoff of 0.3 and the UCS cutoff of 0.6, so the candidate stays unresolved. At the third point all 141 samples have three half-height regions, yet the energy oscillates and the dominant band contains a fraction of 0.982. A constant count does not prove stability.
 
 With seed 43 on GPU, all four candidate labels persist, but the final counts are 13, 9, 4 and 1. Labels alone would hide changes in shape. These four points helped develop the rules and cannot establish independent accuracy.
+
+<!-- open:Candidate classification rules v1 and when to leave a point undetermined -->
+
+Use the final 350 ns with at least 100 evenly spaced samples. Let r be the peak-to-peak intracavity energy variation divided by its mean, b the final photon fraction outside the pumped mode, and c the ratio of peak to mean fast-time intensity. Leave the point undetermined if the field vanishes, the observation is too short or the evidence conflicts. These thresholds are exploratory rules used here. All labels are candidates.
+
+- For r < 0.001, b < 10⁻⁸ and c < 1.01 suggest a continuous wave (CW). If the number k of peak regions above half maximum is at least 2 and more than 95% of unpumped photons occupy modes whose indices are integer multiples of k, suggest a stable modulation pattern (SMI). Among the remaining points, a peak and c ≥ 4 suggest stable localized pulses (SCS).
+- For r > 0.02 and b > 0.01, subtract the mean of the energy series, apply a Hann window and calculate a one-sided spectrum. The strongest nonzero component must be in bin 4 or higher, with at least two bins above it. Divide the combined power in that bin and its two immediate neighbors by the total non-DC power. A fraction of at least 0.6 with a peak and c ≥ 4 suggests oscillating localized pulses (UCS). A fraction below 0.3 with RMS bandwidth greater than one FSR suggests irregular modulation (UMI).
+
+Low-frequency drift, undersampling and slow transients can complicate the assessment. For a doubtful point, first extend the observation and sample more often. Then refine the step and physical mode window. In manual review, also examine pulse spacings, the background and nearby trajectories.
+
+<!-- close -->
+
+### Which disagreements merit further investigation?
+
+Return to Fig. 2(c–f). The prepared pattern and stable localized pulses can both produce nearly flat energy traces. Look for differences in translational symmetry within one round trip and in the distribution of spectral lines. For the two time-dependent waveforms, determine whether the changes recur over several cycles. Alternating peak heights during breathing can carry a weak peak across the global half-maximum threshold. Jumps in the count do not necessarily mean that pulses repeatedly appear and disappear.
+
+Bao and colleagues separated the spectrum of a physical microresonator into bands and measured the center and wings separately. They found that the powers in the two regions could vary almost in antiphase. Energy moves between bands, partially canceling the variations in the total power. To investigate suspected breathing, select two frames half an oscillation period apart. Do lines near the center dim as the wings brighten? The experiment also addressed asymmetry due to Raman scattering, which is absent from the instantaneous Kerr equation used here. See [@case-bao2016], pp. 3–4, Figs. 2–4.
+
+Figures 2–3 select 1553–1569 nm for the centre and reject the strong pump. Figure 4 is a simulation including Raman response. Centre versus wings in antiphase does not imply opposite wings in antiphase. Compare [E09](#E09).
 
 <!-- close -->
 
@@ -141,9 +149,15 @@ An earlier CPU control used ascending mode order at the third point. Compare the
 
 <!-- close -->
 
+## E04.4 From four cuts to a map, with gaps and unresolved transitions
+
+Two coordinate sets matter. The representative points include exact $X=6.3$, absent from the grid spaced by $0.65625$. Do not substitute 6.5625. In [revised Fig. 2](https://arxiv.org/pdf/1501.03244v2#page=5), (a) gives counts and (b) classes. In [v1 Fig. 2(b)](https://arxiv.org/pdf/1501.03244v1#page=3) the panel reports counts after high-power preparation.
+
+The 17 × 17 grid gains three exact detuning cuts with 17 points each, giving $289+51=340$. Retain all 20 zero-drive controls before counting powered points. Find an interval bracketing a transition in each cut below and count the intervening question marks.
+
 <!-- anchor:gridStudy -->
 
-<!-- open:After review · Locate the transitions in Fig. 2(b) using two GPU grid resolutions -->
+<!-- blind:After review · Locate the transitions in Fig. 2(b) using two GPU grid resolutions -->
 
 ### Want to check just four cuts?
 
@@ -201,6 +215,21 @@ Select the four exact cuts, check the table above and then return to the full gr
 The fine grid has a spacing of 0.65625 in X. The Δ = 0 cut belongs to the fine grid. Another 51 points supply three more cuts at the exact detunings in the figure. For five of the ten transitions, adjacent resolved samples bracket an interval overlapping the figure reading. Four more overlap only across unresolved points. At Δ = 0 the high-drive end contains a UCS candidate and unresolved points, with no observed SMI→UMI pair. A gap between labels can hide more than one transition.
 
 Switch to Δ = 0. The local instability threshold of the continuous wave, X ≈ 2.068, lies within the sampled CW→SMI interval. At Δ = 2.5, a region spanning three question marks cannot locate a sharp boundary. Sample X more densely within the interval, observe for longer, check the step and mode window, and record the new assessments separately.
+
+### Bracket each transition
+
+Among 340 points the counts for CW, SMI, UMI, UCS, SCS and unresolved are 107, 32, 35, 33, 32 and 101. Of the unresolved points, 81 have positive drive. Compare consecutive resolved points within each cut. In this independent reading the brackets enclose local $X$, followed by unresolved counts.
+
+| $\Delta$ | Candidates after jumps in order of increasing $X$ |
+|---|---|
+| 0 | CW → SMI [1.96875, 2.625] 0 |
+| 2.5 | CW → SCS [1.96875, 2.625] 0 · SCS → SMI [2.625, 3.28125] 0 · SMI → UMI [3.9375, 6.5625] 3 |
+| 3.9 | CW → SCS [3.9375, 4.59375] 0 · SCS → UCS [5.25, 8.53125] 4 · UCS → UMI [8.53125, 10.5] 2 |
+| 4.8 | CW → SCS [5.25, 5.90625] 0 · SCS → UCS [7.21875, 8.53125] 1 |
+
+Only brackets comparable to published transitions are listed. Calibrate Fig. 2(b) with ticks 0–6 horizontally and 0–10 vertically. The axes extend to 6.21 and 10.5. The axis obscures colour near zero detuning and the legend is not a transition. Reading ranges describe graphical resolution.
+
+Why can transitions be hard to locate? At $\Delta=4.8$, the present calculation gives SCS at $X=7.21875$, an unresolved point at $X=7.875$ and UCS at $X=8.53125$. The reading range of about 8.02 to 8.40 in Fig. 2(b) lies inside that broad bracket. The earlier ascending-order run already gave UCS at the middle point and placed the transition lower. Keep both observations. To narrow the bracket, sample around the unresolved point and vary preparation, observation duration and discretization separately.
 
 <!-- open:How do I recalculate the three supplementary columns from source? -->
 
@@ -328,17 +357,6 @@ Next isolate the difference between M = 1540 and 2058 at N = 769. Use the first 
 Restart both methods every 2.5 ns from the same M = 1540 state. Across the 180 interval endpoints, the maximum difference is 2.30 × 10⁻¹⁵. If the second method instead keeps evolving from its own previous result, differences accumulate. Changing M only during preparation gives a maximum field difference of 3.44 × 10⁻⁸. Changing it only after the jump gives 1.10 × 10⁻⁵. At this point, most of the discrepancy develops after the jump. See [local and accumulated differences](#propagation).
 
 In all seven step and window tests above, the final state has three peak regions, energy near 8.5111 pJ and a main-peak full width at half maximum of 68.413 fs. This one point supports those final readings. It provides no guarantee of 10⁻⁶ agreement in the complex field over the entire trajectory or at other operating points. We fixed M manually for a separate numerical experiment. The desktop preset still chooses a valid length automatically.
-
-<!-- close -->
-
-<!-- open:Candidate classification rules v1 and when to leave a point undetermined -->
-
-Use the final 350 ns with at least 100 evenly spaced samples. Let r be the peak-to-peak intracavity energy variation divided by its mean, b the final photon fraction outside the pumped mode, and c the ratio of peak to mean fast-time intensity. Leave the point undetermined if the field vanishes, the observation is too short or the evidence conflicts. These thresholds are exploratory rules used here. All labels are candidates.
-
-- For r < 0.001, b < 10⁻⁸ and c < 1.01 suggest a continuous wave (CW). If the number k of peak regions above half maximum is at least 2 and more than 95% of unpumped photons occupy modes whose indices are integer multiples of k, suggest a stable modulation pattern (SMI). Among the remaining points, a peak and c ≥ 4 suggest stable localized pulses (SCS).
-- For r > 0.02 and b > 0.01, subtract the mean of the energy series, apply a Hann window and calculate a one-sided spectrum. The strongest nonzero component must be in bin 4 or higher, with at least two bins above it. Divide the combined power in that bin and its two immediate neighbors by the total non-DC power. A fraction of at least 0.6 with a peak and c ≥ 4 suggests oscillating localized pulses (UCS). A fraction below 0.3 with RMS bandwidth greater than one FSR suggests irregular modulation (UMI).
-
-Low-frequency drift, undersampling and slow transients can complicate the assessment. For a doubtful point, first extend the observation and sample more often. Then refine the step and physical mode window. In manual review, also examine pulse spacings, the background and nearby trajectories.
 
 <!-- close -->
 

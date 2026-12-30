@@ -1,0 +1,5 @@
+<div class="first-lab" id="blind-observations">
+  <p class="figure">Each point shows final intensity and photon spectrum, then energy and region count over 1650–2000 ns at 2.5 ns intervals. Spectra use the strongest line of each frame as 0 dB with a −120 dB floor. The dashed horizontal line marks half height. Vertical scales vary between rows.</p>
+  <div id="point-cards"><div id="obs-card-0"></div><div id="obs-card-1"></div><div id="obs-card-2"></div><div id="obs-card-3"></div></div>
+  <p class="figure">Inspect all four before opening the comparison in the next section. Choices and notes are held in this page only. Keep a separate record before reloading, changing language or closing the book.</p>
+</div>

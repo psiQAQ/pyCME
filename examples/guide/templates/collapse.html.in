@@ -1,0 +1,15 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>r = Δ/X <select id="collapse-ratio"><option>0.8</option><option selected>1</option><option>1.1</option></select></label>
+    <div class="profile-legend">
+      <span class="curve-key">实线 X = 10</span>
+      <span class="curve-key high">长虚线 X = 30</span>
+      <span class="curve-key core">短虚线 核心近似</span>
+    </div>
+  </div>
+  <div class="twin">
+    <svg id="collapse-raw" role="img" aria-label="相同失谐与驱动比下，两条归一化强度曲线随快时间的变化"></svg>
+    <svg id="collapse-shape" role="img" aria-label="同时缩放时间和强度，两条曲线在核心处靠拢，灰色短虚线是解析近似"></svg>
+  </div>
+  <output id="collapse-values" aria-live="polite"></output>
+</div>

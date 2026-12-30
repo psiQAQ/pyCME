@@ -37,6 +37,10 @@
     </main>
   </div>
   <div id="announcement" role="status"></div>
+  <dialog id="paper-view">
+    <div><button type="button" id="paper-scale">{{scale}}</button><button type="button" id="paper-close">{{close}}</button></div>
+    <div class="paper-scroll"></div>
+  </dialog>
   {{scripts}}
 </body>
 </html>

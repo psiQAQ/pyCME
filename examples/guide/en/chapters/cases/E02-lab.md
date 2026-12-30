@@ -1,8 +1,4 @@
-## Test the prediction in pyCME
-
-> E02 has two 101-mode presets. The original adaptive DOP853 run uses the CPU. Fixed-step RK4 runs on CPU or GPU with h = 0.005. Both use the same device, initialization, sweep and output times. Keep the [101-mode window](#gpuWindows) when comparing solvers.
-
-[Integrated dispersion and sweeps](#model) · [ζ₀ and slow time](#units) · [Intracavity power and the through port](#observations)
+## E02.3 Synchronise the waveform, spectrum, energy and transmitted power
 
 <!-- open:From mode index to mean intensity · Substitute the parameters -->
 
@@ -24,6 +20,10 @@ The program weights each modal photon count by $\hbar\omega_\mu$, sums the energ
 
 <!-- close -->
 
+Start with CPU DOP853 and seed 42. Choose a row by its frame number or the slider. The timeline, waveform and spectrum should all move to that frame. Switch to the next preset and compare only frame numbers available in both runs.
+
+<!-- routes:E02.3 -->
+
 <!-- lab:steps -->
 
 ### Follow one downward step in slow time
@@ -31,6 +31,15 @@ The program weights each modal photon count by $\hbar\omega_\mu$, sums the energ
 1. Open the DOP853 preset under “Examples → E02”. Check that the new tab uses the CPU. Run with seed 42. Number the sweep samples from j = 1, with $T=(j-1)/4$ and $\zeta_0=-10+45T/240$. Frame 721 corresponds to $T=180,\ \zeta_0=23.75$, or about 59.374 µs.
 1. Move the slow-time slider to frames 721, 769 and 817. Select “Examples → Compare readings” at each frame. The first two show six regions above half maximum as the mean intensity rises from 2.613 to 2.795. By frame 817 only five remain and the intensity has dropped to 2.496. Use the fixed dB reference and inspect the modulation of the comb lines.
 1. Change only the seed to 43. Run again and switch the table to the new seed. Compare the counts at the same detuning and record which steps persist and which change position. Finally, restore the literature preset.
+
+For frames 865, 913 and 961 the values of $T$ are 216, 228 and 240, while $\zeta_0$ is 30.5, 32.75 and 35. Circulating power is $E/T_R$, so 1 pJ times 35.2 GHz gives 0.0352 W. Frame 913 of DOP853 with seed 42 stores 1132.07863102 pJ, giving 39.849168 W for that one frame. The five-frame median ending there is 39.766153 W, used below for interval comparisons.
+
+| Run | 865, W / regions | 913, W / regions | 961, W / regions | 1001, W / regions |
+|---|---|---|---|---|
+| CPU DOP853, 42 | 37.858662 / 2 | 39.849168 / 2 | 41.826180 / 2 | 21.542083 / 1 |
+| CPU DOP853, 43 | 55.636346 / 3 | 39.849901 / 2 | 41.828352 / 2 | 21.543187 / 1 |
+| CPU RK4, 42 | 73.232852 / 4 | 39.814788 / 2 | 21.521556 / 1 | 21.541792 / 1 |
+| GPU RK4, 42 | 55.626425 / 3 | 39.852972 / 2 | 41.828352 / 2 | 21.543191 / 1 |
 
 ### Do the steps persist when you change solvers at fixed initial field?
 
@@ -58,9 +67,17 @@ In engineering units, keep a fast-time waveform and select instantaneous power. 
 | 961 | 41.828 | 39.745 | 96.384 | 3.423 | 1894.4 | 2 |
 | 1001 | 21.543 | 20.399 | 98.136 | 1.757 | 1893.4 | 1 |
 
-From frame 865 to 913 the mean circulating power falls while the surviving pulses reach a higher peak. Through-port comb power falls by about 1.27 mW. Subtract the comb power from the total output. The residual pump increases from 90.65 to 93.28 mW, more than compensating for that loss. Total output depends on the coherent sum of the incident pump and the leaking cavity field. The through-port readings use the [reference-frequency approximation](../04.md).
+From frame 865 to 913 the mean circulating power falls while the surviving pulses reach a higher peak. Through-port comb power falls by about 1.27 mW. Subtract the comb power from the total output. The residual pump increases from 90.65 to 93.28 mW, more than compensating for that loss. Total output depends on the coherent sum of the incident pump and the leaking cavity field. The through-port readings use the [reference-frequency approximation](../17.md).
 
 From frame 913 to 961, both regions persist on the GPU, circulating power recovers and total transmission falls slightly. On CPU RK4 the count falls from two to one and total transmission rises from 96.396 to 98.165 mW. With the CPU as reference and no phase or position alignment, the framewise relative field L₂ difference reaches 1.70 at frame 948, above 10⁻⁶. Interpret the output together with detuning, pulse state and interference.
+
+<!-- open:Convert normalized intensity to watts -->
+
+The reference round-trip time is $T_R=2\pi/D_1$. The equivalent mean circulating power is $E/T_R$, where $E=\sum_\mu\hbar\omega_\mu|a_\mu|^2$ weights each mode by its cold-cavity photon energy. If we approximate all photon energies by $\hbar\omega_0$, multiply the normalized mean intensity by $\hbar\omega_0\kappa/(2g_0T_R)\simeq34.28$ W. The through-port amplitude is $s_\mu=\delta_{\mu0}s_{\rm in}-\sqrt{\kappa_{\rm ex}}\,a_\mu$. At the pump, first subtract the fields coherently. The squared modulus gives the photon flux, which we multiply by the corresponding photon energy to obtain power. The subscript $\mu$ is the mode index.
+
+<!-- close -->
+
+## E02.4 Change the solver, step and physical window independently
 
 ### How can we check the association between steps and pulse loss?
 
@@ -84,9 +101,12 @@ Now use the current center-out PCG64 assignment. At fixed h = 0.00125, restart e
 
 | Modes | 101 | 129 | 193 | 257 | 513 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Flagged intervals | 127 | 64 | 0 | 0 | 19 |
+| Total flagged intervals | 130 | 65 | 0 | 0 | 21 |
+| Readable with fewer regions | 127 | 64 | 0 | 0 | 19 |
 | Unresolved counts within these drops | 3 | 1 | 0 | 0 | 2 |
 | Trajectories with a drop and fewer regions | 32 | 31 | 0 | 0 | 15 |
+
+Each mode window starts with $32\times10=320$ candidate intervals. Of the 130 flagged drops at 101 modes, 127 have readable counts with fewer regions and three have unresolved counts. The final row returns to 32 trajectories. Ten intervals on one path are not ten independent starts.
 
 At 193 and 257 modes no drop met the criteria, so the conditional fraction cannot be estimated. The 513-mode window includes distant modes where the extrapolated quadratic and cubic terms in the preset's integrated dispersion cancel again near positive mode 231. This extrapolation needs independent device data. The comparison alone cannot isolate a single cause.
 
@@ -101,20 +121,6 @@ The following timings used the older sampling order. Keep the initial field, out
 For seed 42 with the current center-out assignment, compare the first 41 frames (T ≤ 10) with CPU DOP853 at relative tolerance 10⁻¹³ and absolute tolerance 10⁻¹⁵. At h = 0.01, 0.005 and 0.0025, the maximum relative field errors for RK4 on both CPU and GPU are 4.90 × 10⁻⁶, 3.04 × 10⁻⁷ and 1.90 × 10⁻⁸ respectively. Each halving reduces the error by about a factor of 16. To study weak sidebands, also check them separately with the pump excluded.
 
 Over the full sweep at h = 0.005, all 32 CPU/GPU pairs from seeds 42–73 have matching final region counts. None passes the 10⁻⁶ maximum relative field test. For the older initial fields, 30/32 counts matched and all field comparisons also failed. The qualitative conclusion concerns only the measured association. See [numerical sensitivity](#sensitivity).
-
-<!-- close -->
-
-<!-- open:Convert normalized intensity to watts -->
-
-The reference round-trip time is $T_R=2\pi/D_1$. The equivalent mean circulating power is $E/T_R$, where $E=\sum_\mu\hbar\omega_\mu|a_\mu|^2$ weights each mode by its cold-cavity photon energy. If we approximate all photon energies by $\hbar\omega_0$, multiply the normalized mean intensity by $\hbar\omega_0\kappa/(2g_0T_R)\simeq34.28$ W. The through-port amplitude is $s_\mu=\delta_{\mu0}s_{\rm in}-\sqrt{\kappa_{\rm ex}}\,a_\mu$. At the pump, first subtract the fields coherently. The squared modulus gives the photon flux, which we multiply by the corresponding photon energy to obtain power. The subscript $\mu$ is the mode index.
-
-<!-- close -->
-
-<!-- open:Which conditions were supplied for this calculation? -->
-
-Sweep linearly from $\zeta_0=-10$ to 35, stop at $T=240$ and hold until 250. Draw initial amplitudes from a circular complex Gaussian distribution with a mean of half a photon per mode. Approximate the cold-cavity center by the nominal pump frequency. Keep the input power in watts fixed and use the instantaneous pump frequency to convert it to photon flux. DOP853 uses a relative tolerance of 10⁻⁹ and an absolute tolerance of 10⁻¹⁰. The paper did not specify the complete schedule or the array of random initial fields.
-
-Tightening only the relative tolerance to 10⁻¹⁰ changes the count in frame 721 from six to seven. Expanding only the mode window to 151 modes and setting the added modes to zero initially changes the final count from one to three. The relationship between steps and pulse loss is a qualitative comparison here. The count at each frame has not converged. The five pulse positions from the separate 501-mode calculation do not serve as targets for this experiment.
 
 <!-- close -->
 

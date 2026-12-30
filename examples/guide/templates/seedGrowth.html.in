@@ -1,0 +1,8 @@
+<div class="box first-lab">
+  <label>第 9 对与第 8 对初始场幅之比 <output id="seed-ratio-out"></output>
+    <input type="range" id="seed-ratio" min="0.2" max="5" value="2" step=".05">
+  </label>
+  <svg id="seed-growth" role="img" aria-label="两对边带在线性近似下的对数场幅，水平线标示探测门限"></svg>
+  <output id="seed-times" aria-live="polite"></output>
+  <p class="figure">实线为第 8 对，虚线为第 9 对。水平线标出场幅 0.001。两条线只在固定连续波、无耗尽的近似下有效。</p>
+</div>

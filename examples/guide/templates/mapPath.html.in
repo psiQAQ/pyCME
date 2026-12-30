@@ -1,0 +1,12 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>初场来源 <select id="map-source"><option value="jump">独立跳变</option><option value="sweep">沿截线继承</option></select></label>
+    <label>目标 X <select id="map-drive"><option>2.625</option><option selected>3.28125</option><option>3.9375</option><option>4.59375</option></select></label>
+  </div>
+  <div class="twin">
+    <svg id="map-input" role="img" aria-label="目标点之前经历的驱动强度随时间变化"></svg>
+    <svg id="map-offset" role="img" aria-label="同一条时间轴上的归一化失谐"></svg>
+  </div>
+  <output id="map-reading" aria-live="polite"></output>
+  <p class="figure">每条线的起点都是 0.2 µs 的共同制备。每个目标驻留 1.8 µs。独立跳变有实际记录，沿截线继承只画出假设协议。虚线为本次目标的起点。</p>
+</div>

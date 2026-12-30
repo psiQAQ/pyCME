@@ -1,0 +1,13 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Saved frame <select id="scan-frame"></select></label>
+    <label>Samples per turn <select id="scan-size"><option>128</option><option selected>1024</option><option>4096</option></select></label>
+  </div>
+  <svg id="scan-power" role="img" aria-label="Total and nonpump circulating power over 641 frames. The vertical dashed line marks the end of the scan."></svg>
+  <div class="twin">
+    <svg id="scan-spectrum" role="img" aria-label="Spectrum of the selected frame relative to unit normalised intensity"></svg>
+    <svg id="scan-wave" role="img" aria-label="Round-trip intensity reconstructed from the same complex field with a half-maximum level"></svg>
+  </div>
+  <output id="scan-values" aria-live="polite"></output>
+  <p class="figure">Above, solid includes the pump, dashed excludes it. The vertical dashed line is frame 241. The dot follows the chosen frame. Below, the spectrum uses 0 dB at |u|² = 1 and hides lines below −160 dB. The waveform is divided by its own maximum. The dashed line is half that height. Resampling changes only the waveform and its measurements.</p>
+</div>

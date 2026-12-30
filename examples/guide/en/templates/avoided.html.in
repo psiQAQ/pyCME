@@ -1,0 +1,12 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Coupling <output id="gap-value"></output><input id="gap-rate" type="range" min="0" max="120" step="5" value="80"></label>
+    <label>Shift +8 only <output id="pair-shift-value"></output><input id="pair-shift" type="range" min="-2" max="2" step="0.05" value="1.6"></label>
+  </div>
+  <div class="twin">
+    <svg id="gap-branches" role="img" aria-label="Bare resonances and the two hybrid branches"></svg>
+    <svg id="pair-growth" role="img" aria-label="Field gain for twelve integer pairs after a one-sided shift"></svg>
+  </div>
+  <output id="gap-reading" aria-live="polite"></output>
+  <p class="figure">Left, bare frequency difference versus branch offsets from the mean, both in MHz. Grey dashes mark bare modes. Right, bars start at −1, the orange line marks zero gain and the dot marks pair eight. Each graph has its own control.</p>
+</div>

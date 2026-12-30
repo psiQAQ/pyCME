@@ -1,0 +1,12 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Phase of alternating term q <output id="odd-phase-value"></output><input type="range" min="0" max="180" step="5" value="0" id="odd-phase"></label>
+    <label>Readout <select id="odd-observer"><option value="all">Every trip</option><option value="even">Even trips only</option><option value="mean">Two-trip mean intensity</option></select></label>
+  </div>
+  <div class="twin">
+    <svg id="odd-pair" role="img" aria-label="Complex fields at the same position on successive trips"></svg>
+    <svg id="odd-series" role="img" aria-label="Actual intensity samples marked by dots"></svg>
+  </div>
+  <output id="odd-reading" aria-live="polite"></output>
+  <p class="figure">Left, the real (solid) and imaginary (dashed) parts on even trip n and its successor. Right, discrete intensity samples under the selected rule. Each mean lies at the midpoint of its pair.</p>
+</div>

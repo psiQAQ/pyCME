@@ -41,9 +41,9 @@ def generate(rk4):
     print(f"PID {os.getpid()}", flush=True)
     output = {"python": sys.version.split()[0], "numpy": np.__version__, "scipy": scipy.__version__}
     output["algorithm"] = herr().perturbation.algorithm
-    frames = [481, 721, 769, 817, 865, 961, 1001]
+    frames = [481, 721, 769, 817, 865, 913, 961, 1001]
     if rk4:
-        frames[5:5] = [913, 933, 934, 938, 942, 944]
+        frames[6:6] = [933, 934, 938, 942, 944]
         output.update(seed=42, normalized_step=.005)
     for key in (("cpu", "cuda") if rk4 else ("42", "43")):
         project = herr_rk4() if rk4 else herr(seed=int(key))

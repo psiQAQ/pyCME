@@ -1,0 +1,18 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>分界 k <input type="range" min="1" max="6" value="1" id="pairs-limit"><output id="pairs-k"></output></label>
+    <label>B 列 <select id="pairs-order"><option value="paired">保留配对</option><option value="sorted">单独排序，演示错误</option></select></label>
+  </div>
+  <p id="pairs-data"></p>
+  <div class="twin">
+    <svg id="pairs-hist" role="img" aria-label="两组峰区数在各分箱的条数，左绿为 A，右棕为 B" viewBox="0 0 350 182"></svg>
+    <svg id="pairs-cdf" role="img" aria-label="两组经验累计分布" viewBox="0 0 350 182"></svg>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>A ↓ / B →</th><th>B ≤ k</th><th>B &gt; k</th></tr></thead>
+    <tbody><tr><th>A ≤ k</th><td id="pairs-11"></td><td id="pairs-10"></td></tr>
+      <tr><th>A &gt; k</th><td id="pairs-01"></td><td id="pairs-00"></td></tr></tbody>
+  </table></div>
+  <output aria-live="polite" id="pairs-answer"></output>
+  <p class="figure">左图每组柱中，左柱 A、右柱 B。右图实线 A、虚线 B。表中事件是“峰区数不超过 k”。只在保留行号时，交叉表才描述真实的配对变化。</p>
+</div>

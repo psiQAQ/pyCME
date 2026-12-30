@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 740 332" role="img" aria-labelledby="termTitle">
+  <title id="termTitle">输入光路、环内模式与振幅导数的四个来源</title>
+  <defs>
+    <marker id="termArrow" orient="auto" markerWidth="7" markerHeight="7" refX="5.5" refY="3"><path d="M0 0L6 3L0 6Z" fill="#194359"/></marker>
+  </defs>
+  <g font-size="17" fill="#173950" text-anchor="middle">
+    <text x="136" y="30" font-weight="600">波导和微环</text>
+    <text x="369" y="30" font-weight="600">泵浦和一对边带</text>
+    <text x="611" y="30" font-weight="600">振幅的变化率</text>
+    <path d="M239 15V314M492 15V314" stroke="#b5ccca"/>
+    <circle cx="124" cy="165" r="66" fill="#fbfcfc" stroke="#15756e" stroke-width="9"/>
+    <path d="M17 241H222" stroke="#15756e" stroke-width="5"/>
+    <path d="M17 241H50M124 94V57M111 219a55 55 0 0 0 68-54" marker-end="url(#termArrow)" fill="none" stroke="#194359" stroke-width="2"/>
+    <text x="124" y="156">每圈相移</text>
+    <text x="124" y="185">Δ</text>
+    <text x="176" y="77">内损耗</text>
+    <text x="62" y="273">sᵢₙ</text>
+    <text x="181" y="273">sₒᵤₜ</text>
+    <text x="124" y="305" fill="#0b665d">外耦合 κₑₓ</text>
+    <path d="M266 242H464" stroke="#56787f"/>
+    <path d="M290 242V186M442 242V186" stroke="#bc5b2e" stroke-width="8"/>
+    <path d="M366 242V110" stroke="#15756e" stroke-width="9"/>
+    <path d="M363 110Q291 115 290 177M369 110Q441 115 442 177" stroke="#194359" stroke-width="2" fill="none" marker-end="url(#termArrow)"/>
+    <text x="366" y="79">一对泵浦光子</text>
+    <text x="290" y="268">−q</text><text x="366" y="268">0</text><text x="442" y="268">+q</text>
+    <text x="366" y="305">0 + 0 = (−q) + (+q)</text>
+    <g text-anchor="start">
+      <text x="516" y="64">驱动</text><text x="516" y="129">衰减</text>
+      <text x="516" y="194">失谐</text><text x="516" y="259">混频</text>
+      <g fill="#11645f" font-size="22" font-family="Georgia,serif">
+        <text x="534" y="90">+ δ<tspan baseline-shift="sub" font-size="14">μ0</tspan> F₀</text>
+        <text x="534" y="155">− κ<tspan baseline-shift="sub" font-size="14">μ</tspan> a<tspan baseline-shift="sub" font-size="14">μ</tspan> / 2</text>
+        <text x="534" y="220">− i Δ<tspan baseline-shift="sub" font-size="14">μ</tspan> a<tspan baseline-shift="sub" font-size="14">μ</tspan></text>
+        <text x="534" y="285">+ i g₀ C<tspan baseline-shift="sub" font-size="14">μ</tspan>(a)</text>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -3,7 +3,17 @@
   "subtitle": "耦合模方程理论与 pyCME 数值实验",
   "parts": [
     {
-      "title": "入门与操作",
+      "title": "卷首",
+      "chapters": [
+        {
+          "id": "welcome",
+          "label": "序",
+          "file": "chapters/preface.md"
+        }
+      ]
+    },
+    {
+      "title": "第一篇　从光谱仪走到微环旁",
       "chapters": [
         {
           "id": "model",
@@ -11,32 +21,32 @@
           "file": "chapters/01.md"
         },
         {
-          "id": "start",
+          "id": "beats",
           "label": "2",
           "file": "chapters/02.md"
         },
         {
-          "id": "panel",
+          "id": "seven",
           "label": "3",
           "file": "chapters/03.md"
         },
         {
-          "id": "observations",
+          "id": "cavity",
           "label": "4",
           "file": "chapters/04.md"
+        },
+        {
+          "id": "ports",
+          "label": "5",
+          "file": "chapters/05.md"
         }
       ]
     },
     {
-      "title": "从微腔到场方程",
+      "title": "第二篇　把微环写成可以计算的方程",
       "chapters": [
         {
-          "id": "cavity",
-          "label": "5",
-          "file": "chapters/05.md"
-        },
-        {
-          "id": "ports",
+          "id": "dispersion",
           "label": "6",
           "file": "chapters/06.md"
         },
@@ -46,137 +56,212 @@
           "file": "chapters/07.md"
         },
         {
-          "id": "dispersion",
+          "id": "cme",
           "label": "8",
           "file": "chapters/08.md"
         },
         {
-          "id": "cme",
+          "id": "lle",
           "label": "9",
           "file": "chapters/09.md"
         },
         {
-          "id": "lle",
+          "id": "transform",
           "label": "10",
           "file": "chapters/10.md"
         },
         {
-          "id": "transform",
+          "id": "units",
           "label": "11",
           "file": "chapters/11.md"
-        },
-        {
-          "id": "units",
-          "label": "12",
-          "file": "chapters/12.md"
         }
       ]
     },
     {
-      "title": "非线性动力学与孤子",
+      "title": "第三篇　第一对边带从哪里来",
       "chapters": [
         {
           "id": "cw",
+          "label": "12",
+          "file": "chapters/12.md"
+        },
+        {
+          "id": "threshold",
           "label": "13",
           "file": "chapters/13.md"
         },
         {
-          "id": "threshold",
+          "id": "turing",
           "label": "14",
           "file": "chapters/14.md"
         },
         {
-          "id": "turing",
+          "id": "E01",
+          "label": "E01",
+          "file": "chapters/cases/E01.md"
+        }
+      ]
+    },
+    {
+      "title": "第四篇　一条计算轨迹怎样产生，又怎样读",
+      "chapters": [
+        {
+          "id": "numerics",
           "label": "15",
           "file": "chapters/15.md"
         },
         {
-          "id": "pulse",
+          "id": "integration",
           "label": "16",
           "file": "chapters/16.md"
         },
         {
-          "id": "stability",
+          "id": "observations",
           "label": "17",
           "file": "chapters/17.md"
         },
         {
-          "id": "multiple",
+          "id": "start",
           "label": "18",
           "file": "chapters/18.md"
-        },
+        }
+      ]
+    },
+    {
+      "title": "第五篇　一个亮脉冲能保持多久",
+      "chapters": [
         {
-          "id": "control",
+          "id": "pulse",
           "label": "19",
           "file": "chapters/19.md"
         },
         {
-          "id": "states",
+          "id": "E05",
+          "label": "E05",
+          "file": "chapters/cases/E05.md"
+        },
+        {
+          "id": "stability",
           "label": "20",
           "file": "chapters/20.md"
-        }
-      ]
-    },
-    {
-      "title": "数值方法",
-      "chapters": [
+        },
         {
-          "id": "fourier",
+          "id": "E09",
+          "label": "E09",
+          "file": "chapters/cases/E09.md"
+        },
+        {
+          "id": "multiple",
           "label": "21",
           "file": "chapters/21.md"
         },
         {
-          "id": "numerics",
+          "id": "E02",
+          "label": "E02",
+          "file": "chapters/cases/E02.md"
+        },
+        {
+          "id": "recoil",
           "label": "22",
           "file": "chapters/22.md"
         },
         {
-          "id": "integration",
-          "label": "23",
-          "file": "chapters/23.md"
-        },
-        {
-          "id": "noise",
-          "label": "24",
-          "file": "chapters/24.md"
-        },
-        {
-          "id": "grid",
-          "label": "25",
-          "file": "chapters/25.md"
+          "id": "E12",
+          "label": "E12",
+          "file": "chapters/cases/E12.md"
         }
       ]
     },
     {
-      "title": "可信度与可预测性",
+      "title": "第六篇　为什么相同的终点会出现不同的状态",
       "chapters": [
         {
-          "id": "limits",
+          "id": "control",
+          "label": "23",
+          "file": "chapters/23.md"
+        },
+        {
+          "id": "sensitivity",
+          "label": "24",
+          "file": "chapters/24.md"
+        },
+        {
+          "id": "statistics",
+          "label": "25",
+          "file": "chapters/25.md"
+        },
+        {
+          "id": "E03",
+          "label": "E03",
+          "file": "chapters/cases/E03.md"
+        },
+        {
+          "id": "grid",
           "label": "26",
           "file": "chapters/26.md"
         },
         {
-          "id": "pipeline",
+          "id": "E04",
+          "label": "E04",
+          "file": "chapters/cases/E04.md"
+        },
+        {
+          "id": "E10",
+          "label": "E10",
+          "file": "chapters/cases/E10.md"
+        }
+      ]
+    },
+    {
+      "title": "第七篇　从暗脉冲到高转换效率",
+      "chapters": [
+        {
+          "id": "states",
           "label": "27",
           "file": "chapters/27.md"
         },
         {
-          "id": "sensitivity",
+          "id": "E06",
+          "label": "E06",
+          "file": "chapters/cases/E06.md"
+        },
+        {
+          "id": "crossing",
           "label": "28",
           "file": "chapters/28.md"
         },
         {
-          "id": "goals",
+          "id": "E07",
+          "label": "E07",
+          "file": "chapters/cases/E07.md"
+        },
+        {
+          "id": "conversion",
           "label": "29",
           "file": "chapters/29.md"
         },
         {
-          "id": "disciplines",
+          "id": "E08",
+          "label": "E08",
+          "file": "chapters/cases/E08.md"
+        },
+        {
+          "id": "E11",
+          "label": "E11",
+          "file": "chapters/cases/E11.md"
+        }
+      ]
+    },
+    {
+      "title": "第八篇　怎样写出一条经得起复查的结论",
+      "chapters": [
+        {
+          "id": "limits",
           "label": "30",
           "file": "chapters/30.md"
         },
         {
-          "id": "protocol",
+          "id": "goals",
           "label": "31",
           "file": "chapters/31.md"
         },
@@ -188,72 +273,7 @@
       ]
     },
     {
-      "title": "文献复现实验",
-      "chapters": [
-        {
-          "id": "E01",
-          "label": "E01",
-          "file": "chapters/cases/E01.md"
-        },
-        {
-          "id": "E02",
-          "label": "E02",
-          "file": "chapters/cases/E02.md"
-        },
-        {
-          "id": "E03",
-          "label": "E03",
-          "file": "chapters/cases/E03.md"
-        },
-        {
-          "id": "E04",
-          "label": "E04",
-          "file": "chapters/cases/E04.md"
-        },
-        {
-          "id": "E05",
-          "label": "E05",
-          "file": "chapters/cases/E05.md"
-        },
-        {
-          "id": "E06",
-          "label": "E06",
-          "file": "chapters/cases/E06.md"
-        },
-        {
-          "id": "E07",
-          "label": "E07",
-          "file": "chapters/cases/E07.md"
-        },
-        {
-          "id": "E08",
-          "label": "E08",
-          "file": "chapters/cases/E08.md"
-        },
-        {
-          "id": "E09",
-          "label": "E09",
-          "file": "chapters/cases/E09.md"
-        },
-        {
-          "id": "E10",
-          "label": "E10",
-          "file": "chapters/cases/E10.md"
-        },
-        {
-          "id": "E11",
-          "label": "E11",
-          "file": "chapters/cases/E11.md"
-        },
-        {
-          "id": "E12",
-          "label": "E12",
-          "file": "chapters/cases/E12.md"
-        }
-      ]
-    },
-    {
-      "title": "推导、查表与来源",
+      "title": "附录　推导、选答与资料",
       "chapters": [
         {
           "id": "A",
@@ -311,7 +331,10 @@
   "references": [
     "references/bibliography.json"
   ],
+  "lessons": "lessons.json",
+  "papers": "references/papers.json",
   "datasets": [
+    "scaling",
     "atlas",
     "histograms",
     "seed-transitions",
@@ -320,7 +343,13 @@
     "staircase-rk4",
     "windows",
     "darkCases",
-    "dynamics"
+    "dynamics",
+    "seven",
+    "scan",
+    "restart",
+    "points",
+    "controlled",
+    "scanrate"
   ],
   "scripts": [
     "frequencyCheck",
@@ -332,15 +361,24 @@
     "windowCosts",
     "atlas",
     "experiments",
+    "guideChart",
     "sidebands",
     "staircase",
     "ringPhysics",
     "roundTrip",
     "meanField",
-    "guideChart",
     "darkLabs",
     "dynamicsLabs",
     "laboratory",
+    "basics",
+    "pulseLabs",
+    "blind",
+    "studyLabs",
+    "powerLabs",
+    "researchLabs",
+    "mixing",
+    "twoAxes",
+    "collapse",
     "reader"
   ],
   "styles": [
@@ -349,6 +387,7 @@
     "ikeda",
     "darkLabs",
     "dynamicsLabs",
+    "lessons",
     "print"
   ],
   "required": [
@@ -502,7 +541,16 @@
     "frequencyCheck",
     "gridPractice",
     "linearResponse",
-    "gpuObservations"
+    "gpuObservations",
+    "welcome",
+    "paper-view",
+    "beat-phase",
+    "seven-frame",
+    "loss-line",
+    "port-eta",
+    "scaling-preset",
+    "scaling-profile",
+    "scaling-width"
   ],
   "captions": {
     "breathing": "滑动慢时间，比较同一帧的强度和频谱。功率和相位源自完整尾窗，播放只取末段的部分帧。",
@@ -531,6 +579,7 @@
     "operating": "从文献坐标反解本项目工程量。显示值有舍入，预设保留完整精度。",
     "cuts": "按给定制备协议得到的有限时间截线。未定点单列，不跨越空白补画边界。",
     "scaling": "同一组预制单脉冲的六个工作点，比较图上读数、实算值和解析近似。",
+    "collapse": "同一对 pyCME 末帧在两套坐标下的形状。第二幅用等间隔的 u 重采样，保留背景。两幅图的纵轴都从零开始。",
     "trials": "零次命中仍然允许非零概率。上限使用双侧 95% 精确二项区间。",
     "evidence": "根据尚缺的证据选择研究结论。修改选项只改变练习。",
     "ring": "直波导耦合的行波微环与相邻冷腔共振。频率间隔与线宽不按实际比例绘制。",
@@ -546,6 +595,35 @@
     "existence": "估计存在范围和验证保持是两种不同的操作。圆点限于给定的初场和观察窗口，空白处没有归类。",
     "darkFront": "固定快时间坐标，滑动慢时间观察两道前沿。下图含全部 801 帧，圆点对应上图的选帧。",
     "darkShift": "选段阴影跟随时间。上图为相对本帧最强线的模功率，下图为同一帧的一整圈，坐标原点固定。",
-    "darkPort": "末帧的两种分母。腔内份额与输出效率分开计算，残余泵由直通场独立求得。"
+    "darkPort": "末帧的两种分母。腔内份额与输出效率分开计算，残余泵由直通场独立求得。",
+    "bench": "两路探测的光路示意。曲线只说明两种坐标，未按同一实测波形作变换。",
+    "beats": "同一对光场的相量、拍频和绕行时钟。教学计算，探测器能响应 100 GHz。",
+    "seven": "七模短时验证的 81 帧复场。更换样本时，两个图一起读取同一时刻。",
+    "loss": "单个线性共振的半高宽和关泵后的自由衰减。两图使用同一个能量衰减率。",
+    "transmission": "单总线微环中两束光的相干叠加。相量重合时上下错开，便于比较方向。",
+    "cmeTerms": "一个模式的四项收支。中图只画泵浦转化，方程同时保留边带回馈。",
+    "seedGrowth": "在同一连续波上改变一个增长分量。增益不变，最早越线的模对可以改变。",
+    "integration": "一个线性旋转衰减模的解析解、RK4 样本及步长减半结果。上排小刻度是计算步，下排圆点是保存时刻。",
+    "scan": "固定入射功率的实际 CPU 计算。七帧复场与全部 641 个功率样本共用一条时间轴。",
+    "velocity": "三阶色散的冷腔曲线和运动修正。下排为设定速度的示范轨迹，实际求解见 E12。",
+    "motion": "三种已知的教学信号。移动的峰在连续坐标上等高，采样网格会给出虚假的振荡。",
+    "interference": "按给定位置独立合成的谱纹。比较两组四脉冲的相同强度和不同相位。",
+    "tuning": "按论文控制律计算的两条输入与同终点的教学对照。固定 180 mW 一组沿用 E03 的本地读出时刻。",
+    "restart": "第 18 章停扫后的步长对照。左图为计算步骤示意，右图读取每个输出区间的实际复场比较。",
+    "pairs": "八对假想数据用三种方法读。单独排序会破坏配对，直方图和累计图却不变。",
+    "blind": "四个独立目标共用一份制备场。每点有 4104 个快时间格点、513 个模式和末段 141 帧。",
+    "mapPath": "同一截线上的两种初场来源。读出时刻随制备路径改变。",
+    "tails": "两平台的相量和前沿间距。线性尾部的相位随距离改变，图中没有把两道前沿合成定态解。",
+    "avoided": "无损两模的分裂，与单个模移对离散增益的影响。",
+    "budget": "直通泵相量与单位入射下的光子收支。改变外耦合占比或非泵总量，检查储能项的方向。",
+    "alternation": "相邻两圈的复场与三种强度读法。设定背景为 1，变号分量的模为 0.2。",
+    "separation": "固定功率，按同一初态重新积分。左侧只改变计算设置，右侧沿用同一计数规则。",
+    "scanrate": "同一初场的两条路径。分别从停扫处对齐 400 ns，最后 350 ns 共有 701 帧。",
+    "windowRates": "同八对读数的变式。改变观察窗，检查命中、两种翻转与区间是否支持原来的结论。",
+    "cubic": "两侧指数项的振幅系数，按带符号的角频率排列。下图把纵向比例放大两倍。",
+    "kerrShift": "用第 4、5 章的环计算，非线性相移越大，零点越往低频移动。",
+    "exchange": "三模之间的瞬时光子交换。左右两项相等，泵模变化量与它们的和互为相反数。",
+    "mirror": "等幅微扰的两种判据。增益曲线给出模对能否增长，相位导数给出相位能否锁定。",
+    "twoAxes": "合成的双模信号。横向重建一圈，纵向分析非泵强度的时间序列。频谱按等间隔直接求和。"
   }
 }

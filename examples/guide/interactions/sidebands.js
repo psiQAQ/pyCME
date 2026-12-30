@@ -37,14 +37,21 @@
       spectrum((en ? 'Weak noise · T = ' : '小噪声　T = ') + time.value, bottom, 193, '#ae451c');
     for (let k = -48; k <= 48; k += 8) marks += label(x(k), 385, k);
     byId('sideband-spectra').innerHTML = marks + label(360, 409, en ? 'Mode μ' : '模号 μ');
-    const amplitude = row => Math.sqrt(row[mu + 48]).toExponential(4);
+    const series = data.max_nonpump_power.map(p => 10 * Math.log10(p));
+    const t = Number(time.value);
+    guideChart('onset-history', series, 'T', en ? 'Max. nonpump (dB)' : '最强非泵线 (dB)',
+      [0, 100], [-140, 20], {level: -60, cursor: [t, series[2*t]]});
+    const amplitude = row => Math.sqrt(row[mu + 48]).toExponential(7);
+    const power = row => row[mu + 48].toExponential(9);
     if (!valid) {
       readout.textContent = en ? 'Enter an integer mode index from −48 to 48.' : '请输入 −48 到 48 之间的整数模号。';
       return;
     }
     readout.textContent = en
-      ? 'Normalized amplitude at μ = ' + mu + ' · Controlled ' + amplitude(top) + ', weak noise ' + amplitude(bottom) + '.'
-      : 'μ = ' + mu + ' 的归一化场幅　受控 ' + amplitude(top) + '，小噪声 ' + amplitude(bottom) + '。';
+      ? 'Normalized field at μ = ' + mu + ' · Controlled |u| = ' + amplitude(top) + ', |u|² = ' + power(top) +
+        '. Weak noise |u| = ' + amplitude(bottom) + ', |u|² = ' + power(bottom) + '.'
+      : 'μ = ' + mu + ' 的归一化读数　受控 |u| = ' + amplitude(top) + '，|u|² = ' + power(top) +
+        '。小噪声 |u| = ' + amplitude(bottom) + '，|u|² = ' + power(bottom) + '。';
   }
   time.onchange = line.oninput = redraw;
   redraw();

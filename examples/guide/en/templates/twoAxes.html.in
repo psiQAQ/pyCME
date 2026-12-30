@@ -1,0 +1,17 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Samples K <select id="dual-count"><option>32</option><option>48</option><option selected>64</option></select></label>
+    <label>Spacing ΔT <select id="dual-spacing"><option>0.125</option><option>0.25</option><option>1</option></select></label>
+  </div>
+  <label>Selected frame <output id="dual-time"></output>
+    <input id="dual-frame" type="range" min="0" max="63" step="1" value="0">
+  </label>
+  <div class="twin">
+    <svg id="dual-modes" role="img" aria-label="Modal intensities in the selected frame. Only modes zero and three are occupied."></svg>
+    <svg id="dual-wave" role="img" aria-label="One turn reconstructed from the amplitudes in this frame"></svg>
+    <svg id="dual-trace" role="img" aria-label="Nonpump intensity at every frame. The orange line marks the selected time."></svg>
+    <svg id="dual-bins" role="img" aria-label="Single-sided amplitudes after mean removal and a Hann window"></svg>
+  </div>
+  <output id="dual-values" aria-live="polite"></output>
+  <p class="figure">The first two plots use one frame. The last two use the record. The slow spectrum measures cycles per unit T. Moving the frame marker leaves the full-record spectrum unchanged.</p>
+</div>

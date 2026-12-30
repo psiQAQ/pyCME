@@ -1,8 +1,16 @@
+// When the reader rotates the screen, keep the current trace and reposition its axes.
+const narrowCharts = window.matchMedia('(max-width: 650px)');
+const widePlots = new Map();
+narrowCharts.addEventListener('change', () => {
+  for (const draw of widePlots.values()) draw();
+});
+
 // Equally spaced samples. A null value cuts the line at an unresolved reading.
 function guideChart(id, values, xLabel, yLabel, xRange, yRange, options = {}) {
   const svg = document.getElementById(id);
   const ink = '#14665f', clay = '#a74521';
-  const small = window.matchMedia('(max-width: 650px)').matches || options.half;
+  if (!options.half) widePlots.set(id, () => guideChart(id, values, xLabel, yLabel, xRange, yRange, options));
+  const small = narrowCharts.matches || options.half;
   const width = small ? 350 : 600;
   const left = 50, right = width - 22;
   const top = 30, bottom = 146;
@@ -31,14 +39,13 @@ function guideChart(id, values, xLabel, yLabel, xRange, yRange, options = {}) {
     label(left-7, y(v)+5, 'end', +v.toFixed(3));
     line(left, y(v), right, y(v), f ? '#dce6e6' : '#829a9d');
   }
-  for (const f of [0, .25, .5, .75, 1]) {
-    const v = x0+(x1-x0)*f;
+  for (const v of options.ticks || [0, .25, .5, .75, 1].map(f => x0+(x1-x0)*f)) {
     line(x(v), bottom, x(v), bottom+4, '#829a9d');
     label(x(v), bottom+20, 'middle', +v.toFixed(2));
   }
   if (options.cut !== undefined) line(x(options.cut), top, x(options.cut), bottom, clay, '3 3');
   if (options.level !== undefined) line(left, y(options.level), right, y(options.level), clay, '4 4');
-  function series(values, color, dash) {
+  function series(values, color, dash, points = false) {
     let path = '', pen = 'M';
     for (const [i, value] of values.entries()) {
       if (value === null) {
@@ -46,17 +53,24 @@ function guideChart(id, values, xLabel, yLabel, xRange, yRange, options = {}) {
         continue;
       }
       const position = x(x0+(x1-x0)*i/(values.length-1)).toFixed(2);
-      if (options.bars) {
+      if (points) {
+        if (options.stems) line(position, y(0), position, y(value), color);
+        add('circle', {cx: position, cy: y(value), r: 3.5, fill: color});
+      } else if (options.bars) {
         path += 'M' + position + ' ' + bottom + 'V' + y(value).toFixed(2);
       } else {
         path += pen + position + ' ' + y(value).toFixed(2);
         pen = 'L';
       }
     }
-    add('path', { d: path, fill: 'none', stroke: color, 'stroke-width': options.bars ? 1.4 : 1.85,
+    if (path) add('path', { d: path, fill: 'none', stroke: color, 'stroke-width': options.bars ? 1.4 : 1.85,
       'stroke-dasharray': dash });
   }
-  series(values, options.color || ink, 'none');
+  if (options.baseline) {
+    series(options.baseline, '#95a3a9', '3 4');
+    if (options.mirror) series(options.baseline.map(value => -value), '#95a3a9', '3 4');
+  }
+  series(values, options.color || ink, 'none', options.points);
   if (options.overlay) series(options.overlay, clay, '5 3');
   if (options.cursor) {
     const [time, value] = options.cursor;

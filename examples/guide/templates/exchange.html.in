@@ -1,0 +1,8 @@
+<div class="box first-lab">
+  <label>相位组合 Φ = φ₊ + φ₋ − 2φ₀　<output id="mix-degrees"></output>
+    <input id="mix-angle" type="range" min="-180" max="180" step="5" value="90">
+  </label>
+  <svg id="mix-flux" role="img" aria-label="负侧模、泵模和正侧模由混频导致的光子数变化率"></svg>
+  <output id="mix-rates" aria-live="polite"></output>
+  <p class="figure">竖线向上表示光子数增加，向下表示减少。三点共用同一个正速率 R，横轴的一格代表所选的整数模距 μ。</p>
+</div>

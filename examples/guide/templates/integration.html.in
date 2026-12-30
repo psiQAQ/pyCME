@@ -1,0 +1,12 @@
+<div class="box first-lab">
+  <label>每个保存区间的 RK4 步数 <output id="rk-count"></output>
+    <input type="range" id="rk-power" min="0" max="5" value="1" step="1">
+  </label>
+  <div class="twin">
+    <svg id="rk-field" viewBox="0 0 320 212" role="img" aria-label="自由衰减的复场和四阶计算采样点"></svg>
+    <svg id="rk-error" role="img" aria-label="固定时长的终点绝对误差随减半次数的变化，纵轴取常用对数"></svg>
+  </div>
+  <svg id="rk-clock" viewBox="0 0 560 98" role="img" aria-label="上排为积分步，下排为保存帧，初末时刻固定"></svg>
+  <output id="rk-values" aria-live="polite"></output>
+  <p class="figure">绿线是解析复场，橙点是每隔 0.5 保存的数值解。从步长 0.5 开始，n 每增加 1 就减半。误差按同一终点 T = 2 计算。</p>
+</div>

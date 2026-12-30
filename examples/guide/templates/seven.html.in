@@ -1,0 +1,15 @@
+<div class="box first-lab">
+  <label>七模短时验证　<output id="seven-time"></output>
+    <input id="seven-frame" type="range" min="1" max="81" step="1" value="1">
+  </label>
+  <div class="line">
+    <label>观察模式 <select id="seven-mode"></select></label>
+    <label>观察方位 <select id="seven-angle"><option value="0">0</option><option value="0.5">π/2</option><option value="1">π</option><option value="1.5">3π/2</option></select></label>
+  </div>
+  <div class="twin">
+    <svg id="seven-spectrum" role="img" aria-label="七个模式各自的腔内光子数"></svg>
+    <svg id="seven-field" role="img" aria-label="同帧复振幅相干合成的一圈强度和平均值"></svg>
+  </div>
+  <output id="seven-read" aria-live="polite"></output>
+  <p class="figure">左图只标出七个整数模，右图每圈取 256 个等间距样本，另补周期端点。虚线为角平均，圆点为选中的读数。原始复幅由 CPU 双精度计算，书内只作求和。</p>
+</div>

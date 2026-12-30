@@ -1,0 +1,24 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Comparison <select id="restart-kind"><option value="local">Restart each interval from the coarse field</option><option value="side">Continuous run, pump excluded</option></select></label>
+    <label>Sample <output id="restart-frame"></output><input type="range" id="restart-index" min="241" max="641" value="403"></label>
+  </div>
+  <div class="twin">
+    <svg id="restart-fork" role="img" aria-label="Starting from the same field or advancing the existing half-step field" viewBox="0 0 350 182">
+      <text x="28" y="23">Fixed power · same hold</text>
+      <g fill="none" stroke-width="2">
+        <path d="M50 57 H316 M308 52 L316 57 L308 62" stroke="#14665f"/>
+        <path d="M50 57 L176 125 L308 125 M300 120 L308 125 L300 130" stroke="#14665f" stroke-dasharray="4 4"/>
+        <path d="M176 57 L308 94 M301 87 L308 94 L298 97" stroke="#a74521"/>
+      </g>
+      <g fill="#14665f"><circle cx="50" cy="57" r="4"/><circle cx="176" cy="57" r="4"/><circle cx="176" cy="125" r="4"/></g>
+      <text x="85" y="47">h</text><text x="218" y="47">h</text>
+      <text x="59" y="100">h/2</text><text x="241" y="108">h/2</text>
+      <text x="232" y="149">h/2</text>
+      <text x="30" y="172">j − 1</text><text x="173" y="172">j</text><text x="290" y="172">j + 1</text>
+    </svg>
+    <svg id="restart-delta" role="img" aria-label="Base-ten logarithms of full-field and restart or pump-excluded errors"></svg>
+  </div>
+  <output id="restart-reading" aria-live="polite"></output>
+  <p class="figure">At left, the upper path uses the original step. The dashed path continues at half step from the stop. The diagonal repeats one interval from the original field. At right the solid trace is always the continuous full-field comparison. Select the dashed comparison above. Zero at sample 241 is omitted on the log scale. Both region counts use 1024 points per turn.</p>
+</div>

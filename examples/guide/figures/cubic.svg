@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 282" role="img" aria-label="实场立方的正负频率与组合数">
+  <g font-family="Segoe UI, Microsoft YaHei, sans-serif" fill="#17374a" font-size="17">
+    <text x="26" y="34" font-weight="600">实电场</text>
+    <text x="652" y="34" text-anchor="end">E / E₀ = cos(ωt)</text>
+    <path d="M25 90H655 M25 236H655" stroke="#84999d" stroke-width="1.5"/>
+    <path d="M340 49V97 M340 152V243" stroke="#84999d"/>
+    <path d="M245 90V54M435 90V54" stroke="#14665f" stroke-width="5"/>
+    <g fill="#14665f">
+      <circle cx="245" cy="54" r="5"/><circle cx="435" cy="54" r="5"/>
+    </g>
+    <g text-anchor="middle">
+      <text x="245" y="113">−ω</text><text x="435" y="113">ω</text>
+      <text x="340" y="113">0</text><text x="223" y="63">½</text><text x="457" y="63">½</text>
+    </g>
+    <text x="26" y="149" font-weight="600">取三个因子的乘积</text>
+    <text x="652" y="149" text-anchor="end">(E / E₀)³</text>
+    <path d="M245 236V182M435 236V182" stroke="#14665f" stroke-width="5"/>
+    <path d="M55 236V218M625 236V218" stroke="#b04b23" stroke-width="5"/>
+    <g fill="#14665f"><circle cx="245" cy="182" r="5"/><circle cx="435" cy="182" r="5"/></g>
+    <g fill="#b04b23"><circle cx="55" cy="218" r="5"/><circle cx="625" cy="218" r="5"/></g>
+    <g text-anchor="middle">
+      <text x="55" y="261">−3ω</text><text x="245" y="261">−ω</text>
+      <text x="340" y="261">0</text><text x="435" y="261">ω</text><text x="625" y="261">3ω</text>
+      <g fill="#14665f"><text x="245" y="170">3 × ⅛</text><text x="435" y="170">3 × ⅛</text></g>
+      <g fill="#a14320"><text x="55" y="205">1 × ⅛</text><text x="625" y="205">1 × ⅛</text></g>
+    </g>
+  </g>
+</svg>

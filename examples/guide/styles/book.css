@@ -46,6 +46,9 @@ nav h2{font:600 13px/1.5 var(--ui);letter-spacing:.05em;color:#6c5240;border-top
 nav h2:first-child{border:none;padding-top:0}
 nav a:hover,nav a[aria-current],#results a:hover{background:#e2efea;color:#064f50}
 nav a[aria-current]{box-shadow:inset 3px 0 var(--teal);font-weight:600}
+.toc-steps{margin:3px 0 8px 12px;padding-left:5px;border-left:1px solid #c4d8d4}
+.toc-steps a{display:block;padding:5px 8px;font-size:13px;color:#385766;line-height:1.5}
+.toc-steps a[aria-current]{background:#eff5f2;box-shadow:inset 2px 0 var(--teal)}
 #results a{display:block;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 #results b{display:block;font-size:12px;color:var(--teal);margin:.5em 0}
 mark{background:#fce1a9;color:var(--ink)}

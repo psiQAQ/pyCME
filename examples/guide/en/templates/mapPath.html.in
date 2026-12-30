@@ -1,0 +1,12 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Initial field <select id="map-source"><option value="jump">Independent jumps</option><option value="sweep">Continue along cut</option></select></label>
+    <label>Target X <select id="map-drive"><option>2.625</option><option selected>3.28125</option><option>3.9375</option><option>4.59375</option></select></label>
+  </div>
+  <div class="twin">
+    <svg id="map-input" role="img" aria-label="Drive intensity history to the target"></svg>
+    <svg id="map-offset" role="img" aria-label="Normalised detuning on the same time axis"></svg>
+  </div>
+  <output id="map-reading" aria-live="polite"></output>
+  <p class="figure">Each path begins with 0.2 µs of shared preparation and spends 1.8 µs at each target. Independent jumps use actual records. Continued sweeps illustrate a proposed protocol only. The dashed line starts the current hold.</p>
+</div>

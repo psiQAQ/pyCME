@@ -1,0 +1,14 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Path <select id="tune-recipe"><option value="joint">Joint tuning, Fig. 3(b)</option><option value="fixed">Constant power, scan in Fig. 1(b)</option><option value="control">Exercise, constant power to the same target</option></select></label>
+    <label>Physical time <output id="tune-clock"></output><input type="range" min="0" max="3.3" step="0.001" value="1.042" id="tune-time"></label>
+  </div>
+  <div class="twin">
+    <svg id="tune-alpha" role="img" aria-label="Detuning during preparation, scan and hold"></svg>
+    <svg id="tune-power" role="img" aria-label="Normalised drive intensity versus time"></svg>
+    <svg id="tune-plane" role="img" aria-label="Path in the detuning and intensity plane, dashed reference for joint tuning"></svg>
+    <svg id="tune-zoom" role="img" aria-label="Drive intensity during the ramp, enlarged to reveal the turning point"></svg>
+  </div>
+  <output id="tune-point" aria-live="polite"></output>
+  <p class="figure">The lower left plot uses detuning on its horizontal axis. The others use time. In both constant-power cases the lower row retains the joint path as a dashed reference. The lower right cursor only appears during the scan. No cavity fields are computed here.</p>
+</div>

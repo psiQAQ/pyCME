@@ -1,0 +1,14 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>路径 <select id="tune-recipe"><option value="joint">联合调谐，图 3(b)</option><option value="fixed">恒功率，图 1(b) 的扫描</option><option value="control">教学对照，同终点恒功率</option></select></label>
+    <label>物理时间 <output id="tune-clock"></output><input type="range" min="0" max="3.3" step="0.001" value="1.042" id="tune-time"></label>
+  </div>
+  <div class="twin">
+    <svg id="tune-alpha" role="img" aria-label="准备、扫频和停扫期间的失谐"></svg>
+    <svg id="tune-power" role="img" aria-label="归一化驱动强度随时间变化"></svg>
+    <svg id="tune-plane" role="img" aria-label="失谐与强度平面内的路径，虚线为联合调谐"></svg>
+    <svg id="tune-zoom" role="img" aria-label="放大扫描段，读出控制量的转折点"></svg>
+  </div>
+  <output id="tune-point" aria-live="polite"></output>
+  <p class="figure">左下图横坐标是失谐，其余三幅是时间。切换到恒功率时，左下图和右下图用虚线保留联合调谐的路径作对照。右下只在扫描期间显示当前点。图中没有计算腔内场。</p>
+</div>

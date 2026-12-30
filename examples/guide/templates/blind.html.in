@@ -1,0 +1,5 @@
+<div class="first-lab" id="blind-observations">
+  <p class="figure">每个点按相同顺序显示末帧强度与光子数谱、末段能量与峰区数。时轴为 1650–2000 ns，每帧间隔 2.5 ns。谱线以本帧最强线为 0 dB，显示至 −120 dB。虚水平线标半高。每行自选纵轴范围。</p>
+  <div id="point-cards"><div id="obs-card-0"></div><div id="obs-card-1"></div><div id="obs-card-2"></div><div id="obs-card-3"></div></div>
+  <p class="figure">先看四点再展开下节核对。选择和理由只在当前打开的页面内保留。刷新、换语言或关闭前，另记下要保留的判断。</p>
+</div>

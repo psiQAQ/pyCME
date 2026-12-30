@@ -1,0 +1,14 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>种子 <select id="apart-seed"><option>42</option><option>64</option></select></label>
+    <label>改动 <select id="apart-method"><option value="half-step">步长减半</option><option value="split">分离泵浦</option><option value="sparse">稀采样重算</option></select></label>
+    <label>基准帧号 <output id="apart-frame-value"></output><input type="range" id="apart-frame" min="1" max="641" value="241"></label>
+  </div>
+  <div class="twin">
+    <svg id="apart-error" role="img" aria-label="逐帧相对复场差的常用对数"></svg>
+    <svg id="apart-peaks" role="img" aria-label="基准和重算的同一时刻半高峰区数"></svg>
+  </div>
+  <output id="apart-reading" aria-live="polite"></output>
+  <div class="line"><button type="button" id="apart-first">首次超过 10⁻⁶</button><button type="button" id="apart-max">最大复场差</button><button type="button" id="apart-end">到末帧</button></div>
+  <p class="figure">左图橙虚线是复场判据，零差不画在对数轴上。右图实线为基准，虚线为重算，半高峰区在一圈 1024 点上计数。连接线只指示相邻样本。稀采样只显示共同帧。</p>
+</div>

@@ -4,7 +4,8 @@
       <select id="pair-time">
         <option value="0">Initial fields of both presets</option>
         <option value="4" selected>Both presets at T = 4</option>
-        <option value="49">Weak noise · First threshold crossing</option>
+        <option value="48.5">Weak noise · T = 48.5</option>
+        <option value="49">Weak noise · T = 49</option>
         <option value="100">Weak noise · Primary comb</option>
       </select>
     </label>
@@ -12,5 +13,7 @@
   </div>
   <svg id="sideband-spectra" viewBox="0 0 690 414" role="img" aria-label="The growing-eigenvector preset is above and the noise preset below. Both spectra share the same normalized photon-number scale."></svg>
   <output id="sideband-values" aria-live="polite"></output>
+  <svg id="onset-history" role="img" aria-label="Strongest nonpump power in dB at every frame of the weak-noise run"></svg>
+  <p class="figure">The lower trace uses all 201 weak-noise frames. Exclude the pump and take the strongest line in each frame. The dot shares a time with the lower spectrum. Its mode can differ from the one in the input box.</p>
   <p class="figure">The vertical axis shows 10 log₁₀ |uμ|² in dB, with zero dB at |uμ|² = 1. Lines below −160 dB are hidden. The horizontal dashed line marks a normalized field amplitude of 0.001 and the vertical line marks the selected mode. The controlled run ends at T = 4.</p>
 </div>

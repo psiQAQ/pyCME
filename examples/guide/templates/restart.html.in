@@ -1,0 +1,24 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>比较对象 <select id="restart-kind"><option value="local">每个区间从粗步末场重启</option><option value="side">连续积分，去掉泵模</option></select></label>
+    <label>帧号 <output id="restart-frame"></output><input type="range" id="restart-index" min="241" max="641" value="403"></label>
+  </div>
+  <div class="twin">
+    <svg id="restart-fork" role="img" aria-label="从相同输入出发或从前一段细步场接着积分的示意图" viewBox="0 0 350 182">
+      <text x="28" y="23">固定功率 · 同一保持段</text>
+      <g fill="none" stroke-width="2">
+        <path d="M50 57 H316 M308 52 L316 57 L308 62" stroke="#14665f"/>
+        <path d="M50 57 L176 125 L308 125 M300 120 L308 125 L300 130" stroke="#14665f" stroke-dasharray="4 4"/>
+        <path d="M176 57 L308 94 M301 87 L308 94 L298 97" stroke="#a74521"/>
+      </g>
+      <g fill="#14665f"><circle cx="50" cy="57" r="4"/><circle cx="176" cy="57" r="4"/><circle cx="176" cy="125" r="4"/></g>
+      <text x="85" y="47">h</text><text x="218" y="47">h</text>
+      <text x="59" y="100">h/2</text><text x="241" y="108">h/2</text>
+      <text x="232" y="149">h/2</text>
+      <text x="30" y="172">j − 1</text><text x="173" y="172">j</text><text x="290" y="172">j + 1</text>
+    </svg>
+    <svg id="restart-delta" role="img" aria-label="全场相对差及重启或去泵相对差的常用对数"></svg>
+  </div>
+  <output id="restart-reading" aria-live="polite"></output>
+  <p class="figure">左图上路用原步长，虚线从停扫开始连续用半步长，斜线从原场只重算一段。右图实线总是连续积分的全场差，虚线由菜单选择。第 241 帧的差为零，未在对数轴上画点。峰区按同一圈 1024 点计算。</p>
+</div>

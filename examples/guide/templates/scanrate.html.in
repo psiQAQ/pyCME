@@ -1,0 +1,15 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>配对种子 <select id="speed-seed"><optgroup label="独立示例">
+      <option>32000</option><option>32001</option><option>32002</option><option>32003</option><option>32004</option><option>32005</option><option>32006</option><option>32007</option>
+    </optgroup><optgroup label="数值预检"><option>42</option><option>64</option></optgroup></select></label>
+    <label>预检设置 <select id="speed-grid" disabled><option value="base">97 模</option><option value="half">97 模，半步</option><option value="window">129 模，半步</option></select></label>
+    <label>停扫后 <output id="speed-elapsed"></output><input type="range" min="0" max="800" id="speed-frame" value="100"></label>
+  </div>
+  <div class="twin">
+    <svg id="speed-drives" role="img" aria-label="共同从零时刻出发的两条扫描路径"></svg>
+    <svg id="speed-count" role="img" aria-label="以各自的停扫时间为原点比较两条轨迹的峰区数"></svg>
+  </div>
+  <output id="speed-reading" aria-live="polite"></output>
+  <p class="figure">实线 A，虚线 B。左图输入从 0 走向 1，表示各自扫完的比例，横轴从启动算起。右图把停扫对齐，橙色竖虚线标出尾窗左端。纵轴是离散峰区数，连线仅供跟踪。</p>
+</div>

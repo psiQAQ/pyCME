@@ -1,32 +1,18 @@
-## 在 pyCME 中检验
+### 在 pyCME 中检验
 
 [归一化 LLE](#units) · [半高全宽](#observations) · [证据范围](#evidence)
 
-<!-- open:由角度得到归一化脉宽 · 代入本例参数 -->
+在程序中选择下列编号会重新制备相应的初场。只想读图时，选择图上方的参数即可。表格高亮当前工作点，六行彼此独立。
 
-令 $d_2=D_2/\kappa$，归一化快时间 $\tau=\theta/\sqrt{d_2}$。反常色散时，$i d_2\partial_\theta^2\psi$ 变为 $i\partial_\tau^2\psi$。大失谐下忽略局域脉冲核心的驱动、损耗和弱背景，去掉常数相位后，定态实包络近似满足 $v^{\prime\prime}-\Delta v+v^3=0$。
-
-尝试 $v=A\operatorname{sech}(b\tau)$。由 $\operatorname{sech}(x)=1/\cosh(x)$ 两次求导，$v^{\prime\prime}=b^2v-(2b^2/A^2)v^3$。要让不同 $\tau$ 的解都满足原式，一次项和三次项的系数须分别为零。
-
-$$
-(b^2-\Delta)v+(1-2b^2/A^2)v^3=0,\quad b^2=\Delta,\quad A^2=2\Delta
-$$
-
-强度是 $v^2$。半高处 $\operatorname{sech}^2(b\tau)=1/2$，即 $\cosh(b\tau)=\sqrt2$。取左右两点之差得到全宽。若误用场振幅的半高，就会把 $\sqrt2$ 换成 2。
-
-$$
-Y_{\rm peak}\simeq2\Delta,\qquad\Delta\tau_{\rm FWHM}\simeq \frac{2\operatorname{arcosh}\sqrt{2}}{\sqrt\Delta}
-$$
-
-图中横轴为 $\Delta/X$，纵轴为宽度乘 $\sqrt X$ 和峰值除以 $X$。取 $X=\Delta=10$，近似给出 1.763 和 2。直接比较参考图的实线数值点，还要计入背景、损耗与泵浦的影响。
-
-<!-- close -->
+<!-- routes:E05.3 -->
 
 ### 用独立制备的六个点核对图 2(a)
 
 1. 在“示例 → E05”中运行单脉冲 X=10、Δ=10。核对末段平均强度或循环功率及同帧波形，确认尾窗持续单峰。比较桌面给出的缩放宽度和缩放峰值。移动游标可逐帧查看波形，尾窗统计仍覆盖同一段时间。
 1. 切换下表的读数。选中点缩放宽度为 1.69296。以本例 $d_2=1$ 和 FSR = 100 GHz 还原，物理宽度为 $1.69296\sqrt{d_2}/(\sqrt X D_1)\simeq0.852$ ps。
 1. 从菜单重新选 Δ=8、11，再换 X=30 的三个预设。比较相同 Δ/X 时两条曲线的差异。如果直接编辑面板失谐，原先制备的脉冲不会随之重建。
+
+圆点来自整圈 4096 点重建的半高交点。图中另用末帧的 81 个复系数直接求和，画出中心左右各 1 rad 的 401 个强度样本。虚线只含近似核心。看峰顶附近的差异，再看远离中心的尾部，注意实线的背景并没有被扣除。
 
 <!-- lab:scaling -->
 
@@ -47,6 +33,26 @@ $$
 在 RTX 4070 Ti SUPER 上使用 CuPy 14.3.0 重算这六个预设，每个 24000 步。与同一步长的 CPU 对照，逐帧复场相对 L₂ 差最大为 2.90×10⁻¹²，两项缩放观测量的绝对差均小于 7×10⁻¹⁴。这项检查只覆盖给定的制备态。
 
 步长减半、扩至 113 模、快时间增加到 8192 点、保持到 T=45，四类变化最大约 0.000102。以 d₂=0.25、161 模将周期加倍，最大变化约 0.000051。等效尺度同 E01。在预设外自行改变失谐时初始脉冲不会自动重新制备。
+
+<!-- close -->
+
+<!-- open:用 Python 从同一个编号重算宽度和峰值 -->
+
+`example` 接收上表预设的完整编号。在已配置 pyCME 的源码环境中，从仓库根目录运行下列 Python 代码。它在内存中制备脉冲、求解并检查末段。
+
+~~~python
+from pycme import example
+from pycme.scaling import stationary_shape
+
+project = example("E05-x10d10-v1")
+result = project.run()
+if result.status != "completed":
+    raise RuntimeError(result.message)
+shape, scaled = stationary_shape(project, result)
+print(shape.count, scaled[0], scaled[1])
+~~~
+
+依次得到半高峰区数 1、$W\simeq1.69296189$ 和 $P_{\rm s}\simeq2.10903529$。`stationary_shape` 在尾窗检查不通过时会报错。先核对上面的持续单峰、能量和形状条件。换到 `E05-x30d30-v1` 时要从 `example` 那行重新执行，避免用旧结果和新参数计算缩放量。
 
 <!-- close -->
 

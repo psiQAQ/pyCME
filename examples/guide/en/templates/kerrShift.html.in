@@ -1,0 +1,8 @@
+<div class="box first-lab">
+  <label>Circulating power <output id="kerr-watts"></output>
+    <input id="kerr-power" type="range" min="0" max="320" step="1" value="159">
+  </label>
+  <svg id="kerr-detuning" role="img" aria-label="Round-trip phase residual before and after a positive Kerr shift"></svg>
+  <output id="kerr-value" aria-live="polite"></output>
+  <p class="figure">The dashed line is the cold cavity. The solid line adds the nonlinear phase. Its zero marks the shifted resonance at fixed round-trip group delay.</p>
+</div>

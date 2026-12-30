@@ -1,0 +1,8 @@
+<div class="box first-lab">
+  <label>Phase combination Φ = φ₊ + φ₋ − 2φ₀　<output id="mix-degrees"></output>
+    <input id="mix-angle" type="range" min="-180" max="180" step="5" value="90">
+  </label>
+  <svg id="mix-flux" role="img" aria-label="Photon-number rates due to mixing in the negative sideband, pump and positive sideband"></svg>
+  <output id="mix-rates" aria-live="polite"></output>
+  <p class="figure">Upward stems mean a gain in photons, downward stems a loss. All three values use the same positive rate R. One tick spans the chosen integer mode separation μ.</p>
+</div>

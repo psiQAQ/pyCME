@@ -1,0 +1,12 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>变号分量 q 的相位 <output id="odd-phase-value"></output><input type="range" min="0" max="180" step="5" value="0" id="odd-phase"></label>
+    <label>读出 <select id="odd-observer"><option value="all">逐圈</option><option value="even">只取偶数圈</option><option value="mean">两圈平均强度</option></select></label>
+  </div>
+  <div class="twin">
+    <svg id="odd-pair" role="img" aria-label="同一快坐标处相邻两圈的复场"></svg>
+    <svg id="odd-series" role="img" aria-label="圆点表示真正读到的强度样本"></svg>
+  </div>
+  <output id="odd-reading" aria-live="polite"></output>
+  <p class="figure">左图只取偶数圈 n 和下一圈，实线为实部，虚线为虚部。右图是所选读出方式返回的离散序列。平均读数的横坐标取两圈的中点。</p>
+</div>

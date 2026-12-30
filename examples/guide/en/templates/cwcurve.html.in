@@ -6,4 +6,6 @@
   </div>
   <svg id="cw-plot" viewBox="0 0 660 248" role="img" aria-label="The horizontal axis shows intracavity intensity and the vertical axis the required drive. The intersections of the horizontal line and the cubic give the steady states."></svg>
   <output id="cw-answers" aria-live="polite"></output>
+  <svg id="cw-vectors" viewBox="0 0 450 192" role="img" aria-label="Phasors of b/F for each intersection, listed by increasing intracavity intensity."></svg>
+  <p class="figure">Arrows start at the origin and end at b/F. The list follows increasing intracavity intensity. Use the values for closely spaced intersections.</p>
 </div>

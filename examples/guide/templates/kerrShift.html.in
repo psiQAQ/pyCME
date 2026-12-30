@@ -1,0 +1,8 @@
+<div class="box first-lab">
+  <label>循环功率 <output id="kerr-watts"></output>
+    <input id="kerr-power" type="range" min="0" max="320" step="1" value="159">
+  </label>
+  <svg id="kerr-detuning" role="img" aria-label="冷腔与加上正 Kerr 相移后的单圈相位余量"></svg>
+  <output id="kerr-value" aria-live="polite"></output>
+  <p class="figure">灰虚线为冷腔，实线含附加相移。圆点标出总相位余量为零的新共振。保持一圈的群延迟不变。</p>
+</div>

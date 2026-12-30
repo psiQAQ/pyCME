@@ -1,4 +1,4 @@
-// Chapter 10. Identical injected pulses, no dispersion or Kerr term.
+// Chapter 9. Identical injected pulses, no dispersion or Kerr term.
 // A unit peak enters on trip zero. The coupler returns 0.9 of the field,
 // the waveguide transmits 8/9, and the residual phase is 0 or pi.
 function pulseSample(m, fraction, fastPs, sign) {

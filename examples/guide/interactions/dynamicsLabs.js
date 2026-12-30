@@ -55,7 +55,10 @@
     const pad = (hi - lo)*.08;
     const clock = b.time[i];
     get('breath-clock').value = 'T = ' + clock.toFixed(2);
-    get('breath-period').textContent = t('周期 ', 'Period ') + fixed(b.period, 5);
+    const measurement = key === 'yu' ? '20–40' : '45–60';
+    get('breath-period').textContent = t('非泵强度周期 ', 'Non-pump period ') + fixed(b.period, 5) +
+      ' (T = ' + measurement + ')';
+    get('breath-window').textContent = t('回放 ', 'Replay ') + 'T = ' + b.time[0] + '–' + b.time.at(-1);
     waveform('breath-wave', b.wave[i], key === 'yu' ? 20 : 50);
     spectrum('breath-lines', b.db[i]);
     draw('breath-trace', a, 'T', paired ? t('谱片强度', 'Band intensity')
@@ -63,7 +66,7 @@
       [b.time[0], b.time.at(-1)], [lo-pad, hi+pad], { overlay, cursor: [clock, a[i]] });
     get('breath-read').textContent = paired
       ? t('实线 A ', 'Solid A ') + fixed(a[i], 5) + t('，虚线 B ', ', dashed B ') +
-        fixed(overlay[i], 5) + t('。基频相位差 B − A ', '. Fundamental phase B − A ') +
+        fixed(overlay[i], 5) + t('。基频相位差 B − A ', '. Fundamental phase B − A ') + '(T = ' + measurement + ') ' +
         fixed(source === 'right' ? b.mirror : b.wing, 4).replace('-0.0000', '0.0000') + ' rad.'
       : t('当前读数 ', 'Reading ') + fixed(a[i], 5) +
         t('。峰值使用完整网格测量。上图只抽取 256 个空间样本。', '. Peak measurements use the full grid. The waveform displays 256 spatial samples.');

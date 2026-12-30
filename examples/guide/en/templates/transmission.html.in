@@ -1,0 +1,16 @@
+<div class="box first-lab">
+  <div class="stack">
+    <label>External coupling fraction <output id="port-fraction"></output>
+      <input id="port-eta" type="range" min="0" max="1" step=".05" value=".25">
+    </label>
+    <label>Detuning in half linewidths <output id="port-offset"></output>
+      <input id="port-detuning" type="range" min="-4" max="4" step=".1" value="0">
+    </label>
+  </div>
+  <div class="twin">
+    <svg id="port-vectors" role="img" viewBox="0 0 350 190" aria-label="Direct and leaking fields add as complex amplitudes. The dashed vector is the through field."></svg>
+    <svg id="port-lines" role="img" aria-label="Power transmission at undercoupling, critical coupling and overcoupling"></svg>
+  </div>
+  <output id="port-values" aria-live="polite"></output>
+  <p class="figure">The green arrow is the direct field and the orange arrow includes the sign of leakage. At fixed loaded linewidth the solid trace uses your setting and the dashed trace critical coupling. At zero detuning alternate between 0.25 and 0.75.</p>
+</div>

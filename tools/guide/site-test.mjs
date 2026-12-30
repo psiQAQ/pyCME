@@ -65,8 +65,12 @@ for (const lang of ['en', 'zh']) {
       const target = dest ? read(resolve(output, file, '..', dest)) : html;
       if (anchor) assert.ok(target.includes('id="' + anchor + '"'), href);
     }
-    for (const id of ['E01', 'E02', 'E03', 'E04', 'E05'])
+    for (const id of ['start', 'panel', 'E01', 'E02', 'E03', 'E04', 'E05'])
       assert.ok(hrefs.some(h => h.endsWith('guide/' + lang + '/index.html#' + id)), id);
+    const guide = read('guide/' + lang + '/index.html');
+    const sweep = guide.split('<section id="start"')[1].split('</section>')[0];
+    assert.ok(sweep.includes('id="step-18-1"') && sweep.includes('id="run-fixed_power"'));
+    assert.ok(html.includes(lang === 'zh' ? '12 个文献实验' : '12 experiments'));
     assert.ok(hrefs.includes('https://github.com/psiQAQ/pyCME/releases/latest'));
     const data = scripts.find(value => value.sweep);
     // The embedded JSON rounds signed zero to zero. Compare the exact wire values.
@@ -75,7 +79,7 @@ for (const lang of ['en', 'zh']) {
     assert.equal(data.sweep.time.length, 641);
     assert.equal(data.sweep.stop, 240);
     assert.deepEqual(data.stairs.frames.map(({sample, count}) => [sample, count]), [
-      [481, 15], [721, 6], [769, 6], [817, 5], [865, 2], [961, 2], [1001, 1],
+      [481, 15], [721, 6], [769, 6], [817, 5], [865, 2], [913, 2], [961, 2], [1001, 1],
     ]);
     assert.ok(data.stairs.energy[816] < data.stairs.energy[768]);
     assert.equal(data.map.length, 289);

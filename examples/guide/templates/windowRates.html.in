@@ -1,0 +1,14 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>停扫后从何时开始判读 <output id="rate-start"></output><input type="range" id="rate-from" min="0" max="800" step="1" value="100"></label>
+    <button type="button" id="rate-default">原判据 · 350 ns</button>
+    <button type="button" id="rate-short">改为 300 ns</button>
+    <button type="button" id="rate-last">只看末帧</button>
+  </div>
+  <div class="twin">
+    <svg id="rate-curves" role="img" aria-label="在同一批八对中改变观测起点，查看两种方案的命中数"></svg>
+    <svg id="rate-interval" viewBox="0 0 350 182" role="img" aria-label="配对差及单个固定时间窗的保守区间，百分点"></svg>
+  </div>
+  <output id="rate-result" aria-live="polite"></output>
+  <p class="figure">左图实线 A，虚线 B，横轴为尾窗起点。右图圆点是 B 减 A 的差，横线只给固定一次选窗的保守 95% 区间，不同时覆盖所有可能的选窗。样本始终是 32000–32007 号。</p>
+</div>

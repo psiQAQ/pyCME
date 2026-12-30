@@ -1,5 +1,5 @@
 <div class="dl-lab dy-lab">
-  <div class="dl-head"><span>CPU trajectories · late-time playback</span><b id="breath-period"></b></div>
+  <div class="dl-head"><span>CPU · <span id="breath-window"></span></span><b id="breath-period"></b></div>
   <label>Case <select id="breath-path"><option value="yu">Yu</option><option value="bao">Bao · Raman off</option></select></label>
   <div class="dy-strip">
     <button type="button" id="breath-toggle">Play</button>

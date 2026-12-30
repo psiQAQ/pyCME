@@ -1,0 +1,12 @@
+<div class="box first-lab">
+  <label>RK4 steps per output interval <output id="rk-count"></output>
+    <input type="range" id="rk-power" min="0" max="5" value="1" step="1">
+  </label>
+  <div class="twin">
+    <svg id="rk-field" viewBox="0 0 320 212" role="img" aria-label="Complex ring-down and fourth-order numerical samples"></svg>
+    <svg id="rk-error" role="img" aria-label="Base ten logarithm of the final absolute error versus number of step halvings at fixed duration"></svg>
+  </div>
+  <svg id="rk-clock" viewBox="0 0 560 98" role="img" aria-label="Internal steps above, saved frames below. The start and end are fixed."></svg>
+  <output id="rk-values" aria-live="polite"></output>
+  <p class="figure">Green is the exact field, orange dots are numerical outputs spaced by 0.5. Starting at 0.5 the step halves each time n increases by one. Compare errors at the common endpoint T = 2.</p>
+</div>

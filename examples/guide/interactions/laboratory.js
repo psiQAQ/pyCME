@@ -91,6 +91,24 @@
       '</g>' + line(52,y(pump),634,y(pump),clay,true);
     for (const r of sorted) plot+='<circle cx="'+x(r)+'" cy="'+y(pump)+'" r="5" fill="'+clay+'"/>';
     el('cw-plot').innerHTML=plot;
+    let vectors='<g fill="'+ink+'" font-size="14">'+
+      '<path d="M12 96H210M32 10V180" stroke="#95b5b4"/>'+
+      '<circle cx="108" cy="96" r="76" stroke="#95b5b4" fill="none" stroke-dasharray="4 4"/>'+
+      '<text x="9" y="16">Im</text><text x="196" y="88">Re</text>'+
+      '<text x="180" y="116">1</text><text x="242" y="29">b / F</text>';
+    sorted.forEach((r, i)=>{
+      const q=a-r, real=1/(1+q*q), imaginary=-q*real;
+      const length=152*Math.hypot(real,imaginary), angle=Math.atan(q)*360/tau;
+      const color=[green,clay,ink][i], row=61+i*47;
+      vectors+='<g transform="translate(32 96) rotate('+angle+')" fill="'+color+'">'+
+        '<path d="M0 0H'+length+'" stroke="'+color+'" stroke-width="2.5"/>'+
+        '<path d="M'+length+' 0l-9 -4v8Z"/></g>'+
+        '<circle cx="229" cy="'+(row-5)+'" r="4" fill="'+color+'"/>'+
+        '<text x="242" y="'+row+'" fill="'+color+'">'+real.toFixed(4)+
+          (imaginary < -5e-5?' − ':' + ')+Math.abs(imaginary).toFixed(4)+' i</text>'+
+        '<text x="242" y="'+(row+17)+'" font-size="12">ρ = '+r.toFixed(5)+'</text>';
+    });
+    el('cw-vectors').innerHTML=vectors+'</g>';
     const values=sorted.map(v=>v.toFixed(5)).join(text('、',', '));
     el('cw-answers').textContent=en
       ? 'Distinct real roots · '+sorted.length+', ρ = '+values+'. Stability requires a separate check.'

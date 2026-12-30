@@ -88,14 +88,35 @@ function showAliasing() {
     return (re||"")+sign+(Math.abs(im)===1?"":Math.abs(im))+"i";
   }
   let rows = "";
+  let slots = '<g font-size="15" fill="#19344c"><text x="8" y="21">'+
+    labLabel("槽号", "Bin")+'</text><text x="8" y="46">μ</text>'+
+    '<text x="8" y="70" fill="#af4819">'+labLabel("带外", "Extra")+'</text>';
+  for (let bin=0; bin<length; bin++) {
+    const at = m => (m-bin)%length === 0;
+    const retained = [-1,0,1].filter(at);
+    const outside = [-3,3].filter(at);
+    const width = 428/length, left = 64 + bin*width;
+    const fill = retained.length ? (outside.length ? '#ffe4cb' : '#e2f1ed') : '#f1f4f6';
+    slots += '<rect x="'+left+'" y="3" width="'+(width-2)+'" height="77" fill="'+fill+'"/>'+
+      '<g text-anchor="middle" transform="translate('+(left+width/2)+' 0)">'+
+      '<text y="21">'+bin+'</text><text y="46">'+retained.join(' ')+'</text>'+
+      '<text y="70" fill="#af4819">'+outside.join(',')+'</text></g>';
+  }
+  slots += '<text x="8" y="106">'+labLabel('差值模长', 'Error |Δ|')+'</text>';
   for (const [m,re,im] of coefficients.slice(1,4)) {
     const folded = coefficients.filter(([k])=>k!==m && (k-m)%length===0);
     const a = folded.reduce((v,t)=>v+t[1], re);
     const b = folded.reduce((v,t)=>v+t[2], im);
     const source = folded.map(t=>t[0]).join(labLabel("、",", ")) || labLabel("无","None");
+    const error = Math.hypot(a-re,b-im), y = 122 + (m+1)*25;
+    slots += '<text x="8" y="'+y+'">μ = '+m+'</text>'+
+      '<path d="M82 '+(y-6)+'h344" stroke="#d9e4e4" stroke-width="2"/>'+
+      '<path d="M82 '+(y-6)+'h'+(172*error)+'" stroke="#af4819" stroke-width="10"/>'+
+      '<text x="435" y="'+y+'">'+Number(error.toFixed(3))+'</text>';
     rows += "<tr><td>"+m+"</td><td>"+complex(re,im)+"</td><td>"+complex(a,b)+"</td><td>"+source+"</td></tr>";
   }
   byId("aliased").innerHTML = rows;
+  byId("pad-slots").innerHTML = slots+'</g>';
   put("padVerdict", length<5
     ? labLabel("发生混叠。请试 M ≥ 5。", "Aliasing occurs. Try M ≥ 5.")
     : labLabel("三个保留模都与直接求和一致。", "All three retained modes agree with direct summation."));
@@ -217,20 +238,67 @@ function showPeakPositions() {
 }
 byId("peakReadout").onchange = showPeakPositions;
 showPeakPositions();
-function showScaling() {
-  const rows = [[10,8,1.831,1.770,1.82673852,1.76768680],[10,10,1.695,2.110,1.69296189,2.10903529],
-    [10,11,1.640,2.277,1.63793768,2.27660582],[30,24,1.917,1.662,1.91429443,1.66017506],
-    [30,30,1.740,2.041,1.73582278,2.03937630],[30,33,1.666,2.231,1.66393880,2.22811816]];
-  const j = byId('quantity').value === 'peak' ? 3 : 2;
-  byId('points').innerHTML = rows.map(row => {
-    const [x, d] = row;
-    const estimate = j === 3 ? 2*d/x : 2*Math.acosh(Math.SQRT2)*Math.sqrt(x/d);
-    return '<tr>'+[x,d,row[j].toFixed(3),row[j+2].toFixed(5),estimate.toFixed(4),
-      (row[j+2]-row[j]).toFixed(5),((row[j+2]/estimate-1)*100).toFixed(2)+'%'].map(v=>'<td>'+v+'</td>').join('')+'</tr>';
-  }).join('');
+function scalingExperiment() {
+  const {rows, theta:[left, right]} = JSON.parse(byId('data-scaling').textContent);
+  const select = byId('scaling-preset');
+  for (const row of rows) select.add(new Option('X = '+row.x+', Δ = '+row.delta, row.preset));
+  select.selectedIndex = 1;
+  function draw() {
+    const peak = byId('quantity').value === 'peak';
+    byId('points').innerHTML = rows.map(row => {
+      const {x, delta:d} = row;
+      const estimate = peak ? 2*d/x : 2*Math.acosh(Math.SQRT2)*Math.sqrt(x/d);
+      const read = row.estimate[peak ? 1 : 0], actual = peak ? row.height : row.width;
+      const cells = [x,d,read.toFixed(3),actual.toFixed(5),estimate.toFixed(4),
+        (actual-read).toFixed(5),((actual/estimate-1)*100).toFixed(2)+'%'];
+      return '<tr'+(row.preset===select.value?' class="chosen"':'')+'>'+
+        cells.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+    }).join('');
+    const row = rows[select.selectedIndex];
+    const {x, delta:d, profile} = row;
+    const height = Math.max(...profile);
+    const halfWidth = row.width / (2*Math.sqrt(x)); // d2 = 1, peak at theta = 0
+    const ps = 1000 / (2*Math.PI*100); // ps per radian at a 100 GHz FSR
+    const X = angle => 62 + 552*(angle-left)/(right-left);
+    const Y = value => 222 - 185*value/Math.max(2*d, height);
+    const line = values => values.map((value,i) =>
+      (i?'L':'M')+X(left+i*(right-left)/(values.length-1)).toFixed(2)+' '+Y(value).toFixed(2)).join('');
+    const core = profile.map((_,i)=>2*d/Math.cosh(Math.sqrt(d)*(left+i*(right-left)/(profile.length-1)))**2);
+    const half = Y(height/2);
+    let svg = '<g fill="#29485b" font-size="15"><text x="8" y="19">Y</text>'+
+      '<path d="M62 25V222H614" fill="none" stroke="#68828c"/>';
+    for(const factor of [0,.5,1]) {
+      const y = Y(height*factor);
+      svg += '<text x="55" text-anchor="end" y="'+(y+5)+'">'+(height*factor).toFixed(2)+'</text>'+
+        '<path d="M62 '+y+'H614" stroke="#c8d7d7" stroke-dasharray="4 4"/>';
+    }
+    for(const angle of [-1,-.5,0,.5,1]) {
+      svg += '<text text-anchor="middle" x="'+X(angle)+'" y="244">'+angle+'</text>';
+    }
+    svg += '<text x="338" y="266" text-anchor="middle">θ (rad)</text>'+
+      '<path fill="none" stroke="#b34d25" stroke-width="2.4" stroke-dasharray="7 4" d="'+line(core)+'"/>'+
+      '<path fill="none" stroke="#006965" stroke-width="3" d="'+line(profile)+'"/>'+
+      '<path d="M'+X(-halfWidth)+' '+half+'H'+X(halfWidth)+'" stroke="#17384f" stroke-width="2.2"/>';
+    for(const angle of [-halfWidth,halfWidth]) {
+      svg += '<circle cx="'+X(angle)+'" cy="'+half+'" r="4.5" fill="#17384f"/>'+
+        '<path d="M'+X(angle)+' '+half+'V222" stroke="#17384f" stroke-dasharray="3 3"/>'+
+        '<text x="'+(X(angle)+Math.sign(angle)*10)+'" text-anchor="'+(angle<0?'end':'start')+
+        '" y="'+(half-10)+'">'+angle.toFixed(4)+'</text>';
+    }
+    byId('scaling-profile').innerHTML = svg+'</g>';
+    byId('scaling-width').textContent = labLabel('角宽 ','Angular width ')+(2*halfWidth).toFixed(5)+
+      ' rad  ·  FWHM = '+(2*ps*halfWidth).toFixed(3)+' ps  ·  '+labLabel('峰值 ','Peak ')+height.toFixed(4);
+  }
+  function follow() {
+    const match = rows.find(row=>location.hash==='#run-'+row.preset);
+    if (match) select.value = match.preset;
+    draw();
+  }
+  select.onchange = byId('quantity').onchange = draw;
+  window.addEventListener('hashchange', () => { if (location.hash.startsWith('#run-E05-')) follow(); });
+  follow();
 }
-byId('quantity').onchange = showScaling;
-showScaling();
+scalingExperiment();
 function drawGain() {
   const rho = Number(byId('rho').value);
   const beta = Number(byId('beta').value);

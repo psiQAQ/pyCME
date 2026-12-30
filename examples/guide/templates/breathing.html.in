@@ -1,5 +1,5 @@
 <div class="dl-lab dy-lab">
-  <div class="dl-head"><span>CPU 实算 · 末段回放</span><b id="breath-period"></b></div>
+  <div class="dl-head"><span>CPU 实算 · <span id="breath-window"></span></span><b id="breath-period"></b></div>
   <label>案例 <select id="breath-path"><option value="yu">Yu</option><option value="bao">Bao · 无拉曼</option></select></label>
   <div class="dy-strip">
     <button type="button" id="breath-toggle">播放</button>

@@ -1,0 +1,366 @@
+{
+  "3.3": {
+    "seven_modes": [
+      "七模短时验证",
+      "Seven-mode check"
+    ]
+  },
+  "18.1": {
+    "fixed_power": [
+      "固定功率扫频",
+      "Fixed-power sweep"
+    ]
+  },
+  "E01.3": {
+    "E01-pair-v1": [
+      "E01 小信号增益",
+      "E01 Small-signal gain"
+    ]
+  },
+  "E01.4": {
+    "E01-noise-v1": [
+      "E01 小噪声起振",
+      "E01 Growth from weak noise"
+    ]
+  },
+  "E02.2": {
+    "E02-ramp-v1": [
+      "E02 扫频中的功率台阶 · DOP853 (CPU)",
+      "E02 Power steps during a sweep · DOP853 (CPU)"
+    ]
+  },
+  "E02.3": {
+    "E02-rk4-v1": [
+      "E02 扫频中的功率台阶 · RK4 (CPU 或 GPU)",
+      "E02 Power steps during a sweep · RK4 (CPU or GPU)"
+    ]
+  },
+  "E03.2": {
+    "E03-ramp-v1": [
+      "E03 固定功率扫频 · 单条",
+      "E03 Fixed-power sweep · Single trajectory"
+    ]
+  },
+  "E03.3": {
+    "E03-study": [
+      "E03 多种子统计…",
+      "E03 Multi-seed statistics…"
+    ]
+  },
+  "E04.1": {
+    "E04-prep-v1": [
+      "E04 跳变前的制备态",
+      "E04 Preparation before the jump"
+    ]
+  },
+  "E04.2": {
+    "E04-study": [
+      "E04 工作区间与复核…",
+      "E04 Operating map and review…"
+    ]
+  },
+  "E05.3": {
+    "E05-x10d8-v1": [
+      "E05 单脉冲 X = 10，Δ = 8",
+      "E05 Single pulse X = 10, Δ = 8"
+    ],
+    "E05-x10d10-v1": [
+      "E05 单脉冲 X = 10，Δ = 10",
+      "E05 Single pulse X = 10, Δ = 10"
+    ],
+    "E05-x10d11-v1": [
+      "E05 单脉冲 X = 10，Δ = 11",
+      "E05 Single pulse X = 10, Δ = 11"
+    ],
+    "E05-x30d24-v1": [
+      "E05 单脉冲 X = 30，Δ = 24",
+      "E05 Single pulse X = 30, Δ = 24"
+    ],
+    "E05-x30d30-v1": [
+      "E05 单脉冲 X = 30，Δ = 30",
+      "E05 Single pulse X = 30, Δ = 30"
+    ],
+    "E05-x30d33-v1": [
+      "E05 单脉冲 X = 30，Δ = 33",
+      "E05 Single pulse X = 30, Δ = 33"
+    ]
+  },
+  "E06.2": {
+    "E06-w6-v1": [
+      "E06 初宽 6 · 前沿锁定",
+      "E06 Width 6 · locked fronts"
+    ],
+    "E06-w4-v1": [
+      "E06 初宽 4 · 前沿振荡",
+      "E06 Width 4 · oscillating fronts"
+    ],
+    "E06-w2-v1": [
+      "E06 初宽 2 · 无干预",
+      "E06 Width 2 · control"
+    ]
+  },
+  "E06.3": {
+    "E06-detune-v1": [
+      "E06 初宽 2 · 升失谐",
+      "E06 Width 2 · raise detuning"
+    ],
+    "E06-drive-v1": [
+      "E06 初宽 2 · 降泵幅",
+      "E06 Width 2 · lower drive"
+    ],
+    "E06-w4detune-v1": [
+      "E06 教学对照 · 宽 4 升失谐",
+      "E06 Exercise · raise detuning at width 4"
+    ],
+    "E06-w4drive-v1": [
+      "E06 教学对照 · 宽 4 降泵幅",
+      "E06 Exercise · lower drive at width 4"
+    ]
+  },
+  "E06.4": {
+    "E06-axis6-v1": [
+      "E06 图轴对照 · 初宽 6",
+      "E06 Axis check · initial width 6"
+    ],
+    "E06-axis4-v1": [
+      "E06 图轴对照 · 初宽 4",
+      "E06 Axis check · initial width 4"
+    ],
+    "E06-axis2-v1": [
+      "E06 图轴对照 · 初宽 2",
+      "E06 Axis check · initial width 2"
+    ],
+    "E06-axisdetune-v1": [
+      "E06 图轴对照 · 宽 2 升失谐",
+      "E06 Axis check · width 2, raise detuning"
+    ],
+    "E06-axisdrive-v1": [
+      "E06 图轴对照 · 宽 2 降泵幅",
+      "E06 Axis check · width 2, reduce drive"
+    ]
+  },
+  "E07.2": {
+    "E07-two-v1": [
+      "E07 2 FSR · 泵模未移动",
+      "E07 2 FSR · unshifted pump"
+    ]
+  },
+  "E07.3": {
+    "E07-one-v1": [
+      "E07 1 FSR · 裸泵模参照",
+      "E07 1 FSR · bare reference"
+    ],
+    "E07-shifted-v1": [
+      "E07 1 FSR · 移频泵模参照",
+      "E07 1 FSR · shifted reference"
+    ]
+  },
+  "E08.1": {
+    "E08-bright-v1": [
+      "E08 亮脉冲 · 257 模",
+      "E08 Bright pulse · 257 modes"
+    ],
+    "E08-dark-v1": [
+      "E08 暗脉冲 · 257 模",
+      "E08 Dark pulse · 257 modes"
+    ]
+  },
+  "E08.3": {
+    "E08-widebright-v1": [
+      "E08 亮脉冲 · 513 模对照",
+      "E08 Bright pulse · 513-mode check"
+    ],
+    "E08-widedark-v1": [
+      "E08 暗脉冲 · 513 模对照",
+      "E08 Dark pulse · 513-mode check"
+    ],
+    "E08-samplebright-v1": [
+      "E08 采样矩形 · 亮 · 513 模",
+      "E08 Sampled bright pulse · 513 modes"
+    ],
+    "E08-sampledark-v1": [
+      "E08 采样矩形 · 暗 · 513 模",
+      "E08 Sampled dark pulse · 513 modes"
+    ]
+  },
+  "E09.1": {
+    "E09-yu-v1": [
+      "E09 Yu · 论文归一化值",
+      "E09 Yu · Published normalized inputs"
+    ],
+    "E09-yusi-v1": [
+      "E09 Yu · 器件参数换算",
+      "E09 Yu · Converted device parameters"
+    ],
+    "E09-study-yu": [
+      "E09 Yu · 参数与平稳对照",
+      "E09 Yu · Inputs and steady control"
+    ]
+  },
+  "E09.2": {
+    "E09-yustable-v1": [
+      "E09 Yu · 平稳对照 Δ = 8",
+      "E09 Yu · Steady control at Δ = 8"
+    ],
+    "E09-yufine-v1": [
+      "E09 Yu · 321 模复核",
+      "E09 Yu · 321-mode check"
+    ]
+  },
+  "E09.3": {
+    "E09-lucas44-v1": [
+      "E09 Lucas · f = 4.4，Δ = 6.4",
+      "E09 Lucas · f = 4.4, Δ = 6.4"
+    ],
+    "E09-lucas90-v1": [
+      "E09 Lucas · f = 9，Δ = 14.8",
+      "E09 Lucas · f = 9, Δ = 14.8"
+    ],
+    "E09-study-lucas44": [
+      "E09 Lucas · f = 4.4",
+      "E09 Lucas · f = 4.4"
+    ],
+    "E09-study-lucas-fine": [
+      "E09 Lucas · f = 4.4 加密",
+      "E09 Lucas · f = 4.4, fine"
+    ],
+    "E09-study-lucas90": [
+      "E09 Lucas · f = 9",
+      "E09 Lucas · f = 9"
+    ]
+  },
+  "E09.4": {
+    "E09-bao-v1": [
+      "E09 Bao · 无拉曼谱片对照",
+      "E09 Bao · Spectral slices without Raman"
+    ],
+    "E09-study-bao": [
+      "E09 Bao · 镜像谱带",
+      "E09 Bao · Mirror bands"
+    ]
+  },
+  "E10.2": {
+    "E10-free-v1": [
+      "E10 自由选态 · 仅微扰",
+      "E10 Free selection · noise only"
+    ],
+    "E10-roll-v1": [
+      "E10 图灵卷 · 预制 ±8",
+      "E10 Turing rolls · seed ±8"
+    ],
+    "E10-study-selection": [
+      "E10 Qi · 配对选态",
+      "E10 Qi · Paired selection"
+    ]
+  },
+  "E10.3": {
+    "E10-train-v1": [
+      "E10 高失谐 · 八脉冲",
+      "E10 High detuning · eight pulses"
+    ],
+    "E10-cw-v1": [
+      "E10 高失谐 · 连续波",
+      "E10 High detuning · CW"
+    ],
+    "E10-study-branch": [
+      "E10 Qi · 图 5 继承路径",
+      "E10 Qi · Fig. 5 continuation"
+    ],
+    "E10-study-instability": [
+      "E10 Qi · 图 6B 局部失稳",
+      "E10 Qi · Fig. 6B local instability"
+    ]
+  },
+  "E10.4": {
+    "E10-study-alternating": [
+      "E10 Qi · 相邻脉冲的交替振荡",
+      "E10 Qi · Alternating pulse intensities"
+    ]
+  },
+  "E11.2": {
+    "E11-a-v1": [
+      "E11 A · 未移频",
+      "E11 A · Unshifted"
+    ],
+    "E11-b-v1": [
+      "E11 B · 泵模移频",
+      "E11 B · Shifted pump"
+    ]
+  },
+  "E11.3": {
+    "E11-off-v1": [
+      "E11 B · 关闭移频",
+      "E11 B · Shift removed"
+    ],
+    "E11-s49-v1": [
+      "E11 B · s = −4.9",
+      "E11 B · s = −4.9"
+    ],
+    "E11-s51-v1": [
+      "E11 B · s = −5.1",
+      "E11 B · s = −5.1"
+    ],
+    "E11-study-shift": [
+      "E11 B · 泵模频移与关闭对照",
+      "E11 B · Pump shift and zero control"
+    ]
+  },
+  "E11.4": {
+    "E11-study-map-a": [
+      "E11 A · 局部效率图",
+      "E11 A · Local efficiency map"
+    ],
+    "E11-study-map-b": [
+      "E11 B · 局部效率图",
+      "E11 B · Local efficiency map"
+    ]
+  },
+  "E12.1": {
+    "E12-plus-v1": [
+      "E12 色散波 · r = +0.0075",
+      "E12 Dispersive wave · r = +0.0075"
+    ],
+    "E12-zero-v1": [
+      "E12 零三阶色散 · r = 0",
+      "E12 No third-order dispersion · r = 0"
+    ],
+    "E12-minus-v1": [
+      "E12 镜像对照 · r = −0.0075",
+      "E12 Mirror control · r = −0.0075"
+    ],
+    "E12-study-radiation": [
+      "E12 Cherenkov · D₃ 换号",
+      "E12 Cherenkov · Reverse D₃"
+    ]
+  },
+  "E12.2": {
+    "E12-study-detuning": [
+      "E12 Cherenkov · 失谐趋势",
+      "E12 Cherenkov · Detuning trend"
+    ]
+  },
+  "E12.3": {
+    "E12-weak-v1": [
+      "E12 Herr 扫频 · 弱二阶色散",
+      "E12 Herr scan · weak second-order dispersion"
+    ],
+    "E12-strong-v1": [
+      "E12 Herr 扫频 · 强二阶色散",
+      "E12 Herr scan · strong second-order dispersion"
+    ],
+    "E12-study-herr": [
+      "E12 Herr · 色散与扫频",
+      "E12 Herr · Dispersion and scans"
+    ]
+  },
+  "E12.4": {
+    "E12-herrplus-v1": [
+      "E12 Herr 扫频 · 正三阶色散",
+      "E12 Herr scan · positive third-order dispersion"
+    ],
+    "E12-herrminus-v1": [
+      "E12 Herr 扫频 · 负三阶色散",
+      "E12 Herr scan · negative third-order dispersion"
+    ]
+  }
+}

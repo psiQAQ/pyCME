@@ -1,0 +1,14 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>一圈采样 <select id="motion-size"><option>64</option><option>128</option><option>256</option></select></label>
+    <label>时间 <output id="motion-now"></output><input id="motion-time" type="range" min="0" max="8" step=".03125" value="2.5"></label>
+  </div>
+  <div class="twin">
+    <svg id="motion-decay" role="img" aria-label="衰减振铃和持续呼吸的真实峰高"></svg>
+    <svg id="motion-translate" role="img" aria-label="平移时的真实峰高和采样峰高"></svg>
+    <svg id="motion-shapes" role="img" aria-label="同一时刻的静止和移动强度包络，位置单位是圈"></svg>
+    <svg id="motion-lines" role="img" aria-label="相同模方下原始与平移后的谱相位差"></svg>
+  </div>
+  <output id="motion-check" aria-live="polite"></output>
+  <p class="figure">上排左图实线振铃、虚线呼吸。右图实线是采样峰高，虚线是真值。下排是纯平移的例子，左图实线为初始波形，虚线为所选时刻。右图为连续展开后的相位差。</p>
+</div>

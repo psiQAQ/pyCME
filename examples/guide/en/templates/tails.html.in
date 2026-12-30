@@ -1,0 +1,14 @@
+<div class="box first-lab">
+  <div class="line">
+    <label>Initial width w <output id="tails-width-value"></output><input id="tails-width" type="range" min="1" max="16" step="0.25" value="6"></label>
+    <label><input type="checkbox" id="tails-flat"> Set both phases to zero</label>
+  </div>
+  <div class="twin">
+    <svg id="tails-field" viewBox="0 0 350 182" role="img" aria-label="Two continuous-wave fields and their coherent mean"></svg>
+    <svg id="tails-pair" role="img" aria-label="Initial ring intensity assembled from two plateaus"></svg>
+  </div>
+  <output id="tails-mean"></output>
+  <svg id="tails-tail" role="img" aria-label="A damped linear projection and the position of the other front"></svg>
+  <output id="tails-reading" aria-live="polite"></output>
+  <p class="figure">The dashed segment joins the two fields. The orange point is their mean. Below, the vertical line lies one notch width from the falling edge. The phase switch affects only the rectangular initial field. The linear tail always uses the original continuous wave.</p>
+</div>
