@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { formula, mathAssets } from './math.mjs';
+import { annotateTerms } from './terms.mjs';
 import { layout } from './layout.mjs';
 import { experimentIndex, lessonRows } from './lessons.mjs';
 import { scriptCatalog, pythonExample } from './scripts.mjs';
@@ -209,25 +210,30 @@ function build(source, book, english = false) {
     source, papers: book.papers ? JSON.parse(read(join(source, book.papers))) : {},
     book, folder, english, figures: new Map(), examples: new Map(), tables: new Map(),
     refs: bibliography(source, book.references, english) };
-  let article = '';
+  const sections = [];
   for (const page of pages) {
     try {
       const html = render(page, context);
       const serial = /^\d+$/.test(page.label) ? (english ? 'Chapter ' + page.label : '第 ' + page.label + ' 章') : esc(page.label);
-      article += '<section id="' + page.id + '"><h2><small>' + esc(page.part) + '　/　' + serial + '</small>' +
-        esc(page.title) + '</h2>' + html + '</section>\n';
+      sections.push('<section id="' + page.id + '"><h2><small>' + esc(page.part) + '　/　' + serial + '</small>' +
+        esc(page.title) + '</h2>' + html + '</section>\n');
     } catch (e) {
       throw Error(basename(page.file) + ' ' + e.message);
     }
   }
-  article = article.replace(/\[\[(eq|fig|table|ex):([\w-]+)\]\]/g, (_, type, key) => {
+  function reference(_, type, key) {
     const [map, display] = type === 'eq' ? [context.equations, '式'] :
       type === 'fig' ? [context.figures, '图'] : type === 'ex' ? [context.examples, '例题'] : [context.tables, '表'];
     if (!map.has(key)) throw Error('Unknown ' + type + ' ' + key);
     const words = { eq: 'Eq.', fig: 'Fig.', ex: 'Example', table: 'Table' };
     const text = english ? words[type] + ' ' + map.get(key) : display + '（' + map.get(key) + '）';
     return '<a href="#' + type + '-' + key + '">' + text + '</a>';
-  });
+  }
+  // Resolve forward references before a term like "dispersion" can match part of its identifier.
+  let article = sections.map(section => {
+    const linked = section.replace(/\[\[(eq|fig|table|ex):([\w-]+)\]\]/g, reference);
+    return book.scripts?.includes('terms') ? annotateTerms(linked, english) : linked;
+  }).join('');
   article = article.replace('<!-- bibliography -->', () => context.refs.list());
   article = article.replace('<!-- figures -->', () => figureIndex(context));
   return layout(source, book, pages, article, mathAssets(english), english);

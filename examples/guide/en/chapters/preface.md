@@ -1,6 +1,6 @@
 # What can I learn from this spectrum?
 
-[Start with Chapter 1](#model) · [Watch a single soliton form and disappear](#step-18-6) · [Try seven modes](#firstRun) · [Find a phenomenon](#symptoms) · [Detailed contents](#overview) · [Look up a program ID](#example-index)
+[Start with Chapter 1](#model) · [Watch a single soliton form and disappear](#step-18-6) · [Try seven modes](#firstRun) · [Find a phenomenon](#symptoms) · [Detailed contents](#overview) · [Look up a program identifier (ID)](#example-index)
 
 ## Introduction · Why turn a continuous laser into a frequency ruler?
 
@@ -40,7 +40,7 @@ To find out whether detuning narrows a pulse, first read the separation of the t
 
 | Question | Go to | Review |
 |---|---|---|
-| First sidebands | [E01 and gain](#E01) | [CW](#cw), [mirror modes](#threshold) |
+| First sidebands | [E01 and gain](#E01) | [continuous wave (CW)](#cw), [mirror modes](#threshold) |
 | A smaller step changes the trajectory | [Common-state restarts](#sensitivity) | [Aliasing](#numerics), [integration](#integration) |
 | Power steps | [E02](#E02) | [Through port](#ports), [multiple pulses](#multiple) |
 | Peaks oscillate or move | [E09 breathing](#E09), [E12 radiation](#E12) | [Stability](#stability), [moving frame](#recoil) |
@@ -58,7 +58,7 @@ Numbers can refer to different objects. Search for [E05.3](#step-E05-3) to reach
 
 <!-- open:Part 1 · From the spectrum analyser to the ring -->
 
-- **[1　Instruments and frequency rulers](#model)**　Count intervals and distinguish optical and RF readings. Prerequisites · frequency, wavelength and power  →  [2](#beats)
+- **[1　Instruments and frequency rulers](#model)**　Count intervals and distinguish optical and radio-frequency (RF) readings. Prerequisites · frequency, wavelength and power  →  [2](#beats)
 - **[2　Beating of two waves](#beats)**　Locate a crest from phase and convert watts to photon flux. Prerequisites · [1](#model)  →  [3](#seven)
 - **[3　Seven-mode experiment](#seven)**　Synthesize a spectrum and a waveform from one complex frame. Prerequisites · [2](#beats)  →  [4](#cavity)
 - **[4　Switch-off and linewidth](#cavity)**　Infer the lifetime and number of round trips from one resonance. Prerequisites · [2](#beats)  →  [5](#ports)
@@ -88,7 +88,7 @@ Numbers can refer to different objects. Search for [E05.3](#step-E05-3) to reach
 
 <!-- open:Part 4 · Computing and reading a trajectory -->
 
-- **[15　Aliasing and padding](#numerics)**　Construct an alias and check the FFT against direct summation. Prerequisites · [8](#cme), [10](#transform)  →  [16](#integration)
+- **[15　Aliasing and padding](#numerics)**　Construct an alias and check the fast Fourier transform (FFT) against direct summation. Prerequisites · [8](#cme), [10](#transform)  →  [16](#integration)
 - **[16　Time stepping](#integration)**　Separate amplitude and phase errors on one decaying mode. Prerequisites · [4](#cavity), [8](#cme), [15](#numerics)  →  [17](#observations)
 - **[17　Observables](#observations)**　Read spectrum, width, output and phase from one frame. Prerequisites · [3](#seven), [5](#ports), [10](#transform), [15](#numerics)  →  [18](#start)
 - **[18　Fixed-power sweep](#start)**　Locate the stop and final frame and identify the controls. Prerequisites · [11](#units), [14](#turing), [16](#integration), [17](#observations)  →  [19](#pulse)

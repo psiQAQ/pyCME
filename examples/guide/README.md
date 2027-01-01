@@ -2,11 +2,13 @@
 
 [简体中文](README_zh.md) · [Read in English](https://notes.psiqaq.cn/pyCME/guide/en/) · [中文教材](https://notes.psiqaq.cn/pyCME/guide/zh/)
 
-Press **F1** in the desktop application or open `_internal/examples/guide/en/index.html` in the extracted Windows distribution. Each edition contains the entire text, diagrams, teaching data, controls, mathematical fonts and scripts. Copy either HTML file for offline reading. Keep the adjacent `en` and `zh` directories to switch languages at the same chapter or equation. Following a DOI requires a connection.
+Press **F1** in the desktop application or open `_internal/examples/guide/en/index.html` in the extracted Windows distribution. Each edition contains the entire text, diagrams, teaching data, controls, mathematical fonts and scripts. Copy either HyperText Markup Language (HTML) file for offline reading. Keep the adjacent `en` and `zh` directories to switch languages at the same chapter or equation. Following a digital object identifier (DOI) requires a connection.
+
+In the current online book and a fresh offline build, the first use of an abbreviation gives its full name. Hover over a dotted term, focus it with the keyboard or tap it to read a definition. Press Escape to close it. The books inside the original v1.0.0 archives predate these reading aids.
 
 ## Where to start
 
-**Follow one field through a complete sweep.** Start with [Section 18.6](en/chapters/18.md), ID `soliton_sweep`. Compare the single soliton at frame 3941 with the continuous wave at frame 4761. In [Section 20.5](en/chapters/20.md), `sweep-stability` asks if a captured pulse recovers after a perturbation. In [Section 25.6](en/chapters/25.md), `sweep-capture` asks how often fresh noise leads to another capture. The offline figures use measurements from both CPU and CUDA. The app opens only the inputs and waits for you to start.
+**Follow one field through a complete sweep.** Start with [Section 18.6](en/chapters/18.md), identifier (ID) `soliton_sweep`. Compare the single soliton at frame 3941 with the continuous wave at frame 4761. In [Section 20.5](en/chapters/20.md), `sweep-stability` asks if a captured pulse recovers after a perturbation. In [Section 25.6](en/chapters/25.md), `sweep-capture` asks how often fresh noise leads to another capture. The offline figures use measurements from the central processing unit (CPU) and a graphics processing unit (GPU) using NVIDIA Compute Unified Device Architecture (CUDA). The app opens only the inputs and waits for you to start.
 
 The [preface](en/chapters/preface.md) maps eight parts, 32 chapters, 12 experiments and ten appendices. Each entry gives prerequisites, a question you can answer and a next step. You can also start with an observation such as a step, drift, a dark pulse or an unexpected efficiency. Experiments appear beside the relevant theory. The lookup table below follows their program IDs.
 
@@ -22,7 +24,7 @@ The [preface](en/chapters/preface.md) maps eight parts, 32 chapters, 12 experime
 
 ## Download Python and regenerate a figure
 
-Open the local `en/index.html` or `zh/index.html`. Pick a script in Appendix J.2 or press `/` and search for `E09-study-yu`. Click **Download .py**, save the file at the repository root and expand **Environment and commands**. Neither reading nor downloading executes code. **Data CSV** provides the local readings for each figure. E04 also includes the 513-mode complex field.
+Open the local `en/index.html` or `zh/index.html`. Pick a script in Appendix J.2 or press `/` and search for `E09-study-yu`. Click **Download .py**, save the file at the repository root and expand **Environment and commands**. Neither reading nor downloading executes code. The comma-separated values (CSV) file under **Data CSV** provides the local readings for each figure. E04 also includes the 513-mode complex field.
 
 Use the matching pyCME source and project environment. Reading requires no Python. Calculations need neither Qt nor extra plotting libraries. With a checkout, run this CPU example in PowerShell at the repository root. See [installation](../../README.md#installation-from-source) for first use.
 
@@ -30,11 +32,11 @@ Use the matching pyCME source and project environment. Reading requires no Pytho
 .\.venv\Scripts\python.exe examples/guide/scripts/dynamics.py --case yu --out results/yu
 ```
 
-For a downloaded script use `.\dynamics.py` as its path. On macOS or Linux use `./.venv/bin/python`. Success prints JSON with `status` equal to `completed`. Open `results/yu/dyn-yu.svg` and `dyn-yu.csv` and compare nonpump power oscillations with [E09](en/chapters/cases/E09-lab.md). Add `--full` for a 321-mode check and select a fresh output directory. Examples with `--backend cuda` require a matching kernel. Switch to `--backend cpu` if needed.
+For a downloaded script use `.\dynamics.py` as its path. On macOS or Linux use `./.venv/bin/python`. Success prints JavaScript Object Notation (JSON) with `status` equal to `completed`. Open `results/yu/dyn-yu.svg` and `dyn-yu.csv` and compare nonpump power oscillations with [E09](en/chapters/cases/E09-lab.md). Add `--full` for a 321-mode check and select a fresh output directory. Examples with `--backend cuda` require a matching kernel. Switch to `--backend cpu` if needed.
 
 **For agents** read [script-index.json](script-index.json). Resolve paths from the repository root. Under `chapters`, use `files["en"]` or `files["zh-CN"]` for chapter and lab sources. `examples` has 60 single inputs. `scripts` lists three single calls, two restart and sampling experiments and 27 plotted comparisons with `path`, `args` and applicable `figure`, `table` and `fields`. The 16 short programs in `snippets` can also be downloaded above each code block. Review the arguments, run the script independently and retain the exit code, stderr and measurements. Check protocols before comparing against larger historical studies.
 
-This textbook is shared for study and research. [Journal figures](references/papers.json) retain their [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) terms. The program’s MIT licence does not cover those images. See each credit and Appendix J for authors, sources, original figure numbers, permissions and changes. Other comparisons use independent calculations, schematic illustrations or attributed readings.
+This textbook is shared for study and research. [Journal figures](references/papers.json) retain their [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) terms. The program’s Massachusetts Institute of Technology (MIT) licence does not cover those images. See each credit and Appendix J for authors, sources, original figure numbers, permissions and changes. Other comparisons use independent calculations, schematic illustrations or attributed readings.
 
 | Experiment | Theory | Reproduction protocol |
 |---|---|---|
@@ -51,7 +53,7 @@ This textbook is shared for study and research. [Journal figures](references/pap
 | E11 | [Pump shift](en/chapters/cases/E11.md) | [Conversion maps and storage](en/chapters/cases/E11-lab.md) |
 | E12 | [Spectral recoil](en/chapters/cases/E12.md) | [Drift and far lines](en/chapters/cases/E12-lab.md) |
 
-In [Chapter 9](en/chapters/09.md), follow a sample across the coupler, then compare fast time, slow time and the trip index. Change the occupied bandwidth in the mean-field diagnostic. [Appendix C](en/appendices/C.md) derives the LLE from the Ikeda map and checks the linear steady state.
+In [Chapter 9](en/chapters/09.md), follow a sample across the coupler, then compare fast time, slow time and the trip index. Change the occupied bandwidth in the mean-field diagnostic. [Appendix C](en/appendices/C.md) derives the Lugiato–Lefever equation (LLE) from the Ikeda map and checks the linear steady state.
 
 Search for a term, author or a LaTeX command. Use a reference backlink to return to the passage. Select **Full book** for continuous reading. Printing uses A4 pages with derivations expanded and the current values of the exercises. The controls in the book affect its illustrations only. Run the solver in pyCME.
 
@@ -66,7 +68,7 @@ npm --prefix tools/guide run validate
 npm --prefix tools/guide test
 ```
 
-After installation the builder works offline. The builder validates both books before writing `examples/guide/en/index.html`, `examples/guide/zh/index.html` and the machine-readable `examples/guide/script-index.json`. Use `node tools/guide/build.mjs --out build/guide` to generate the same directory structure elsewhere. To check an extracted copy, run `node tools/guide/validate.mjs path/to/pyCME/_internal/examples/guide`. The source GUI can rebuild the book with **Help → Build and open the offline guide**. A failed build reports the cause and leaves validated previews in place when input checks fail. Windows packaging always builds fresh copies.
+After installation the builder works offline. The builder validates both books before writing `examples/guide/en/index.html`, `examples/guide/zh/index.html` and the machine-readable `examples/guide/script-index.json`. Use `node tools/guide/build.mjs --out build/guide` to generate the same directory structure elsewhere. To check an extracted copy, run `node tools/guide/validate.mjs path/to/pyCME/_internal/examples/guide`. The graphical user interface (GUI) in a source checkout can rebuild the book with **Help → Build and open the offline guide**. A failed build reports the cause and leaves validated previews in place when input checks fail. Windows packaging always builds fresh copies.
 
 ## Rebuild the sweep figures
 
@@ -76,11 +78,11 @@ To reuse measured CSV files, put `sweep-stability.csv`, `sweep-initial.csv` and 
 
 ## Replay the dark-pulse studies
 
-Run `python -m examples.guide.data.dark_cases` to create `dark-cases-current.json`. CPU calculations include 21 presets, five matched controls, three width extensions and three startup controls. Reading uses [darkCases.json](data/darkCases.json). The 1024 points in E08 specify the initial rectangle independently of the dealiased FFT length.
+Run `python -m examples.guide.data.dark_cases` to create `dark-cases-current.json`. CPU calculations include 21 presets, five matched controls, three width extensions and three startup controls. Reading uses [darkCases.json](data/darkCases.json). The 1024 points in E08 specify the initial rectangle independently of the dealiased fast Fourier transform (FFT) length.
 
 ## Data for the dynamics labs
 
-The 15 cases in [dynamics.py](scripts/dynamics.py) each write CSV and SVG. To check the older interactive [dynamics.json](data/dynamics.json), start with `python -m tools.guide.dynamics_data new-dynamics.json --small`. Omitting `--small` expands to 128 selection trajectories, 184 conversion points and the longer controls. Add `--selection-backend cuda` for GPU pairs.
+The 15 cases in [dynamics.py](scripts/dynamics.py) each write CSV tables and Scalable Vector Graphics (SVG) plots. To check the older interactive [dynamics.json](data/dynamics.json), start with `python -m tools.guide.dynamics_data new-dynamics.json --small`. Omitting `--small` expands to 128 selection trajectories, 184 conversion points and the longer controls. Add `--selection-backend cuda` for GPU pairs.
 
 ## Edit chapters
 

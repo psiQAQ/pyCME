@@ -20,6 +20,7 @@ function downloadData({ download: file, href }) {
 }
 
 export function validate(html, book, signature = null) {
+  if (/\[\[(?:eq|fig|table|ex):/.test(html)) throw Error('Unresolved textbook cross-reference');
   const chapters = book.parts.flatMap(part => part.chapters.map(page => page.id));
   const expectedScripts = [...(book.datasets || []).map(name => 'data-' + name), ...(book.scripts || [])];
   const scripts = [];

@@ -33,9 +33,9 @@
 
 **重画对照图。** [脚本目录](#script-index)列出三条单次调用、[续算误差](#script-controlled-restart)和[采样间隔](#script-controlled-grid)两组数值实验，以及 27 组附图和 CSV 的本机对照。32 个入口共用六个 Python 文件。点“导出 .py”，展开“运行环境与命令”，用该条目的参数运行。同名文件内容相同，只下载一次即可。[抗扰稳定性](#script-sweep-stability)从同一单孤子开始，[初场微扰](#script-sweep-initial)给同一初场加扰动，[捕获鲁棒性](#script-sweep-capture)则从不同噪声开始。三组的分母分开计算。正文的短程序也可就地导出。
 
-**交给 Agent。** 从仓库根目录读取 UTF-8 文件 `examples/guide/script-index.json`。按 `id` 找到 `scripts` 中的案例，用 `chapter` 匹配 `chapters` 的 `id`。`files["zh-CN"]` 和 `files["en"]` 指向两版正文及实验材料。`anchor` 定位离线 HTML。`examples` 给出单次输入的 `path` 或 `preset`，`snippets` 的 `source` 保留各段短程序。
+**交给 Agent。** 从仓库根目录读取 UTF-8 文件 `examples/guide/script-index.json`。按 `id` 找到 `scripts` 中的案例，用 `chapter` 匹配 `chapters` 的 `id`。`files["zh-CN"]` 和 `files["en"]` 指向两版正文及实验材料。`anchor` 定位离线超文本标记语言（HyperText Markup Language，HTML）页面。`examples` 给出单次输入的 `path` 或 `preset`，`snippets` 的 `source` 保留各段短程序。
 
-例如选择 `E04-study`。先读 `purpose` 和 `caption`，打开 `table` 看能量与分类，打开 `fields` 看复振幅，`figure` 是原样放进书里的 SVG。要重新计算，先检查 `path` 指向的脚本和 `args`。由项目解释器按参数数组运行脚本，保留退出码、标准错误、实际后端、输出记录和未定结果。每次用新的输出目录。无需解析整本 HTML 或从图中反推数值。
+例如选择 `E04-study`。先读 `purpose` 和 `caption`，打开 `table` 看能量与分类，打开 `fields` 看复振幅，`figure` 是原样放进书里的可缩放矢量图（Scalable Vector Graphics，SVG）。要重新计算，先检查 `path` 指向的脚本和 `args`。由项目解释器按参数数组运行脚本，保留退出码、标准错误、实际后端、输出记录和未定结果。每次用新的输出目录。无需解析整本 HTML 或从图中反推数值。
 
 **运行环境。** 脚本需要同版 pyCME 源码和 Python 3.12 或更高版本。下面均以仓库根目录为当前目录。已有项目环境可直接运行验证命令。若首次配置，请在允许安装依赖的环境用项目锁文件配置 CPU 环境。
 

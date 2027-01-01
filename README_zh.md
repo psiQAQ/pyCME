@@ -2,23 +2,23 @@
 
 [English](README.md) · [中文官网](https://notes.psiqaq.cn/pyCME/zh/) · [下载 Windows 版](https://github.com/psiQAQ/pyCME/releases/latest) · [交互教材](https://notes.psiqaq.cn/pyCME/guide/zh/) · [版本记录](CHANGELOG.md)
 
-**Windows 源码启动** · 在仓库根目录双击 [start-pyCME.cmd](start-pyCME.cmd)，按序号选择语言和计算后端。连续按两次回车即可用英文界面和 CPU 加载[孤子形成与消失](examples/soliton_sweep.json)的工程参数。按 **F5** 才开始计算。[首次配置](#从源码安装和启动)
+**Windows 源码启动** · 在仓库根目录双击 [start-pyCME.cmd](start-pyCME.cmd)，按序号选择语言和计算后端。连续按两次回车即可用英文界面和中央处理器（central processing unit，CPU）后端加载[孤子形成与消失](examples/soliton_sweep.json)的工程参数。按 **F5** 才开始计算。[首次配置](#从源码安装和启动)
 
 **从第一对边带的增长，到微腔里出现局域脉冲，跟踪 Kerr 光频梳的形成过程。** 拖动桌面程序的时间轴查看同一帧的脉冲和频谱。要在后台改变输入、比较轨迹或请 Agent 复算，可从[单次调用](examples/guide/scripts/single.py)、[脚本索引](examples/guide/script-index.json)和[离线教材](examples/guide/README_zh.md)开始。
 
 ## 从连续光到微腔孤子
 
-激光耦合进微腔后，沿腔反复循环。光强通过 Kerr 效应改变折射率。当四波混频提供的增益足以克服损耗时，泵浦两侧的边带开始增长，继而可能形成一组等间隔的光谱线。频域里的光梳与时域里的波形来自同一个复场。合适的条件下，驱动补偿损耗，色散和非线性共同维持局域脉冲，形成耗散 Kerr 孤子。
+激光耦合进微腔后，沿腔反复循环。光强通过 Kerr 效应改变折射率。当[四波混频](#读懂扫频图 "两个泵浦光子可转换成一对边带光子。")提供的增益足以克服损耗时，泵浦两侧的[边带](#读懂扫频图 "出现在泵浦频率两侧的谱线。")开始增长，继而可能形成一组等间隔的光谱线。频域里的光梳与时域里的波形来自同一个复场。合适的条件下，驱动补偿损耗，色散和非线性共同维持局域脉冲，形成耗散 Kerr 孤子。
 
 微腔光梳可用于相干光通信、频率合成、精密测量和光谱学。相关原理与实验见 [Kippenberg 等的综述，Science，2018](https://doi.org/10.1126/science.aan8083)。
 
 ## pyCME 能做什么
 
-pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程（CME）。Python、命令行和双语 Qt 桌面程序共用工程格式与 CPU 双精度参考求解器。既可输入器件参数与实测模式表，也能用无量纲参数建模。
+pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程（coupled-mode equations，CME）。Python、命令行和双语 Qt 桌面程序共用工程格式与 CPU 双精度参考求解器。既可输入器件参数与实测模式表，也能用无量纲参数建模。
 
-- 在 CPU 上对照直接求和、去混叠 FFT 和分离泵浦模的 FFT，选择定步长 RK4 或自适应 DOP853。
-- 在同一张节点表中为每束光分别编辑失谐和功率，可反扫、驻留或跳变。多束光可注入同齿或异齿，初相位各自可调。
-- 每份配置运行一次。可选 CUDA 加速，按需返回曲线、原始复场或五阶段判读。多次计算由[教材脚本](examples/guide/scripts)组织，支持导出 Python 源码、读数表和本机复算图。
+- 在 CPU 上对照直接求和、去混叠快速傅里叶变换（fast Fourier transform，FFT）和分离泵浦模的 FFT。积分可选定步长四阶龙格–库塔法（fourth-order Runge–Kutta method，RK4）或自适应 Dormand–Prince 8(5,3) 方法（DOP853）。
+- 在同一张节点表中为每束光分别编辑[失谐](#读懂扫频图 "冷腔谐振频率减去激光频率。")和功率，可反扫、驻留或跳变。多束光可注入同齿或异齿，初相位各自可调。
+- 每份配置运行一次。可用 NVIDIA 统一计算设备架构（Compute Unified Device Architecture，CUDA）加速，按需返回曲线、原始复场或五阶段判读。多次计算由[教材脚本](examples/guide/scripts)组织，支持导出 Python 源码、读数表和本机复算图。
 
 ## 界面与演化动画
 
@@ -26,11 +26,13 @@ pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程�
 
 ![默认扫频第 3,941 帧。全程演化图、频谱、快时间波形与功率曲线定位到同一时刻。](docs/assets/desktop-zh.png)
 
-**先看第 3,941 帧。** 演化图中的亮线表示脉冲在环上保持相同的位置。回到第 3,141 帧附近，观察呼吸过程中峰值怎样起伏。再跳到第 4,761 帧，泵浦仍在，脉冲和边带却已消失。
+**先看第 3,941 帧。** 演化图中的亮线表示脉冲在环上保持相同的位置。回到第 3,141 帧附近，观察[呼吸孤子](#读懂扫频图 "峰值或形状周期性变化的局域脉冲。")的峰值怎样起伏。再跳到第 4,761 帧，泵浦仍在，脉冲和边带却已消失。
 
 ![一次扫频中先后出现主梳、调制不稳定、呼吸孤子、稳定单孤子，最后孤子消失。](docs/assets/sweep-zh.svg)
 
 每列的绿色曲线是一圈内的快时间强度，蓝色谱线以全程最强模功率为共同参考。下方橙色曲线给出归一化平均强度。可在[教材第 18 章](https://notes.psiqaq.cn/pyCME/guide/zh/#fig-solitonPath)检查每个阶段的判据。另一个[固定功率案例](docs/fixed-power.md)用来研究停扫后腔场如何继续演化。
+
+[读懂扫频图](#读懂扫频图)列出了图中常用术语。在[官网](https://notes.psiqaq.cn/pyCME/zh/#sweep)和在线教材中，把鼠标悬停在带点线的词上、用键盘聚焦或用手指点按，即可查看解释。按 Esc 关闭。
 
 ## 下载
 
@@ -39,9 +41,9 @@ pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程�
 | Windows x64 压缩包 | 适用场景 |
 |---|---|
 | `-cpu.zip` | 建议首次使用时选择。包含桌面程序、双语教材和 E01–E12 文献实验，不需要系统 Python 或 CUDA。 |
-| `-gpu.zip` | 同时包含 CPU 和可选 GPU 后端。实测目标为第 0 号 NVIDIA RTX 4070 Ti SUPER，计算能力 8.9。E02 提供 CPU DOP853 和 [CPU 或 GPU RK4](docs/cuda.md#e02)。 |
+| `-gpu.zip` | 同时包含 CPU 和可选的图形处理器（graphics processing unit，GPU）后端。实测目标为第 0 号 NVIDIA RTX 4070 Ti SUPER，计算能力 8.9。E02 提供 CPU DOP853 和 [CPU 或 GPU RK4](docs/cuda.md#e02)。 |
 
-在下载目录打开 PowerShell，按实际文件名修改第一行。若校验不一致，请停止使用这份文件。SHA-256 用于检查文件完整性，无法证明发布者身份。
+在下载目录打开 PowerShell，按实际文件名修改第一行。若校验不一致，请停止使用这份文件。256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）用于检查文件完整性，无法证明发布者身份。
 
 ```powershell
 $zip = 'pyCME-1.0.0-windows-x64-cpu.zip'
@@ -57,7 +59,7 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { thr
 2. 按 **F5** 运行默认扫频，应得到 95,200 步、4,761 帧。先选 **单孤子**，再点 **末帧**，观察脉冲消失。
 3. 如需快速验证，选择 **示例 → 七模短时验证**，按 **F5**。完成后应有 81 帧。点时间轴左边的 **回到起点** 再播放，观察频谱、快时间波形和慢时间游标如何一起变化。
 4. 选择 **示例 → 固定功率扫频**。在 CPU 上保留预设运行，对比第 241 帧和第 641 帧的脉冲形态与频谱，观察停扫后腔场如何继续演化。
-5. 选 **文件 → 导出 → 当前帧频谱 CSV** 或 **结果 HDF5**，分别保存选定时刻的逐模读数或已计算的整段复场。按 **Ctrl+Shift+S** 另存当前工程输入。在程序目录外选择新文件名。
+5. 选 **文件 → 导出 → 当前帧频谱 CSV** 或 **结果 HDF5**，前者用逗号分隔值（comma-separated values，CSV）保存当前帧读数，后者用分层数据格式第 5 版（Hierarchical Data Format version 5，HDF5）保存整段复场。按 **Ctrl+Shift+S** 另存当前工程输入。在程序目录外选择新文件名。
 
 按 **F1** 打开相应语言的离线教材。启动问题见 [Windows 使用说明](docs/windows.md)。准备导入自己的数据时，参阅[工程、扫频与采样](docs/projects.md)。
 
@@ -100,7 +102,7 @@ npm.cmd --prefix tools/guide run build
 uv run --no-sync python -m pytest -q -W error
 ```
 
-**可选 GPU**　使用 x64 Visual Studio 开发者终端，准备 MSVC 14.39、CUDA Toolkit 12.3 和兼容的 NVIDIA 驱动。将 `CUDA_PATH` 指向 Toolkit 12.3 的安装目录。每次编译设备代码时都选用新目录。
+**可选 GPU**　使用 x64 Visual Studio 开发者终端，准备 Microsoft Visual C++（MSVC）14.39、CUDA Toolkit 12.3 和兼容的 NVIDIA 驱动。将 `CUDA_PATH` 指向 Toolkit 12.3 的安装目录。每次编译设备代码时都选用新目录。
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
@@ -115,7 +117,7 @@ uv run --no-sync python -m pycme run examples/seven_modes.json --backend cuda --
 
 **在后台运行一次**
 
-在仓库根目录执行 `python -m pycme run examples/multi_pump.json` 可获得一份 JSON，默认包含摘要、实际初值和末态。也可以用对象调整参数，只取需要的曲线。
+在仓库根目录执行 `python -m pycme run examples/multi_pump.json` 可获得一份 JavaScript 对象表示法（JavaScript Object Notation，JSON）记录，默认包含摘要、实际初值和末态。也可以用对象调整参数，只取需要的曲线。
 
 ```python
 from pycme import Simulation
@@ -145,7 +147,7 @@ print(result.curves["time"][-1], result.final_state.time)
 | 检查色散 | 可选 **手动多项式**（D₂～D₅）、导入 JSON，文献案例另有内置曲线。选择 **积分色散** 图即可预览修改。把 101 模表缩到 97 模时只用 μ = −48…48，表的外侧数据仍保留。 |
 | 运行与比较 | **F5** 将任务加入全程序共用的队列，**Shift+F5** 撤回排队任务或请求取消运行。提交后锁定计算输入，按 **Ctrl+Shift+D** 可复制标签页继续调参。修改后本页会标明上次结果的来源。 |
 | 自选图表 | 用 **＋ 添加图区** 和 **−** 保留 1 到 3 个图区，各自下拉选择内容。滚轮缩放，拖动平移，右上角 **复位** 只恢复这一幅图。 |
-| 读谱与回放 | **腔内频谱** 默认左轴为固定参考 dB，右轴为原始相位（圈）。**φ** 可选相对泵模相位及门限。快时间横轴用 θ/2π，已标定时可切换 ps。回放初始为 20 帧/秒，输入负整数倒放。[读图与回放](docs/projects.md#读谱与回放)解释如何逐帧查看切点。 |
+| 读谱与回放 | **腔内频谱** 默认左轴为固定参考的分贝值（decibel，dB），右轴为原始相位（圈）。**φ** 可选相对泵模相位及门限。快时间横轴用 θ/2π，已标定时可切换到皮秒（picosecond，ps）。回放初始为 20 帧/秒，输入负整数倒放。[读图与回放](docs/projects.md#读谱与回放)解释如何逐帧查看切点。 |
 | 设置输入光 | 点 **编辑节点**，逐束调模式、相位、功率和失谐。在 **积分设置与采样** 中改步长与 K。淡红表示没落在整步，淡蓝表示只落在整步，淡绿表示落在样本。 |
 | 对比功率 | **演化曲线** 的两轴可分别选择腔内、腔外、指定齿或输入光的量。时间轴下可叠加失谐，也可改用指定光束的失谐作横轴。[查看选帧与单位](docs/projects.md#功率读数与分析用-η)。 |
 | 分析结果 | 从已保存的复场测量周期、分带相位、漂移和效率。用 [E09–E12 脚本](docs/dynamics.md)复算对照。 |
@@ -170,7 +172,7 @@ print(result.curves["time"][-1], result.final_state.time)
 | 案例 | 操作 | 证据 |
 |---|---|---|
 | [E06 · 前沿锁定](examples/guide/chapters/cases/E06.md) | [改变初宽，干预呼吸](examples/guide/chapters/cases/E06-lab.md) | 连续波根一致。按印刷方程复算有差异。单列快时间图轴对照，可得到图 S11 的五种演化。 |
-| [E07 · 局域频移](examples/guide/chapters/cases/E07.md) | [编辑分段表，对比 1 和 2 FSR](examples/guide/chapters/cases/E07-lab.md) | 核查首段增益和最终间隔。仅用给定的频移表示另一模族的影响。 |
+| [E07 · 局域频移](examples/guide/chapters/cases/E07.md) | [编辑分段表，对比一倍和两倍自由光谱范围（free spectral range，FSR）](examples/guide/chapters/cases/E07-lab.md) | 核查首段增益和最终间隔。仅用给定的频移表示另一模族的影响。 |
 | [E08 · 泵浦转换](examples/guide/chapters/cases/E08.md) | [比较腔内份额与直通端外效率](examples/guide/chapters/cases/E08-lab.md) | 两种指标的亮暗排序反转。暗组外效率约 50.3%，图 2 为 48.9%。 |
 
 ### 动力学与效率实验
@@ -183,6 +185,17 @@ print(result.curves["time"][-1], result.final_state.time)
 | [E10 · 图灵选态](examples/guide/chapters/cases/E10.md) | [同一微扰下有无 ±8 预制的配对实验](examples/guide/chapters/cases/E10-lab.md) | ±10 模增长最快。预制组 64 条均形成八周期。自由组 45 条未定，仍计入分母。 |
 | [E11 · 泵模频移](examples/guide/chapters/cases/E11.md) | [移动受泵共振，检查功率收支](examples/guide/chapters/cases/E11-lab.md) | 理想 B 点的外转换效率约 80.7%。同一初态关闭频移后接近零。 |
 | [E12 · 色散波](examples/guide/chapters/cases/E12.md) | [改变三阶色散符号](examples/guide/chapters/cases/E12-lab.md) | 远端峰在 −405 与 +405 之间翻转，漂移反向。另用 Herr 扫频做趋势对照。 |
+
+## 读懂扫频图
+
+| 图中术语 | 怎样读图 |
+|---|---|
+| 泵浦与边带 | 激光直接驱动泵浦模。四波混频可将两个泵浦光子转换成另外两个模式上的光子。先找泵浦两侧最早出现的一对谱线。 |
+| 归一化失谐 α | 冷腔谐振频率减去激光频率，再除以参考半线宽。正值表示激光在谐振峰的红侧。 |
+| 快时间与慢时间 | 快时间图展示一圈内的波形。沿慢时间轴移动，观察它经过许多圈之后怎样变化。 |
+| 主梳和调制不稳定性（modulation instability，MI） | 主梳的谱线可以间隔多个腔模。调制不稳定性会放大微小扰动，仅凭不规则起伏还不能认定混沌。 |
+| 呼吸孤子与稳定单孤子 | 呼吸孤子的形状或峰值反复起伏。判断单脉冲能否稳定维持，要在观察窗内比较形状、峰值与半高全宽（full width at half maximum，FWHM）。 |
+| 去泵功率 | 排除直接注入的模式后，求其余模式的功率之和。观察孤子消失时这条曲线怎样趋近于零。 |
 
 ## 理论与教程
 
@@ -222,7 +235,7 @@ flowchart LR
 
 ## 许可证与参考文献
 
-pyCME 源码采用 [MIT 许可证](LICENSE)。教材中的[论文原图](examples/guide/references/papers.json)沿用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，图下注明出处、作者和处理方式。随包第三方组件沿用各自许可。参阅 [Windows 分发说明](docs/windows.md)和[版本记录](CHANGELOG.md)。引用一次模拟时，请记录软件版本与提交、工程或预设、初始复场或复算清单、后端与设备、观测量及时间窗口。
+pyCME 源码采用[麻省理工学院许可（Massachusetts Institute of Technology License，MIT 许可证）](LICENSE)。教材中的[论文原图](examples/guide/references/papers.json)沿用[知识共享署名 4.0（Creative Commons Attribution 4.0，CC BY 4.0）](https://creativecommons.org/licenses/by/4.0/) 许可，图下注明出处、作者和处理方式。随包第三方组件沿用各自许可。参阅 [Windows 分发说明](docs/windows.md)和[版本记录](CHANGELOG.md)。引用一次模拟时，请记录软件版本与提交、工程或预设、初始复场或复算清单、后端与设备、观测量及时间窗口。
 
 - [Chembo 与 Yu，2010](https://doi.org/10.1103/PhysRevA.82.033801)　Kerr 光频梳的模态展开。
 - [Herr 等，2014](https://doi.org/10.1038/nphoton.2013.343)　光学微腔中的时间孤子。

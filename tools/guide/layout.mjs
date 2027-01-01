@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { termDefinitions } from './terms.mjs';
 import { escapeHtml as esc } from './references.mjs';
 
 const read = path => readFileSync(path, 'utf8').replace(/\r\n/g, '\n').trim();
@@ -41,7 +42,7 @@ export function layout(root, book, pages, article, assets, english) {
     title: esc(book.title || 'pyCME'), subtitle: esc(book.subtitle || ''),
     styles: styles.join('\n').replace('{{runningTitle}}',
       english ? 'Coupled-mode theory and numerical experiments' : '耦合模方程理论与数值实验'),
-    nav: listing(false), toc: listing(true), article, notices: assets.notices, scripts: [...datasets, ...scripts].join('\n'),
+    nav: listing(false), toc: listing(true), article, notices: assets.notices, scripts: [book.scripts?.includes('terms') ? termDefinitions(english) : '', ...datasets, ...scripts].join('\n'),
   };
   const template = new URL('../../examples/guide/templates/layout.html.in', import.meta.url);
   return read(template).replace(/\{\{(\w+)\}\}/g, (_, key) => {

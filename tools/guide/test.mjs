@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import { createRequire } from 'node:module';
+import { annotateTerms, termDefinitions } from './terms.mjs';
 import { bibliography } from './references.mjs';
 import { journalFigure, figureIndex } from './papers.mjs';
 
@@ -14,6 +15,25 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const { parse } = createRequire(import.meta.url)('parse5');
 const builder = fileURLToPath(new URL('build.mjs', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, [builder, ...args], { cwd: root, encoding: 'utf8' });
+
+test('reading aids explain physical terms and abbreviations without rewriting scientific material', () => {
+  for (const [english,words] of [[true,'detuning and FFT'],[false,'失谐与 FFT']]) {
+    const untouched = `<a href="#example">${words}</a><pre><code>FFT</code></pre>` +
+      '<span class="katex"><math><mi>FFT</mi></math></span><button>FFT</button>' +
+      '<svg><text>FFT</text></svg><input value="FFT"><script>const tool="FFT"</script>';
+    const text = `<p>${words} · pyCME &amp; FFT_length</p>`;
+    const html = annotateTerms(text+untouched,english);
+    assert.ok(html.endsWith(untouched));
+    assert.equal(html.match(/data-term=/g).length,2);
+    assert.equal(html.slice(0,-untouched.length).replace(/<\/?span[^>]*>/g,''),text);
+    const identifiers = '<p>hdf5, cuda, cme, fsr, id, GHz.json, sweep.csv</p>';
+    assert.equal(annotateTerms(identifiers, english), identifiers);
+    const defs = termDefinitions(english);
+    for (const [,id] of html.matchAll(/aria-describedby="([^"]+)"/g)) assert.ok(defs.includes(`id="${id}"`));
+    assert.match(defs, /fast Fourier transform/i);
+    if (!english) assert.match(defs, /快速傅里叶变换/);
+  }
+});
 
 test('journal figures require the corresponding attribution, licence page and source version', () => {
   const source = join(root, 'examples/guide');
@@ -429,6 +449,22 @@ test('complete book preserves the original experiments and can be printed offlin
   for (const guide of [html, english]) {
     const pages = [...guide.matchAll(/<section id="([\w-]+)"/g)].map(m => m[1]);
     assert.equal(pages[0], 'welcome');
+    assert.ok(!/\[\[(?:eq|fig|table|ex):/.test(guide));
+    assert.ok(guide.includes('href="#eq-cav-dispersion"') && guide.includes('href="#eq-cav-nlse"'));
+    for (const [,id,section] of guide.matchAll(/<section id="([\w-]+)">([\s\S]*?)<\/section>/g))
+      assert.ok(section.includes('data-term='), 'No inline definitions in ' + id);
+    const prose = guide.slice(guide.indexOf('<article id="book"'),guide.lastIndexOf('</article>'))
+      .replace(/<(svg|code|math|pre)\b[^>]*>[\s\S]*?<\/\1>/g,'')
+      .replace(/<[^>]*>/g,'').replace(/\s+/g,' ');
+    for (const [key,full] of [['CME','coupled-mode equations'],['CPU','central processing unit'],
+        ['GPU','graphics processing unit'],['FSR','free spectral range'],['FFT','fast Fourier transform'],
+        ['RK4','fourth-order Runge–Kutta method'],['MI','modulation instability'],
+        ['SPM','self-phase modulation'],['XPM','cross-phase modulation'],['DKS','dissipative Kerr soliton'],
+        ['CDF','cumulative distribution function'],['CSV','comma-separated values'],['ACRE','avoiding chaotic region function']]) {
+      const first = prose.search(new RegExp('\\b'+key+'\\b'));
+      assert.ok(first>0 && prose.slice(Math.max(0,first-85),first).toLowerCase().includes(full.toLowerCase()),
+        key+' first appears in '+prose.slice(first-65,first+20));
+    }
     // Each case follows the physical question that motivates it.
     const cases = pages.flatMap((id, i) => /^E\d+$/.test(id) ? [[pages[i - 1], id]] : []);
     assert.deepEqual(cases, [

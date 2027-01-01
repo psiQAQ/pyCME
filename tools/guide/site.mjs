@@ -2,6 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { annotateTerms, termDefinitions } from './terms.mjs';
 import { escapeHtml as esc } from './references.mjs';
 import { mathAssets, formula } from './math.mjs';
 import { mark, ring, mixing } from '../../site/illustrations.mjs';
@@ -53,6 +54,7 @@ function studies(text,guide) {
         <p class="eyebrow">${id} · ${level}</p>
         <h3 id="question-${i}">${question}</h3>
         <p>${explain}</p>
+        ${i===3?`<p class="state-key">${text.words.states}</p>`:''}
         <a class="more" href="${guide}#${id}">${text.caseLink} ${arrow}</a>
       </div>
       <div class="studyGraph">
@@ -63,7 +65,6 @@ function studies(text,guide) {
         <span class="xaxis">${x}</span></figure>
         <output aria-live="polite">${summary}</output>
         <div class="legend">${legend}</div>
-        ${i===3?`<small>${text.words.states}</small>`:''}
       </div></article>`;
   }).join('');
 }
@@ -105,7 +106,8 @@ function home(lang) {
     return `<a href="${guide}#${key}"><b>${key}</b> ${esc(title)} ${arrow}</a>`;
   }).join('');
   // The standalone page shares the renderer but has no external module consumers.
-  const script=read('site/plots.mjs').replace(/^export function /gm, 'function ')+'\n'+read('site/reader.js');
+  const script=read('site/plots.mjs').replace(/^export function /gm, 'function ')+'\n'+read('site/reader.js')+'\n'+
+    read('examples/guide/interactions/terms.js');
   if (/<\/script/i.test(script)) throw Error('Unexpected script end');
   const mainLink=`<a class="solid" href="${release}">${downloadIcon}${t.download}</a>`;
   const link=`<a class="more" href="${guide}">${t.guide} ${arrow}</a>`;
@@ -120,7 +122,8 @@ function home(lang) {
 <title>${t.title}</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,${Buffer.from(read('pycme/icon.svg')).toString('base64')}">
 <style>${assets.css}
-${read('site/style.css')}</style></head>
+${read('site/style.css')}
+${read('examples/guide/styles/terms.css')}</style></head>
 <body>
 <a class="skip" href="#main">${t.skip}</a>
 <header><div class="rail"><a class="brand" href="#top" aria-label="pyCME">${mark()}pyCME</a>
@@ -213,14 +216,16 @@ ${read('site/style.css')}</style></head>
 </main>
 <footer><div class="rail"><a class="brand" href="#top">${mark()}pyCME</a><a href="${repo}/blob/main/LICENSE">${t.license}</a><a href="${repo}">GitHub</a><a href="#top">${t.back} ↑</a></div>
 <div class="legal">${assets.notices}</div></footer>
+${termDefinitions(english)}
 <script type="application/json" id="study-data">${JSON.stringify(state).replaceAll('<','\\u003c')}</script>
 <script type="module">${script}</script>
 </body></html>
 `;
   const destination=join(root,'build/site',target);
   mkdirSync(join(destination,'..'),{recursive:true});
-  writeFileSync(destination,html);
-  console.log(target,Buffer.byteLength(html),'bytes');
+  const page=html.replace(/<main id="main">[\s\S]*?<\/main>/,main=>annotateTerms(main,english));
+  writeFileSync(destination,page);
+  console.log(target,Buffer.byteLength(page),'bytes');
 }
 
 home('en');

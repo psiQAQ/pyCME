@@ -27,7 +27,7 @@
   "physicsLink": "Derive the mode equations",
   "sweepLabel": "Default experiment · single pump",
   "sweepTitle": "When does one pulse survive?",
-  "sweepIntro": "Start with the stable pulse at frame 3,941. Step back to the breather and watch the peak oscillate. Then jump to the last frame. The pump is still on, but the sidebands have faded.",
+  "sweepIntro": "Start with the stable pulse at frame 3,941. Step back to the breather and play a few frames. The peak oscillates. At the end the laser is still on, but the sidebands have faded. The spectrum below uses decibels (dB).",
   "play": "Play sweep",
   "pause": "Pause",
   "restart": "Start",
@@ -43,17 +43,17 @@
   "readings": ["Slow time T", "Detuning α", "Total", "Sidebands"],
   "plots": ["Intracavity spectrum", "Intensity around the ring", "Mean normalized intensity"],
   "axes": ["Mode index μ", "Position θ / 2π", "Slow time T"],
-  "sweepNote": "97 modes · seed 5 · 95,200 integration steps · one frame every 20 steps. The default project holds normalized drive power X at 10. The spectrum uses the strongest line over the entire run as its reference and stops at −80 decibels (dB). The 128-point waveform is for display. Stage decisions use the original complex field.",
+  "sweepNote": "The central processing unit (CPU) run used 97 modes, seed 5 and a fixed normalized drive power X of 10. The fourth-order Runge–Kutta method (RK4) took 95,200 steps. Every 20th step was saved. Spectra share the strongest line of the whole run as reference, with a −80 dB display floor. Stage detection uses the original complex field. Only the waveform display is reduced to 128 points per round trip.",
   "sweepLink": "Inspect the five stages in Chapter 18",
   "theoryLabel": "Inside the model",
   "theoryTitle": "One field, two ways to describe it",
-  "theoryIntro": "Follow the complex amplitude of each cavity mode or reconstruct the field around the ring. These descriptions share a reference frame and a Fourier convention.",
+  "theoryIntro": "The coupled-mode equations (CME) follow each mode’s complex amplitude. Adding those modes reconstructs the field around the ring. Both descriptions use the same reference frame and Fourier convention.",
   "theory": [
     ["Coupled-mode equations", "Each mode loses amplitude at half the energy decay rate. The cubic term describes four-wave mixing between modes that conserve angular momentum. In this example, a single pump drives the central mode. S includes the incident phase."],
     ["Normalization", "For a shared loaded linewidth κ and positive Kerr shift, measure slow time in field lifetimes. Red pump detuning gives positive α. The normalized drive power X varies slightly during a fixed-wattage sweep."],
     ["Lugiato–Lefever equation", "With one family, constant losses and only quadratic dispersion, sum the normalized modes around the ring. The finite simulation projects the cubic term back onto the retained modes."],
     ["Small-signal sideband gain", "Linearize about a continuous wave of intensity ρ. An integer pair ±μ grows if its amplitude gain is positive. A gain maximum between resonances cannot be treated as an allowed mode."],
-    ["Bright pulse width", "For a narrow, nearly stationary pulse well above its background at large red detuning and positive d₂, the sech approximation predicts that the intensity FWHM falls as the inverse square root of detuning."]
+    ["Full width at half maximum (FWHM)", "For a narrow, nearly stationary pulse well above its background at large red detuning and positive d₂, the hyperbolic secant approximation predicts that the intensity FWHM falls as the inverse square root of detuning."]
   ],
   "derive": "Read the derivation",
   "workLabel": "Desktop and Python",
@@ -85,7 +85,7 @@
       "title": "Energy steps",
       "question": "What changes at an energy step?",
       "level": "Qualitative reproduction",
-      "explain": "From sample 721 to 769 in this CPU DOP853 run with seed 42, the energy drops from 2937.52 to 1858.15 pJ and the count of regions above half maximum falls from seven to four. By sample 817 the energy rises again with four regions still present. Changing the initial field can move the step.",
+      "explain": "On the CPU, the Dormand–Prince 8(5,3) solver (DOP853) starts from seed 42. Between samples 721 and 769 the energy drops from 2937.52 to 1858.15 picojoules (pJ) and the count of regions above half maximum falls from seven to four. By sample 817 the energy rises again with four regions still present. Changing the initial field can move the step.",
       "axis": "Stored sample",
       "y": "Energy (pJ)",
       "x": "Normalized time T"
@@ -94,7 +94,7 @@
       "title": "Capture statistics",
       "question": "How often is one peak left?",
       "level": "Discrepancy study",
-      "explain": "This archived ensemble used 1,000 GPU trajectories. At 2 µs, 10 had one region above half maximum. Similar histograms can hide large trajectory differences. Individual paths did not converge under step and window refinement.",
+      "explain": "This archived ensemble used 1,000 trajectories on a graphics processing unit (GPU). At 2 µs, 10 had one region above half maximum. Similar histograms can hide large trajectory differences. Individual paths did not converge under step and window refinement.",
       "axis": "Observation time (µs)",
       "y": "Number of runs",
       "x": "Regions above half maximum"
@@ -124,7 +124,7 @@
     "local": "pyCME", "paper": "Figure estimate", "analytic": "Sech estimate", "one": "One region",
     "candidate": "Candidate", "unknown": "Undetermined", "drive": "Drive X", "width": "Scaled width",
     "mode": "Strongest sideband", "initial": "Initial field", "axis": "relative to one normalized unit",
-    "states": "CW · continuous wave, SMI/UMI · steady/varying patterns, SCS/UCS · steady/varying localized states."
+    "states": "Continuous wave (CW). Patterns are classified as stable modulation instability (SMI) or unstable modulation instability (UMI). Localized pulses are classified as stable cavity solitons (SCS) or unstable cavity solitons (UCS)."
   },
   "limits": "A peak count cannot certify a soliton.",
   "caution": "Across 32 E02 sweeps with 101 modes and RK4, CPU and GPU agreed on every final peak count. None of the 32 complex-field trajectories agreed to 10⁻⁶ throughout. Test step size, mode window and initial perturbations against the observable that matters to your experiment.",
@@ -142,10 +142,10 @@
   "start": "Run your first sweep",
   "get": "Download the CPU build and extract the entire archive. Open pyCME.exe and press F5 to calculate the default sweep. Look for 4,761 frames. For a shorter check, choose Examples → Seven-mode check and press F5 for 81 frames. F1 opens the offline textbook.",
   "gpu": "The optional GPU build targets NVIDIA device 0, compute capability 8.9. Local tests use an RTX 4070 Ti SUPER. The 101-mode E02 RK4 preset runs on CPU or GPU. Choose CPU for DOP853 or direct summation.",
-  "verify": "Use the files listed on GitHub. The Windows builds are unsigned. Verify the ZIP against its matching SHA-256 file before extraction.",
+  "verify": "Use the files listed on GitHub. The Windows builds are unsigned. Before extraction, compare the 256-bit Secure Hash Algorithm (SHA-256) digest with the matching checksum file.",
   "source": "Install from source",
   "versions": "Releases and checksums",
   "book": "32 chapters · 12 experiments · 10 appendices",
-  "license": "MIT license",
+  "license": "Massachusetts Institute of Technology (MIT) license",
   "back": "Back to top"
 }

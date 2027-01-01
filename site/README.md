@@ -1,6 +1,6 @@
 # Building the pyCME website
 
-Run the commands below from the repository root in PowerShell with Git, uv, Python 3.12 and Node.js 24. A checkout of the main repository is sufficient. The reference submodules, a GPU and Qt are optional for this build.
+Run the commands below from the repository root in PowerShell with Git, uv, Python 3.12 and Node.js 24. A checkout of the main repository is sufficient. The reference submodules, a graphics processing unit (GPU) and Qt are optional for this build.
 
 ```powershell
 uv sync --locked --inexact --python 3.12

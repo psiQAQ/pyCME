@@ -149,6 +149,7 @@ details p{margin-bottom:22px}
 .features{display:grid;gap:17px}
 .features h3{font-size:18px;margin-bottom:4px}
 .features p{font-size:16px}
+.studyText p.state-key{font-size:15px;line-height:1.55;color:var(--dim)}
 .tabs{border-bottom:1px solid var(--rule);gap:10px;justify-content:space-between}
 .tabs button{flex:1 0 auto;text-align:left;padding:17px 8px;border-bottom:3px solid transparent;font-weight:550;font-size:16px}
 .tabs button b{font:15px var(--mono);margin-right:6px}

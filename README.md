@@ -2,23 +2,23 @@
 
 [简体中文](README_zh.md) · [Website](https://notes.psiqaq.cn/pyCME/) · [Download for Windows](https://github.com/psiQAQ/pyCME/releases/latest) · [Interactive textbook](https://notes.psiqaq.cn/pyCME/guide/en/) · [Release notes](CHANGELOG.md)
 
-**Run from source on Windows** · Double-click [start-pyCME.cmd](start-pyCME.cmd) in the repository root. Choose the language and backend by number, or press Enter twice for English and CPU. The desktop loads the editable [soliton sweep](examples/soliton_sweep.json). Press **F5** to start the calculation. [First-time setup](#installation-from-source)
+**Run from source on Windows** · Double-click [start-pyCME.cmd](start-pyCME.cmd) in the repository root. Choose the language and backend by number, or press Enter twice for English and the central processing unit (CPU) backend. The desktop loads the editable [soliton sweep](examples/soliton_sweep.json). Press **F5** to start the calculation. [First-time setup](#installation-from-source)
 
 **Follow Kerr comb formation from the first sidebands to a localized pulse in the resonator.** Scrub the desktop timeline to compare a pulse and its spectrum at the same instant. For headless calculations and comparisons by a reader or an agent, start with the [single-run example](examples/guide/scripts/single.py), [script index](examples/guide/script-index.json) and [offline book](examples/guide/README.md).
 
 ## From a continuous wave to a soliton
 
-Light circulating in a small optical resonator changes the refractive index through the Kerr effect. When four-wave mixing overcomes loss, sidebands can grow on both sides of the pump. As the field evolves, the resonator can support a comb of regularly spaced optical frequencies. A dissipative Kerr soliton is a localized pulse sustained by the drive in a lossy cavity, with dispersion and nonlinearity shaping the pulse. Its spectrum and waveform are two measurements of the same field.
+Light circulating in a small optical resonator changes the refractive index through the Kerr effect. When [four-wave mixing](#reading-the-sweep "Two pump photons can generate a pair of sidebands.") overcomes loss, [sidebands](#reading-the-sweep "Spectral lines on either side of the pump.") can grow on both sides of the pump. As the field evolves, the resonator can support a comb of regularly spaced optical frequencies. A dissipative Kerr soliton is a localized pulse sustained by the drive in a lossy cavity, with dispersion and nonlinearity shaping the pulse. Its spectrum and waveform are two measurements of the same field.
 
 Microcombs have applications in coherent communications, optical frequency synthesis, metrology and spectroscopy. See [Kippenberg et al., Science (2018)](https://doi.org/10.1126/science.aan8083) for the underlying physics and experiments.
 
 ## About pyCME
 
-pyCME solves the classical Kerr coupled-mode equations (CME) for one mode family and one or more pumps. Python, the CLI and the bilingual Qt desktop share a project format and a double-precision CPU reference. Start from calibrated device parameters, measured mode data or dimensionless inputs.
+pyCME solves the classical Kerr coupled-mode equations (CME) for one mode family and one or more pumps. Python, the command-line interface (CLI) and the bilingual Qt desktop share a project format and a double-precision CPU reference. Start from calibrated device parameters, measured mode data or dimensionless inputs.
 
-- Compare direct Kerr summation, de-aliased FFT and a pump-separated FFT. Choose fixed-step RK4 or adaptive DOP853 on CPU.
-- Edit detuning and power independently for each laser in a shared node table. Reverse, hold or jump. Inject multiple lasers into the same or different modes with independent phases.
-- Run one configuration at a time with optional CUDA acceleration. Request curves, fields or stage diagnostics. The [book scripts](examples/guide/scripts) organize repeated runs and generate tables and plots. Download Python and CSV directly from the book.
+- Compare direct Kerr summation with a de-aliased fast Fourier transform (FFT) or a pump-separated FFT. Choose the fixed-step fourth-order Runge–Kutta method (RK4) or the adaptive Dormand–Prince 8(5,3) method (DOP853) on the CPU.
+- Edit [detuning](#reading-the-sweep "Cold resonance frequency minus laser frequency.") and power independently for each laser in a shared node table. Reverse, hold or jump. Inject multiple lasers into the same or different modes with independent phases.
+- Run one configuration at a time with optional NVIDIA Compute Unified Device Architecture (CUDA) acceleration. Request curves, fields or stage diagnostics. The [book scripts](examples/guide/scripts) organize repeated runs and generate tables and plots. Export Python scripts and comma-separated values (CSV) tables directly from the book.
 
 ## Gallery
 
@@ -26,11 +26,13 @@ pyCME solves the classical Kerr coupled-mode equations (CME) for one mode family
 
 ![Default desktop sweep at frame 3,941. The evolution map, spectrum, waveform and power curves share the same time cursor.](docs/assets/desktop-en.png)
 
-**Start at frame 3,941.** The bright stripe in the map is a pulse that stays at one position in the ring. Compare it with frame 3,141, where the peak oscillates. At frame 4,761 the laser is still on, but the pulse and its sidebands have disappeared.
+**Start at frame 3,941.** The bright stripe in the map is a pulse that stays at one position in the ring. Return to the [breather](#reading-the-sweep "A pulse that repeatedly changes shape or height.") at frame 3,141 and play a few frames to see the peak oscillate. At frame 4,761 the laser is still on, but the pulse and its sidebands have disappeared.
 
 ![Five stages of the same sweep, from a primary comb through modulation instability and breathing to a single soliton and its disappearance.](docs/assets/sweep.svg)
 
 Each column shows one round trip in green and its spectrum in blue. All spectra use the strongest line of the entire sweep as a common reference. The orange curve tracks mean normalized intensity. The [textbook](https://notes.psiqaq.cn/pyCME/guide/en/#fig-solitonPath) explains the five observation windows. The separate [fixed-power experiment](docs/en/fixed-power.md) shows what happens after the laser stops scanning.
+
+[Reading the sweep](#reading-the-sweep) explains the plot labels. On the [website](https://notes.psiqaq.cn/pyCME/#sweep) and in the online textbook, hover over a dotted term, focus it with the keyboard or tap it. Press Escape to close the explanation.
 
 ## Download
 
@@ -39,9 +41,9 @@ Read the [Windows component terms](tools/windows-components.txt) before using or
 | Windows x64 ZIP | When to choose it |
 |---|---|
 | `-cpu.zip` | Start here. Includes the desktop application, both books and the E01–E12 studies. No system Python or CUDA installation required. |
-| `-gpu.zip` | Includes CPU plus the optional GPU backend. The tested target is an NVIDIA RTX 4070 Ti SUPER, device 0, compute capability 8.9. E02 offers CPU DOP853 and [CPU or GPU RK4](docs/en/cuda.md#e02). |
+| `-gpu.zip` | Includes the CPU backend and optional graphics processing unit (GPU) acceleration. The tested target is an NVIDIA RTX 4070 Ti SUPER, device 0, compute capability 8.9. E02 offers CPU DOP853 and [CPU or GPU RK4](docs/en/cuda.md#e02). |
 
-In PowerShell, run the following from the folder containing both files. Change the filename if needed. Stop if the checksum differs. SHA-256 checks file integrity. It does not establish the identity of the publisher.
+In PowerShell, run the following from the folder containing both files. Change the filename if needed. Stop if the checksum differs. The 256-bit Secure Hash Algorithm (SHA-256) checks file integrity. It does not establish the identity of the publisher.
 
 ```powershell
 $zip = 'pyCME-1.0.0-windows-x64-cpu.zip'
@@ -57,7 +59,7 @@ The desktop initially loads only the project parameters.
 2. Press **F5**. Expect 95,200 steps and 4,761 frames. Select **Single soliton**, then **Last frame** to see the pulse disappear.
 3. For a shorter check, choose **Examples → Seven-mode check** and press **F5**. Expect 81 frames. Click **First frame** to the left of the slider, then play. Watch the spectrum, waveform and slow-time cursor move together.
 4. Choose **Examples → Fixed-power sweep**. Run the supplied inputs on CPU. Compare the pulse shape and spectrum at samples 241 and 641. The sweep has stopped, but the field is still evolving.
-5. Choose **File → Export → Current spectrum CSV** to save one frame or **Result HDF5** to save the computed trajectory. Press **Ctrl+Shift+S** to save the current inputs separately. Use new filenames outside the application folder.
+5. Choose **File → Export → Current spectrum CSV** to save one frame or **Result HDF5** to save the trajectory in Hierarchical Data Format version 5 (HDF5). Press **Ctrl+Shift+S** to save the current inputs separately. Use new filenames outside the application folder.
 
 Press **F1** for the matching offline book. See the [Windows guide](docs/en/windows.md) for troubleshooting and [projects, sweeps and sampling](docs/en/projects.md) to use your own measurements.
 
@@ -77,7 +79,7 @@ A successful short run reports `completed` and 81 samples. Existing result files
 
 **Desktop**
 
-Set up the GUI once, then run the second command whenever you want the menu.
+Set up the graphical user interface (GUI) once, then run the second command whenever you want the menu.
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui
@@ -100,7 +102,7 @@ npm.cmd --prefix tools/guide run build
 uv run --no-sync python -m pytest -q -W error
 ```
 
-**Optional GPU** · Use an x64 Visual Studio developer shell with MSVC 14.39, CUDA Toolkit 12.3, and a compatible NVIDIA driver. Set `CUDA_PATH` to the Toolkit 12.3 directory. Choose a new output directory for each device build.
+**Optional GPU** · Use an x64 Visual Studio developer shell with Microsoft Visual C++ (MSVC) 14.39, CUDA Toolkit 12.3, and a compatible NVIDIA driver. Set `CUDA_PATH` to the Toolkit 12.3 directory. Choose a new output directory for each device build.
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
@@ -111,11 +113,11 @@ uv run --no-sync python -m pycme cuda-info
 uv run --no-sync python -m pycme run examples/seven_modes.json --backend cuda --output seven-gpu.h5
 ```
 
-Set `PYCME_CUDA_IMAGE` again in new terminals. Launch with `uv run --no-sync python -m pycme --lang en gui` and choose **Simulation → Compute backend → GPU · CUDA**. For Python or UI changes, close the window and repeat the launch command. The device image can be reused while the CUDA sources and build settings are unchanged. Check the [GPU guide](docs/en/cuda.md) for supported mode windows, individual runs and diagnostic commands.
+Set `PYCME_CUDA_IMAGE` again in new terminals. Launch with `uv run --no-sync python -m pycme --lang en gui` and choose **Simulation → Compute backend → GPU · CUDA**. For Python or user interface changes, close the window and repeat the launch command. The device image can be reused while the CUDA sources and build settings are unchanged. Check the [GPU guide](docs/en/cuda.md) for supported mode windows, individual runs and diagnostic commands.
 
 **One headless run**
 
-Run `python -m pycme run examples/multi_pump.json` at the project root for one JSON record containing a summary, realized inputs and the terminal state. In Python, edit the configuration and request only the curves you need.
+Run `python -m pycme run examples/multi_pump.json` at the project root for one JavaScript Object Notation (JSON) record containing a summary, realized inputs and the terminal state. In Python, edit the configuration and request only the curves you need.
 
 ```python
 from pycme import Simulation
@@ -145,7 +147,7 @@ The desktop opens up to ten project or example tabs. Each retains its inputs, re
 | Inspect dispersion | Select **Polynomial** (D₂ to D₅), import JSON, or use the preset curve in a literature case. Plot **Integrated dispersion** to preview edits. Narrowing a 101-mode table to 97 uses μ = −48…48 and keeps the outer rows. |
 | Run and compare | **F5** submits to one application-wide queue. **Shift+F5** withdraws a queued job or requests cancellation. Calculation inputs lock on submission. Use **Ctrl+Shift+D** to edit a copy. Each tab labels results from earlier inputs. |
 | Choose plots | Use **+ Add plot** or **−** for one to three panels. Select each plot independently, scroll to zoom, drag to pan and click **Reset zoom** on just that panel. |
-| Read and replay | **Spectrum** starts with fixed-reference dB on the left and raw phase in turns on the right. **φ** selects a phase reference and threshold. Fast time uses θ/2π, with ps available for a calibrated device. Playback starts at 20 fps. Enter a negative integer to reverse. See [Spectrum and playback](docs/en/projects.md#spectrum-and-playback) for inspecting switches. |
+| Read and replay | **Spectrum** starts with fixed-reference decibels (dB) on the left and raw phase in turns on the right. **φ** selects a phase reference and threshold. Fast time uses θ/2π, with picoseconds (ps) available for a calibrated device. Playback starts at 20 frames per second. Enter a negative integer to reverse. See [Spectrum and playback](docs/en/projects.md#spectrum-and-playback) for inspecting switches. |
 | Set up lasers | Use **Edit nodes** for mode, phase, power and detuning per pump. Set the step and K in **Integration and sampling**. Red misses a step, blue lands on an unsampled step and green marks a sample. |
 | Compare traces | In **Evolution curves**, select cavity, output, mode or laser quantities independently. Overlay detuning against time, or plot against one laser’s detuning. See [frame selection and units](docs/en/projects.md). |
 | Analyze a run | Measure periods, band phases, drift and efficiency from saved fields. Use the [E09–E12 scripts](docs/en/dynamics.md) to reproduce comparisons. |
@@ -169,8 +171,8 @@ Open these three experiments under **Examples** in the portable or source editio
 
 | Study | Experiment | Evidence |
 |---|---|---|
-| [E06 · Front locking](examples/guide/en/chapters/cases/E06.md) | [Vary the initial width or perturb a breathing state](examples/guide/en/chapters/cases/E06-lab.md) | CW levels agree. The printed equation gives different outcomes. A separate fast-time scale check recovers the five behaviors in Fig. S11. |
-| [E07 · Local mode shifts](examples/guide/en/chapters/cases/E07.md) | [Edit the segment table and compare 1 and 2 FSR](examples/guide/en/chapters/cases/E07-lab.md) | Initial gain and final spacing checked. The second family enters only through prescribed frequency shifts. |
+| [E06 · Front locking](examples/guide/en/chapters/cases/E06.md) | [Vary the initial width or perturb a breathing state](examples/guide/en/chapters/cases/E06-lab.md) | Continuous-wave (CW) levels agree. The printed equation gives different outcomes. A separate fast-time scale check recovers the five behaviors in Fig. S11. |
+| [E07 · Local mode shifts](examples/guide/en/chapters/cases/E07.md) | [Edit the segment table and compare one and two free spectral ranges (FSR)](examples/guide/en/chapters/cases/E07-lab.md) | Initial gain and final spacing checked. The second family enters only through prescribed frequency shifts. |
 | [E08 · Pump conversion](examples/guide/en/chapters/cases/E08.md) | [Compare cavity and through-port comb fractions](examples/guide/en/chapters/cases/E08-lab.md) | The ranking reverses. Dark-pulse efficiency is about 50.3%, compared with 48.9% in Fig. 2. |
 
 ### Dynamics and efficiency
@@ -184,6 +186,17 @@ Start with **Examples → E09** and Yu’s published inputs. Press **F5**, then 
 | [E11 · Shifted pump](examples/guide/en/chapters/cases/E11.md) | [Move the pump resonance and check the power budget](examples/guide/en/chapters/cases/E11-lab.md) | About 80.7% external conversion at the ideal B point. Removing the shift with the same initial field gives nearly zero. |
 | [E12 · Dispersive waves](examples/guide/en/chapters/cases/E12.md) | [Reverse third-order dispersion](examples/guide/en/chapters/cases/E12-lab.md) | The far peak switches between −405 and +405 and drift reverses. The separate Herr scan tests a trend. |
 
+## Reading the sweep
+
+| Term on the plot | How to read it |
+|---|---|
+| Pump and sidebands | The laser drives the pump mode. Four-wave mixing can transfer two pump photons into two other modes. Look for the first symmetric pair of lines. |
+| Detuning α | The cold resonance frequency minus the laser frequency, divided by the reference half-linewidth. Positive values place the laser on the red side. |
+| Fast and slow time | Read the pulse shape over one round trip on the fast axis. Follow its evolution over many round trips on the slow axis. |
+| Primary comb and modulation instability (MI) | Widely spaced lines mark the primary comb. During MI a weak modulation grows. Irregular fluctuations alone do not establish chaos. |
+| Breather and single soliton | A breather repeatedly expands and contracts. To assess a stable single pulse, compare its shape, peak and full width at half maximum (FWHM) across the observation window. |
+| Power without the pump | Sum the modal powers after excluding the driven modes. Watch this trace approach zero as the soliton disappears. |
+
 ## Theory and tutorials
 
 For one laser driving the central mode, the modal amplitudes in a frame rotating with the pump frequency and reference spacing obey
@@ -196,7 +209,7 @@ $$
 
 Here $|a_\mu|^2$ is photon number and $\Delta_0=\omega_0-\omega_p$ is positive on the red side. [Model and units](docs/en/theory.md) defines the conventions. The [source textbook](examples/guide/README.md) starts with an optical spectrum and interleaves 12 experiments with 32 chapters, plus a preface and ten appendices. Choose a route in the [detailed contents](examples/guide/en/chapters/preface.md) to interpret measurements, derive the equations or check a paper. Chapters 9–10 derive the Lugiato–Lefever equation and project it back onto the cavity modes. Chapters 15–16, 24 and 31 test FFT padding, step size and mode-window convergence.
 
-After building the book, copy an example ID into **Examples → Find a textbook example…**. Try `E05-x10d10-v1` to check the width of a single pulse. Press **F1** to return to its conditions and readings. Appendix J and the individual captions identify the sources and licences of journal figures.
+After building the book, copy an example identifier (ID) into **Examples → Find a textbook example…**. Try `E05-x10d10-v1` to check the width of a single pulse. Press **F1** to return to its conditions and readings. Appendix J and the individual captions identify the sources and licences of journal figures.
 
 ## Repository structure
 
@@ -222,7 +235,7 @@ For [E02 with 101 modes](docs/en/cuda.md#e02), both RK4 backends ended with one 
 
 ## License and references
 
-The pyCME source code is distributed under the [MIT License](LICENSE). [Journal figures](examples/guide/references/papers.json) retain their [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license. Each caption gives the authors, source and any changes. Bundled third-party components retain their respective licenses. See [Windows distribution](docs/en/windows.md) and [CHANGELOG](CHANGELOG.md). To cite a simulation, include the version and commit, project or preset, initial field or replay manifest, backend and device, and the observable with its time window.
+The pyCME source code is distributed under the [Massachusetts Institute of Technology (MIT) License](LICENSE). [Journal figures](examples/guide/references/papers.json) retain their [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) license. Each caption gives the authors, source and any changes. Bundled third-party components retain their respective licenses. See [Windows distribution](docs/en/windows.md) and [CHANGELOG](CHANGELOG.md). To cite a simulation, include the version and commit, project or preset, initial field or replay manifest, backend and device, and the observable with its time window.
 
 - [Chembo & Yu (2010)](https://doi.org/10.1103/PhysRevA.82.033801) · Modal expansion for Kerr comb generation.
 - [Herr et al. (2014)](https://doi.org/10.1038/nphoton.2013.343) · Temporal solitons in microresonators.
