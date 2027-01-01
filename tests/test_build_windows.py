@@ -75,7 +75,15 @@ def test_qt_packages_keep_replaceable_libraries_and_exclude_software_opengl(tmp_
 
 
 def test_each_build_keeps_its_own_target_directory(tmp_path, monkeypatch):
+    from datetime import datetime
     from tools import build_windows
+
+    class FrozenClock:
+        @staticmethod
+        def now():
+            return datetime(2027, 1, 1, 12, 51, 54, 989138)
+
+    monkeypatch.setattr(build_windows, "datetime", FrozenClock)
 
     root = tmp_path / "repo"
     root.mkdir()

@@ -10,6 +10,7 @@ from pathlib import Path
 import platform
 import subprocess
 import sys
+import tempfile
 import tomllib
 from importlib import metadata
 
@@ -109,12 +110,17 @@ def verify_target(internal, image):
 
 def create_build_directory(out=None, *, gpu=False):
     root = ROOT / "build"
-    if out is None:
-        target = "gpu" if gpu else "cpu"
-        out = root / target / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    automatic = out is None
+    if automatic:
+        out = root / ("gpu" if gpu else "cpu")
     out = out.resolve()
     if root.resolve() != root or root not in out.parents:
         raise ValueError(f"Choose a new build directory inside {root}")
+    if automatic:
+        out.mkdir(parents=True, exist_ok=True)
+        # The Windows clock may repeat even across consecutive directory creations.
+        prefix = datetime.now().strftime("%Y%m%d-%H%M%S-")
+        return Path(tempfile.mkdtemp(prefix=prefix, dir=out))
     out.mkdir(parents=True)
     return out
 
