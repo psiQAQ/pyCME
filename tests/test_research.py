@@ -2,20 +2,6 @@ import numpy as np
 import pytest
 
 
-def test_distribution_includes_tail_and_zeros_and_keeps_an_explicit_denominator():
-    from pycme.research import distribution
-
-    d = distribution([0, 1, 1, 5, 13])
-    assert d.samples == 5 and d.mode == (1,)
-    assert d.counts[0] == 1 and d.counts[13] == 1
-    assert d.cdf[1] == pytest.approx(.6)
-    assert d.distance == pytest.approx(.582)
-    assert d.interval[0] < .4 < d.interval[1]
-    assert distribution([]) is None
-    with pytest.raises(ValueError):
-        distribution([-1])
-
-
 def test_candidate_never_requires_a_paper_coordinate_and_checks_sampling():
     from pycme.research import diagnose
     from pycme.jaramillo import prepare

@@ -4,8 +4,6 @@ import math
 
 import numpy as np
 
-from .solve import _rk4_intervals, _segments
-
 
 # Radix order must match the DIF transform compiled into cme.cu.
 RADICES = {7: (2, 7), 33: (2, 3, 11), 65: (2, 2, 3, 11), 81: (2, 3, 3, 3, 3),
@@ -14,20 +12,6 @@ RADICES = {7: (2, 7), 33: (2, 3, 11), 65: (2, 2, 3, 11), 81: (2, 3, 3, 3, 3),
            513: (3, 7, 7, 7), 769: (2, 2, 5, 7, 11), 1025: (2, 3, 7, 7, 7),
            1281: (2, 2, 2, 2, 2, 3, 3, 3, 3)}
 MAX_SCHEDULE = 256 * 2**20
-
-
-def schedule_layout(times, scan, step):
-    """Preflight exact step-table shape before allocating or writing a run manifest."""
-    width = 11 if scan else 2
-    intervals = []
-    total = 0
-    for grid in _segments(times, scan):
-        for start, stop, count in _rk4_intervals(grid, step):
-            total += count
-            if total*width*8 > MAX_SCHEDULE:
-                raise MemoryError("CUDA step schedule exceeds 256 MiB. Use a shorter interval.")
-            intervals.append((start, stop, count))
-    return intervals, (total, width)
 
 
 def device_bytes(n, frames, samples, schedule_shape):

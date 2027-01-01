@@ -7,7 +7,6 @@ from scipy.constants import hbar
 
 from .model import CME, Scan
 from .project import CENTER_NOISE, Perturbation, Project
-from .solve import solver_options
 from .units import scalar
 
 
@@ -20,7 +19,6 @@ OMEGA = 1.67e6*KAPPA
 G0 = 1.09*LENGTH*hbar*OMEGA/ROUND_TRIP**2
 D1 = 2*np.pi/ROUND_TRIP
 D2 = 4.7e-26*LENGTH*D1**2/ROUND_TRIP
-TARGETS = {(0., 6.3): "SMI", (3.9, 10.5): "UMI", (4.8, 10.5): "UCS", (4.8, 6.3): "SCS"}
 
 
 def cavity(radius, detuning, watts):
@@ -81,16 +79,6 @@ def _jump_parameters(delta, x):
 
 def _hold_grid(node):
     return np.linspace(node, 2e-6, 721)
-
-
-def validate_targets(preparation, targets):
-    """Preflight the same default holds as jump(), before integrating the common state."""
-    grid = _hold_grid(preparation.time_s[-1])
-    for delta, x in targets:
-        detuning, watts = _jump_parameters(delta, x)
-        model = replace(preparation.model, detuning=detuning, power=watts)
-        solver_options(model, grid, **preparation.solver)
-    return grid
 
 
 def jump(preparation, result, delta, x, *, times=None):

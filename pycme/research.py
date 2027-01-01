@@ -3,43 +3,12 @@
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.stats import binomtest
 
 from .observables import pulse_metrics
+from .oscillations import three_bin_fraction
 
 
-# Estimated frequency counts from the plotted bars, not author-supplied data.
-FIGURE_COUNTS = (6, 12, 38, 117, 277, 312, 194, 37, 7)
 WINDOW_S = 350e-9
-LABELS = ("?", "CW", "SMI", "UMI", "UCS", "SCS")
-
-
-@dataclass(frozen=True)
-class Distribution:
-    samples: int
-    counts: np.ndarray
-    cdf: np.ndarray
-    mode: tuple
-    interval: tuple[float, float]
-    distance: float
-
-
-def distribution(peaks):
-    """Pass one count per valid independent sample, including zeros."""
-    if not len(peaks):
-        return None
-    values = np.asarray(peaks)
-    if (values.ndim != 1 or values.dtype.kind not in "iu"
-            or np.any(values < 0) or np.any(values > 32768)):
-        raise ValueError("invalid peak count")
-    counts = np.bincount(values.astype(int), minlength=len(FIGURE_COUNTS))
-    n = len(values)
-    cdf = np.cumsum(counts)/n
-    ref = np.pad(np.cumsum(FIGURE_COUNTS)/1000, (0, len(cdf)-len(FIGURE_COUNTS)),
-                 constant_values=1.)
-    interval = binomtest(int(counts[1]), n).proportion_ci()
-    return Distribution(n, counts, cdf, tuple(np.flatnonzero(counts == max(counts)).tolist()),
-                        tuple(interval), float(np.max(np.abs(cdf-ref))))
 
 
 @dataclass(frozen=True)
@@ -55,15 +24,6 @@ class Diagnosis:
     side_fraction: float
     comb_fraction: float
     candidate: str | None
-
-
-def three_bin_fraction(trace):
-    """Fraction of AC power near a resolved peak on a uniform sampling grid."""
-    power = abs(np.fft.rfft((trace-trace.mean())*np.hanning(len(trace))))**2
-    peak = int(np.argmax(power[1:]))+1
-    if 4 <= peak < len(power)-2 and power[1:].sum() > 0:
-        return float(power[peak-1:peak+2].sum()/power[1:].sum())
-    return None
 
 
 def diagnose(model, times, energy, field, *, recommend=True, window_s=WINDOW_S):
