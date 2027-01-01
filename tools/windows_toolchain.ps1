@@ -11,6 +11,7 @@ New-Item -Path $root -ItemType Directory | Out-Null
 function Get-ReviewedArchive([string]$Uri, [string]$Sha256) {
     $name = [System.IO.Path]::GetFileName($Uri)
     $archive = Join-Path $root $name
+    Write-Host "Checking $name"
     Invoke-WebRequest -Uri $Uri -OutFile $archive -MaximumRetryCount 3 -RetryIntervalSec 5
     if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $Sha256) {
         throw "Unexpected SHA-256 for $name"
@@ -52,7 +53,7 @@ $cuda = Join-Path $root 'cuda'
 New-Item -ItemType Directory -Path $cuda | Out-Null
 function Expand-CudaComponent([string]$Component, [string]$Version, [string]$Sha256) {
     $folder = "$Component-windows-x86_64-$Version-archive"
-    $archive = Get-ReviewedArchive "https://developer.download.nvidia.com/compute/cuda/redist/$Component/$folder.zip" $Sha256
+    $archive = Get-ReviewedArchive "https://developer.download.nvidia.com/compute/cuda/redist/$Component/windows-x86_64/$folder.zip" $Sha256
     Expand-Archive -LiteralPath $archive -DestinationPath $root
     $source = Join-Path $root $folder
     Get-ChildItem -LiteralPath $source -Directory | Copy-Item -Destination $cuda -Recurse -Force
