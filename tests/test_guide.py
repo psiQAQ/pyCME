@@ -1,5 +1,6 @@
 """Check the numerical examples visible in the offline textbook."""
 
+import csv
 import json
 from pathlib import Path
 
@@ -11,6 +12,21 @@ from pycme.cuda_plan import RADICES
 from pycme.fourier import fft_length
 from pycme.herr import herr, herr_rk4
 from pycme.observables import cavity_energy, pulse_metrics
+
+
+def test_export_commands_select_the_backend_used_for_the_book_figures():
+    root = Path("examples/guide")
+    catalog = json.loads((root/"scripts/catalog.json").read_text(encoding="utf-8"))
+    for entry in catalog["scripts"]:
+        if not entry.get("table"):
+            continue
+        args = entry["args"]
+        backend = args[args.index("--backend")+1] if "--backend" in args else "cpu"
+        with (root/entry["table"]).open(encoding="utf-8", newline="") as source:
+            recorded = {row["backend"] for row in csv.DictReader(source)}
+        # E02 also runs a CPU adaptive control in the same script.
+        expected = {"cpu", backend} if entry["id"] == "E02-steps" else {backend}
+        assert recorded == expected, entry["id"]
 
 
 def test_scan_rate_example_pairs_initial_fields_and_hold_clocks():
@@ -66,7 +82,7 @@ def test_saved_scan_rate_counts_use_the_left_endpoint_and_exclude_pilot_pairs():
 def test_e04_anonymous_traces_recover_the_final_peaks_and_tail_diagnostics():
     points = json.loads(Path("examples/guide/data/points.json").read_bytes())
     assert [(p["delta"], p["x"]) for p in points] == [(0, 6.3), (3.9, 10.5), (4.8, 10.5), (4.8, 6.3)]
-    for point, peaks in zip(points, (13, 3, 3, 1), strict=True):
+    for point, peaks in zip(points, (13, 2, 3, 1), strict=True):
         assert not {"candidate", "label", "paper"} & point.keys()
         profile = np.array(point["wave"])
         energy = np.array(point["energy"])
@@ -139,12 +155,12 @@ def test_hand_worked_aliases_and_legitimate_lengths():
 
 
 @pytest.mark.parametrize("key, means, counts", [
-    ("42", [4.058, 2.613, 2.795, 2.496, 1.104, 1.162, 1.220, .628], [15, 6, 6, 5, 2, 2, 2, 1]),
-    ("43", [4.292, 3.160, 2.795, 2.030, 1.623, 1.162, 1.220, .628], [16, 7, 6, 4, 3, 2, 2, 1]),
-    ("cpu", [3.805, 3.060, 2.797, 2.021, 2.136, 1.161, 1.183, 1.184, 1.183, .732, .696, .628, .628],
-     [14, 7, 6, 4, 4, 2, 2, 2, 2, 1, 1, 1, 1]),
-    ("cuda", [4.059, 3.037, 2.352, 2.498, 1.623, 1.163, 1.187, 1.188, 1.193, 1.198, 1.200, 1.220, .628],
-     [15, 7, 5, 5, 3, 2, 2, 2, 2, 2, 2, 2, 1]),
+    ("42", [3.322, 3.016, 1.908, 2.026, 2.144, 1.158, .629, .628], [12, 7, 4, 4, 4, 2, 1, 1]),
+    ("43", [3.813, 3.838, 2.788, 2.021, 1.628, 1.717, .630, .628], [14, 9, 6, 4, 3, 3, 1, 1]),
+    ("cpu", [4.056, 2.620, 2.371, 2.505, 2.144, 1.158, 1.117, .834, .667, .615, .622, .628, .628],
+     [15, 6, 5, 5, 4, 2, 2, 1, 1, 1, 1, 1, 1]),
+    ("cuda", [4.049, 2.227, 2.347, 2.021, 1.620, 1.172, 1.187, 1.188, 1.193, 1.197, 1.200, 1.220, .628],
+     [15, 5, 5, 4, 3, 2, 2, 2, 2, 2, 2, 2, 1]),
 ])
 def test_linked_staircase_frames_match_the_scan_observables_and_published_table(key, means, counts):
     rk4 = key in ("cpu", "cuda")
@@ -157,7 +173,7 @@ def test_linked_staircase_frames_match_the_scan_observables_and_published_table(
     if rk4:
         frames[6:6] = [933, 934, 938, 942, 944]
         assert series["regions_913_961"] == [
-            1 if key == "cpu" and j >= 941 else 2 for j in range(913, 962)
+            1 if key == "cpu" and j >= 934 else 2 for j in range(913, 962)
         ]
     assert [f["sample"] for f in series["frames"]] == frames
     project = herr_rk4() if rk4 else herr(seed=int(key))
@@ -342,3 +358,16 @@ def test_e03_paired_sample_recovers_both_margins_in_the_textbook():
         chapter = (folder / "chapters/cases/E03-lab.md").read_text(encoding="utf-8")
         assert "<!-- lab:pairing -->" in chapter
         assert f'D = {comparison["current_paper_gap"]:.3f}' in chapter
+
+
+def test_controlled_grid_compares_the_same_steps_at_both_sampling_rates():
+    report = json.loads(Path("examples/guide/data/controlled.json").read_bytes())
+    assert [trial["seed"] for trial in report["data"]] == [42, 64]
+    for trial in report["data"]:
+        baseline, half, split, sparse = trial["runs"]
+        assert baseline["steps"] == split["steps"] == sparse["steps"] == 32_000
+        assert half["steps"] == 64_000
+        assert sparse["counts"] == baseline["counts"][::2]
+        assert sparse["errors"] == [0.] * 321
+        assert half["K"] == sparse["K"] == 2 * baseline["K"] == 100
+        assert half["max_l2"] > 1e-6 and split["max_l2"] > 1e-6

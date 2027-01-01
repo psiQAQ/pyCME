@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="434" viewBox="0 0 920 434" role="img" font-family="Segoe UI, sans-serif">
+<title>Qi · Fig. 6(d,e), path B     A finite hold at each drive</title><desc>Non-pump fraction at the end of each hold (%)   ·   equal spacing denotes stage order</desc>
+<rect width="100%" height="100%" fill="white"/>
+<text x="30" y="39" fill="#172e49" font-size="26" font-weight="650" text-anchor="start">Qi · Fig. 6(d,e), path B     A finite hold at each drive</text>
+<text x="30" y="69" fill="#486581" font-size="18" font-weight="400" text-anchor="start">Non-pump fraction at the end of each hold (%)   ·   equal spacing denotes stage order</text>
+<rect x="109" y="338" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="344" fill="#486581" font-size="17" font-weight="400" text-anchor="end">71</text>
+<rect x="109" y="300.5" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="306.5" fill="#486581" font-size="17" font-weight="400" text-anchor="end">71.5</text>
+<rect x="109" y="263" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="269" fill="#486581" font-size="17" font-weight="400" text-anchor="end">72</text>
+<rect x="109" y="225.5" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="231.5" fill="#486581" font-size="17" font-weight="400" text-anchor="end">72.5</text>
+<rect x="109" y="188" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="194" fill="#486581" font-size="17" font-weight="400" text-anchor="end">73</text>
+<rect x="109" y="150.5" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="156.5" fill="#486581" font-size="17" font-weight="400" text-anchor="end">73.5</text>
+<rect x="109" y="113" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="119" fill="#486581" font-size="17" font-weight="400" text-anchor="end">74</text>
+<text x="113" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">4.4, 2.3</text>
+<text x="295.5" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">4, 2.3</text>
+<text x="478" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">4, 2.38</text>
+<text x="660.5" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">4, 2.39</text>
+<text x="843" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">4, 2.4</text>
+<text x="478" y="408" fill="#172e49" font-size="18" font-weight="650" text-anchor="middle">Successive (α, F)</text>
+<text x="115" y="100" fill="#007978" font-size="17" font-weight="650" text-anchor="start">●  continued</text>
+<circle cx="113" cy="329.971" r="5" fill="#007978"/>
+<path d="M113,329.971 L295.5,292.471" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="295.5" cy="292.471" r="5" fill="#007978"/>
+<path d="M295.5,292.471 L478,177.306" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="478" cy="177.306" r="5" fill="#007978"/>
+<path d="M478,177.306 L660.5,163.652" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="660.5" cy="163.652" r="5" fill="#007978"/>
+<path d="M660.5,163.652 L843,150.153" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="843" cy="150.153" r="5" fill="#007978"/>
+</svg>

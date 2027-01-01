@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="434" viewBox="0 0 920 434" role="img" font-family="Segoe UI, sans-serif">
+<title>Qi · Figs. 6–7     F=2.40, kick=1e-06</title><desc>Intensity range / mean (%)   ·   last 100 T of each segment</desc>
+<rect width="100%" height="100%" fill="white"/>
+<text x="30" y="39" fill="#172e49" font-size="26" font-weight="650" text-anchor="start">Qi · Figs. 6–7     F=2.40, kick=1e-06</text>
+<text x="30" y="69" fill="#486581" font-size="18" font-weight="400" text-anchor="start">Intensity range / mean (%)   ·   last 100 T of each segment</text>
+<rect x="109" y="338" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="344" fill="#486581" font-size="17" font-weight="400" text-anchor="end">0</text>
+<rect x="109" y="281.75" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="287.75" fill="#486581" font-size="17" font-weight="400" text-anchor="end">10</text>
+<rect x="109" y="225.5" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="231.5" fill="#486581" font-size="17" font-weight="400" text-anchor="end">20</text>
+<rect x="109" y="169.25" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="175.25" fill="#486581" font-size="17" font-weight="400" text-anchor="end">30</text>
+<rect x="109" y="113" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="119" fill="#486581" font-size="17" font-weight="400" text-anchor="end">40</text>
+<text x="113" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">200</text>
+<text x="275.222" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">600</text>
+<text x="437.444" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">1000</text>
+<text x="518.556" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">1200</text>
+<text x="680.778" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">1600</text>
+<text x="843" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">2000</text>
+<text x="478" y="408" fill="#172e49" font-size="18" font-weight="650" text-anchor="middle">Elapsed T</text>
+<text x="115" y="100" fill="#007978" font-size="17" font-weight="650" text-anchor="start">●  even probes</text>
+<circle cx="113" cy="337.984" r="5" fill="#007978"/>
+<path d="M113,337.984 L194.111,337.841" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="194.111" cy="337.841" r="5" fill="#007978"/>
+<path d="M194.111,337.841 L275.222,336.366" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="275.222" cy="336.366" r="5" fill="#007978"/>
+<path d="M275.222,336.366 L356.333,321.27" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="356.333" cy="321.27" r="5" fill="#007978"/>
+<path d="M356.333,321.27 L437.444,205.299" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="437.444" cy="205.299" r="5" fill="#007978"/>
+<path d="M437.444,205.299 L518.556,129.282" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="518.556" cy="129.282" r="5" fill="#007978"/>
+<path d="M518.556,129.282 L599.667,127.76" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="599.667" cy="127.76" r="5" fill="#007978"/>
+<path d="M599.667,127.76 L680.778,127.707" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="680.778" cy="127.707" r="5" fill="#007978"/>
+<path d="M680.778,127.707 L761.889,127.706" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="761.889" cy="127.706" r="5" fill="#007978"/>
+<path d="M761.889,127.706 L843,127.722" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="843" cy="127.722" r="5" fill="#007978"/>
+<text x="485" y="100" fill="#be4b28" font-size="17" font-weight="650" text-anchor="start">◇  ring average</text>
+<path d="M113,329 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M113,338 L194.111,338" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M194.111,329 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M194.111,338 L275.222,338" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M275.222,329 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M275.222,338 L356.333,337.965" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M356.333,328.965 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M356.333,337.965 L437.444,335.867" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M437.444,326.867 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M437.444,335.867 L518.556,334.283" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M518.556,325.283 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M518.556,334.283 L599.667,334.445" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M599.667,325.445 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M599.667,334.445 L680.778,334.446" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M680.778,325.446 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M680.778,334.446 L761.889,334.446" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M761.889,325.446 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M761.889,334.446 L843,334.446" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M843,325.446 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+</svg>

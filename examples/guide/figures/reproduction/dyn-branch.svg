@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="434" viewBox="0 0 920 434" role="img" font-family="Segoe UI, sans-serif">
+<title>Qi · Fig. 5     From rolls to a pulse train</title><desc>Non-pump fraction (%)   ·   F rises from 1.15 to 2.30</desc>
+<rect width="100%" height="100%" fill="white"/>
+<text x="30" y="39" fill="#172e49" font-size="26" font-weight="650" text-anchor="start">Qi · Fig. 5     From rolls to a pulse train</text>
+<text x="30" y="69" fill="#486581" font-size="18" font-weight="400" text-anchor="start">Non-pump fraction (%)   ·   F rises from 1.15 to 2.30</text>
+<rect x="109" y="338" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="344" fill="#486581" font-size="17" font-weight="400" text-anchor="end">0</text>
+<rect x="109" y="281.75" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="287.75" fill="#486581" font-size="17" font-weight="400" text-anchor="end">20</text>
+<rect x="109" y="225.5" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="231.5" fill="#486581" font-size="17" font-weight="400" text-anchor="end">40</text>
+<rect x="109" y="169.25" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="175.25" fill="#486581" font-size="17" font-weight="400" text-anchor="end">60</text>
+<rect x="109" y="113" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="119" fill="#486581" font-size="17" font-weight="400" text-anchor="end">80</text>
+<text x="113" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">1</text>
+<text x="295.5" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">1.85</text>
+<text x="478" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">2.7</text>
+<text x="660.5" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">3.55</text>
+<text x="843" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">4.4</text>
+<text x="478" y="408" fill="#172e49" font-size="18" font-weight="650" text-anchor="middle">Detuning α</text>
+<text x="115" y="100" fill="#007978" font-size="17" font-weight="650" text-anchor="start">●  independent</text>
+<circle cx="113" cy="297.754" r="5" fill="#007978"/>
+<path d="M113,297.754 L295.5,240.119" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="295.5" cy="240.119" r="5" fill="#007978"/>
+<path d="M295.5,240.119 L478,338" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="478" cy="338" r="5" fill="#007978"/>
+<path d="M478,338 L660.5,338" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="660.5" cy="338" r="5" fill="#007978"/>
+<path d="M660.5,338 L843,338" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="843" cy="338" r="5" fill="#007978"/>
+<text x="485" y="100" fill="#be4b28" font-size="17" font-weight="650" text-anchor="start">◇  continued</text>
+<path d="M113,288.754 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M113,297.754 L295.5,216.909" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M295.5,207.909 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M295.5,216.909 L478,179.825" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M478,170.825 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M478,179.825 L660.5,155.285" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M660.5,146.285 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M660.5,155.285 L843,138.011" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M843,129.011 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+</svg>

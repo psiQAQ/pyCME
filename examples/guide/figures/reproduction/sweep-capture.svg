@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 436" font-family="Segoe UI, DejaVu Sans, sans-serif">
+<rect width="100%" height="100%" rx="10" fill="#ffffff"/>
+<text x="32" y="37" text-anchor="start" fill="#16314a" font-size="23" font-weight="650">Which stages survive a change of initial noise?</text>
+<text x="32" y="65" text-anchor="start" fill="#4b6478" font-size="16" font-weight="400">Single pulse in the designated hold   6 / 8   ·   All attempts included</text>
+<text x="930" y="36" text-anchor="end" fill="#4b6478" font-size="14" font-weight="400">CPU  ·  97 modes</text>
+<text x="165" y="127" text-anchor="end" fill="#16314a" font-size="16" font-weight="400">Primary</text>
+<rect x="181" y="102" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="225.625" y="127" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="273.25" y="102" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="317.875" y="127" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="365.5" y="102" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="410.125" y="127" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="457.75" y="102" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="502.375" y="127" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="550" y="102" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="594.625" y="127" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="642.25" y="102" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="686.875" y="127" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="734.5" y="102" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="779.125" y="127" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="826.75" y="102" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="871.375" y="127" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<text x="165" y="172" text-anchor="end" fill="#16314a" font-size="16" font-weight="400">Irregular MI</text>
+<rect x="181" y="147" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="225.625" y="172" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="273.25" y="147" width="89.25" height="36" rx="4" fill="#b44b22"/>
+<text x="317.875" y="172" text-anchor="middle" fill="white" font-size="19" font-weight="600">−</text>
+<rect x="365.5" y="147" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="410.125" y="172" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="457.75" y="147" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="502.375" y="172" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="550" y="147" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="594.625" y="172" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="642.25" y="147" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="686.875" y="172" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="734.5" y="147" width="89.25" height="36" rx="4" fill="#b44b22"/>
+<text x="779.125" y="172" text-anchor="middle" fill="white" font-size="19" font-weight="600">−</text>
+<rect x="826.75" y="147" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="871.375" y="172" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<text x="165" y="217" text-anchor="end" fill="#16314a" font-size="16" font-weight="400">Breather</text>
+<rect x="181" y="192" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="225.625" y="217" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="273.25" y="192" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="317.875" y="217" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="365.5" y="192" width="89.25" height="36" rx="4" fill="#b44b22"/>
+<text x="410.125" y="217" text-anchor="middle" fill="white" font-size="19" font-weight="600">−</text>
+<rect x="457.75" y="192" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="502.375" y="217" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="550" y="192" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="594.625" y="217" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="642.25" y="192" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="686.875" y="217" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="734.5" y="192" width="89.25" height="36" rx="4" fill="#b44b22"/>
+<text x="779.125" y="217" text-anchor="middle" fill="white" font-size="19" font-weight="600">−</text>
+<rect x="826.75" y="192" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="871.375" y="217" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<text x="165" y="262" text-anchor="end" fill="#16314a" font-size="16" font-weight="600">Single pulse</text>
+<rect x="181" y="237" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="225.625" y="262" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="273.25" y="237" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="317.875" y="262" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="365.5" y="237" width="89.25" height="36" rx="4" fill="#b44b22"/>
+<text x="410.125" y="262" text-anchor="middle" fill="white" font-size="19" font-weight="600">−</text>
+<rect x="457.75" y="237" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="502.375" y="262" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="550" y="237" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="594.625" y="262" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="642.25" y="237" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="686.875" y="262" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<rect x="734.5" y="237" width="89.25" height="36" rx="4" fill="#b44b22"/>
+<text x="779.125" y="262" text-anchor="middle" fill="white" font-size="19" font-weight="600">−</text>
+<rect x="826.75" y="237" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="871.375" y="262" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<text x="165" y="307" text-anchor="end" fill="#16314a" font-size="16" font-weight="400">Beyond range</text>
+<rect x="181" y="282" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="225.625" y="307" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<text x="225.625" y="342" text-anchor="middle" fill="#4b6478" font-size="14" font-weight="400">1000</text>
+<rect x="273.25" y="282" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="317.875" y="307" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<text x="317.875" y="342" text-anchor="middle" fill="#4b6478" font-size="14" font-weight="400">1001</text>
+<rect x="365.5" y="282" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="410.125" y="307" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<text x="410.125" y="342" text-anchor="middle" fill="#4b6478" font-size="14" font-weight="400">1002</text>
+<rect x="457.75" y="282" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="502.375" y="307" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<text x="502.375" y="342" text-anchor="middle" fill="#4b6478" font-size="14" font-weight="400">1003</text>
+<rect x="550" y="282" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="594.625" y="307" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<text x="594.625" y="342" text-anchor="middle" fill="#4b6478" font-size="14" font-weight="400">1004</text>
+<rect x="642.25" y="282" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="686.875" y="307" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<text x="686.875" y="342" text-anchor="middle" fill="#4b6478" font-size="14" font-weight="400">1005</text>
+<rect x="734.5" y="282" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="779.125" y="307" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<text x="779.125" y="342" text-anchor="middle" fill="#4b6478" font-size="14" font-weight="400">1006</text>
+<rect x="826.75" y="282" width="89.25" height="36" rx="4" fill="#087d78"/>
+<text x="871.375" y="307" text-anchor="middle" fill="white" font-size="19" font-weight="600">+</text>
+<text x="871.375" y="342" text-anchor="middle" fill="#4b6478" font-size="14" font-weight="400">1007</text>
+<text x="165" y="342" text-anchor="end" fill="#4b6478" font-size="14" font-weight="400">Seed</text>
+<text x="185" y="396" text-anchor="start" fill="#087d78" font-size="16" font-weight="600">+   detected</text>
+<text x="415" y="396" text-anchor="start" fill="#b44b22" font-size="16" font-weight="600">−   absent</text>
+<text x="660" y="396" text-anchor="start" fill="#76899b" font-size="16" font-weight="600">?   unresolved</text>
+</svg>

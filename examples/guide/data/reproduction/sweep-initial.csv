@@ -1,0 +1,19 @@
+backend,pycme,modes,steps,K,h,time_unit,seed,direction,kick,primary,mi,breather,single,off,reasons
+cpu,0.1.0,97,95200,20,0.0025,T,5,amplitude,0.01,detected,detected,absent,absent,detected,breather/low_signal | single/pulse_count
+cpu,0.1.0,97,95200,20,0.0025,T,5,phase,0.01,detected,absent,detected,detected,detected,mi/mi
+cpu,0.1.0,97,95200,20,0.0025,T,5,broadband,0.01,detected,detected,detected,detected,detected,
+cpu,0.1.0,97,95200,20,0.0025,T,5,amplitude,-0.01,detected,detected,detected,detected,detected,
+cpu,0.1.0,97,95200,20,0.0025,T,5,phase,-0.01,detected,unresolved,detected,detected,detected,mi/unresolved_peak
+cpu,0.1.0,97,95200,20,0.0025,T,5,broadband,-0.01,detected,detected,detected,detected,detected,
+cpu,0.1.0,97,95200,20,0.0025,T,5,amplitude,0.0001,detected,detected,detected,detected,detected,
+cpu,0.1.0,97,95200,20,0.0025,T,5,phase,0.0001,detected,detected,detected,detected,detected,
+cpu,0.1.0,97,95200,20,0.0025,T,5,broadband,0.0001,detected,detected,detected,detected,detected,
+cpu,0.1.0,97,95200,20,0.0025,T,5,amplitude,-0.0001,detected,detected,detected,detected,detected,
+cpu,0.1.0,97,95200,20,0.0025,T,5,phase,-0.0001,detected,detected,absent,absent,detected,breather/low_signal | single/pulse_count
+cpu,0.1.0,97,95200,20,0.0025,T,5,broadband,-0.0001,detected,detected,detected,detected,detected,
+cpu,0.1.0,97,95200,20,0.0025,T,5,amplitude,1e-06,detected,absent,absent,absent,detected,mi/mi | breather/low_signal | single/pulse_count
+cpu,0.1.0,97,95200,20,0.0025,T,5,phase,1e-06,detected,detected,detected,detected,detected,
+cpu,0.1.0,97,95200,20,0.0025,T,5,broadband,1e-06,detected,detected,absent,absent,detected,breather/low_signal | single/pulse_count
+cpu,0.1.0,97,95200,20,0.0025,T,5,amplitude,-1e-06,detected,unresolved,absent,detected,detected,mi/unresolved_peak | breather/irregular
+cpu,0.1.0,97,95200,20,0.0025,T,5,phase,-1e-06,detected,detected,detected,detected,detected,
+cpu,0.1.0,97,95200,20,0.0025,T,5,broadband,-1e-06,detected,detected,absent,absent,detected,breather/low_signal | single/pulse_count

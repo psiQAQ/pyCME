@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="376" viewBox="0 0 920 376" role="img" font-family="Segoe UI, sans-serif">
+<title>Herr · Fig. 4     Dispersion and pulse width</title><desc>FWHM at maximum peak / mean   ·   b = D₂ / κ   ·   ±D₃ at b = 0.04</desc>
+<rect width="100%" height="100%" fill="white"/>
+<text x="30" y="39" fill="#172e49" font-size="26" font-weight="650" text-anchor="start">Herr · Fig. 4     Dispersion and pulse width</text>
+<text x="30" y="69" fill="#486581" font-size="18" font-weight="400" text-anchor="start">FWHM at maximum peak / mean   ·   b = D₂ / κ   ·   ±D₃ at b = 0.04</text>
+<text x="176" y="120" fill="#172e49" font-size="19" font-weight="400" text-anchor="end">b = 0.004</text>
+<rect x="195" y="100" width="345" height="24" rx="3" fill="#eef3f6"/>
+<rect x="195" y="100" width="81.6175" height="24" rx="3" fill="#007978"/>
+<text x="562" y="120" fill="#172e49" font-size="18" font-weight="650" text-anchor="start">18.36 mrad</text>
+<text x="176" y="186" fill="#172e49" font-size="19" font-weight="400" text-anchor="end">b = 0.07</text>
+<rect x="195" y="166" width="345" height="24" rx="3" fill="#eef3f6"/>
+<rect x="195" y="166" width="341.376" height="24" rx="3" fill="#007978"/>
+<text x="562" y="186" fill="#172e49" font-size="18" font-weight="650" text-anchor="start">76.80 mrad</text>
+<text x="176" y="252" fill="#172e49" font-size="19" font-weight="400" text-anchor="end">+D₃</text>
+<rect x="195" y="232" width="345" height="24" rx="3" fill="#eef3f6"/>
+<rect x="195" y="232" width="345" height="24" rx="3" fill="#007978"/>
+<text x="562" y="252" fill="#172e49" font-size="18" font-weight="650" text-anchor="start">77.62 mrad     μ = -71</text>
+<text x="176" y="318" fill="#172e49" font-size="19" font-weight="400" text-anchor="end">−D₃</text>
+<rect x="195" y="298" width="345" height="24" rx="3" fill="#eef3f6"/>
+<rect x="195" y="298" width="345" height="24" rx="3" fill="#007978"/>
+<text x="562" y="318" fill="#172e49" font-size="18" font-weight="650" text-anchor="start">77.62 mrad     μ = +71</text>
+</svg>

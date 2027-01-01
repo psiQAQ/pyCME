@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="310" viewBox="0 0 920 310" role="img" font-family="Segoe UI, sans-serif">
+<title>Yu · Fig. 1(a,b)     Is the peak breathing?</title><desc>Non-pump intensity range / mean   ·   P in units of T, measured over T = 20–40</desc>
+<rect width="100%" height="100%" fill="white"/>
+<text x="30" y="39" fill="#172e49" font-size="26" font-weight="650" text-anchor="start">Yu · Fig. 1(a,b)     Is the peak breathing?</text>
+<text x="30" y="69" fill="#486581" font-size="18" font-weight="400" text-anchor="start">Non-pump intensity range / mean   ·   P in units of T, measured over T = 20–40</text>
+<text x="176" y="120" fill="#172e49" font-size="19" font-weight="400" text-anchor="end">Printed</text>
+<rect x="195" y="100" width="345" height="24" rx="3" fill="#eef3f6"/>
+<rect x="195" y="100" width="345" height="24" rx="3" fill="#007978"/>
+<text x="562" y="120" fill="#172e49" font-size="18" font-weight="650" text-anchor="start">51.8%     P = 1.338616</text>
+<text x="176" y="186" fill="#172e49" font-size="19" font-weight="400" text-anchor="end">SI</text>
+<rect x="195" y="166" width="345" height="24" rx="3" fill="#eef3f6"/>
+<rect x="195" y="166" width="282.009" height="24" rx="3" fill="#007978"/>
+<text x="562" y="186" fill="#172e49" font-size="18" font-weight="650" text-anchor="start">42.3%     P = 1.333008</text>
+<text x="176" y="252" fill="#172e49" font-size="19" font-weight="400" text-anchor="end">Δ = 8</text>
+<rect x="195" y="232" width="345" height="24" rx="3" fill="#eef3f6"/>
+<rect x="195" y="232" width="6.63102e-07" height="24" rx="3" fill="#007978"/>
+<text x="562" y="252" fill="#172e49" font-size="18" font-weight="650" text-anchor="start">1e-07%     no joint period</text>
+</svg>

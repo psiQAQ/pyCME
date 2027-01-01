@@ -1,0 +1,873 @@
+{
+  "version": 1,
+  "environment": [
+    "在 pyCME 源码根目录使用项目的 .venv。Python ≥ 3.12，CPU 依赖见 pyproject.toml。本书实算环境为 Python 3.12.13、NumPy 2.5.5、SciPy 1.18.1 和 h5py 3.16.0。无须启动桌面程序或安装额外的绘图库。有 --backend cuda 的命令使用已配置的 GPU 环境，删去这两个参数即可改用 CPU。",
+    "Use the project .venv at the pyCME source root with Python ≥ 3.12 and the CPU dependencies in pyproject.toml. Local runs used Python 3.12.13, NumPy 2.5.5, SciPy 1.18.1 and h5py 3.16.0. No GUI or extra plotting library is needed. Commands with --backend cuda require a configured GPU environment. Omit those two arguments to use the CPU."
+  ],
+  "scripts": [
+    {
+      "id": "once-seven",
+      "step": "3.3",
+      "file": "single.py",
+      "title": [
+        "七模短算，先改一个相位",
+        "Seven modes with one phase edit"
+      ],
+      "purpose": [
+        "用一条指令确认单位、返回字段和程序环境。将输入光初相位改为 0.125 圈，其他参数从工程文件读入。",
+        "Check the environment, units and returned fields. Set the source phase to 0.125 turns and keep all other inputs from the file."
+      ],
+      "args": [
+        "--project",
+        "examples/seven_modes.json",
+        "--turns",
+        "0.125"
+      ],
+      "outputs": [
+        "标准输出是一份 JSON，含 80 步、81 帧、末态频谱和选定曲线。要在 Python 中直接读数组，可导入 run_once，返回对象无需经过文件。",
+        "Standard output is one JSON object with 80 steps, 81 frames, the terminal spectrum and selected curves. Import run_once for direct access to arrays in memory."
+      ],
+      "full": false
+    },
+    {
+      "id": "once-sweep",
+      "step": "18.6",
+      "file": "single.py",
+      "title": [
+        "一次计算读取五个时间窗",
+        "Read five windows of a single run"
+      ],
+      "purpose": [
+        "末帧没有孤子，怎样知道扫描途中是否捕获过一个？在完整扫频工程中请求五阶段判读。",
+        "Did the sweep capture one pulse even though the final frame has none? Request a classification of five windows along the trajectory."
+      ],
+      "args": [
+        "--project",
+        "examples/soliton_sweep.json",
+        "--stages"
+      ],
+      "outputs": [
+        "查看 metrics.stage_metrics.single 和 off。追加 --output sweep.h5 可保存可回看的完整轨迹，指定尚不存在的文件。",
+        "Check metrics.stage_metrics.single and off. Add --output sweep.h5 with a new filename to archive the complete trajectory for desktop replay."
+      ],
+      "full": false
+    },
+    {
+      "id": "sweep-checks",
+      "step": "18.6",
+      "file": "sweeps.py",
+      "title": [
+        "不规则起伏与单孤子消失的对照",
+        "Sensitivity and the upper edge of the soliton range"
+      ],
+      "purpose": [
+        "从不规则段和单孤子段分别取真实复场。前者用微扰和步长对照，后者延长驻留、减慢扫速，再分两支固定失谐。",
+        "Restart from actual fields during the irregular and single-soliton holds. Compare small perturbations at two steps, then test a longer hold, slower scan and two fixed-detuning branches."
+      ],
+      "args": [
+        "--case",
+        "sweep-checks"
+      ],
+      "outputs": [
+        "在 results 生成 sweep-checks.csv 和 sweep-checks.svg。各段的 T 从 0 重计，source_frame 从 1 编号，fixed 的来源是 slow 段。--full 增加 12、12.2、12.5 三个控制点。",
+        "Writes sweep-checks.csv and sweep-checks.svg under results. T restarts at zero in each branch. source_frame is one-based and refers to the slow scan for fixed holds. Add --full to include 12, 12.2 and 12.5."
+      ],
+      "table": "data/reproduction/sweep-checks.csv",
+      "figure": "figures/reproduction/sweep-checks.svg",
+      "caption": [
+        "CPU，种子 5。左图四条误差增长曲线几乎重合。中图先在 7.5 保持 37，再用 40 扫到 13.5 并保持 26。右图两条分支从中图的不同帧起算。固定在 12.3 时仍有显著边带，12.4 时边带消退。图示下限 10⁻¹² 只用于画图。",
+        "CPU, seed 5. The four growth curves nearly coincide. Center, hold 7.5 for 37, ramp to 13.5 in 40 and wait 26. Right, restart at two different frames of that ramp. Sidebands persist at 12.3 and decay at 12.4. The 10⁻¹² floor applies only to the plot."
+      ]
+    },
+    {
+      "id": "once-multi",
+      "step": "18.7",
+      "file": "single.py",
+      "title": [
+        "改变同齿两束光的相位差",
+        "Change the phase difference on a shared mode"
+      ],
+      "purpose": [
+        "先用工程原值复算。将命令末尾改为 --turns 0.5 再算一次，比对 μ = 2 的腔内强度和第 2 束的输入功率。",
+        "Recompute the original project. Change the last option to --turns 0.5 for a second run. Compare the intracavity intensity of mode 2 and the specified input power of source 2."
+      ],
+      "args": [
+        "--project",
+        "examples/multi_pump.json",
+        "--pump",
+        "2",
+        "--turns",
+        "0.25"
+      ],
+      "outputs": [
+        "每次输出一份 JSON。比较相同帧号，核对末帧 T = 12.0 和独立积分末态 T = 12.035。",
+        "Each run emits one JSON object. Compare matching frames. The final sample is at T = 12.0 and the separate terminal state at T = 12.035."
+      ],
+      "full": false
+    },
+    {
+      "id": "sweep-stability",
+      "step": "20.5",
+      "file": "sweeps.py",
+      "title": [
+        "单孤子抗扰稳定性",
+        "Single-soliton stability"
+      ],
+      "purpose": [
+        "已捕获的孤子会从扰动中恢复吗？从 T = 197 的同一复场分出无扰动对照和六个试次，固定失谐与驱动 30 个时间单位。",
+        "Does a captured soliton recover? Use the same field at T = 197 for an unperturbed control and six perturbed holds of duration 30."
+      ],
+      "args": [
+        "--case",
+        "sweep-stability"
+      ],
+      "outputs": [
+        "在 results 生成 sweep-stability.csv 和 sweep-stability.svg。用 --out 另选空目录。扩展组另算 10⁻⁴ 和 10⁻⁶ 两档初始相对误差。",
+        "Writes sweep-stability.csv and sweep-stability.svg under results. Choose a new directory with --out. The extended run adds relative errors of 10⁻⁴ and 10⁻⁶."
+      ],
+      "table": "data/reproduction/sweep-stability.csv",
+      "figure": "figures/reproduction/sweep-stability.svg",
+      "caption": [
+        "CPU，种子 5。依次扰动振幅、相位和宽带复场，两个方向的初始相对误差均为 0.01。六条轨迹末 10 T 均保持单孤子，仅扣除角位置平移后相对误差均不超过 0.001。虚线保留原位误差。",
+        "CPU, seed 5. Amplitude, phase and broadband field kicks start with relative error 0.01 in both directions. All six stay in the single-soliton class over the last 10 units of T, with relative error at most 0.001 after angular translation alone. Dashes show unaligned error."
+      ]
+    },
+    {
+      "id": "sweep-initial",
+      "step": "25.6",
+      "file": "sweeps.py",
+      "title": [
+        "轻微改动扫频前的初场",
+        "Small changes to the initial field"
+      ],
+      "purpose": [
+        "固定第 5 号噪声样本。把相同的三种扰动移到扫频前，分别改变振幅、相位或宽带噪声，再看单孤子窗口。",
+        "Use noise seed 5. Move the same three perturbations to the start of the scan and check the later single-pulse hold."
+      ],
+      "args": [
+        "--case",
+        "sweep-initial",
+        "--full"
+      ],
+      "full": false,
+      "outputs": [
+        "在 results 生成 sweep-initial.csv 和 sweep-initial.svg。去掉 --full 只计算相对误差 0.01 的六条。用 --out 指定另一个目录。",
+        "Writes sweep-initial.csv and sweep-initial.svg under results. Omit --full for just six trials at relative error 0.01. Use --out to choose another directory."
+      ],
+      "table": "data/reproduction/sweep-initial.csv",
+      "figure": "figures/reproduction/sweep-initial.svg",
+      "caption": [
+        "CPU。相对扰动从左至右为 10⁻²、10⁻⁴ 和 10⁻⁶。A、φ、B 分别表示振幅、相位和宽带复场。18 条里 13 条检出单孤子，10 条检出完整五段。问号表示证据不足。",
+        "CPU. Starting relative errors of 10⁻², 10⁻⁴ and 10⁻⁶, from left to right. A, φ and B indicate amplitude, phase and broadband field changes. Of 18 runs, 13 pass the single-pulse test and 10 pass all five. A question mark means unresolved."
+      ]
+    },
+    {
+      "id": "sweep-capture",
+      "step": "25.6",
+      "file": "sweeps.py",
+      "title": [
+        "单孤子捕获鲁棒性",
+        "Single-soliton capture"
+      ],
+      "purpose": [
+        "每次都从噪声开始，同一路径还能捕获一个孤子吗？保留全部种子的五项判读，分开看单孤子和完整顺序。",
+        "Starting from noise each time, does one path capture a single soliton? Retain all five readings for every seed and distinguish capture from the complete sequence."
+      ],
+      "args": [
+        "--case",
+        "sweep-capture"
+      ],
+      "outputs": [
+        "在 results 生成 sweep-capture.csv 和 sweep-capture.svg。用 --out 另选空目录。默认 8 个种子，可用 --count 改数量。",
+        "Writes sweep-capture.csv and sweep-capture.svg under results. Choose a new directory with --out. Use --count to change the default eight seeds."
+      ],
+      "table": "data/reproduction/sweep-capture.csv",
+      "figure": "figures/reproduction/sweep-capture.svg",
+      "caption": [
+        "CPU，种子 1000–1007。6/8 在指定窗检出单孤子，5/8 检出全部五段。1001 未检出调制不稳定判据，1002 和 1006 未检出稳定单孤子。八条都扫出了孤子区。",
+        "CPU, seeds 1000–1007. Six of eight pass the single-soliton criterion and five pass all five. The MI criterion fails for 1001. Seeds 1002 and 1006 miss the single-soliton criterion. All eight reach the off state."
+      ]
+    },
+    {
+      "id": "E01-profiles",
+      "step": "E01.4",
+      "file": "profiles.py",
+      "title": [
+        "从小信号增益到噪声边带",
+        "From small-signal gain to noise-seeded sidebands"
+      ],
+      "purpose": [
+        "用图 10 的增益解释图 8 的梳距。分别注入第 8 对本征模和全带噪声。",
+        "Use the gain in Fig. 10 to interpret the spacing in Fig. 8. Start with the eighth eigenmode pair, then start a separate run with broadband noise."
+      ],
+      "args": [
+        "--case",
+        "E01"
+      ],
+      "full": false,
+      "outputs": [
+        "在 results 生成 e01-profiles.csv 和 e01-profiles.svg。每组首行的 measurements 给出数值与判据，x 和 y 是绘图样本。用 --out 另选输出目录。",
+        "Writes e01-profiles.csv and e01-profiles.svg in results. The measurements column holds readings on the first row of each group. x and y are plot samples. Use --out for another folder."
+      ],
+      "table": "data/reproduction/e01-profiles.csv",
+      "figure": "figures/reproduction/e01-profiles.svg",
+      "caption": [
+        "CPU。上图第 8 对边带的场振幅增长率为 0.1939849，与线性理论相符。纵轴取强度的常用对数，读场增长率时还须换底并除以 2。下图最强非泵模在 T = 49 首次达到强度阈值 10⁻⁶，对应 μ = ±8。",
+        "CPU. Pair 8 has a field growth rate of 0.1939849, matching linear theory. The plots use base-ten log intensity. Convert bases and divide by two to recover field growth. In the noise run, μ = ±8 first reach 10⁻⁶ at T = 49."
+      ]
+    },
+    {
+      "id": "E02-steps",
+      "step": "E02.4",
+      "file": "staircase.py",
+      "full": false,
+      "title": [
+        "E02 功率台阶与脉冲计数",
+        "E02 Power steps and pulse counts"
+      ],
+      "purpose": [
+        "怎样从 Herr 等图 3 的功率下降判断脉冲是否减少？对两个种子和两种积分器，在同一组保存时刻计算归一化平均强度、半高峰区数和端口功率。",
+        "Does a drop on the blue trace of Herr et al., Fig. 3, correspond to pulse loss? Compare two seeds and two integrators at the same times using mean intensity, regions above half maximum and through-port power."
+      ],
+      "args": [
+        "--backend",
+        "cuda"
+      ],
+      "outputs": [
+        "生成 e02-steps.csv、e02-steps.svg 和两份含复模系数的 staircase JSON。CPU 计算两条 DOP853 和一条 RK4，指定 CUDA 时再加一条 GPU RK4。",
+        "Writes e02-steps.csv, e02-steps.svg and two staircase JSON files with complex modal snapshots. CPU runs two DOP853 trajectories and one RK4 trajectory. The CUDA option adds one GPU RK4 run."
+      ],
+      "table": "data/reproduction/e02-steps.csv",
+      "figure": "figures/reproduction/e02-steps.svg",
+      "caption": [
+        "本机实算。每行两图共用慢时间 T，竖虚线是停扫时刻。先在左图找下降，再向右核对同一时刻的峰区数。例如 CPU RK4 在第 934 帧由两峰变为一峰，GPU 当时还有两峰。两条轨迹都以一个峰区结束。",
+        "Each row uses the same slow time T. The vertical dashed line marks the end of the sweep. Find a drop on the left and check the count on the right. CPU RK4 changes from two regions to one at frame 934. GPU still has two there. Both runs end with one."
+      ]
+    },
+    {
+      "id": "E03-study",
+      "step": "E03.3",
+      "file": "sweeps.py",
+      "title": [
+        "E03 多种子统计…",
+        "E03 Multi-seed statistics…"
+      ],
+      "purpose": [
+        "Jaramillo-Villegas 等图 1(b) 的横轴为什么不是固定值？保持泵功率与扫频路径不变，只改变初始噪声种子。",
+        "Why is there a distribution in Jaramillo-Villegas et al., Fig. 1(b)? Vary only the noise seed at fixed pump power and scan path."
+      ],
+      "args": [
+        "--case",
+        "E03-study",
+        "--backend",
+        "cuda"
+      ],
+      "outputs": [
+        "在 results 生成 e03-study.csv 和 e03-study.svg。用 --out 另选空目录。加 --count 1 先复算种子 42。每个种子 800,000 步。",
+        "Writes e03-study.csv and e03-study.svg under results. Choose a new directory with --out. Add --count 1 to check seed 42 first. Each seed takes 800,000 steps."
+      ],
+      "table": "data/reproduction/e03-study.csv",
+      "figure": "figures/reproduction/e03-study.svg",
+      "caption": [
+        "本机 CUDA，513 模，种子 42–49。2 μs 时有 4、5、7 个半高峰区的分别为 3、4、1 条。与末态计数不同的轨迹从停扫时的 2 条减到 1.475 μs 的 1 条，1.65 μs 起在所列时刻均为 0。八次试验只演示路径相同仍可得到不同末态。",
+        "Local CUDA, 513 modes, seeds 42–49. At 2 μs, counts of 4, 5 and 7 half-maximum regions occur 3, 4 and 1 times. Two counts differ from their final values at ramp end, one at 1.475 μs and none at the listed times from 1.65 μs onward. Eight trials illustrate variability at identical settings."
+      ]
+    },
+    {
+      "id": "E04-study",
+      "step": "E04.2",
+      "file": "sweeps.py",
+      "title": [
+        "E04 工作区间与复核…",
+        "E04 Operating map and review…"
+      ],
+      "purpose": [
+        "Jaramillo-Villegas 等图 2(c–f) 的四个终点能否靠腔内能量曲线区分？先计算至 0.2 μs，复制同一个末态，在四组 (Δ, X) 下分别续算。",
+        "Can intracavity energy distinguish the four operating points in Jaramillo-Villegas et al., Fig. 2(c–f)? Integrate to 0.2 μs and continue from that identical state at four (Δ, X) settings."
+      ],
+      "args": [
+        "--case",
+        "E04-study",
+        "--backend",
+        "cuda"
+      ],
+      "outputs": [
+        "在 results 生成 e04-study.svg、e04-study.csv（每点 721 帧）和 e04-fields.csv（每点末帧 513 个归一化复振幅，按 μ 排列）。用 --out 另选空目录。扩展组加两个自选中间点。",
+        "Writes e04-study.svg, e04-study.csv (721 frames per setting) and e04-fields.csv (513 final normalized complex amplitudes per setting, in μ order) under results. Choose a new directory with --out. The extended run adds two intermediate controls."
+      ],
+      "table": "data/reproduction/e04-study.csv",
+      "figure": "figures/reproduction/e04-study.svg",
+      "caption": [
+        "本机 CUDA，513 模，种子 42。每行从左到右是 2 μs 的环向强度、同帧模谱及 0.2 至 2 μs 的能量。谱线相对本行最强模归一，图示下限 −80 dB。末 350 ns 的能量相对极差约为 0、0.387、0.441、0。中间两条分别呈无规则和周期起伏。两条近乎水平的曲线分别对应 13 个峰区和 1 个峰区。",
+        "Local CUDA, 513 modes, seed 42. Each row shows the ring at 2 μs, its modal spectrum relative to the strongest mode (display floor −80 dB), and energy from 0.2 to 2 μs. Relative energy ranges over the final 350 ns are about 0, 0.387, 0.441 and 0. The middle traces fluctuate irregularly and periodically. The two flat traces have 13 and 1 peak regions."
+      ],
+      "fields": "data/reproduction/e04-fields.csv"
+    },
+    {
+      "id": "E05-profiles",
+      "step": "E05.3",
+      "file": "profiles.py",
+      "title": [
+        "六个工作点的脉冲标度",
+        "Pulse scaling at six operating points"
+      ],
+      "purpose": [
+        "比较 Coen 图 2(a) 的六个估读点与末段实算值。每个点独立制备。",
+        "Compare six read-offs of Coen Fig. 2(a) with measurements from independently prepared pulses."
+      ],
+      "args": [
+        "--case",
+        "E05"
+      ],
+      "full": false,
+      "outputs": [
+        "在 results 生成 e05-profiles.csv 和 e05-profiles.svg。每组首行的 measurements 给出数值与判据，x 和 y 是绘图样本。用 --out 另选输出目录。",
+        "Writes e05-profiles.csv and e05-profiles.svg in results. The measurements column holds readings on the first row of each group. x and y are plot samples. Use --out for another folder."
+      ],
+      "table": "data/reproduction/e05-profiles.csv",
+      "figure": "figures/reproduction/e05-profiles.svg",
+      "caption": [
+        "CPU。横轴截取中心两侧各 1 rad，图上只把强度除以 X。标题中的半高全宽按论文快时间定义再乘 √X。CSV 中 plot_width 和 plot_peak 是原图估读，width_scaled 和 peak_scaled 是复算值。",
+        "CPU. Within one radian of the center only intensity is divided by X. Headings use the paper’s fast-time width multiplied by √X. In the CSV plot_width and plot_peak are estimates from the figure. width_scaled and peak_scaled are calculated."
+      ]
+    },
+    {
+      "id": "E06-profiles",
+      "step": "E06.3",
+      "file": "profiles.py",
+      "title": [
+        "暗谷为什么有时消失，有时呼吸",
+        "Disappearance and breathing of a dark notch"
+      ],
+      "purpose": [
+        "对照图 S11，把原方程的三个初宽与初宽 4 的两组干预分开。虚线标出目标节点。",
+        "Compare the three original-equation preparations with two additional interventions at width 4. Dashed lines mark the control change."
+      ],
+      "args": [
+        "--case",
+        "E06"
+      ],
+      "full": false,
+      "outputs": [
+        "在 results 生成 e06-profiles.csv 和 e06-profiles.svg。每组首行的 measurements 给出数值与判据，x 和 y 是绘图样本。用 --out 另选输出目录。",
+        "Writes e06-profiles.csv and e06-profiles.svg in results. The measurements column holds readings on the first row of each group. x and y are plot samples. Use --out for another folder."
+      ],
+      "table": "data/reproduction/e06-profiles.csv",
+      "figure": "figures/reproduction/e06-profiles.svg",
+      "caption": [
+        "CPU。初宽 6 留下平稳暗谷，4 出现振荡，2 回到连续波，末窗没有可报的宽度。后两图在 T = 33 分别提高失谐和降低驱动，平均宽度为 2.820 和 2.993。各图纵轴独立。",
+        "CPU. Width 6 leaves a steady notch, 4 gives oscillations and 2 returns to a uniform field with no width to report. The last two trials raise detuning or lower drive at T = 33. Mean widths are 2.820 and 2.993. Vertical scales differ."
+      ]
+    },
+    {
+      "id": "E07-profiles",
+      "step": "E07.3",
+      "file": "profiles.py",
+      "title": [
+        "有无模式频移时的末态谱",
+        "Final spectra with and without mode shifts"
+      ],
+      "purpose": [
+        "对照 Xue 图 5 的两条路径。再改失谐参照，或在同一份初场上撤去频移。",
+        "Compare both paths in Xue Fig. 5. Then change the detuning reference or remove the shifts while preserving the field."
+      ],
+      "args": [
+        "--case",
+        "E07"
+      ],
+      "full": false,
+      "outputs": [
+        "在 results 生成 e07-profiles.csv 和 e07-profiles.svg。每组首行的 measurements 给出数值与判据，x 和 y 是绘图样本。用 --out 另选输出目录。",
+        "Writes e07-profiles.csv and e07-profiles.svg in results. The measurements column holds readings on the first row of each group. x and y are plot samples. Use --out for another folder."
+      ],
+      "table": "data/reproduction/e07-profiles.csv",
+      "figure": "figures/reproduction/e07-profiles.svg",
+      "caption": [
+        "CPU。按各帧最强模归一，显示下限 −120 dB。前两组分别检出 2 FSR 与 1 FSR 梳距。换参考仍有 1 FSR，但奇模份额改变。去掉频移时分别固定激光轨迹和冷腔失谐，都没有检出可辨的梳距。",
+        "CPU. Spectra use each frame’s strongest mode and a −120 dB display floor. The first two have 2 and 1 FSR spacing. Changing reference keeps 1 FSR but changes the odd-mode fraction. Without shifts, neither fixing the laser nor fixing cold detuning yields resolved spacing."
+      ]
+    },
+    {
+      "id": "E08-profiles",
+      "step": "E08.3",
+      "file": "profiles.py",
+      "title": [
+        "亮暗制备与直通端转换",
+        "Bright and dark seeds at the through port"
+      ],
+      "purpose": [
+        "逐行检查图 2 的外效率如何受模式窗口和初场投影影响。图上画腔内波形，数值注明直通端的两个份额。",
+        "Check how the Fig. 2 efficiency depends on the mode window and initial projection. The traces show intracavity intensity. The values give two through-port fractions."
+      ],
+      "args": [
+        "--case",
+        "E08"
+      ],
+      "full": false,
+      "outputs": [
+        "在 results 生成 e08-profiles.csv 和 e08-profiles.svg。每组首行的 measurements 给出数值与判据，x 和 y 是绘图样本。用 --out 另选输出目录。",
+        "Writes e08-profiles.csv and e08-profiles.svg in results. The measurements column holds readings on the first row of each group. x and y are plot samples. Use --out for another folder."
+      ],
+      "table": "data/reproduction/e08-profiles.csv",
+      "figure": "figures/reproduction/e08-profiles.svg",
+      "caption": [
+        "CPU。三排依次为 257 模连续投影、513 模连续投影和 513 模离散采样。暗组外效率均约 50.305%。亮组扩窗后峰消失，改用离散初场又出现。三排的读数不能合并为材料的固有效率。",
+        "CPU. The rows use 257 and 513 continuously projected modes, then 513 modes from a sampled initial field. Dark seeds give about 50.305% external efficiency. The bright pulse disappears on widening and returns with a sampled seed. The values depend on the preparation."
+      ]
+    },
+    {
+      "id": "E09-study-yu",
+      "step": "E09.1",
+      "file": "dynamics.py",
+      "title": [
+        "E09 Yu · 参数与平稳对照",
+        "E09 Yu · Inputs and steady control"
+      ],
+      "purpose": [
+        "Yu 等（2017）图 1(a,b) 的峰高周期 1.34 对参数取值有多敏感？分别使用印刷归一化值和器件量换算值，再把印刷组失谐增至 8。",
+        "How sensitive is the peak period of 1.34 in Yu et al. (2017), Fig. 1(a,b), to the input values? Compare the printed and SI-derived parameters, then raise the printed case’s detuning to 8."
+      ],
+      "args": [
+        "--case",
+        "yu"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-yu.csv 和 dyn-yu.svg。重算可用 --out 指定新目录。增加 321 模的步长细化对照。原文 DOI 10.1038/ncomms14569。",
+        "Writes dyn-yu.csv and dyn-yu.svg in the current directory. Use --out to rerun in a new directory. Add the 321-mode check with a smaller step. Source DOI 10.1038/ncomms14569."
+      ],
+      "table": "data/reproduction/dyn-yu.csv",
+      "figure": "figures/reproduction/dyn-yu.svg",
+      "caption": [
+        "CPU，257 模。条长表示 T = 20–40 内非泵强度极差与均值之比。峰值和非泵强度共同支持的周期分别为 1.338616 和 1.333008，只有前者保留两位小数时与论文相符。Δ = 8 时未检出共同周期。",
+        "CPU, 257 modes. Bars show the non-pump intensity range divided by its mean over T = 20–40. The peak and non-pump traces support periods of 1.338616 and 1.333008. Only the first rounds to the published value. At Δ = 8 no common period was resolved."
+      ]
+    },
+    {
+      "id": "E09-study-lucas44",
+      "step": "E09.3",
+      "file": "dynamics.py",
+      "title": [
+        "E09 Lucas · f = 4.4",
+        "E09 Lucas · f = 4.4"
+      ],
+      "purpose": [
+        "Lucas 等（2017）图 6 的弱驱动曲线是否始终上升？按式 (3) 在各失谐点独立制备，再从首点起逐点继承前一段的完整复场。",
+        "Does the weak-drive curve always rise in Lucas et al. (2017), Fig. 6? Initialize each detuning with Eq. (3), then repeat the grid by passing on the full complex field."
+      ],
+      "args": [
+        "--case",
+        "lucas44",
+        "--backend",
+        "cuda"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-lucas44.csv 和 dyn-lucas44.svg。重算可用 --out 指定新目录。每条路径扩至 Δ = 5.2–9.6，共 23 点。原文 DOI 10.1038/s41467-017-00719-w。",
+        "Writes dyn-lucas44.csv and dyn-lucas44.svg in the current directory. Use --out to rerun in a new directory. Use 23 points from Δ = 5.2 to 9.6 on each path. Source DOI 10.1038/s41467-017-00719-w."
+      ],
+      "table": "data/reproduction/dyn-lucas44.csv",
+      "figure": "figures/reproduction/dyn-lucas44.svg",
+      "caption": [
+        "CUDA，1025 模。独立制备时，Δ 从 5.6 增至 6.2 再到 6.6，频率从 631.79 降至 621.48，再升至 658.61 kHz。两条路径均有转折。图中六个点只定位了转折区间，不能确定连续曲线的谷底。",
+        "CUDA, 1,025 modes. With independent starts, the frequency falls from 631.79 to 621.48 kHz at Δ = 5.6 and 6.2, then rises to 658.61 kHz at 6.6. Both paths turn. Six points per path bracket the minimum without locating it exactly."
+      ]
+    },
+    {
+      "id": "E09-study-lucas-fine",
+      "step": "E09.3",
+      "file": "dynamics.py",
+      "title": [
+        "E09 Lucas · f = 4.4 加密",
+        "E09 Lucas · f = 4.4, fine"
+      ],
+      "purpose": [
+        "Lucas 等（2017）图 6 放大区内，失谐步距减至 0.05 后还能看到斜率变号吗？用相邻峰间距求频率，再比较两侧斜率。",
+        "Does the slope still change sign at 0.05 detuning intervals in the inset of Lucas et al. (2017), Fig. 6? Estimate frequencies from peak separations, then compare the two slopes."
+      ],
+      "args": [
+        "--case",
+        "lucas-fine",
+        "--backend",
+        "cuda"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-lucas-fine.csv 和 dyn-lucas-fine.svg。重算可用 --out 指定新目录。每条路径扩至 Δ = 5.6–6.6，共 21 点。原文 DOI 10.1038/s41467-017-00719-w。",
+        "Writes dyn-lucas-fine.csv and dyn-lucas-fine.svg in the current directory. Use --out to rerun in a new directory. Use 21 points from Δ = 5.6 to 6.6 on each path. Source DOI 10.1038/s41467-017-00719-w."
+      ],
+      "table": "data/reproduction/dyn-lucas-fine.csv",
+      "figure": "figures/reproduction/dyn-lucas-fine.svg",
+      "caption": [
+        "CUDA，1025 模。独立制备的三个频率为 620.8464、620.4088、620.5341 kHz。相邻差分的斜率约为 −8.75 和 +2.51 kHz / 单位失谐。继承组也在 Δ = 6.10 取得三点中的最小值。末位仅用于比较计算。",
+        "CUDA, 1,025 modes. Independent starts give 620.8464, 620.4088 and 620.5341 kHz, with slopes of about −8.75 and +2.51 kHz per unit detuning. The continued path also reaches its lowest sampled value at Δ = 6.10. Extra digits show numerical differences."
+      ]
+    },
+    {
+      "id": "E09-study-lucas90",
+      "step": "E09.3",
+      "file": "dynamics.py",
+      "title": [
+        "E09 Lucas · f = 9",
+        "E09 Lucas · f = 9"
+      ],
+      "purpose": [
+        "Lucas 等（2017）图 6 的强驱动截线上，改变初场制备顺序会改变频率趋势吗？固定 f = 9，对比三次独立起算和三段逐点继承。",
+        "On the strong-drive slice of Lucas et al. (2017), Fig. 6, does the preparation history change the frequency trend? Compare independent starts and continuation at f = 9."
+      ],
+      "args": [
+        "--case",
+        "lucas90"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-lucas90.csv 和 dyn-lucas90.svg。重算可用 --out 指定新目录。每条路径扩至 17 点。此模数使用 CPU。原文 DOI 10.1038/s41467-017-00719-w。",
+        "Writes dyn-lucas90.csv and dyn-lucas90.svg in the current directory. Use --out to rerun in a new directory. Use 17 points per path. This mode count requires CPU. Source DOI 10.1038/s41467-017-00719-w."
+      ],
+      "table": "data/reproduction/dyn-lucas90.csv",
+      "figure": "figures/reproduction/dyn-lucas90.svg",
+      "caption": [
+        "CPU，1537 模。独立组在 Δ = 13.3、14.8、16.8 得到 1277.57、1533.42、1867.54 kHz，继承组也随失谐上升。相近的频率不能证明复场一致，三个可辨点也无法给出完整呼吸区边界。",
+        "CPU, 1,537 modes. Independent starts yield 1,277.57, 1,533.42 and 1,867.54 kHz at Δ = 13.3, 14.8 and 16.8. The continued path also rises. Similar frequencies do not imply identical fields. Three resolved points cannot bound the whole breathing region."
+      ]
+    },
+    {
+      "id": "E09-study-bao",
+      "step": "E09.4",
+      "file": "dynamics.py",
+      "title": [
+        "E09 Bao · 镜像谱带",
+        "E09 Bao · Mirror bands"
+      ],
+      "purpose": [
+        "Bao 等（2016）图 4(d) 关闭拉曼后，镜像谱带同相，内外谱带也同相吗？T = 30 时把泵功率从 220 mW 改为 360 mW，每圈失谐相位从 0.022 改为 0.014 rad。",
+        "In the Raman-free control of Bao et al. (2016), Fig. 4(d), do inner and outer bands oscillate in phase like mirror bands? At T = 30 change the pump from 220 to 360 mW and the round-trip detuning phase from 0.022 to 0.014 rad."
+      ],
+      "args": [
+        "--case",
+        "bao"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-bao.csv 和 dyn-bao.svg。重算可用 --out 指定新目录。增加 769 模、较小步长和较疏输出的联合对照。原文 DOI 10.1103/PhysRevLett.117.163901。",
+        "Writes dyn-bao.csv and dyn-bao.svg in the current directory. Use --out to rerun in a new directory. Add a 769-mode run with a smaller step and sparser output. Source DOI 10.1103/PhysRevLett.117.163901."
+      ],
+      "table": "data/reproduction/dyn-bao.csv",
+      "figure": "figures/reproduction/dyn-bao.svg",
+      "caption": [
+        "CPU，513 模。T = 45–60 时，以 μ = −5…−1 为参考，镜像带 +1…+5 的功率振荡相位差接近 0，同侧外带 −15…−6 约为 3.04448 rad，接近反相。读数只描述慢时间功率，未加入拉曼响应。",
+        "CPU, 513 modes. Over T = 45–60, relative to μ = −5…−1, the mirror band +1…+5 has nearly zero phase lag. The outer band −15…−6 differs by about 3.04448 rad, close to antiphase. These are slow-time power phases without Raman."
+      ]
+    },
+    {
+      "id": "E10-study-selection",
+      "step": "E10.2",
+      "file": "dynamics.py",
+      "title": [
+        "E10 Qi · 配对选态",
+        "E10 Qi · Paired selection"
+      ],
+      "purpose": [
+        "Qi 等（2019）图 5 展示了八周期解。在线性增益最快的是 ±10 时，预先在 ±8 各加 0.01 实振幅会怎样？每对实验共用同一份初场噪声。",
+        "Qi et al. (2019), Fig. 5 shows an eight-period solution. If ±10 grows fastest, what happens when ±8 each receives an extra real amplitude of 0.01? Use identical initial noise within each pair."
+      ],
+      "args": [
+        "--case",
+        "selection"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-selection.csv 和 dyn-selection.svg。重算可用 --out 指定新目录。扩至种子 42–105，共 64 对。原文 DOI 10.1364/OPTICA.6.001220。",
+        "Writes dyn-selection.csv and dyn-selection.svg in the current directory. Use --out to rerun in a new directory. Use 64 pairs with seeds 42–105. Source DOI 10.1364/OPTICA.6.001220."
+      ],
+      "table": "data/reproduction/dyn-selection.csv",
+      "figure": "figures/reproduction/dyn-selection.svg",
+      "caption": [
+        "CPU，257 模，种子 42–44。T = 160 时，自由组两例为九周期，另一例虽有十峰但谱格不符，保留为未定。预制组三例均为八周期。三个配对只用来演示判据，论文未给出这种捕获率。",
+        "CPU, 257 modes, seeds 42–44. At T = 160, two free runs select nine periods. The third has ten peaks but fails the spectral lattice test and remains unresolved. All three seeded runs select eight. These local pairs illustrate classification. The paper does not report this capture rate."
+      ]
+    },
+    {
+      "id": "E10-study-branch",
+      "step": "E10.3",
+      "file": "dynamics.py",
+      "title": [
+        "E10 Qi · 图 5 继承路径",
+        "E10 Qi · Fig. 5 continuation"
+      ],
+      "purpose": [
+        "沿 Qi 等（2019）图 5 从图灵卷走向脉冲列的方向，分别逐点重置初场和逐点继承复场。两条路径抵达相同参数时，梳距还相同吗？",
+        "Follow the change from rolls to a pulse train in Qi et al. (2019), Fig. 5. At a common endpoint, do fresh starts and continued fields give the same comb spacing?"
+      ],
+      "args": [
+        "--case",
+        "branch"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-branch.csv 和 dyn-branch.svg。重算可用 --out 指定新目录。每条路径扩至 18 点。原文 DOI 10.1364/OPTICA.6.001220。",
+        "Writes dyn-branch.csv and dyn-branch.svg in the current directory. Use --out to rerun in a new directory. Use 18 points per path. Source DOI 10.1364/OPTICA.6.001220."
+      ],
+      "table": "data/reproduction/dyn-branch.csv",
+      "figure": "figures/reproduction/dyn-branch.svg",
+      "caption": [
+        "CPU，385 模，五个参数点。到达 α = 4.4、F = 2.3 时，继承组仍有八周期，腔内非泵份额为 71.11%。逐点重置组接近连续波。每段驻留有限，这条路径不能代替定态分支延拓。",
+        "CPU, 385 modes, five points. At α = 4.4 and F = 2.3 the continued run retains eight periods with 71.11% of intracavity intensity outside the pump. The fresh start approaches a continuous wave. Finite holds cannot trace the entire stationary branch."
+      ]
+    },
+    {
+      "id": "E10-study-instability",
+      "step": "E10.3",
+      "file": "dynamics.py",
+      "title": [
+        "E10 Qi · 图 6B 局部失稳",
+        "E10 Qi · Fig. 6B local instability"
+      ],
+      "purpose": [
+        "Qi 等（2019）图 6(d,e) 路径 B 上的特征值提示振荡失稳。若只看短时间内的非泵份额和峰数，能识别这种失稳吗？",
+        "Eigenvalues on path B in Qi et al. (2019), Fig. 6(d,e) suggest an oscillatory instability. Can a short hold reveal it from the non-pump fraction and peak count alone?"
+      ],
+      "args": [
+        "--case",
+        "instability"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-instability.csv 和 dyn-instability.svg。重算可用 --out 指定新目录。将驱动段加密为 F = 2.37–2.40，间隔 0.005。原文 DOI 10.1364/OPTICA.6.001220。",
+        "Writes dyn-instability.csv and dyn-instability.svg in the current directory. Use --out to rerun in a new directory. Use F = 2.37–2.40 in steps of 0.005. Source DOI 10.1364/OPTICA.6.001220."
+      ],
+      "table": "data/reproduction/dyn-instability.csv",
+      "figure": "figures/reproduction/dyn-instability.svg",
+      "caption": [
+        "CPU，385 模。移至 α = 4 后，F = 2.38、2.39、2.40 各驻留 40 个 T。末端仍有八周期，非泵份额 73.50%。各段未检出持续的共同振荡，不能据此宣称稳定。横轴按驻留次序排列。",
+        "CPU, 385 modes. At α = 4 each of F = 2.38, 2.39 and 2.40 is held for 40 T. The last frame retains eight periods and a 73.50% non-pump fraction. No sustained common oscillation was detected within these holds, which does not establish stability. The horizontal axis gives the stage order."
+      ]
+    },
+    {
+      "id": "E10-study-alternating",
+      "step": "E10.4",
+      "file": "dynamics.py",
+      "title": [
+        "E10 Qi · 相邻脉冲的交替振荡",
+        "E10 Qi · Alternating pulse intensities"
+      ],
+      "purpose": [
+        "Qi 等（2019）图 6(d,e) 与图 7(a) 提示长时间局部失稳。八脉冲初场只在 T = 0 向 μ = +4 注入 10⁻⁶ 实振幅。相邻脉冲起伏为何会在全环平均中抵消？",
+        "Qi et al. (2019), Figs. 6(d,e) and 7(a) motivate a long-time instability test. Add a real 10⁻⁶ kick at μ = +4 only at T = 0. Why can adjacent pulse oscillations cancel in a ring average?"
+      ],
+      "args": [
+        "--case",
+        "alternating"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-alternating.csv 和 dyn-alternating.svg。重算可用 --out 指定新目录。加入 F = 2.38、2.39 和 F = 2.40 无显式扰动三组。原文 DOI 10.1364/OPTICA.6.001220。",
+        "Writes dyn-alternating.csv and dyn-alternating.svg in the current directory. Use --out to rerun in a new directory. Add F = 2.38, 2.39 and a zero-kick F = 2.40 control. Source DOI 10.1364/OPTICA.6.001220."
+      ],
+      "table": "data/reproduction/dyn-alternating.csv",
+      "figure": "figures/reproduction/dyn-alternating.svg",
+      "caption": [
+        "CPU，385 模，α = 4、F = 2.40。T = 1900–2000 时，偶数组相对极差 37.38%，全环平均只有 0.632%。奇偶探针周期约 1.537，功率相位差约 −3.1413 rad。扰动和时窗由本例选定，只检验交替振荡。",
+        "CPU, 385 modes, α = 4 and F = 2.40. At T = 1900–2000 the even probes span 37.38% of their mean and the ring average spans only 0.632%. The probe period is about 1.537 with a power phase difference of −3.1413 rad. This local kick and window test alternation only."
+      ]
+    },
+    {
+      "id": "E11-study-shift",
+      "step": "E11.3",
+      "file": "dynamics.py",
+      "title": [
+        "E11 B · 泵模频移与关闭对照",
+        "E11 B · Pump shift and zero control"
+      ],
+      "purpose": [
+        "Helgason 等（2023）图 2 中，B 点的高效率来自泵模频移吗？保持初场、裸腔失谐 Δc = 5.32 与驱动功率 X = 0.32 不变，只改频移 s，并纳入 s = 0 的对照。",
+        "Does shifting the pump mode account for the high efficiency at B in Helgason et al. (2023), Fig. 2? Vary only s, including zero, at fixed preparation, bare detuning Δc = 5.32 and drive power X = 0.32."
+      ],
+      "args": [
+        "--case",
+        "shift"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-shift.csv 和 dyn-shift.svg。重算可用 --out 指定新目录。在 s = −5.5…−4.5 每隔 0.05 取点，保留零频移。原文 DOI 10.1038/s41566-023-01280-3。",
+        "Writes dyn-shift.csv and dyn-shift.svg in the current directory. Use --out to rerun in a new directory. Sample s from −5.5 to −4.5 in steps of 0.05 and retain the zero control. Source DOI 10.1038/s41566-023-01280-3."
+      ],
+      "table": "data/reproduction/dyn-shift.csv",
+      "figure": "figures/reproduction/dyn-shift.svg",
+      "caption": [
+        "CPU，1025 模，理想总线耦合。s = −5 时泵失谐 Δp = 0.32，T = 60 的外转换效率为 80.68%。关掉频移后，输出几乎全在泵频。这里采用静态单环平均场近似，不能直接与双环器件的测量值比较。",
+        "CPU, 1,025 modes, ideal bus. With s = −5, Δp = 0.32 and external conversion reaches 80.68% at T = 60. Removing the shift leaves almost all output at the pump. This static single-ring mean-field approximation cannot be compared directly with a two-ring device measurement."
+      ]
+    },
+    {
+      "id": "E11-study-map-a",
+      "step": "E11.4",
+      "file": "dynamics.py",
+      "title": [
+        "E11 A · 局部效率图",
+        "E11 A · Local efficiency map"
+      ],
+      "purpose": [
+        "Helgason 等（2023）图 2 的 A 点附近，末帧外转换效率很高就说明能持续高效工作吗？固定未移频初场，逐点计算端口功率和腔内储能变化。",
+        "Near A in Helgason et al. (2023), Fig. 2, does high final-frame conversion imply sustained efficiency? Keep the unshifted preparation fixed and check output powers and the change in stored energy at every point."
+      ],
+      "args": [
+        "--case",
+        "map-a"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-map-a.csv 和 dyn-map-a.svg。重算可用 --out 指定新目录。将相同范围的 3 × 3 网格加密为 9 × 9。原文 DOI 10.1038/s41566-023-01280-3。",
+        "Writes dyn-map-a.csv and dyn-map-a.svg in the current directory. Use --out to rerun in a new directory. Refine the same domain from 3 × 3 to 9 × 9. Source DOI 10.1038/s41566-023-01280-3."
+      ],
+      "table": "data/reproduction/dyn-map-a.csv",
+      "figure": "figures/reproduction/dyn-map-a.svg",
+      "caption": [
+        "CPU，1025 模，s = 0。中心 Δc = 2.24、X = 2.52 的外效率为 8.25%。九格中有四格在 T = 60 仍有暂态，星号标出这些格子。即使瞬时值超过 90%，也要查表中的 storage 与 port_residual 才能判断能量收支。",
+        "CPU, 1,025 modes, s = 0. At Δc = 2.24 and X = 2.52 the center gives 8.25% conversion. Stars flag four of nine cells still in transition at T = 60. For values above 90%, check storage and port_residual in the CSV before interpreting the power balance."
+      ]
+    },
+    {
+      "id": "E11-study-map-b",
+      "step": "E11.4",
+      "file": "dynamics.py",
+      "title": [
+        "E11 B · 局部效率图",
+        "E11 B · Local efficiency map"
+      ],
+      "purpose": [
+        "Helgason 等（2023）图 2 的 B 点周围，驱动降低 10% 后还保留高效率吗？固定 s = −5，每格从同一预制复场独立起算。",
+        "Around B in Helgason et al. (2023), Fig. 2, does high conversion persist after a 10% cut in drive power? Hold s = −5 and restart every cell from the same prepared complex field."
+      ],
+      "args": [
+        "--case",
+        "map-b"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-map-b.csv 和 dyn-map-b.svg。重算可用 --out 指定新目录。将相同范围的 3 × 3 网格加密为 9 × 9。原文 DOI 10.1038/s41566-023-01280-3。",
+        "Writes dyn-map-b.csv and dyn-map-b.svg in the current directory. Use --out to rerun in a new directory. Refine the same domain from 3 × 3 to 9 × 9. Source DOI 10.1038/s41566-023-01280-3."
+      ],
+      "table": "data/reproduction/dyn-map-b.csv",
+      "figure": "figures/reproduction/dyn-map-b.svg",
+      "caption": [
+        "CPU，1025 模。T = 60 时，X = 0.32 的三格外效率分别为 79.05%、80.68%、79.37%。X = 0.288 的三格均接近连续波。九格只给出这一制备方式下的局部响应，不能确定连续工作区边界。",
+        "CPU, 1,025 modes. At T = 60 the X = 0.32 row gives 79.05%, 80.68% and 79.37% external conversion. All three X = 0.288 cells approach continuous waves. Nine cells describe a local response to this preparation and cannot determine a continuous operating boundary."
+      ]
+    },
+    {
+      "id": "E12-study-radiation",
+      "step": "E12.1",
+      "file": "dynamics.py",
+      "title": [
+        "E12 Cherenkov · D₃ 换号",
+        "E12 Cherenkov · Reverse D₃"
+      ],
+      "purpose": [
+        "Cherenkov 等（2017）图 1、3 中，三阶色散换号如何改变漂移与远端辐射？固定 α = 10、b = 0.01、f = 4.1，比较 r = D₃/D₂ 的负、零、正三组。",
+        "How does reversing third-order dispersion change drift and remote radiation in Cherenkov et al. (2017), Figs. 1 and 3? Compare negative, zero and positive r = D₃/D₂ at α = 10, b = 0.01 and f = 4.1."
+      ],
+      "args": [
+        "--case",
+        "radiation"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-radiation.csv 和 dyn-radiation.svg。重算可用 --out 指定新目录。增加成对的色散比，共 11 个点。原文 DOI 10.1103/PhysRevA.95.033810。",
+        "Writes dyn-radiation.csv and dyn-radiation.svg in the current directory. Use --out to rerun in a new directory. Add paired dispersion ratios for 11 points in total. Source DOI 10.1103/PhysRevA.95.033810."
+      ],
+      "table": "data/reproduction/dyn-radiation.csv",
+      "figure": "figures/reproduction/dyn-radiation.svg",
+      "caption": [
+        "CPU，1025 模。r = ±0.0075 时，dz/dT 约为 ±0.1965，远峰在 μ = ∓405，偏离冷腔色散零点 ∓400。r = 0 时，在 |μ| = 360–440 的窗口未检出远峰。式 (30) 给出同方向、较小的速度幅值。",
+        "CPU, 1,025 modes. At r = ±0.0075, dz/dT is about ±0.1965. The remote peak lies at μ = ∓405, displaced from the cold-cavity zeros at ∓400. For r = 0 no peak was detected within |μ| = 360–440. Eq. (30) predicts the correct direction and a smaller speed magnitude."
+      ]
+    },
+    {
+      "id": "E12-study-detuning",
+      "step": "E12.2",
+      "file": "dynamics.py",
+      "title": [
+        "E12 Cherenkov · 失谐趋势",
+        "E12 Cherenkov · Detuning trend"
+      ],
+      "purpose": [
+        "Cherenkov 等（2017）图 1、3 中，冷腔色散固定时，失谐增大还能推动远峰移动吗？固定 r = 0.0075，逐点比较数值漂移与式 (30)。",
+        "Can detuning move the remote peak at fixed cold-cavity dispersion in Cherenkov et al. (2017), Figs. 1 and 3? At r = 0.0075 compare the simulated drift with Eq. (30)."
+      ],
+      "args": [
+        "--case",
+        "detuning"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-detuning.csv 和 dyn-detuning.svg。重算可用 --out 指定新目录。扩至 α = 10–20，间隔 2。原文 DOI 10.1103/PhysRevA.95.033810。",
+        "Writes dyn-detuning.csv and dyn-detuning.svg in the current directory. Use --out to rerun in a new directory. Extend to α = 10–20 in steps of 2. Source DOI 10.1103/PhysRevA.95.033810."
+      ],
+      "table": "data/reproduction/dyn-detuning.csv",
+      "figure": "figures/reproduction/dyn-detuning.svg",
+      "caption": [
+        "CPU，1025 模，h = 0.00015625。α = 10、14、18 时，dz/dT 约为 0.1965、0.2645、0.3333，远峰依次为 −405、−407、−409。冷腔零点始终在 −400。解析近似给出上升趋势，三个点均有可见偏差。",
+        "CPU, 1,025 modes, h = 0.00015625. At α = 10, 14 and 18, dz/dT is about 0.1965, 0.2645 and 0.3333, with peaks at −405, −407 and −409. The cold-cavity zero remains at −400. The analytical approximation captures the rising trend with visible discrepancies at all three points."
+      ]
+    },
+    {
+      "id": "E12-study-herr",
+      "step": "E12.3",
+      "file": "dynamics.py",
+      "title": [
+        "E12 Herr · 色散与扫频",
+        "E12 Herr · Dispersion and scans"
+      ],
+      "purpose": [
+        "Herr 等（2014）图 4(a–c) 中，减弱二阶色散与改变三阶色散符号分别影响什么？取 X = 30，将 α 从 10 扫至 45，在每条轨迹上独立寻找峰均比最高的帧。",
+        "In Herr et al. (2014), Fig. 4(a–c), what changes when second-order dispersion weakens or third-order dispersion reverses? Sweep α from 10 to 45 at X = 30 and select each run’s maximum peak-to-mean frame."
+      ],
+      "args": [
+        "--case",
+        "herr"
+      ],
+      "outputs": [
+        "在当前目录生成 dyn-herr.csv 和 dyn-herr.svg。重算可用 --out 指定新目录。加入 b = 0.04、D₃ = 0 的对照。最宽模窗使用 CPU。原文 DOI 10.1103/PhysRevLett.113.123901。",
+        "Writes dyn-herr.csv and dyn-herr.svg in the current directory. Use --out to rerun in a new directory. Add a b = 0.04, D₃ = 0 control. The widest window requires CPU. Source DOI 10.1103/PhysRevLett.113.123901."
+      ],
+      "table": "data/reproduction/dyn-herr.csv",
+      "figure": "figures/reproduction/dyn-herr.svg",
+      "caption": [
+        "CPU。b = 0.004（2049 模）和 0.07（513 模）的半高全宽分别为 18.36 和 76.80 mrad。固定 b = 0.04（385 模），D₃/κ = ±0.0024 时远峰在 μ = ∓71。正三阶组与原图约 −65 的位置有差异，只比较趋势。",
+        "CPU. At b = 0.004 (2,049 modes) and 0.07 (513 modes) the FWHM is 18.36 and 76.80 mrad, respectively. At b = 0.04 (385 modes) and D₃/κ = ±0.0024, the peaks lie at μ = ∓71. For positive D₃ the published location is about −65, so the comparison is qualitative."
+      ]
+    },
+    {
+      "id": "controlled-restart",
+      "step": "24.3",
+      "file": "controlled.py",
+      "title": [
+        "从第 241 帧重启，比较误差",
+        "Restart at frame 241 and compare errors"
+      ],
+      "purpose": [
+        "先检查续算能否逐项重现原有的 401 帧，然后对比连续使用半步长与 400 次独立的单区间重启。",
+        "First verify that a hold reproduces 401 frames exactly. Then compare a continuous half-step hold with 400 independent interval restarts."
+      ],
+      "args": [
+        "--restart",
+        "--out",
+        "restart-grid.json"
+      ],
+      "outputs": [
+        "新建 restart-grid.json。times 是原时轴上的 ns，full 和 side 是连续积分的全场和去泵复场差，local 是只重算一个区间的差。用 first 加数组下标得到图中帧号。",
+        "Creates restart-grid.json. The times array uses ns on the original clock. The full and side arrays compare continuous runs with and without the pump tooth in the norm. The local array resets every interval. Add the array index to first to find the displayed frame."
+      ],
+      "full": false
+    },
+    {
+      "id": "controlled-grid",
+      "step": "31.2",
+      "file": "controlled.py",
+      "title": [
+        "把积分步长与观测间隔分开",
+        "Separate integration steps from observations"
+      ],
+      "purpose": [
+        "固定噪声种子 42、64 和 97 模器件。每个种子各算基准、半步、分泵、稀采样四次。对照本节交互图，检查只把 K 从 50 改为 100 时的 321 个共同帧。",
+        "Use seeds 42 and 64 in the 97-mode device. Run the reference, half step, split pump and sparse output for each. Compare the 321 shared frames in this section’s chart when only K changes from 50 to 100."
+      ],
+      "args": [
+        "--out",
+        "controlled-grid.json"
+      ],
+      "outputs": [
+        "新建 controlled-grid.json。每组 runs 中 counts 是半高峰区数，errors 是共同帧的相对复场差。要直接打印摘要，去掉 --out 和文件名。",
+        "Creates controlled-grid.json. Each run records the half-height counts in counts and the relative field differences at shared frames in errors. Omit --out and its filename to print only the summary."
+      ],
+      "full": false
+    }
+  ]
+}

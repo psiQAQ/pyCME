@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="244" viewBox="0 0 920 244" role="img" font-family="Segoe UI, sans-serif">
+<title>Bao · Fig. 4(d)     Phase of band-power oscillations</title><desc>Reference μ = −5…−1   ·   mirror +1…+5   ·   wing −15…−6   ·   no Raman</desc>
+<rect width="100%" height="100%" fill="white"/>
+<text x="30" y="39" fill="#172e49" font-size="26" font-weight="650" text-anchor="start">Bao · Fig. 4(d)     Phase of band-power oscillations</text>
+<text x="30" y="69" fill="#486581" font-size="18" font-weight="400" text-anchor="start">Reference μ = −5…−1   ·   mirror +1…+5   ·   wing −15…−6   ·   no Raman</text>
+<text x="176" y="120" fill="#172e49" font-size="19" font-weight="400" text-anchor="end">513 · Mirror</text>
+<rect x="195" y="100" width="345" height="24" rx="3" fill="#eef3f6"/>
+<rect x="195" y="100" width="7.18357e-15" height="24" rx="3" fill="#007978"/>
+<text x="562" y="120" fill="#172e49" font-size="18" font-weight="650" text-anchor="start">|Δφ| = 0.00000 rad</text>
+<text x="176" y="186" fill="#172e49" font-size="19" font-weight="400" text-anchor="end">513 · Wing</text>
+<rect x="195" y="166" width="345" height="24" rx="3" fill="#eef3f6"/>
+<rect x="195" y="166" width="345" height="24" rx="3" fill="#007978"/>
+<text x="562" y="186" fill="#172e49" font-size="18" font-weight="650" text-anchor="start">|Δφ| = 3.04448 rad</text>
+</svg>

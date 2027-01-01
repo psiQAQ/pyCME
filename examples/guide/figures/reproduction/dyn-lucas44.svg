@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="434" viewBox="0 0 920 434" role="img" font-family="Segoe UI, sans-serif">
+<title>Lucas · Fig. 6     f = 4.4</title><desc>Breathing frequency (kHz)   ·   gaps mark unresolved oscillations</desc>
+<rect width="100%" height="100%" fill="white"/>
+<text x="30" y="39" fill="#172e49" font-size="26" font-weight="650" text-anchor="start">Lucas · Fig. 6     f = 4.4</text>
+<text x="30" y="69" fill="#486581" font-size="18" font-weight="400" text-anchor="start">Breathing frequency (kHz)   ·   gaps mark unresolved oscillations</text>
+<rect x="109" y="338" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="344" fill="#486581" font-size="17" font-weight="400" text-anchor="end">620</text>
+<rect x="109" y="281.75" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="287.75" fill="#486581" font-size="17" font-weight="400" text-anchor="end">630</text>
+<rect x="109" y="225.5" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="231.5" fill="#486581" font-size="17" font-weight="400" text-anchor="end">640</text>
+<rect x="109" y="169.25" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="175.25" fill="#486581" font-size="17" font-weight="400" text-anchor="end">650</text>
+<rect x="109" y="113" width="740" height="1" rx="3" fill="#d7e2e9"/>
+<text x="98" y="119" fill="#486581" font-size="17" font-weight="400" text-anchor="end">660</text>
+<text x="113" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">5.6</text>
+<text x="259" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">5.8</text>
+<text x="405" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">6</text>
+<text x="551" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">6.2</text>
+<text x="697" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">6.4</text>
+<text x="843" y="369" fill="#486581" font-size="17" font-weight="400" text-anchor="middle">6.6</text>
+<text x="478" y="408" fill="#172e49" font-size="18" font-weight="650" text-anchor="middle">Detuning Δ</text>
+<text x="115" y="100" fill="#007978" font-size="17" font-weight="650" text-anchor="start">●  independent</text>
+<circle cx="113" cy="271.669" r="5" fill="#007978"/>
+<path d="M113,271.669 L259,303.641" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="259" cy="303.641" r="5" fill="#007978"/>
+<path d="M259,303.641 L405,328.718" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="405" cy="328.718" r="5" fill="#007978"/>
+<path d="M405,328.718 L551,329.685" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="551" cy="329.685" r="5" fill="#007978"/>
+<path d="M551,329.685 L697,255.598" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="697" cy="255.598" r="5" fill="#007978"/>
+<path d="M697,255.598 L843,120.816" fill="none" stroke="#007978" stroke-width="2.8"/>
+<circle cx="843" cy="120.816" r="5" fill="#007978"/>
+<text x="485" y="100" fill="#be4b28" font-size="17" font-weight="650" text-anchor="start">◇  continued</text>
+<path d="M113,262.669 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M113,271.669 L259,303.667" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M259,294.667 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M259,303.667 L405,328.497" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M405,319.497 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M405,328.497 L551,329.827" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M551,320.827 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M551,329.827 L697,241.033" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M697,232.033 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+<path d="M697,241.033 L843,121.083" fill="none" stroke="#be4b28" stroke-width="2.8" stroke-dasharray="8 7"/>
+<path d="M843,112.083 l9,9 -9,9 -9,-9 Z" stroke="#be4b28" stroke-width="2.5" fill="none"/>
+</svg>
