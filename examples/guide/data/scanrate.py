@@ -18,7 +18,7 @@ from pycme.fourier import fft_length
 from pycme.observables import pulse_metrics
 from pycme.version import __version__
 
-from .controlled import relative
+from examples.guide.scripts.controlled import relative
 
 
 def prepare(seed, duration, resolution="base"):

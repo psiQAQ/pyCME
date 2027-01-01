@@ -1,5 +1,6 @@
 """Regenerate the three offline labs from full CPU trajectories, without saved fields."""
 
+import argparse
 from dataclasses import replace
 import json
 import os
@@ -13,10 +14,11 @@ from pycme.fourier import reconstruct
 from pycme.literature import CONVERSION, EXCITATION, FRONTS, S11_AXIS
 from pycme.normalized import scales
 from pycme.observables import mean_intensity
-from pycme.xue import comb_spacing, no_shifts, with_protocol
+from pycme.xue import comb_spacing, no_shifts
 
 
 def solve(project):
+    print(project.preset or 'additional control', flush=True)
     result = project.run()
     if result.status != "completed" or not np.isfinite(result.amplitudes).all():
         raise RuntimeError(result.message or "Incomplete trajectory")
@@ -64,9 +66,10 @@ def paths():
     for key in EXCITATION:
         yield key, example(key)
     project = example("E07-one-v1")
-    rows = project.protocol.rows
-    delayed = rows[:2]+(replace(rows[-1], start_s=120e-9),)
-    yield "delayed", with_protocol(project, replace(project.protocol, rows=delayed))
+    pump = project.pumps[0]
+    nodes = list(pump.nodes)
+    nodes[2] = replace(nodes[2], time=120e-9)
+    yield "delayed", project.with_pumps([replace(pump, nodes=nodes)])
     for hold in ("laser", "detuning"):
         yield hold, no_shifts(project, hold=hold)
 
@@ -74,9 +77,10 @@ def paths():
 def shift_lab(project):
     result = solve(project)
     rows = []
-    for row in project.protocol.rows:
-        model = project.model_at(row.start_s)
-        rows.append(dict(start=round(row.start_s*1e9, 4), delta=round(row.detuning/2e6/np.pi, 6),
+    for row in project.pumps[0].nodes[:-1]:
+        model = project.model_at(row.time)
+        delta = project.program.detuning(0, row.time)
+        rows.append(dict(start=round(row.time*1e9, 4), delta=round(delta/2e6/np.pi, 6),
                          effective=round(model.detuning/2e6/np.pi, 6),
                          shifts=[[m, int(b/1e6)] for m, b in row.shifts_hz]))
     if len(rows) == 3:
@@ -118,15 +122,20 @@ def conversion_lab(key):
 
 if __name__ == "__main__":
     print(f"PID {os.getpid()}", flush=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=Path("dark-cases-current.json"))
+    args = parser.parse_args()
+    if args.out.exists():
+        parser.error("choose a new output path")
     data = {key: front_lab(example(key)) for key in FRONTS}
     # Only the fast-time coefficient changes within each matched pair.
     for key, (width, change) in S11_AXIS.items():
         reference = fronts(width, change=change, period=100/3, modes=257, step=.00125)
-        data[key.replace("axis", "match")] = front_lab(reference)
+        data[key.replace("axis", "match")] = front_lab(reference.as_path())
     # Continue the initial width series without changing the drive or the fast-time period.
-    data.update({f"E06-extra-{width}": front_lab(fronts(width)) for width in (8, 10, 12)})
+    data.update({f"E06-extra-{width}": front_lab(fronts(width).as_path()) for width in (8, 10, 12)})
     data.update({key: shift_lab(p) for key, p in paths()})
     data.update({key: conversion_lab(key) for key in CONVERSION})
-    Path(__file__).with_name("darkCases.json").write_text(
-        json.dumps(data, allow_nan=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n"
-    )
+    with args.out.open("x", encoding="utf8", newline="\n") as f:
+        json.dump(data, f, allow_nan=False, separators=(",", ":"))
+        f.write("\n")

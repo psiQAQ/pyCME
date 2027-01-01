@@ -1,7 +1,8 @@
 """Build the small E09–E12 teaching datasets from double-precision pyCME runs.
 
 Run with python -m tools.guide.dynamics_data OUTPUT. The book build reads only
-the resulting JSON. A precomputed set of CPU studies can supply the E11 maps.
+the resulting JSON. Add --small to check a reduced selection and grid. The
+published archive uses --selection-backend cuda. Chaotic paths can differ.
 """
 import argparse
 import json
@@ -9,9 +10,9 @@ from pathlib import Path
 
 import numpy as np
 
-from pycme import analyze, example, run_case_study, run_project
-from pycme.case_protocols import experiments, prepare_point
-from pycme.case_study import angular_readings, load_case_study, measure_point
+from examples.guide.scripts.dynamics import conversion, trains
+from pycme import analyze, example, run_project
+from pycme.case_metrics import angular_readings, measure_point
 from pycme.normalized import scales
 from pycme.oscillations import band_phase
 from pycme.output import new_file
@@ -71,23 +72,23 @@ def pattern(project, r, m):
                 growth=[m.get(f"growth_{i}") for i in (8, 9, 10)])
 
 
-def selection(backend):
+def calculate(point, backend="cpu", **overrides):
+    project = point.prepare(**(point.inputs | overrides)).as_path()
+    project.preset = point.preset
+    trajectory = run_project(project, backend=backend)
+    if trajectory.status != "completed":
+        raise RuntimeError(trajectory.message)
+    return project, trajectory
+
+
+def selection(backend, full):
     records = {}
-    points = experiments("selection", mode="research")
-    for start in range(0, len(points), 32):
-        chunk = points[start:start+32]
-        projects = [prepare_point(point) for point in chunk]
-        print("Qi", backend, start+1, start+len(chunk), flush=True)
-        if backend == "cuda":
-            from pycme.cuda import run_group
-            runs = run_group(projects)
-        else:
-            runs = map(run_project, projects)
-        for point, p, result in zip(chunk, projects, runs, strict=True):
-            if result.status != "completed":
-                raise RuntimeError(result.message)
-            m, _ = measure_point("selection", p, result)
-            records.setdefault(point.values["seed"], {})[point.values["case"]] = pattern(p, result, m)
+    for point in trains("selection", full):
+        seed = point.inputs["seed"]
+        print("Qi", backend, seed, point.group, flush=True)
+        p, result = calculate(point, backend)
+        m, _ = measure_point("selection", p, result)
+        records.setdefault(seed, {})[point.group] = pattern(p, result, m)
     p, r, a = solve("E10-train-v1")
     return dict(backend=backend, seeds=records, train=pattern(p, r, a.metrics))
 
@@ -96,50 +97,37 @@ def probes():
     """The first research arm has ten consecutive 200-unit segments at F=2.40."""
     segments = []
     field = None
-    for point in experiments("alternating", mode="research"):
-        if point.parent is None and field is not None:
-            break
-        p = prepare_point(point, field)
-        r = run_project(p)
-        if r.status != "completed":
-            raise RuntimeError(r.message)
+    for point in trains("alternating", False):
+        p, r = calculate(point, initial=field)
+        elapsed = (len(segments)+1)*point.inputs["end"]
         field = r.amplitudes[-1].copy()
         traces = analyze(p, r).traces
         measured = angular_readings(traces)
         total = traces["total"]
-        segments.append(dict(end=point.values["elapsed"],
+        segments.append(dict(end=elapsed,
                              span=measured["even_span"], meanSpan=float(np.ptp(total)/np.mean(total)),
                              period=measured["period"], phase=measured["phase_rad"],
                              even=samples(traces["even"][-201:], 8),
                              odd=samples(traces["odd"][-201:], 8), total=samples(total[-201:], 8)))
-        print("Qi probes", point.values["elapsed"], flush=True)
+        print("Qi probes", elapsed, flush=True)
     return segments
 
 
-def efficiency(studies):
+def efficiency(full):
+    fields = ("delta", "x", "s", "delta_p", "internal", "external", "residual_pump",
+              "storage", "balance", "peak_to_mean", "port_residual")
     dataset = {}
     for name in ("map-a", "map-b", "shift"):
-        print(name, flush=True)
-        if studies:
-            report = load_case_study(studies/(name+"-cpu-research"))
-        else:
-            report = run_case_study(name, mode="research")
-        if (report.name != name or report.backend != "cpu" or report.status != "completed" or
-                report.points != experiments(name, mode="research")):
-            raise ValueError("Expected a complete default research study")
         dataset[name] = []
-        for index, row in enumerate(report.rows):
-            m = row["metrics"]
-            fields = ("delta", "x", "s", "delta_p", "internal", "external", "residual_pump",
-                      "storage", "balance", "peak_to_mean", "port_residual")
-            point = dict(state=row["state"], **{k: m[k] for k in fields})
+        for index, point in enumerate(conversion(name, full), 1):
+            print(name, index, flush=True)
+            p, r = calculate(point)
+            m, state = measure_point(name, p, r)
+            row = dict(state=state, **{k: m[k] for k in fields})
             if m["external"] > 1:
-                p, r = report.replay(index, extend=True)
-                if r.status != "completed":
-                    raise RuntimeError(r.message)
-                extended, _ = measure_point(name, p, r)
-                point["extended"] = {k: extended[k] for k in fields}
-            dataset[name].append(point)
+                extended, _ = measure_point(name, *calculate(point, finish=120., samples=1201))
+                row["extended"] = {k: extended[k] for k in fields}
+            dataset[name].append(row)
     return dataset
 
 
@@ -161,14 +149,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--selection-backend", choices=("cpu", "cuda"), default="cpu")
-    parser.add_argument("--studies", type=Path, help="Root with map-a, map-b and shift CPU research folders")
+    parser.add_argument("--small", action="store_true", help="3 seed pairs and 3 × 3 maps for checks")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("Choose a new output file")
     data = dict(breathing={key: breathing(key) for key in ("yu", "bao")},
-                selection=selection(args.selection_backend),
+                selection=selection(args.selection_backend, not args.small),
                 probes=probes(),
-                efficiency=efficiency(args.studies),
+                efficiency=efficiency(not args.small),
                 radiation={key: radiation(key) for key in ("zero", "plus", "minus")})
     with new_file(args.output) as temp:
         temp.write_text(json.dumps(data, allow_nan=False, separators=(",", ":"))+"\n", encoding="utf-8")

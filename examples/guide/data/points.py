@@ -4,6 +4,7 @@ Run from the source root as python -m examples.guide.data.points with a configur
 pyCME CUDA image. Only the four representative holds are run, not the full map.
 """
 
+import argparse
 from dataclasses import asdict
 import json
 import os
@@ -11,8 +12,8 @@ from pathlib import Path
 
 import numpy as np
 
-from pycme import cuda
-from pycme.jaramillo import jump, prepare
+from pycme import Node, Project, Pump, Simulation, example
+from pycme.normalized import scales
 from pycme.observables import cavity_energy, centered_waveform, pulse_metrics
 from pycme.research import diagnose
 
@@ -25,7 +26,6 @@ def check(project, result):
 
 
 def sample(project, result, delta, intensity):
-    check(project, result)
     model = project.model
     power = cavity_energy(model, result.amplitudes)
     field = result.amplitudes[-1]
@@ -44,21 +44,42 @@ def sample(project, result, delta, intensity):
                 comb=diag.comb_fraction, bandwidth=diag.bandwidth_hz/1e9)
 
 
-def measure():
-    device = cuda.info()
-    print({k: device[k] for k in ("device", "cupy", "cuda_runtime")}, flush=True)
-    source = prepare(42)
-    prepared = cuda.run(source, expected_device=device)
-    check(source, prepared)
-    print("Prepared", prepared.steps, source.perturbation, flush=True)
-    points = [(0., 6.3), (3.9, 10.5), (4.8, 10.5), (4.8, 6.3)]
-    projects = [jump(source, prepared, delta, x) for delta, x in points]
-    runs = cuda.run_group(projects, expected_device=device)
-    return [sample(p, r, *point) for p, r, point in zip(projects, runs, points, strict=True)]
+def holds(targets, backend, *, seed=42):
+    """The same switch time, pump phase and physical power as scripts/sweeps.py."""
+    prep = example("E04-prep-v1")
+    prep = prep.with_noise(seed=seed, rms=prep.perturbation.rms)
+    initial = Simulation(prep).run(backend=backend)
+    if initial.status != "completed":
+        raise RuntimeError(initial.message)
+    state = initial.final_state
+    rate = scales(prep.model)[0]
+    for delta, x in targets:
+        watts = prep.program.power(0, 0.)*(x/6.3)*(1-delta*rate/prep.model.omega0)
+        pump = Pump((Node(0., delta*rate, watts), Node(2e-6-state.time, power=watts)),
+                    phase=state.pump_phases[0])
+        project = Project(prep.model, state.amplitudes, pumps=[pump],
+                          sample_every=prep.sampling.every, **prep.solver)
+        output = Simulation(project).run(backend=backend, outputs=["trajectory"])
+        if output.status != "completed":
+            raise RuntimeError(f"delta={delta}, X={x}: {output.message}")
+        check(project, output.trajectory)
+        yield project, output.trajectory, delta, x
+
+
+def measure(backend):
+    targets = [(0., 6.3), (3.9, 10.5), (4.8, 10.5), (4.8, 6.3)]
+    return [sample(*record) for record in holds(targets, backend)]
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backend", choices=("cuda", "cpu"), default="cuda")
+    parser.add_argument("--out", type=Path, default=Path("points-current.json"))
+    args = parser.parse_args()
+    if args.out.exists():
+        parser.error("choose a new output file")
     print("PID", os.getpid(), flush=True)
-    Path(__file__).with_suffix(".json").write_text(
-        json.dumps(measure(), allow_nan=False, separators=(",", ":"))+"\n", encoding="utf-8", newline="\n"
-    )
+    points = measure(args.backend)
+    with args.out.open("x", encoding="utf-8", newline="\n") as out:
+        json.dump(points, out, allow_nan=False, separators=(",", ":"))
+        out.write("\n")

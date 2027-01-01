@@ -10,11 +10,14 @@ import numpy as np
 from pycme import Project
 from pycme.literature import SCALED_CPU
 from pycme.observables import cavity_energy, pulse_metrics, spectrum
-from pycme.research import FIGURE_COUNTS
 from pycme.scaling import FIGURE
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "examples/fixed_power.json"
+
+
+# Estimated bar heights from Fig. 1(b), not data supplied by the authors.
+FIGURE_COUNTS = (6, 12, 38, 117, 277, 312, 194, 37, 7)
 
 
 def sample(project, result):
