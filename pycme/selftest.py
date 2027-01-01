@@ -15,6 +15,7 @@ from .desktop import EXAMPLES, check_output_path, guide_build_reason
 from .workspace import Workspace
 from .literature import TITLES
 from .solve import solve
+from .sweep import classify_sweep
 from .version import host_info
 
 
@@ -228,6 +229,17 @@ def _exercise_examples(window, app, folder, report):
         app.processEvents()
         if host.current is not home:
             raise ValueError("Failed to restore the original document")
+
+    # Exercise the same file the portable desktop opens, independently of the presets.
+    home.load_project(EXAMPLES / "soliton_sweep.json")
+    _run(home, app, "completed", timeout=600)
+    sweep = home.result
+    stages = classify_sweep(home.project, sweep)
+    if (sweep.runtime["backend"] != chosen or sweep.steps != 95_200
+            or sweep.amplitudes.shape != (4761, 97) or not stages.complete):
+        raise ValueError("Default soliton sweep failed its five-stage check")
+    report["soliton_sweep"] = dict(steps=sweep.steps, samples=len(sweep.time), backend=chosen,
+                                   stages=[stage.name for stage in stages.stages])
 
 
 def _exercise_panel(window, app, folder, report):

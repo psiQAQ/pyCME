@@ -15,29 +15,32 @@ permissions:
 
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
     env:
       QT_QPA_PLATFORM: offscreen
       PYTHONUTF8: "1"
       PYTHONDONTWRITEBYTECODE: "1"
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: "0.11.19"
+          enable-cache: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "24.19.0"
           package-manager-cache: false
-      - run: uv sync --locked --python 3.12 --extra gui
+      - run: uv sync --locked --managed-python --python 3.12.13 --extra gui
       - run: npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
       - run: npm.cmd --prefix tools/guide test
       - run: uv run --no-sync python -m pytest -q -W error
       - run: uv run --no-sync python -m tools.sweep
       - run: npm.cmd --prefix tools/guide run site
       - run: npm.cmd --prefix tools/guide run test:site
+      - run: uv run --no-sync python -m pytest -q -W error tests/release_book.py
       - if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
