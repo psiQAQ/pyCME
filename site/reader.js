@@ -1,7 +1,9 @@
 // Only enable interactive controls once the self-contained data and plots are available.
 const get = id => document.getElementById(id);
 const data = JSON.parse(get('study-data').textContent);
-const {sweep, labels:t} = data;
+const {labels:t} = data;
+const sweep = decodeSweep(data.sweep);
+const end = sweep.total.length-1;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = get('motion');
 const arcs = get('formation'), teeth = [...document.querySelectorAll('.chip .teeth line')];
@@ -11,10 +13,10 @@ function animateSweep(now) {
   if (!playingHero || !inView || document.hidden) return;
   if (lastTick) elapsed += now-lastTick;
   lastTick = now;
-  // Start on the static final frame, then show the whole sweep in 16 seconds.
+  // Start on the single soliton, then show the whole sweep in 16 seconds.
   const t = elapsed % 18000;
-  const i = t < 2000 ? sweep.time.length-1 : Math.min(sweep.time.length-1,
-    Math.floor((t-2000)*(sweep.time.length-1)/16000));
+  const i = t < 2000 ? sweep.target : Math.min(end,
+    Math.floor((t-2000)*end/16000));
   if (arcs.dataset.frame !== String(i)) {
     const {phase, core, lines} = formation(sweep,i);
     arcs.dataset.frame = i;
@@ -23,7 +25,7 @@ function animateSweep(now) {
     arcs.setAttribute('stroke-dasharray',core.length ? core.join(' ') : 'none');
     teeth.forEach((tooth,j)=>tooth.setAttribute('y2',617-lines[j]));
     get('pump-dot').setAttribute('transform','translate(350 '+(617-lines[48])+')');
-    get('hero-time').textContent = sweep.time[i].toFixed(2)+' ns';
+    get('hero-time').textContent = 'T = '+(sweep.dt*i).toFixed(2);
   }
   heroTimer = requestAnimationFrame(animateSweep);
 }
@@ -75,25 +77,59 @@ processes.forEach((entry,i)=>{
 });
 
 const slider=get('frame'),play=get('play');
+const stages=[...get('stages').querySelectorAll('button')];
+const map=get('evolution'), kind=get('map-kind');
 const values=document.querySelectorAll('.telemetry strong');
 const cursors=[...document.querySelectorAll('#energy .cursor')].map(g=>({
   g, ...energyAxes(sweep,!g.closest('svg').classList.contains('long'))
 }));
+
+function drawMap() {
+  const wave=kind.value==='wave';
+  const bytes=wave?sweep.waveBytes:sweep.spectrumBytes;
+  map.height=wave?sweep.angles:sweep.modes;
+  const context=map.getContext('2d');
+  const image=context.createImageData(map.width,map.height);
+  // The stored intensity bytes are square roots. Keep the palette fixed throughout the sweep.
+  const colors=[[13,31,66],[21,69,116],[3,124,146],[34,177,162],[242,206,99],[255,244,196]];
+  const stops=[0,.08,.28,.55,.8,1];
+  const palette=Array.from({length:256},(_,i)=>{
+    const v=(i/255)**(wave?2:1);
+    const b=stops.findIndex((s,k)=>k && v<=s);
+    const f=(v-stops[b-1])/(stops[b]-stops[b-1]);
+    return [...colors[b-1].map((c,j)=>c+f*(colors[b][j]-c)),255];
+  });
+  for(let i=0;i<map.width;++i) {
+    for(let j=0;j<map.height;++j) {
+      const index=bytes.charCodeAt(i*map.height+j);
+      image.data.set(palette[index],4*((map.height-1-j)*map.width+i));
+    }
+  }
+  context.putImageData(image,0,0);
+  get('map-scale').textContent=wave?'θ / 2π   −0.5 ↑ 0.5   ·   |u|²  0 – '+sweep.top:'μ   −48 ↑ 48   ·   −80 – 0 dB';
+}
+kind.onchange=drawMap;
+drawMap();
 let progress=0;
 function frame(i) {
   slider.value=i;
-  const time=sweep.time[i].toFixed(2)+' ns';
-  slider.setAttribute('aria-valuetext',`${t.sample} ${i+1} · ${time}`);
-  get('counter').textContent=`${i+1} / ${sweep.time.length}`;
-  get('segment').textContent=i<sweep.stop?t.ramp:t.fixed;
-  const info=[time,number(sweep.detuning[i])+' MHz',sweep.energy[i].toFixed(3)+' pJ',sweep.regions[i]];
+  const info=readings(sweep,i);
+  slider.setAttribute('aria-valuetext',`${t.sample} ${i+1} · T = ${info[0]}`);
+  get('counter').textContent=`${i+1} / ${end+1}`;
+  get('previous').disabled=i===0;
+  get('next').disabled=i===end;
+  const active=sweep.stages.findIndex(s=>i>=s.first && i<=s.last);
+  stages.forEach((button,k)=>button.setAttribute('aria-pressed',String(k===active)));
+  get('segment').textContent=active<0?t.transition:t.stages[active];
+  get('map-cursor').style.left=100*i/end+'%';
   values.forEach((v,k)=>v.textContent=info[k]);
   const [a,b]=sweepPlots(sweep,i,t.plots);
   get('spectrum').innerHTML=a;
   get('waveform').innerHTML=b;
-  cursors.forEach(({g,x,y})=>{
-    g.setAttribute('transform','translate('+x(sweep.time[i])+' 0)');
-    g.querySelector('circle').setAttribute('cy',y(sweep.energy[i]));
+  cursors.forEach(({g,x,y,detuning})=>{
+    g.setAttribute('transform','translate('+x(i)+' 0)');
+    const points=[y(sweep.total[i]),y(sweep.side[i]),detuning(sweep.alpha[i])];
+    g.querySelectorAll('circle').forEach((point,k)=>point.setAttribute('cy',points[k]));
   });
 }
 function stop() {
@@ -101,20 +137,31 @@ function stop() {
   progress=0;
   play.textContent=t.play;
 }
-function go(i) {stop();frame(i)}
+function go(i) {stop();frame(Math.min(end,Math.max(0,i)))}
+stages.forEach(button=>button.onclick=()=>go(Number(button.dataset.stageFrame)));
+function seek(event) {
+  const rect=map.getBoundingClientRect();
+  go(Math.round((event.clientX-rect.left)*end/rect.width));
+}
+map.onpointerdown=event=>{
+  map.setPointerCapture(event.pointerId);
+  seek(event);
+};
+map.onpointermove=event=>{if(map.hasPointerCapture(event.pointerId))seek(event)};
 slider.oninput=()=>go(slider.valueAsNumber);
 get('start').onclick=()=>go(0);
-get('hold').onclick=()=>go(sweep.stop);
-get('last').onclick=()=>go(sweep.time.length-1);
+get('previous').onclick=()=>go(slider.valueAsNumber-1);
+get('next').onclick=()=>go(slider.valueAsNumber+1);
+get('last').onclick=()=>go(end);
 play.onclick=()=>{
   if(progress){stop();return}
-  if(slider.valueAsNumber===sweep.time.length-1)frame(0);
+  if(slider.valueAsNumber===end)frame(0);
   const startTime=performance.now(), start=slider.valueAsNumber;
   play.textContent=t.pause;
   const advance=now=>{
-    const next=Math.min(sweep.time.length-1,start+Math.floor((now-startTime)/33));
+    const next=Math.min(end,start+Math.floor((now-startTime)*end/30000));
     if(slider.valueAsNumber!==next)frame(next);
-    if(next===sweep.time.length-1)stop();
+    if(next===end)stop();
     else progress=requestAnimationFrame(advance);
   };
   progress=requestAnimationFrame(advance);
@@ -174,4 +221,4 @@ choose(0);
 document.body.classList.add('ready');
 window.addEventListener('hashchange',showAnchor);
 showAnchor();
-frame(sweep.time.length-1);
+frame(sweep.target);

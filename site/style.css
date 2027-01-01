@@ -87,6 +87,32 @@ summary::after{content:"+";font:24px/1.1 var(--sans);color:var(--accent)}
 summary:hover,[open]>summary{color:var(--accent)}
 details p{margin-bottom:22px}
 .instrument{background:white;border:1px solid #d8e5e1;border-radius:14px;box-shadow:0 20px 48px #05252c08;overflow:hidden}
+#stages{display:flex;flex-wrap:wrap;padding:0 8px}
+#stages button{flex:1 1 140px;padding:16px 4px 10px;font-size:16px;font-weight:600;line-height:1.4;border-bottom:4px solid transparent}
+#stages button[aria-pressed=true],#stages button:hover{color:var(--accent);background:#eef8f4;border-color:var(--accent)}
+#stages small{font:14px var(--mono);display:block;margin-top:4px;color:var(--dim)}
+.map-panel{padding:20px 36px 0}
+.map-heading,.map-axis{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px}
+.map-heading select{padding:5px 10px;border:1px solid var(--rule);border-radius:6px;background:white}
+.map-axis{color:var(--dim)}
+.evolution-track{position:relative;margin:10px 0 4px;overflow:hidden;background:#0d1f42}
+#evolution{width:100%;height:clamp(96px,11vw,150px);cursor:crosshair;display:block;touch-action:pan-y}
+#map-cursor{position:absolute;inset:0 auto 0 0;width:2px;background:white;box-shadow:0 0 4px #061a2c;pointer-events:none;transform:translateX(-50%)}
+#map-scale{font:14px var(--mono)}
+.stepper{display:flex;gap:6px;align-items:center}
+.stepper button{display:grid;place-items:center;color:var(--accent);height:36px;width:36px;font:25px/1 var(--sans);border:1px solid var(--rule);border-radius:50%}
+.stepper button:disabled{opacity:.45;cursor:default}
+#energy figcaption span{display:inline-block}
+#energy .total-key{color:#9b440c}
+#energy .side-key{color:var(--accent)}
+#energy .alpha-key{color:#285ca2}
+#energy figcaption span:before{content:"";display:inline-block;vertical-align:middle;width:20px;margin-right:6px;border-top:2px solid}
+#energy figcaption .alpha-key:before{border-top-style:dashed}
+.study-follow{margin-top:32px}
+.study-links{display:flex;flex-wrap:wrap;gap:12px 25px;font-size:16px;margin-top:14px;color:var(--accent)}
+.study-links a{text-decoration:none}
+.study-links a:hover{text-decoration:underline}
+.study-links b{font:14px var(--mono)}
 .telemetry{gap:18px;justify-content:space-between;background:#0a3042;color:#c6dadf;padding:24px 38px;font-size:14px}
 .telemetry strong{display:block;font:22px/1.55 var(--mono);color:white}
 #segment{color:#75edcd;font-size:16px;font-weight:600}
@@ -97,13 +123,12 @@ details p{margin-bottom:22px}
 #energy .chart:not(.long){display:none}
 .chart{font:15px var(--mono);width:100%;color:#194458;fill:#466678}
 .xaxis{display:block;color:var(--dim);font-size:14px;text-align:center;margin-top:1px}
-.playbar{gap:32px;padding:21px 36px 29px;border-top:1px solid var(--rule)}
+.playbar{gap:32px;padding:15px 36px 12px;border-bottom:1px solid var(--rule)}
 #play{min-width:130px;justify-content:center}
 .slider{position:relative;flex:1;padding-bottom:22px}
 .slider button{position:absolute;bottom:0;color:var(--accent);font-size:14px;line-height:1.3;padding:3px 0}
 .slider button:hover{text-decoration:underline}
 #frame{margin:0;width:100%;height:36px;accent-color:var(--accent);display:block;cursor:pointer}
-#hold{transform:translateX(-50%)}
 #start{left:0}
 #last{right:0}
 #counter{min-width:9ch;text-align:right;font:16px var(--mono);font-variant-numeric:tabular-nums}
@@ -191,6 +216,7 @@ html[lang=zh-CN] p{line-height:1.87}
  .pair,.study,aside,#theory,#work .section{grid-template-columns:1fr;gap:38px}
  .principle{order:2}
  .mixing{max-height:370px;margin:auto}
+ .map-panel{padding:18px 18px 0}
  .telemetry{padding:20px 24px;gap:14px;flex-wrap:wrap}
  .telemetry strong{font-size:18px}
  .charts{padding:24px 16px;gap:25px;grid-template-columns:1fr}
@@ -227,6 +253,14 @@ html[lang=zh-CN] p{line-height:1.87}
  #motion{bottom:8px;width:37px;height:37px}
  .section{padding-block:64px}
  .intro{font-size:17px;margin-bottom:28px}
+ #stages button{flex-basis:32%;font-size:14px;padding:9px 3px}
+ #stages small{font-size:12px}
+ .map-panel{padding:12px 12px 0}
+ .map-heading{font-size:13px}
+ #map-scale{font-size:13px}
+ .stepper{gap:3px}
+ .stepper button{height:32px;width:32px}
+ .stepper output{font-size:13px}
  .telemetry{display:grid;grid-template-columns:repeat(2,1fr);font-size:14px;padding:20px 18px}
  #segment{grid-column:1/-1}
  .telemetry strong{font-size:18px}
@@ -250,6 +284,8 @@ html[lang=zh-CN] p{line-height:1.87}
 }
 @media(max-width:365px){
  .links{gap:10px;font-size:13px}
+ .playbar{display:flex;flex-wrap:wrap;justify-content:space-between}
+ .slider{flex-basis:100%;order:-1}
  .telemetry{padding:16px 12px;gap:12px}
  .telemetry strong{font-size:16px}
  .cta{gap:13px}.more{font-size:14px}

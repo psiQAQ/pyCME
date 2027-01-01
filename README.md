@@ -22,13 +22,15 @@ pyCME solves the classical Kerr coupled-mode equations (CME) for one mode family
 
 ## Gallery
 
-The desktop screenshot and interface guide show the current source tree. For a downloaded build, use the offline guide shipped in that ZIP.
+[Replay all 4,761 frames](https://notes.psiqaq.cn/pyCME/#sweep) or press **F5** in the default desktop project. With 97 modes and seed 5, the simulation takes 95,200 integration steps and stores a frame every 20 steps, including the initial field.
 
-![Source desktop at the final frame. Spectrum with intensity and phase, fast-time waveform and mean circulating power](docs/assets/desktop-en.png)
+![Default desktop sweep at frame 3,941. The evolution map, spectrum, waveform and power curves share the same time cursor.](docs/assets/desktop-en.png)
 
-![A CPU calculation of a fixed-power sweep. Left, fast-time intensity. Right, intracavity spectrum. Below, energy versus slow time.](docs/assets/sweep.svg)
+**Start at frame 3,941.** The bright stripe in the map is a pulse that stays at one position in the ring. Compare it with frame 3,141, where the peak oscillates. At frame 4,761 the laser is still on, but the pulse and its sidebands have disappeared.
 
-The [fixed-power experiment](docs/en/fixed-power.md) uses 97 modes, seed 42 and 32,000 RK4 steps. The animation shows every tenth stored sample, with spectrum clipped below −60 dB relative to one photon. The dashed marker is the end of the sweep. The animation plots energy in pJ. The desktop multiplies that energy by the FSR (100 GHz here) to show mean circulating power in W. [Scrub all 641 frames](https://notes.psiqaq.cn/pyCME/#sweep) and watch the field reorganize during the hold.
+![Five stages of the same sweep, from a primary comb through modulation instability and breathing to a single soliton and its disappearance.](docs/assets/sweep.svg)
+
+Each column shows one round trip in green and its spectrum in blue. All spectra use the strongest line of the entire sweep as a common reference. The orange curve tracks mean normalized intensity. The [textbook](https://notes.psiqaq.cn/pyCME/guide/en/#fig-solitonPath) explains the five observation windows. The separate [fixed-power experiment](docs/en/fixed-power.md) shows what happens after the laser stops scanning.
 
 ## Download
 
@@ -49,12 +51,13 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { thr
 
 ## Quick start
 
-The desktop loads the full soliton sweep. Press **F5** to compute 95,200 steps and 4,761 frames. For a quick first run, choose the seven-mode example below.
+The desktop initially loads only the project parameters.
 
 1. Extract the entire ZIP into a new folder. Keep `pyCME.exe` and `_internal` together. Start `pyCME\pyCME.exe`. For English, choose **设置 → 语言 → English**.
-2. Choose **Examples → Seven-mode check** and press **F5**. Expect 81 frames. Click **First frame** to the left of the slider, then play. Watch the spectrum, waveform and slow-time cursor move together.
-3. Choose **Examples → Fixed-power sweep**. Run the supplied inputs on CPU. Compare the pulse shape and spectrum at samples 241 and 641. The sweep has stopped, but the field is still evolving.
-4. Choose **File → Export → Current spectrum CSV** to save one frame or **Result HDF5** to save the computed trajectory. Press **Ctrl+Shift+S** to save the current inputs separately. Use new filenames outside the application folder.
+2. Press **F5**. Expect 95,200 steps and 4,761 frames. Select **Single soliton**, then **Last frame** to see the pulse disappear.
+3. For a shorter check, choose **Examples → Seven-mode check** and press **F5**. Expect 81 frames. Click **First frame** to the left of the slider, then play. Watch the spectrum, waveform and slow-time cursor move together.
+4. Choose **Examples → Fixed-power sweep**. Run the supplied inputs on CPU. Compare the pulse shape and spectrum at samples 241 and 641. The sweep has stopped, but the field is still evolving.
+5. Choose **File → Export → Current spectrum CSV** to save one frame or **Result HDF5** to save the computed trajectory. Press **Ctrl+Shift+S** to save the current inputs separately. Use new filenames outside the application folder.
 
 Press **F1** for the matching offline book. See the [Windows guide](docs/en/windows.md) for troubleshooting and [projects, sweeps and sampling](docs/en/projects.md) to use your own measurements.
 

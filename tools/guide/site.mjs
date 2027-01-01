@@ -5,19 +5,19 @@ import { fileURLToPath } from 'node:url';
 import { escapeHtml as esc } from './references.mjs';
 import { mathAssets, formula } from './math.mjs';
 import { mark, ring, mixing } from '../../site/illustrations.mjs';
-import { energyPlot, formation, studyChart, sweepPlots } from '../../site/plots.mjs';
+import { decodeSweep, energyPlot, formation, readings, studyChart, sweepPlots } from '../../site/plots.mjs';
 
 const root = fileURLToPath(new URL('../../',import.meta.url));
 const read = file => readFileSync(join(root,file),'utf8').replaceAll('\r\n','\n');
 const json = file => JSON.parse(read(file));
 const dataset = name => json('examples/guide/data/' + name + '.json');
 const stairs = dataset('staircase')['42'];
-const sweep = json('build/sweep.json');
 const data = {
-  sweep, ...json('build/comparisons.json'), bands:dataset('sidebands').noise,
+  sweep:json('build/sweep.json'), ...json('build/comparisons.json'), bands:dataset('sidebands').noise,
   histograms:dataset('histograms'), map:dataset('atlas').grid,
   stairs:{energy:stairs.energy_pj, frames:stairs.frames.map(({sample,count,detuning})=>({sample,count,detuning}))},
 };
+const sweep = decodeSweep(data.sweep);
 const repo='https://github.com/psiQAQ/pyCME', release=repo+'/releases/latest';
 const review='https://doi.org/10.1126/science.aan8083';
 const arrow='<span aria-hidden="true" class="arrow">↗</span>';
@@ -88,15 +88,22 @@ function home(lang) {
       <div><p>${description}</p><a class="more" href="${guide}#${key}">${t.derive} ${arrow}</a></div></div></details>`;
   }).join('');
   const state={...data,labels:t};
-  const end=sweep.time.length-1;
-  const plots=sweepPlots(sweep,end,t.plots);
-  const readouts=[sweep.time[end].toFixed(2)+' ns',sweep.detuning[end]+' MHz',sweep.energy[end].toFixed(3)+' pJ',sweep.regions[end]];
+  const initial=sweep.target;
+  const plots=sweepPlots(sweep,initial,t.plots);
+  const readouts=readings(sweep,initial);
+  const stages=sweep.stages.map(({frame},i)=>`<button data-stage-frame="${frame}"
+    aria-pressed="${frame===initial}">${t.stages[i]}<small>#${frame+1}</small></button>`).join('');
   const controls=`<div class="playbar interactive">
     <button class="solid" id="play">${t.play}</button>
-    <div class="slider"><input id="frame" type="range" min="0" max="${end}" step="1" value="${end}" aria-label="${t.sample}"/>
-    <button id="hold" style="left:${100*sweep.stop/end}%">${t.hold}</button>
+    <div class="slider"><input id="frame" type="range" min="0" max="${sweep.total.length-1}" step="1" value="${initial}" aria-label="${t.sample}"/>
     <button id="start">${t.restart}</button><button id="last">${t.last}</button></div>
-    <output id="counter">641 / 641</output></div>`;
+    <div class="stepper"><button id="previous" aria-label="${t.previous}">‹</button>
+    <output id="counter">${initial+1} / ${sweep.total.length}</output>
+    <button id="next" aria-label="${t.next}">›</button></div></div>`;
+  const further=t.moreStudies.map((title,i)=>{
+    const key='E'+String(i+6).padStart(2,'0');
+    return `<a href="${guide}#${key}"><b>${key}</b> ${esc(title)} ${arrow}</a>`;
+  }).join('');
   // The standalone page shares the renderer but has no external module consumers.
   const script=read('site/plots.mjs').replace(/^export function /gm, 'function ')+'\n'+read('site/reader.js');
   if (/<\/script/i.test(script)) throw Error('Unexpected script end');
@@ -129,8 +136,8 @@ ${read('site/style.css')}</style></head>
     <div class="cta">${mainLink} ${link}</div>
     <small>${t.version}</small>
   </div>
-  <figure class="optics">${ring(t.heroAlt,formation(sweep,end))}
-    <figcaption>${t.schematic} · <span id="hero-time">${readouts[0]}</span></figcaption>
+  <figure class="optics">${ring(t.heroAlt,formation(sweep,initial))}
+    <figcaption>${t.schematic} · <span id="hero-time">T = ${readouts[0]}</span></figcaption>
     <button class="interactive" id="motion" aria-label="${t.motion[0]}" title="${t.motion[0]}"><span></span></button>
   </figure>
 </section>
@@ -148,18 +155,30 @@ ${read('site/style.css')}</style></head>
 <section id="sweep" class="tinted"><div class="section">
   <p class="eyebrow">${t.sweepLabel}</p><h2>${t.sweepTitle}</h2><p class="intro">${t.sweepIntro}</p>
   <div class="instrument">
-    <div class="telemetry"><span id="segment">${t.fixed}</span>
+    <div class="interactive" id="stages" role="group" aria-label="${t.sweepLabel}">${stages}</div>
+    <div class="telemetry"><span id="segment">${t.stages[3]}</span>
       ${t.readings.map((title,i)=>`<div>${title}<strong>${readouts[i]}</strong></div>`).join('')}
     </div>
+    <div class="map-panel interactive">
+      <div class="map-heading"><label>${t.map} <select id="map-kind">
+        <option value="wave">${t.plots[1]}</option><option value="spectrum">${t.plots[0]}</option>
+      </select></label><span id="map-scale"></span></div>
+      <div class="evolution-track"><canvas id="evolution" width="${sweep.total.length}" height="${sweep.angles}"
+        role="img" aria-label="${t.mapAlt}"></canvas><span id="map-cursor"></span></div>
+      <div class="map-axis"><span>0</span><span>${t.axes[2]}</span><span>238</span></div>
+    </div>
+    ${controls}
     <div class="charts">
-      ${plots.map((svg,i)=>`<figure><figcaption>${t.plots[i]} <span>${i?'|A|² / 10⁶':'dB'}</span></figcaption>
+      ${plots.map((svg,i)=>`<figure><figcaption>${t.plots[i]} <span>${i?'|u|²':'dB'}</span></figcaption>
         <div id="${i?'waveform':'spectrum'}">${svg}</div><span class="xaxis">${t.axes[i]}</span></figure>`).join('')}
-      <figure id="energy"><figcaption>${t.plots[2]} <span>pJ</span></figcaption>
+      <figure id="energy"><figcaption>${t.plots[2]}
+        <span class="total-key">${t.readings[2]}</span><span class="side-key">${t.readings[3]}</span>
+        <span class="alpha-key">${t.alphaAxis}</span></figcaption>
         ${energyPlot(sweep,t.plots[2])}${energyPlot(sweep,t.plots[2],true)}
         <span class="xaxis">${t.axes[2]}</span></figure>
-    </div>${controls}
+    </div>
   </div>
-  <div class="caption"><p>${t.sweepNote}</p><a class="more" href="${guide}#start">${t.sweepLink} ${arrow}</a></div>
+  <div class="caption"><p>${t.sweepNote}</p><a class="more" href="${guide}#fig-solitonPath">${t.sweepLink} ${arrow}</a></div>
 </div></section>
 <section id="theory" class="pair section">
   <div><p class="eyebrow">${t.theoryLabel}</p><h2>${t.theoryTitle}</h2><p>${t.theoryIntro}</p>${link}</div>
@@ -176,6 +195,7 @@ ${read('site/style.css')}</style></head>
   <p class="eyebrow">${t.studiesLabel}</p><h2>${t.studiesTitle}</h2><p class="intro">${t.studiesIntro}</p>
   <div class="tabs interactive">${t.studies.map(({title},i)=>`<button aria-controls="E0${i+1}" aria-pressed="${i===0}"><b>E0${i+1}</b> ${title}</button>`).join('')}</div>
   ${studies(t,guide)}
+  <h3 class="study-follow">${t.moreTitle}</h3><div class="study-links">${further}</div>
   <aside><h3>${t.limits}</h3><div><p>${t.caution}</p><p>${t.scope}</p><a class="more" href="${guide}#sensitivity">${t.limitsLink} ${arrow}</a></div></aside>
 </section>
 <section id="applications" class="tinted"><div class="section">

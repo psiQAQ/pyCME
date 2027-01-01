@@ -9,10 +9,29 @@ const line = (d,color,width=2,style='') =>
   `<path d="${d}" stroke="${color}" stroke-width="${width}" fill="none" ${style}/>`;
 const dot = (x,y,color,r=5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
 
+// Only the two frame-by-frame display arrays are packed. The power curves and
+// stage boundaries come from the original complex field, never from these pixels.
+export function decodeSweep(record) {
+  return {...record, waveBytes:atob(record.intensity), spectrumBytes:atob(record.spectrum)};
+}
+
+export function displayFrame(sweep, i) {
+  const pulse = Array.from({length:sweep.angles}, (_,j) =>
+    sweep.top*(sweep.waveBytes.charCodeAt(i*sweep.angles+j)/255)**2);
+  const db = Array.from({length:sweep.modes}, (_,j) =>
+    80*(sweep.spectrumBytes.charCodeAt(i*sweep.modes+j)/255-1));
+  return {pulse,db};
+}
+
+export function readings(sweep,i) {
+  return [(sweep.dt*i).toFixed(2), String(sweep.alpha[i]), sweep.total[i].toPrecision(4),
+    sweep.side[i].toPrecision(4)];
+}
+
 // Map the bright portions of the periodic pulse trace onto the schematic orbit.
 // The quantitative plots below use the full time span, including low-power teeth.
 export function formation(sweep, i) {
-  const values = sweep.pulse[i];
+  const {pulse:values, db} = displayFrame(sweep,i);
   const threshold = Math.max(...values) / 2;
   const light = values.map(value => value > threshold);
   const n = light.length;
@@ -27,7 +46,7 @@ export function formation(sweep, i) {
       }
     }
   }
-  const lines = sweep.db[i].map(db => db > 0 ? number(1.38*db) : 0);
+  const lines = db.map(level => number(1.5*(level+80)));
   return { core, phase: 310-first*1000/n, lines };
 }
 
@@ -49,31 +68,37 @@ function spectrumPlot(values, label, min, max, ticks, selected=false) {
 }
 
 export function sweepPlots(sweep, i, titles) {
-  const x=scale(0,10,56,522), y=scale(0,1400,188,16);
-  const pulse=sweep.pulse[i];
-  const curve=path([...pulse,pulse[0]],j=>x(j*10/pulse.length),y);
+  const {pulse,db}=displayFrame(sweep,i);
+  const x=scale(-.5,.5,56,522), y=scale(0,sweep.top,188,16);
+  const curve=path([...pulse,pulse[0]],j=>x(j/pulse.length-.5),y);
   return [
-    spectrumPlot(sweep.db[i],titles[0],-60,90,[-60,-30,0,30,60,90]),
-    graph(titles[1],[0,2,4,6,8,10],[0,350,700,1050,1400],x,y,
+    spectrumPlot(db,titles[0],-80,0,[-80,-60,-40,-20,0]),
+    graph(titles[1],[-.5,-.25,0,.25,.5],[0,9,18,27,36],x,y,
       `<path fill="${blue}" opacity=".08" d="${curve}V188H56Z"/>`+line(curve,blue,2.6))
   ];
 }
 
-function energyAxes(sweep, compact) {
-  return { x: time => 56+(compact?466:1038)*time/sweep.time.at(-1),
-           y: scale(0,35,compact?188:119,16) };
+function energyAxes(sweep,compact) {
+  const bottom=compact?188:119, right=compact?492:1060;
+  return {x:scale(0,sweep.total.length-1,56,right), y:scale(0,6,bottom,16),
+          detuning:scale(-3,15,bottom,16), bottom,right};
 }
 
-export function energyPlot(sweep, label, compact=false) {
-  const {x,y}=energyAxes(sweep,compact);
-  const bottom=y(0), stop=x(sweep.time[sweep.stop]);
-  const cursor=x(sweep.time.at(-1));
-  const marks=line(path(sweep.energy,i=>x(sweep.time[i]),y),copper,2.3)+
-    line(`M${stop} 12V${bottom}`,green,1.8,'stroke-dasharray="4 4"')+
-    `<g class="cursor" transform="translate(${cursor} 0)">${line('M0 12V'+bottom,'currentColor',1.5)}
-      ${dot(0,y(sweep.energy.at(-1)),copper,5.5)}</g>`;
-  return graph(label,compact?[0,50,95.49,150,200,250]:[0,25,50,75,95.49,125,150,175,200,225,250],
-    [0,10,20,30],x,y,marks,!compact);
+export function energyPlot(sweep,label,compact=false) {
+  const {x,y,detuning,bottom,right}=energyAxes(sweep,compact);
+  const grid=[0,2,4,6].map(n=>line(`M56 ${y(n)}H${right}`,'currentColor',1,'opacity=".15"')+
+    tick(46,y(n)+5,n,'end')+tick(right+10,y(n)+5,n*3-3,'start')).join('');
+  const ticks=(compact?[0,60,120,180,238]:[0,30,60,90,120,150,180,210,238])
+    .map(t=>tick(x(t/sweep.dt),bottom+25,t)).join('');
+  const i=sweep.target;
+  return `<svg viewBox="0 0 ${compact?540:1112} ${bottom+36}" role="img" aria-label="${label}"
+      class="chart${compact?'':' long'}">${grid}${ticks}
+    ${line(path(sweep.total,x,y),copper,1.8)}
+    ${line(path(sweep.side,x,y),green,1.5)}
+    ${line(path(sweep.alpha,x,detuning),blue,2,'stroke-dasharray="6 4"')}
+    <g class="cursor" transform="translate(${x(i)} 0)">${line('M0 12V'+bottom,'currentColor',1.5)}
+      ${dot(0,y(sweep.total[i]),copper,5)}${dot(0,y(sweep.side[i]),green,4)}
+      ${dot(0,detuning(sweep.alpha[i]),blue,4)}</g></svg>`;
 }
 
 function bands(data, t, labels, words) {

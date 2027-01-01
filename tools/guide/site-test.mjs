@@ -6,25 +6,36 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { Script } from 'node:vm';
 import { parse } from 'parse5';
-import { formation } from '../../site/plots.mjs';
+import { formation, decodeSweep, displayFrame } from '../../site/plots.mjs';
 
 const output = fileURLToPath(new URL('../../build/site/', import.meta.url));
 const read = file => readFileSync(resolve(output, file), 'utf8');
 const solver = JSON.parse(read('../sweep.json'));
 
-test('ring animation follows the solver from a CW state to the held pulse', () => {
-  assert.equal(solver.algorithm, 'PCG64-center-out-v2');
-  assert.equal(solver.seed, 42);
-  assert.equal(solver.regions[406] === 1, false);
-  assert.ok(solver.regions.slice(407).every(n => n === 1));
-  for (const [index, expected] of [[120, 0], [240, 5], [640, 1]]) {
-    const frame = formation(solver, index);
-    assert.equal(solver.regions[index], expected);
-    assert.equal(frame.core.length / 2, expected);
-    assert.equal(frame.lines.length, 97);
-    assert.equal(frame.lines.filter(v => v > 0).length, solver.db[index].filter(v => v > 0).length);
-    if (expected) assert.ok(Math.abs(frame.core.reduce((a,b) => a + b, 0) - 1000) < 1e-9);
+test('the five display frames use the same scale and bytes as the textbook', () => {
+  const book = JSON.parse(readFileSync(new URL('../../examples/guide/data/soliton.json', import.meta.url)));
+  const run = decodeSweep(solver);
+  assert.equal(run.seed, 5);
+  assert.equal(run.target, 3940);
+  assert.equal(run.dt, .05);
+  assert.deepEqual(run.stages.map(s => [s.name, s.frame+1]),
+    [['primary',474], ['mi',1477], ['breather',3141], ['single',3941], ['off',4761]]);
+  for (const key of ['total','side','alpha','stages','intensity','spectrum'])
+    assert.deepEqual(solver[key], book.cpu[key], key);
+  for (const {frame:i} of run.stages) {
+    const {pulse,db} = displayFrame(run,i);
+    const {core,lines} = formation(run,i);
+    assert.equal(pulse.length, 128);
+    assert.ok(pulse.every(v=>v >= 0 && v <= run.top));
+    assert.equal(lines.length, 97);
+    assert.ok(db.every(v=>v >= -80 && v <= 0));
+    assert.equal(lines.filter(v=>v>0).length, db.filter(v=>v>-80).length);
+    if(core.length) assert.ok(Math.abs(core.reduce((a,b)=>a+b,0)-1000)<1e-9);
   }
+  assert.equal(formation(run,run.target).core.length,2);
+  assert.equal(formation(run,4760).core.length,0);
+  assert.equal(formation(run,4760).lines.filter(v=>v>0).length,1);
+  assert.ok(Math.abs(Math.max(...displayFrame(run,3940).pulse)-16.8262)<.2);
 });
 
 for (const lang of ['en', 'zh']) {
@@ -56,7 +67,7 @@ for (const lang of ['en', 'zh']) {
     assert.ok(math.length >= 5);
     assert.doesNotMatch(html, /(?:localhost|file:\/\/|\.scratch|[a-z]:[\\/]Users|@import|https:\/\/cdn\.)/i);
     for (const id of ['physics', 'sweep', 'theory', 'applications', 'studies', 'download', 'language',
-                      'formation', 'hero-time', 'frame', 'play', 'hold', 'spectrum', 'waveform', 'energy'])
+                      'formation', 'hero-time', 'frame', 'play', 'stages', 'previous', 'next', 'evolution', 'spectrum', 'waveform', 'energy'])
       assert.ok(ids.has(id), id);
     for (const href of hrefs) {
       assert.ok(href);
@@ -65,7 +76,7 @@ for (const lang of ['en', 'zh']) {
       const target = dest ? read(resolve(output, file, '..', dest)) : html;
       if (anchor) assert.ok(target.includes('id="' + anchor + '"'), href);
     }
-    for (const id of ['start', 'panel', 'E01', 'E02', 'E03', 'E04', 'E05'])
+    for (const id of ['fig-solitonPath', 'panel', ...Array.from({length:12}, (_,i)=>'E'+String(i+1).padStart(2,'0'))])
       assert.ok(hrefs.some(h => h.endsWith('guide/' + lang + '/index.html#' + id)), id);
     const guide = read('guide/' + lang + '/index.html');
     const sweep = guide.split('<section id="start"')[1].split('</section>')[0];
@@ -75,9 +86,12 @@ for (const lang of ['en', 'zh']) {
     const data = scripts.find(value => value.sweep);
     // The embedded JSON rounds signed zero to zero. Compare the exact wire values.
     assert.deepEqual(data.sweep, JSON.parse(JSON.stringify(solver)));
-    assert.equal(data.sweep.steps, 32000);
-    assert.equal(data.sweep.time.length, 641);
-    assert.equal(data.sweep.stop, 240);
+    assert.equal(data.sweep.steps, 95200);
+    assert.equal(data.sweep.total.length, 4761);
+    assert.ok(html.includes('3941 / 4761'));
+    assert.equal(html.match(/data-stage-frame="/g).length, 5);
+    assert.doesNotMatch(html,/95\.49 ns|641 \/ 641|batch supported RK4|在 CUDA 上批量计算/);
+    assert.ok(sweep.includes('id="fig-solitonPath"'));
     assert.deepEqual(data.stairs.frames.map(({sample, count}) => [sample, count]), [
       [481, 12], [721, 7], [769, 4], [817, 4], [865, 4], [913, 2], [961, 1], [1001, 1],
     ]);

@@ -7,28 +7,37 @@ from urllib.parse import urlsplit
 from pycme.version import __version__
 
 
-def test_web_sweep_uses_the_same_frames_and_units_as_the_solver():
-    from tools.sweep import sample
-    from pycme import Project
-    from pycme.observables import cavity_energy, pulse_metrics, spectrum
+def test_web_sweep_matches_the_book_and_the_default_project():
+    from base64 import b64decode
+    import json
+
     import numpy as np
 
-    project = Project.load(Path(__file__).resolve().parents[1] / "examples/fixed_power.json")
-    result = project.run()
-    data = sample(project, result)
-    assert data["stop"] == 240 and data["steps"] == 32000
-    assert len(data["energy"]) == len(data["pulse"]) == len(data["db"]) == 641
-    for i in (0, 217, 240, 438, 640):
-        field = result.amplitudes[i]
-        pulse = pulse_metrics(project.model, field)
-        assert data["regions"][i] == pulse.count
-        assert abs(data["time"][i] - result.time[i]*1e9) < 1e-5
-        assert abs(data["energy"][i] - cavity_energy(project.model, field)*1e12) < 1e-5
-        assert len(data["pulse"][i]) == 256
-        np.testing.assert_allclose(data["pulse"][i], pulse.intensity[::4]/1e6, atol=.00051, rtol=0)
-        db = spectrum(project.model, field).db
-        assert [x is None for x in data["db"][i]] == np.ma.getmaskarray(db).tolist()
-        np.testing.assert_allclose([x for x in data["db"][i] if x is not None], db.compressed(), atol=.0051, rtol=0)
+    from pycme import Project
+    from pycme.normalized import scales
+    from tools.sweep import sample
+
+    examples = Path(__file__).resolve().parents[1] / "examples"
+    project = Project.load(examples / "soliton_sweep.json")
+    record = json.loads((examples / "guide/data/soliton.json").read_text("utf-8"))
+    data = sample()
+    cpu = record["cpu"]
+    rate, _ = scales(project.model)
+    assert data["seed"] == project.perturbation.seed == 5
+    assert data["steps"] == 95200 and data["target"] == 3940
+    assert data["modes"] == len(project.model.mu) == 97
+    assert len(project.time_s) == 4761
+    np.testing.assert_allclose(project.time_s*rate, np.arange(4761)*data["dt"], atol=1e-10, rtol=0)
+    for key in ("total", "side", "alpha", "spectrum", "intensity", "stages"):
+        assert data[key] == cpu[key]
+    for key, count in (("intensity", 128), ("spectrum", 97)):
+        assert len(b64decode(data[key], validate=True)) == count*4761
+    for stage in data["stages"]:
+        i = stage["frame"]
+        assert stage["first"] <= i <= stage["last"]
+        np.testing.assert_allclose(data["alpha"][i], project.detuning_at(project.time_s[i])/rate)
+    assert data["side"][-1] / data["total"][-1] < 1e-8
+    assert "trials" not in data and "profiles" not in data
 
 
 def test_public_lock_matches_build_version_and_pypi():
