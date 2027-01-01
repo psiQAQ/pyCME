@@ -1,0 +1,125 @@
+name: Windows distributions
+on:
+  workflow_dispatch:
+    inputs:
+      verified_run:
+        description: "Leave blank to build. To stage assets on an existing draft, enter the accepted run ID."
+        type: string
+        required: false
+      cpu_sha256:
+        description: Accepted CPU ZIP digest (draft upload only)
+        type: string
+        required: false
+      gpu_sha256:
+        description: Accepted GPU ZIP digest (draft upload only)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && inputs.verified_run == ''
+    runs-on: windows-2022
+    timeout-minutes: 100
+    env:
+      PYTHONUTF8: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.11.19"
+          enable-cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.19.0"
+          package-manager-cache: false
+      - name: Prepare the locked build environment
+        run: |
+          uv sync --locked --managed-python --python 3.12.13 --extra gui --extra gpu --group build
+          npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
+      - name: Verify corresponding sources and third-party notices
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          .\.venv\Scripts\python.exe -B tools/windows_sources.py --fetch
+          .\.venv\Scripts\python.exe -B tools/windows_notices.py build/notice-inputs
+      - name: Build independent CPU and CUDA packages
+        env:
+          PYCME_RUNNER: ${{ runner.environment }}
+        run: |
+          . .\tools\windows_toolchain.ps1
+          $python = (Resolve-Path .\.venv\Scripts\python.exe).Path
+          try {
+            & $python -B tools/build_windows.py build/cpu/ci
+            & $python -B tools/package_windows.py build/cpu/ci build/notice-inputs
+            & $python -B tools/build_windows.py --gpu build/gpu/ci
+            & $python -B tools/package_windows.py build/gpu/ci build/notice-inputs
+          } finally {
+            Get-ChildItem build/*/ci/*.log | ForEach-Object {
+              Write-Host $_.FullName
+              Get-Content -LiteralPath $_.FullName -Tail 35
+            }
+          }
+      - name: Audit both ZIPs, run CPU presets and verify the no-driver path
+        run: .\.venv\Scripts\python.exe -B tools/check_windows_release.py dist --exercise
+      - name: Retain only the ten reviewed distribution files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-${{ github.sha }}
+          path: dist/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+
+  stage:
+    if: github.ref == 'refs/heads/main' && inputs.verified_run != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      ACCEPTED_RUN: ${{ inputs.verified_run }}
+      CPU_SHA256: ${{ inputs.cpu_sha256 }}
+      GPU_SHA256: ${{ inputs.gpu_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require a successful Windows build at this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$ACCEPTED_RUN" =~ ^[0-9]+$ ]]
+          [[ "$CPU_SHA256" =~ ^[0-9a-f]{64}$ && "$GPU_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ACCEPTED_RUN" |
+            jq -e --arg sha "$GITHUB_SHA" '.head_sha == $sha and .conclusion == "success"
+              and .head_branch == "main" and .path == ".github/workflows/windows.yml"'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-${{ github.sha }}
+          run-id: ${{ inputs.verified_run }}
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Recheck archives and stage them without publishing the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -B tools/check_windows_release.py dist
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          for which in cpu gpu; do
+            expected="$CPU_SHA256"
+            if [[ $which == gpu ]]; then expected="$GPU_SHA256"; fi
+            echo "$expected  dist/pyCME-$version-windows-x64-$which.zip" | sha256sum -c -
+          done
+          gh api "repos/$GITHUB_REPOSITORY/commits/v$version" | jq -e --arg sha "$GITHUB_SHA" '.sha == $sha'
+          gh release view "v$version" --json isDraft,assets | jq -e '.isDraft and (.assets | length == 0)'
+          gh release upload "v$version" dist/*
