@@ -6,7 +6,6 @@ No trajectories or per-seed outputs are written.
 """
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor
 import json
 import os
 from statistics import mean, median, stdev
@@ -17,12 +16,9 @@ import numpy as np
 from scipy.fft import fft, get_workers
 
 from benchmarks.cpu import synthetic
-from pycme import Project, cuda, kerr_fft, rhs, solve
-from pycme.batch_workers import SolverPool
+from pycme import Project, cuda, kerr_fft, rhs, solve, run_project
 from pycme.fourier import fft_length
-from pycme.jaramillo import fixed_power
 from pycme.project import CENTER_NOISE, LEGACY_NOISE
-from pycme.solve import _rk4_intervals, _segments
 from pycme.version import host_info
 
 
@@ -110,53 +106,35 @@ def check_run(result, project, steps):
         raise AssertionError("Unexpected initial state")
 
 
-def run_set(projects, backend, workers=1, *, measure=True):
-    """Return full host fields in seed order. The optional CPU pool lives through all repeats."""
-    if not projects or backend not in ("cpu", "cuda") or workers not in (1, 2, 4):
-        raise ValueError("Expected projects, cpu or cuda, and 1, 2 or 4 workers")
-    if backend == "cuda" and workers != 1:
-        raise ValueError("CUDA uses one host process")
-    expected = []
-    for p in projects:
-        step = p.solver.get("step")
-        expected.append(None if step is None else sum(
-            n for grid in _segments(p.time_s, p.scan) for _, _, n in _rk4_intervals(grid, step)))
-    pool = SolverPool(workers, len(projects))
+def run_set(projects, backend, *, measure=True):
+    """Time consecutive, independent single-project launches on the requested device."""
+    projects = [p.as_path() for p in projects]
+    if not projects:
+        raise ValueError("Expected at least one project")
 
-    def solve():
-        if backend == "cuda":
-            return cuda.run_group(projects)
-        if workers == 1:
-            return [p.run() for p in projects]
-        return pool.run(list(enumerate(projects)), None, None)
+    def launch():
+        return [run_project(p, backend=backend) for p in projects]
 
     def verify(results):
-        for p, r, steps in zip(projects, results, expected, strict=True):
-            check_run(r, p, steps)
+        for p, r in zip(projects, results, strict=True):
+            check_run(r, p, p.sampling.steps)
             if (r.steps <= 0 or r.runtime["backend"] != backend
                     or r.amplitudes.dtype != np.complex128 or not np.isfinite(r.amplitudes).all()):
                 raise ValueError("Invalid run, backend or precision")
 
-    try:
-        if measure:
-            return timed(solve, validate=verify)
-        results = solve()
-        verify(results)
-        return results, None
-    finally:
-        pool.close()
+    if measure:
+        return timed(launch, validate=verify)
+    results = launch()
+    verify(results)
+    return results, None
 
 
-def trajectory_memory(projects, cp, steps):
-    """Sample a separate run while the group still owns its output buffers."""
-    from pycme.cuda_plan import inputs_for_device, schedule
+def trajectory_memory(p, cp, steps):
+    """Measure device use on one independent synthetic trajectory."""
+    from pycme.cuda_plan import device_bytes
 
-    p = projects[0]
     n = len(p.initial)
-    state_bytes = 16*len(projects)*(len(p.time_s)-1)*n
-    arrays = inputs_for_device(projects, fft_length(None, 2*n-1), schedule(p))
-    buffers = state_bytes + sum(a.nbytes for a in arrays) + 4*len(projects)
-    del arrays
+    buffers = device_bytes(n, len(p.time_s)-1, n, (steps, 11))
     free, total = cp.cuda.runtime.memGetInfo()
     deltas = []
 
@@ -165,17 +143,16 @@ def trajectory_memory(projects, cp, steps):
 
     tracemalloc.start()
     try:
-        group = cuda.run_group(projects, progress=measure)
+        result = cuda.run(p, progress=measure)
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
     if not deltas:
         raise AssertionError("Memory trial returned no synchronized samples")
-    for result, project in zip(group, projects, strict=True):
-        check_run(result, project, steps)
+    check_run(result, p, steps)
     return dict(**process_memory(), vram_total_bytes=total, vram_free_before_bytes=free,
                 max_device_delta_bytes=max(deltas), device_buffers_bytes=buffers,
-                gpu_host_peak_traced_bytes=peak, output_bytes=sum(r.amplitudes.nbytes for r in group))
+                gpu_host_peak_traced_bytes=peak, output_bytes=result.amplitudes.nbytes)
 
 
 def field_errors(x, y):
@@ -229,7 +206,7 @@ def fft_trials(cp, array):
 
 def synthetic_trial(n):
     model, state, grid, _ = synthetic(n)
-    p = Project(model, state, grid, method="RK4", step=1/32)
+    p = Project(model, state, grid, method="RK4", step=1/32).as_path()
     def validate(result):
         check_run(result, p, 32)
 
@@ -260,7 +237,7 @@ def synthetic_trial(n):
                 samples=len(grid), solver=dict(p.solver), cpu_parent_memory=cpu_memory,
                 cpu_step_s=[cpu.min_step, cpu.max_step], cuda_step_s=[actual.min_step, actual.max_step],
                 trajectory=dict(cpu=ct, cuda_host=gt, checks=check),
-                memory=dict(cpu_peak_traced_bytes=peak, **trajectory_memory([p], cp, 32)))
+                memory=dict(cpu_peak_traced_bytes=peak, **trajectory_memory(p, cp, 32)))
     operators = {"rhs": lambda: rhs(0, state, model), "kerr": lambda: kerr_fft(model.mu, state)}
     for op, call in operators.items():
         y, baseline = timed(call, count=40)
@@ -273,125 +250,11 @@ def synthetic_trial(n):
     return data
 
 
-def cpu_task(request):
-    text, steps = request
-    project = Project.from_json(text)
-    result = project.run()
-    check_run(result, project, steps)
-    return os.getpid(), result.amplitudes, (result.min_step, result.max_step)
-
-
-def scan_errors(projects, actual, reference):
-    from pycme.observables import cavity_energy, pulse_metrics
-
-    absolute, relative = field_errors(actual, reference)
-    peak_changes = []
-    energy_errors = []
-    power_errors = []
-    for p, gpu, cpu in zip(projects, actual[:, -1], reference[:, -1], strict=True):
-        a, b = (pulse_metrics(p.model, x, 8192) for x in (gpu, cpu))
-        peak_changes.append(a.count != b.count)
-        e_gpu, e_cpu = cavity_energy(p.model, np.stack([gpu, cpu]))
-        energy_errors.append(abs(e_gpu-e_cpu)/e_cpu)
-        power_errors.append(abs(a.peak_w-b.peak_w)/b.peak_w)
-    maximum = relative.max(axis=1)
-    return dict(max_abs=absolute, max_relative_l2=float(maximum.max()),
-                median_relative_l2=float(np.median(maximum)),
-                passed_at_1e_minus_6=int((maximum <= 1e-6).sum()), max_last_l2=float(relative[:, -1].max()),
-                same_peak_count=len(projects)-int(sum(peak_changes)),
-                max_energy_error=float(max(energy_errors)), max_peak_power_error=float(max(power_errors)))
-
-
-def batch_trial(width, *, scan, algorithm=CENTER_NOISE):
-    from examples.fixed_power import make_project
-
-    projects = []
-    for seed in range(42, 42+width):
-        if scan:
-            projects.append(make_project(seed=seed, algorithm=algorithm))
-        else:
-            p = fixed_power(seed, algorithm=algorithm)
-            projects.append(Project(p.model, p.initial, p.time_s[:2], **p.solver))
-    steps = 32000 if scan else 1000
-    n = projects[0].model.mu.size
-    requests = [(p.to_json(), steps) for p in projects]
-    data = dict(n=n, m=fft_length(None, 2*n-1), steps=steps, tasks=width,
-                seed_start=42, algorithm=algorithm, samples=len(projects[0].time_s),
-                solver=dict(projects[0].solver))
-    reference = None
-    step_ranges = set()
-    workers = set()
-
-    def observe_cpu(records):
-        if len(records) != width:
-            raise AssertionError("Missing CPU result")
-        for pid, _, step_range in records:
-            if pid != os.getpid():
-                workers.add(pid)
-            step_ranges.add(step_range)
-
-    # The 32 full ramps use the parallel CPU reference only. Never extrapolate serial cost.
-    if not scan or width == 1:
-        serial, data["cpu"] = timed(lambda: [cpu_task(request) for request in requests],
-                                    validate=observe_cpu)
-        reference = np.stack([a for _, a, _ in serial])
-    if width >= 4:
-        start = perf_counter_ns()
-        with ProcessPoolExecutor(max_workers=4) as pool:
-            creation = (perf_counter_ns()-start)/1e6
-            parallel, measurement = timed(lambda: list(pool.map(cpu_task, requests)),
-                                          validate=observe_cpu)
-            memory = {pid: process_memory(pid) for pid in sorted(workers)}
-        from_pool = np.stack([a for _, a, _ in parallel])
-        if reference is None:
-            reference = from_pool
-        else:
-            np.testing.assert_array_equal(from_pool, reference)
-        if len(workers) != 4:
-            raise AssertionError("Pool did not use four workers")
-        data["processes"] = dict(**measurement, workers=sorted(workers), construction_ms=creation,
-                                 worker_memory=memory)
-    if len(step_ranges) != 1:
-        raise AssertionError("Inconsistent CPU step ranges")
-    data["cpu_step_s"] = step_ranges.pop()
-    data["cpu_parent_memory"] = process_memory()
-
-    def run_gpu():
-        group = cuda.run_group([Project.from_json(t) for t, _ in requests])
-        for result, project in zip(group, projects, strict=True):
-            check_run(result, project, steps)
-        return group
-
-    results, data["cuda_host"] = timed(run_gpu)
-    data["cuda_step_s"] = [results[0].min_step, results[0].max_step]
-    actual = np.stack([r.amplitudes for r in results])
-    if scan:
-        data["checks"] = scan_errors(projects, actual, reference)
-    else:
-        off_pump = projects[0].model.mu != 0
-        data["checks"] = compare(actual, reference, 1e-8)
-        data["side"] = compare(actual[:, -1, off_pump], reference[:, -1, off_pump], 1e-8)
-    import cupy as cp
-
-    data.update(backend=dict(results[0].runtime), memory=trajectory_memory(projects, cp, steps))
-    return data
-
-
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    cases = parser.add_mutually_exclusive_group(required=True)
-    cases.add_argument("--modes", choices=(33, 257, 1025), type=int)
-    cases.add_argument("--batch", choices=(1, 4, 16, 64), type=int)
-    cases.add_argument("--scan", choices=(1, 32), type=int)
-    noise_option(parser)
+    parser.add_argument("--modes", choices=(33, 257, 1025), type=int, required=True)
     args = parser.parse_args()
-    if args.modes and args.algorithm == LEGACY_NOISE:
-        parser.error("--legacy applies only to --batch and --scan")
     environment = benchmark_environment()
-    if args.modes:
-        result = synthetic_trial(args.modes)
-    else:
-        result = batch_trial(args.batch or args.scan, scan=args.scan is not None,
-                             algorithm=args.algorithm)
+    result = synthetic_trial(args.modes)
     result.update(device=0, **environment)
     print(json.dumps(result, allow_nan=False), flush=True)

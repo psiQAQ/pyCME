@@ -148,9 +148,12 @@ __device__ __forceinline__ void integrate(Buffers buf, int first, int last, int 
             }
             __syncthreads();
             transform<M, M, false, Radices...>(a, buf.roots);
-            const double *point = width == 2 ? row : row + 2 + 3*((stage+1)/2);
+            // The narrow schedule is the one-source, center-mode fast path.
+            // A sparse stage carries grid detuning and (slot, shift, Re, Im)
+            // for each distinct driven or shifted mode. No dense N x steps table.
+            const int stride = (width - 2)/3;
+            const double *point = row + 2 + stride*((stage+1)/2);
             const double delta = width == 2 ? 0. : point[0];
-            const C drive = width == 2 ? buf.drive[task] : C{point[1], point[2]};
             C before[2] = {state[0], state[1]};
             #pragma unroll
             for (int s = 0; s < 2; ++s) {
@@ -166,7 +169,16 @@ __device__ __forceinline__ void integrate(Buffers buf, int first, int last, int 
                 }
                 C slope = (linear[s] - C{0, delta}) * before[s];
                 if (g != 0.) slope = slope + g*times_i(cubic);
-                if (central) slope = slope + drive;
+                if (width > 11) {
+                    for (int k = 1; k < stride; k += 4) {
+                        if (j[s] != int(point[k])) continue;
+                        slope = slope - point[k+1]*times_i(before[s]);
+                        slope = slope + C{point[k+2], point[k+3]};
+                        break;
+                    }
+                } else if (central) {
+                    slope = slope + (width == 2 ? buf.drive[task] : C{point[1], point[2]});
+                }
                 if (op) {
                     buf.history[offset+j[s]] = op == Kerr ? cubic : slope;
                 } else if (stage < 3) {
@@ -191,7 +203,7 @@ __device__ __forceinline__ void integrate(Buffers buf, int first, int last, int 
 }
 
 #define WINDOW(N, M, T, ...) \
-extern "C" __global__ __launch_bounds__(T) void cme_v2_##N##_##M##_##T( \
+extern "C" __global__ __launch_bounds__(T) void cme_v3_##N##_##M##_##T( \
     C *state, const C *linear, const C *drive, const double *g0, \
     const C *roots, const double *schedule, C *history, int *failed, \
     int first, int last, int frames, int width, int split, int op) { \

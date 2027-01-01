@@ -35,7 +35,7 @@ def check_cuda(project):
     cuda.validate(project)
     # An explicit image always wins, even if its path needs correcting.
     if "PYCME_CUDA_IMAGE" not in os.environ:
-        for folder in (ROOT / ".venv/cme-device", ROOT / "build/gpu/dynamics-sm89"):
+        for folder in (ROOT / "build/gpu/paths-sm89", ROOT / ".venv/cme-device"):
             image = folder / "pycme_sm89.cubin"
             if image.is_file():
                 os.environ["PYCME_CUDA_IMAGE"] = str(image)

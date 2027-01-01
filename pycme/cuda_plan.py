@@ -3,7 +3,6 @@
 import math
 
 import numpy as np
-from scipy.constants import hbar
 
 from .solve import _rk4_intervals, _segments
 
@@ -15,28 +14,6 @@ RADICES = {7: (2, 7), 33: (2, 3, 11), 65: (2, 2, 3, 11), 81: (2, 3, 3, 3, 3),
            513: (3, 7, 7, 7), 769: (2, 2, 5, 7, 11), 1025: (2, 3, 7, 7, 7),
            1281: (2, 2, 2, 2, 2, 3, 3, 3, 3)}
 MAX_SCHEDULE = 256 * 2**20
-
-
-def _scan_points(project, times, columns):
-    model, scan = project.model, project.scan
-    # The scheduler splits at every knot, so the entire RK stage block
-    # belongs to one interval (possibly starting or ending at a corner).
-    if scan.knots:
-        delta = np.array([scan.at(t, model.detuning) for t in times])
-    else:
-        frac = np.clip((times - scan.start_s)/(scan.stop_s - scan.start_s), 0., 1.)
-        delta = (1-frac)*model.detuning + frac*scan.end_rad_s
-    columns[:, 0] = delta
-    if model.fixed_x:
-        drive = model.drive
-        columns[:, 1] = drive.real
-        columns[:, 2] = drive.imag
-        return
-    flux = model.power / (hbar*(model.omega0-delta))
-    magnitude = np.sqrt(flux)
-    coupling = math.sqrt(model.kappa_ex[model.pump_index])
-    columns[:, 1] = coupling*(magnitude*math.cos(model.phase))
-    columns[:, 2] = coupling*(magnitude*math.sin(model.phase))
 
 
 def schedule_layout(times, scan, step):
@@ -53,58 +30,19 @@ def schedule_layout(times, scan, step):
     return intervals, (total, width)
 
 
-def schedule(p, *, initial_only=False):
-    """Mirror the CPU interval remainders and scan corners, including sub-ulp tails."""
-    if p.protocol is not None:
-        raise ValueError("build one CUDA schedule per segment")
-    if initial_only:
-        rows = np.zeros((1, 11 if p.scan else 2))
-        if p.scan:
-            _scan_points(p, p.time_s[:1], rows[:, 2:5])
-        return rows
-    step = p.solver["step"]
-    intervals, shape = schedule_layout(p.time_s, p.scan, step)
-    rows = np.zeros(shape, np.float64)
-    rows[:, 0] = step
-    cursor, frame = 0, 1
-    for start, stop, count in intervals:
-        block = rows[cursor:cursor+count]
-        block[-1, 0] = (stop-start) - (count-1)*step
-        if stop == p.time_s[frame]:
-            block[-1, 1] = frame
-            frame += 1
-        if p.scan:
-            t = start + np.arange(count)*step
-            for pos, times in zip((2, 5, 8), (t, t+block[:, 0]/2, t+block[:, 0])):
-                _scan_points(p, times, block[:, pos:pos+3])
-        cursor += count
-    if frame != len(p.time_s) or np.any(rows[:, 0] <= 0) or not np.isfinite(rows).all():
-        raise ValueError("Invalid CUDA integration schedule")
-    return rows
-
-
-def device_bytes(batch, n, frames, samples, schedule_shape):
-    """Device arrays for one launch group, excluding CUDA context and allocator overhead."""
-    # Two complex modal arrays, one complex drive, one real g0 and a failure index.
-    inputs = batch*(2*n*16 + 16 + 8 + 4)
+def device_bytes(n, frames, samples, schedule_shape):
+    """One state, linear coefficients, drive, g0, error index, roots and bounded buffers."""
+    inputs = 2*n*16 + 16 + 8 + 4
     roots = math.prod(RADICES[n])*16
-    history = batch*frames*samples*16
-    return inputs + roots + history + math.prod(schedule_shape)*8
+    return inputs + roots + frames*samples*16 + math.prod(schedule_shape)*8
 
 
-def inputs_for_device(projects, m, schedule):
-    first = projects[0]
-    models = [p.model for p in projects]
-    state = np.array([p.initial for p in projects], np.complex128)
-    if first.scan:
-        linear = [-q.kappa/2-1j*q.dint for q in models]
-    else:
-        linear = [q.linear for q in models]
-    linear = np.array(linear, np.complex128)
-    if state.shape != (len(projects), first.model.mu.size) or state.shape != linear.shape:
-        raise ValueError("Invalid CUDA input array shape")
-    drive = np.array([q.drive for q in models], np.complex128)
-    g0 = np.array([q.g0 for q in models], np.float64)
+def inputs_for_device(project, m, schedule):
+    model = project.model
+    state = np.asarray(project.initial, dtype=np.complex128)
+    linear = -model.kappa/2-1j*model.dint
+    drive = np.array([model.drive], np.complex128)
+    g0 = np.array([model.g0], np.float64)
     roots = np.exp((2j*np.pi/m)*np.arange(m))
     return state, linear, drive, g0, roots, schedule
 
@@ -117,3 +55,49 @@ def field_order(radices):
         position = position*radix + index % radix
         index //= radix
     return position
+
+
+def path_slots(program):
+    """Offsets into state, in the same order as the sparse CUDA stage."""
+    if not program.shifts and set(program.slots) == {program.model.pump_index}:
+        return ()
+    return tuple(sorted(set(program.slots) | {
+        program.model.pump_index + mu for mu in program.shifts}))
+
+
+def path_rows(project, start, stop, slots, *, initial_only=False):
+    """Use integer global step indices even when the schedule is chunked."""
+    grid, path = project.sampling, project.program
+    stride = 1+4*len(slots) if slots else 3
+    width = 2+3*stride
+    if (stop-start)*width*8 > MAX_SCHEDULE:
+        raise MemoryError("CUDA schedule chunk exceeds 256 MiB")
+    rows = np.zeros((stop-start, width))
+    steps = np.arange(start, stop)
+    rows[:, 0] = grid.step
+    saved = (steps+1) % grid.every == 0
+    rows[saved, 1] = np.arange(1, np.count_nonzero(saved)+1)
+    for stage, phase in enumerate((0., .5, 1.)):
+        t = (steps+phase)*grid.step
+        point = rows[:, 2+stage*stride:2+(stage+1)*stride]
+        point[:, 0] = path.grid(0, t)
+        for k, j in enumerate(slots):
+            point[:, 1+4*k] = j
+            point[:, 2+4*k] = path.shift(j-project.model.pump_index, t)
+        for i, j in enumerate(path.slots):
+            drive = path.drive(i, t)
+            col = 3+4*slots.index(j) if slots else 1
+            point[:, col] += drive.real
+            point[:, col+1] += drive.imag
+        if initial_only:
+            break
+    if not np.isfinite(rows).all():
+        raise ValueError("nonfinite CUDA pump drive or frequency")
+    return rows
+
+
+def schedule(project, *, initial_only=False):
+    """Inspect a bounded schedule on the host. The device solver builds it in chunks."""
+    project = project.as_path()
+    count = 1 if initial_only else project.sampling.steps
+    return path_rows(project, 0, count, path_slots(project.program), initial_only=initial_only)

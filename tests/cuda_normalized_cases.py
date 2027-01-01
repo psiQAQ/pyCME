@@ -18,7 +18,7 @@ def test_cuda_fixed_x_scan_against_direct_sum(nonlinear):
 
     def make(normalized, mode):
         return Project(model, initial, times, scan=scan, method="RK4", step=.001,
-                       normalized=normalized, nonlinear=mode)
+                       normalized=normalized, nonlinear=mode).as_path()
 
     for fixed_x in (True, False):
         reference = make(fixed_x, "direct").run()
@@ -28,16 +28,14 @@ def test_cuda_fixed_x_scan_against_direct_sum(nonlinear):
         error = np.max(np.linalg.norm(result.amplitudes-reference.amplitudes, axis=1))
         print(result.runtime["device"], nonlinear, "fixed X", fixed_x, "max L2", error)
         assert error <= 1e-8
-    with pytest.raises(ValueError, match="pump"):
-        cuda.run_group([make(True, nonlinear), make(False, nonlinear)])
 
 
 @pytest.mark.parametrize("modes", [97, 257])
-def test_cuda_short_normalized_group_and_reversed_order(modes):
+def test_cuda_short_normalized_runs_and_reversed_order(modes):
     projects = [normalized_project(modes=modes, start=.01, stop=.35, finish=.4, samples=17,
-                                   step=.001, seed=seed) for seed in (42, 43)]
-    outputs = cuda.run_group(projects)
-    reversed_outputs = cuda.run_group(reversed(projects))
+                                   step=.001, seed=seed).as_path() for seed in (42, 43)]
+    outputs = [cuda.run(p) for p in projects]
+    reversed_outputs = [cuda.run(p) for p in reversed(projects)]
     for p, actual, replay in zip(projects, outputs, reversed(reversed_outputs), strict=True):
         expected = p.run()
         assert actual.status == expected.status == replay.status == "completed"

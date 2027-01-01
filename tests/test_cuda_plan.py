@@ -8,7 +8,6 @@ import pytest
 from pycme import Project, Scan
 from pycme.cuda_plan import schedule
 from pycme.jaramillo import fixed_power
-from pycme.solve import _rk4, _segments
 
 
 def test_every_stage_and_remainder_matches_the_scalar_protocol():
@@ -17,20 +16,16 @@ def test_every_stage_and_remainder_matches_the_scalar_protocol():
     scan = Scan(start_s=2.01e-10, stop_s=4.382e-10, end_rad_s=9e8)
     p = Project(model, base.initial, np.linspace(0, 6e-10, 9), scan=scan, **base.solver)
     rows = schedule(p)
-    expected, accepted, samples = [], [], []
-    def capture(t, state):
-        d = p.detuning_at(t)
-        drive = np.sqrt(model.kappa_ex[model.pump_index])*model.incident_at(d)
-        expected.append([d, drive.real, drive.imag])
-        return np.zeros_like(state)
-    for grid in _segments(p.time_s, p.scan):
-        for stop, _ in zip(grid[1:], _rk4(capture, p.initial, grid, p.solver["step"], accepted.append),
-                           strict=True):
-            if stop in p.time_s:
-                samples.append(len(accepted))
-    np.testing.assert_array_equal(rows[:, 0], accepted)
-    np.testing.assert_array_equal(rows[:, 2:], np.array(expected).reshape(-1, 4, 3)[:, [0, 1, 3]].reshape(-1, 9))
-    np.testing.assert_array_equal(np.flatnonzero(rows[:, 1])+1, samples)
+    expected = []
+    for step in range(240):
+        for stage in (0, .5, 1):
+            t = (step+stage)*p.solver["step"]
+            d = p.detuning_at(t)
+            drive = np.sqrt(model.kappa_ex[model.pump_index])*model.incident_at(d)
+            expected.append([d, drive.real, drive.imag])
+    np.testing.assert_array_equal(rows[:, 0], p.solver["step"])
+    np.testing.assert_allclose(rows[:, 2:], np.array(expected).reshape(-1, 9), rtol=2e-14)
+    np.testing.assert_array_equal(np.flatnonzero(rows[:, 1])+1, np.arange(30, 241, 30))
     np.testing.assert_array_equal(rows[rows[:, 1] > 0, 1], np.arange(1, len(p.time_s)))
 
 
@@ -38,10 +33,13 @@ def test_preflight_bounds_schedule_before_allocation():
     p = fixed_power(step=1e-14)
     with pytest.raises(MemoryError, match="schedule"):
         schedule(p)
-    standard = schedule(fixed_power())
-    assert standard.shape == (800002, 11)
-    assert 0 < standard[:, 0].min() < 1e-21
-    assert standard[-1, 1] == 800
+    from pycme.cuda_plan import path_rows
+    standard = fixed_power().as_path()
+    assert standard.sampling.steps == 800000
+    end = path_rows(standard, 798000, 800000, ())
+    assert end.shape == (2000, 11)
+    np.testing.assert_array_equal(end[:, 0], 2.5e-12)
+    assert end[-1, 1] == 2
 
 
 def test_cpu_benchmark_counts_steps_independently_of_cuda_table_budget(monkeypatch):
@@ -53,8 +51,8 @@ def test_cpu_benchmark_counts_steps_independently_of_cuda_table_budget(monkeypat
     with pytest.raises(MemoryError, match="schedule"):
         schedule(p)
     results, _ = run_set([p], "cpu", measure=False)
-    # Two steps to T=.01, one to the scan corner at .013, then two more.
-    assert results[0].steps == 5
+    # The unsampled turn does not split an integral step.
+    assert results[0].steps == 3
 
 
 def test_mode_window_convergence_series():
@@ -104,12 +102,12 @@ def test_preflight_counts_the_exact_buffers_used_by_each_cuda_call(operation, sc
         p = Project(p.model, p.initial, p.time_s, normalized=True, **p.solver)
     n = len(p.initial)
     m = prod(RADICES[n])
-    batch = 3 if operation == "run" else 1
+    p = p.as_path()
     rows = schedule(p, initial_only=operation != "run")
-    frames = len(p.time_s)-1 if operation == "run" else 1
+    frames = int(np.ceil(p.sampling.steps/p.sampling.every)) if operation == "run" else 1
     samples = m if operation == "field" else n
-    arrays = inputs_for_device([p]*batch, m, rows)
-    history = np.empty((batch, frames, samples), np.complex128)
-    failed = np.empty(batch, np.int32)
-    assert device_bytes(batch, n, frames, samples, rows.shape) == sum(
+    arrays = inputs_for_device(p, m, rows)
+    history = np.empty((frames, samples), np.complex128)
+    failed = np.empty(1, np.int32)
+    assert device_bytes(n, frames, samples, rows.shape) == sum(
         a.nbytes for a in (*arrays, history, failed))

@@ -141,48 +141,32 @@ def segment_project(project, index, initial):
                          normalized=project.normalized, **project.solver)
 
 
-def run_segment_group(projects, run, cancelled, progress):
-    """One job, with completed members carrying their fields into the next interval."""
-    times = projects[0].time_s
-    snapshots = [p.to_json() for p in projects]
-    fields = [np.empty((len(times), len(p.initial)), np.complex128) for p in projects]
-    for field, p in zip(fields, projects, strict=True):
-        field[0] = p.initial
-    outputs = [None]*len(projects)
-    remaining = list(range(len(projects)))
-    for part, (start, _, _) in enumerate(projects[0].parts):
-        children = [segment_project(projects[i], part, fields[i][start]) for i in remaining]
+def run_segments(project, run, cancelled, progress):
+    """Reference integration for a single legacy protocol, with exact state handoff."""
+    snapshot = project.to_json()
+    project = type(project).from_json(snapshot)
+    times = project.time_s
+    fields = np.empty((len(times), len(project.initial)), np.complex128)
+    fields[0] = project.initial
+    steps, low, high = 0, 0., 0.
+    runtime = None
+    for part, (start, _, _) in enumerate(project.parts):
+        child = segment_project(project, part, fields[start])
 
         def notify(count, total):
             progress(start + count, len(times))
 
-        batch = run(children, cancelled=cancelled, progress=notify if progress else None)
-        active = []
-        for i, result in zip(remaining, batch, strict=True):
-            count = start + len(result.time)
-            fields[i][start+1:count] = result.amplitudes[1:]
-            previous = outputs[i]
-            steps, low, high = result.steps, result.min_step, result.max_step
-            if previous is not None:
-                if previous.runtime != result.runtime:
-                    raise RuntimeError("solver runtime changed between segments")
-                if previous.steps:
-                    low = min(previous.min_step, low) if steps else previous.min_step
-                    high = max(previous.max_step, high)
-                    steps += previous.steps
-            outputs[i] = Trajectory(times[:count], fields[i][:count], result.status, result.message,
-                                    steps, low, high, snapshots[i], result.runtime)
-            if result.status == "completed":
-                active.append(i)
-        if not active:
+        result = run(child, cancelled=cancelled, progress=notify if progress else None)
+        if part and runtime != result.runtime:
+            raise RuntimeError("solver runtime changed between segments")
+        runtime = result.runtime
+        count = start + len(result.time)
+        fields[start+1:count] = result.amplitudes[1:]
+        if result.steps:
+            low = min(low, result.min_step) if steps else result.min_step
+            high = max(high, result.max_step)
+            steps += result.steps
+        if result.status != "completed":
             break
-        remaining = active
-    return outputs
-
-
-def run_segments(project, run, cancelled, progress):
-    def cpu(children, **kwargs):
-        return [run(children[0], **kwargs)]
-
-    snapshot = type(project).from_json(project.to_json())
-    return run_segment_group([snapshot], cpu, cancelled, progress)[0]
+    return Trajectory(times[:count], fields[:count], result.status, result.message,
+                      steps, low, high, snapshot, runtime)

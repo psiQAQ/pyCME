@@ -101,10 +101,12 @@ def test_physical_and_dimensionless_parameter_files_are_mutually_exclusive(tmp_p
         assert data["representation"] == "dimensionless"
         assert not any(k in text for k in ("omega0", "model_si", "power_w", "dint_hz", "time_s"))
         n = data["input"]
-        assert n["alpha"] == pytest.approx(-2.) and n["X"] == pytest.approx(2.999996899228)
-        assert n["T"][-1] == pytest.approx(160.)
+        rows = n["pumps"][0]["nodes"]
+        assert rows[0]["detuning"] == pytest.approx(-2.)
+        assert rows[0]["power"] == pytest.approx(2.999996899228)
+        assert rows[-1]["time"] == pytest.approx(160.)
         assert n["solver"]["step"] == pytest.approx(.005)
-        assert n["scan"]["end_alpha"] == pytest.approx(3.1)
+        assert rows[-1]["detuning"] == pytest.approx(3.1)
         assert q.postprocess_eta == case.postprocess_eta
         assert q.perturbation.seed == 42 and q.perturbation.algorithm == case.perturbation.algorithm
         np.testing.assert_array_equal(q.initial_full*scales(q.model)[1],
@@ -177,7 +179,9 @@ def test_equivalent_coordinates_do_not_change_cuda_stage_drives(tmp_path):
     fixed_p, fixed_x = schedule(p), schedule(q)
     for i in (2, 5, 8):
         np.testing.assert_array_equal(fixed_x[:, i], fixed_p[:, i])
-        np.testing.assert_array_equal(fixed_x[:, i+1]+1j*fixed_x[:, i+2], q.model.drive)
+        drives = fixed_x[:, i+1]+1j*fixed_x[:, i+2]
+        np.testing.assert_array_equal(drives, drives[0])
+        np.testing.assert_allclose(drives, q.model.drive, rtol=1e-15)
         assert fixed_p[-1, i+1]/fixed_p[0, i+1] == pytest.approx(np.sqrt(2))
     np.testing.assert_allclose(schedule(r)[:, 3::3], fixed_x[:, 3::3]*np.sqrt(.1), rtol=2e-15)
     np.testing.assert_allclose(schedule(r)[:, 4::3], fixed_x[:, 4::3]*np.sqrt(.1), rtol=2e-15)

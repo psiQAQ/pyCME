@@ -38,7 +38,8 @@ def measure(n, batches, *, algorithm=CENTER_NOISE, steps=16384):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--modes", nargs="+", type=int, choices=tuple(RADICES), default=list(RADICES))
-    parser.add_argument("--batches", nargs="+", type=int, choices=(1, 8, 32, 64), default=[1, 8, 32])
+    parser.add_argument("--batches", nargs="+", type=int, choices=(1, 8, 32, 64), default=[1],
+                        help="Consecutive independent launches per measurement")
     noise_option(parser)
     parser.add_argument("--steps", type=int, choices=(8192, 16384), default=16384)
     options = parser.parse_args()

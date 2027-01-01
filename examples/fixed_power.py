@@ -29,7 +29,7 @@ def make_project(n=97, normalized_step=.005, seed=42, *, algorithm=CENTER_NOISE)
     noise = Perturbation(seed=seed, rms=.01, mu_min=-32, mu_max=32, algorithm=algorithm)
     ramp = Scan(start_s=0, stop_s=120/kappa, end_rad_s=3.1*kappa/2)
     times = np.arange(641)*.5/kappa
-    return Project(m, noise, times, scan=ramp, method="RK4", step=2*normalized_step/kappa)
+    return Project(m, noise, times, scan=ramp, method="RK4", step=2*normalized_step/kappa).as_path()
 
 
 if __name__ == "__main__":

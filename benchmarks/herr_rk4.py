@@ -115,7 +115,6 @@ def main():
     parser.add_argument("--backend", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--count", type=int, default=1, help="Consecutive seeds, up to 32")
-    parser.add_argument("--workers", type=int, choices=(1, 2, 4), default=1, help="CPU workers")
     parser.add_argument("--compare-cpu", action="store_true",
                         help="After the GPU run, compare each trajectory to CPU RK4 outside the timer")
     parser.add_argument("--once", action="store_true", help="Omit timing and repetitions")
@@ -126,12 +125,12 @@ def main():
     group.add_argument("--steps", type=float, nargs="+", help="Normalized RK4 step sizes")
     noise_option(parser)
     args = parser.parse_args()
-    if not 1 <= args.count <= 32 or args.workers > args.count:
-        parser.error("Choose 1 to 32 projects and no more workers than projects")
+    if not 1 <= args.count <= 32:
+        parser.error("Choose 1 to 32 projects")
     if args.compare_cpu and args.backend != "cuda":
         parser.error("--compare-cpu requires --backend cuda")
-    if args.backend == "cuda" and (args.dop853 or (args.workers != 1 and not args.compare_cpu)):
-        parser.error("CUDA requires RK4. Use --workers only with CPU or --compare-cpu.")
+    if args.backend == "cuda" and args.dop853:
+        parser.error("CUDA requires RK4.")
 
     environment = benchmark_environment(require_single_thread=not args.once)
     reference = previous = None
@@ -140,15 +139,15 @@ def main():
         projects = [herr(seed=i, radius=args.radius, algorithm=args.algorithm) if h is None else
                     herr_rk4(seed=i, radius=args.radius, normalized_step=h, algorithm=args.algorithm)
                     for i in range(args.seed, args.seed + args.count)]
-        workers = 1 if args.backend == "cuda" else args.workers
-        results, timing = run_set(projects, args.backend, workers, measure=not args.once)
+        projects = [p.as_path() for p in projects]
+        results, timing = run_set(projects, args.backend, measure=not args.once)
         row = dict(h=h, time_ms=timing, runtime=dict(results[0].runtime),
                    runs=[describe(p, r) for p, r in zip(projects, results, strict=True)])
         row["summary"] = summarize(row["runs"])
         row["drop_heights"] = drop_heights(row["runs"])
         row["sensitivity"] = [summarize(row["runs"], threshold=x) for x in (.05, .15)]
         if args.compare_cpu:
-            cpu, _ = run_set(projects, "cpu", args.workers, measure=False)
+            cpu, _ = run_set(projects, "cpu", measure=False)
             for run, p, a, b in zip(row["runs"], projects, results, cpu, strict=True):
                 run["vs_cpu"] = errors(a.amplitudes, b.amplitudes)
                 run["cpu_final"] = pulse_metrics(p.model, b.amplitudes[-1], size=1024).count
