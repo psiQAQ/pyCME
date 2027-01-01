@@ -15,14 +15,17 @@ from pycme.archive import load_result
 from pycme.selftest import self_test
 
 
-def test_packaged_workflow_includes_dimensionless_grid_and_reopened_holds(qt_app, tmp_path):
+def test_packaged_workflow_includes_dimensionless_multipump_and_reopened_hold(qt_app, tmp_path):
     target = tmp_path / "参数与停扫"
     code = self_test(target, panel=True)
     report = json.loads((target / "report.json").read_text(encoding="utf-8"))
     assert code == 0, report
     assert report["worker_stopped"] and report["status"] == "passed"
-    assert report["grid_points"] == report["hold_points"] == 4
-    assert report["workspace"] and report["grid_reopened"]
+    assert report["workspace"] and report["pumps"] == 3
+    project, result = load_result(target / "多泵浦.h5")
+    assert result.steps == report["steps"] == 2407 and len(result.time) == report["samples"] == 241
+    assert result.final_time > result.time[-1]
+    assert report["hold_steps"] == 10
     assert report["runtime"]["backend"] == "cpu"
 
 
@@ -46,7 +49,7 @@ def test_missing_lesson_stops_the_examples_check(tmp_path, monkeypatch, qt_app):
     report = json.loads((output / "report.json").read_text(encoding="utf-8"))
     assert report["status"] == "failed" and report["worker_stopped"]
     assert "E02" in report["error"]
-    assert [p.name for p in output.iterdir()] == ["report.json"]
+    assert {p.name for p in output.iterdir()} <= {"report.json", "profile.ini"}
 
 
 def test_missing_preset_in_both_the_menu_and_catalog_is_detected(tmp_path, monkeypatch, qt_app, guide_file):
@@ -68,7 +71,7 @@ def test_stalled_worker_leaves_a_failure_report(tmp_path, monkeypatch):
     window = Mock()
     window.worker.wait.return_value = False
     workspace = Mock(current=window, pages=[window])
-    monkeypatch.setattr("pycme.selftest.Workspace", lambda _: workspace)
+    monkeypatch.setattr("pycme.selftest.Workspace", lambda *args, **kwargs: workspace)
     monkeypatch.setattr("pycme.selftest._exercise", Mock(side_effect=TimeoutError))
     output = tmp_path / "timeout"
     assert self_test(output) == 1
@@ -123,22 +126,10 @@ def test_example_self_test_checks_the_actual_local_guide_link(qt_app, monkeypatc
         window.set_language("zh-CN")
         with pytest.raises(ValueError, match="E02"):
             links.check(window.guide_button.click, guide_file, "E02")
+
+        # A source edit during a long example must not open a blocking dialog.
+        monkeypatch.setattr("pycme.selftest.guide_build_reason", lambda _: "Changed")
+        with pytest.raises(ValueError, match="Rebuild the offline guide"):
+            links.check(window.guide_button.click, guide_file, "run-E01-pair-v1")
     finally:
         window.close()
-
-
-def test_self_test_reads_the_filtered_research_modes(qt_app):
-    from pycme.workspace import Workspace
-    from pycme.selftest import _check_preview
-
-    workspace = Workspace()
-    try:
-        for mode, count in [(0, 2), (2, 4)]:
-            dialog = workspace.open_study(mode)
-            assert dialog.mode.count() == 2
-            assert _check_preview(dialog, mode == 2) == count
-            assert dialog.mode.currentData() == mode
-    finally:
-        workspace.close()
-        workspace.deleteLater()
-        qt_app.processEvents()

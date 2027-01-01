@@ -14,15 +14,9 @@ _ALIASES = {
     "构建并打开": "构建并打开离线教程", "推导与操作": "当前案例推导",
     "新建": "新建工程", "＋ 新建": "新建工程", "复制标签页": "duplicate",
     "工程参数": "systems", "归一化参数": "systems", "参数与图表": "systems",
-    "多种子统计": "E03", "工作区间与复核": "E04",
-    "起始种子": "seed", "输出采样数": "samples", "采样": "samples",
-    "求解器": "solver", "积分设置": "solver", "模型": "新建工程",
-    "扫描预览": "grid.layout", "演化方式": "grid.mode", "演化路径": "grid.mode",
-    "计算网格": "grid.units", "保存内容": "grid.storage", "失谐方向": "grid.direction",
-    "步长 / ps": "step", "步长 ΔT": "norm.step", "尾窗": "末段占比",
-    "CPU 进程": "CPU 并行数", "失谐 Δ": "delta", "驱动强度 X": "norm.power",
-    "独立标注": "human", "人工复核": "human", "自动候选": "candidate",
-    "下限": "low", "上限": "high", "计算与存档": "grid.storage",
+    "求解器": "solver", "积分设置与采样": "solver", "模型": "新建工程",
+    "步长 / ps": "step", "步长 ΔT": "norm.step", "每 K 步采样": "sample_every",
+    "输出间隔 / μs": "output_interval", "输出间隔 ΔT": "norm.output_interval",
 }
 _ENGLISH = {value: key for key, value in EN.items() if key in TOPICS or key in _ALIASES}
 
@@ -190,8 +184,6 @@ class HoverHelp(Qt.QObject):
                     if len(widget.toolTip()) > 250:
                         return False
                     text += "\n" + widget.toolTip()
-                if widget.property("helpLegend") and topic not in ("candidate", "human"):
-                    text += "\n" + TOPICS["grid.legend"][language]
                 self.display(widget, text, event.globalPos())
                 event.accept()
                 return True

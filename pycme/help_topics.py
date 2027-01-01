@@ -2,6 +2,34 @@
 
 # Names shared with the editor refer to the device draft by default.
 TOPICS = {
+    "pumps": (
+        "每束光有独立的失谐 Δ/2π（MHz）、功率（mW）、注入梳齿和初相位。两列只在各自填写的节点间插值。同齿输入先相干相加。",
+        "Set detuning Δ/2π (MHz), power (mW), mode and initial phase for each pump. Columns interpolate independently. Fields on the same line add coherently.",
+    ),
+    "norm.pumps": (
+        "失谐 α 和驱动强度 X 分列插值。驱动振幅为 √X。全局参考线宽决定时间和驱动尺度，各泵局部 α 只作读数。",
+        "Edit detuning α and drive intensity X independently. The field amplitude is √X. The shared linewidth sets the time and drive scales. Each local α is a readout.",
+    ),
+    "sample_every": (
+        "K 为正整数。用 h 积分，每 K 步存一帧，输出间隔 Kh。初始帧计入总数。末段不足 K 步仍计算到最后一个整步，末态单独保存。",
+        "K is a positive integer. Save every K integration steps, at intervals Kh, including the initial frame. Full steps after the last frame still contribute to the separate terminal state.",
+    ),
+    "output_interval": (
+        "DOP853 按容差自动调整步长。这里只设等距输出间隔（μs），含初始帧。",
+        "DOP853 chooses integration steps from the tolerances. Set the regular output spacing in μs. The first frame is at t = 0.",
+    ),
+    "norm.output_interval": (
+        "DOP853 按容差调整步长，在归一化慢时间上每隔 ΔT 输出一帧。",
+        "DOP853 controls the integration step from its tolerances and reports a frame every ΔT in normalized slow time.",
+    ),
+    "图中定位": (
+        "同一失谐可多次经过。点曲线选就近保存帧，再用左右箭头切换。局部时间图能区分正扫、停扫和反扫。",
+        "Click to find the nearest saved frame. The arrows cycle between visits to a detuning. Local time separates forward scans, holds and reversals.",
+    ),
+    "泵浦齿集合": (
+        "默认统计全程有过非零输入的梳齿。动态模式只计当前有输入的梳齿。同齿多束只计一次。",
+        "By default include every mode driven during the path. Dynamic selection uses the currently driven modes only. Each mode counts once.",
+    ),
     "analysis.time": (
         "拖动色块选择恒驱动区间。峰值和非泵功率须同时支持持续周期，至少三个周期且每周期至少八个采样间隔。",
         "Drag over a fixed-drive interval. Peak and comb signals need at least three sustained cycles and eight intervals per cycle.",
@@ -9,10 +37,6 @@ TOPICS = {
     "analysis.series": (
         "k = 8 时，可在 θ = jπ/4 处比较四个偶数位置与四个奇数位置的平均强度。取样角度固定，不跟随脉冲漂移。",
         "For k = 8, compare mean intensity at four even and four odd sites at θ = jπ/4. These probes do not track moving peaks.",
-    ),
-    "analysis.refine": (
-        "从原始预设重建更宽模式窗与更小步长的工程。保留现有标签，独立比较物理读数与复场。超出 CUDA 模式窗时须先选 CPU。",
-        "Start from the original preset with more modes and a smaller step. Keep the existing tab for comparison. Select CPU for windows outside the CUDA set.",
     ),
     "analysis.bands": (
         "拖动两个彩色区间选择整数模号。默认剔除泵模。相位差采用共同呼吸频率下的功率振荡相位 B−A。",
@@ -29,10 +53,6 @@ TOPICS = {
     "analysis.power": (
         "外效率只计出射梳齿，泵模需相干叠加。瞬态还需考虑腔内储能变化。独立归一化工程需指定外耦合占比。",
         "Conversion excludes the coherent pump. Include stored energy during transients. Normalized projects require an external coupling fraction.",
-    ),
-    "analysis.case": (
-        "打开本案例的成对对照或局部扫描。实验使用独立的文献协议，与单次仿真的编辑参数分开保存。",
-        "Open paired controls or local scans for this case. These use a separate protocol and preserve the single-run draft.",
     ),
     "E09": (
         "在恒驱动区间同时检查峰值和非泵功率的周期。功率振荡相位与单条梳齿的光学相位不同。",
@@ -55,16 +75,16 @@ TOPICS = {
         "Show modal intensity on the left. Choose linear or one of three dB references. Keep at least one layer visible.",
     ),
     "相位": (
-        "右轴为相位除以 2π，单位为圈。默认使用原始复场，可减去本帧腔内泵模的相位。零振幅无相位，极弱线的相位可能不可靠。",
-        "The right axis shows phase in turns. Use raw phase or subtract the intracavity pump phase in this frame. Zero amplitudes have no phase. Very weak lines can have unreliable phases.",
+        "右轴为相位除以 2π，单位为圈。默认使用原始复场，可减去本帧第一束泵浦所驱动腔模的相位。零振幅无相位，极弱线的相位可能不可靠。",
+        "The right axis shows phase in turns. Use raw phase or subtract the phase of the cavity mode driven by pump 1 in this frame. Zero amplitudes have no phase. Very weak lines can have unreliable phases.",
     ),
     "phase.gate": (
         "相对本帧最强线的强度门限，单位 dB。只隐藏低于门限的相位点，不改变参考、复场、导出或判据。",
         "Intensity threshold in dB relative to the strongest line in this frame. It only hides phase markers below the threshold. References, fields, exports and measurements stay unchanged.",
     ),
     "dB · 泵模": (
-        "同帧腔内泵模 μ = 0 为 0 dB。泵模为零时不可用。",
-        "The intracavity pump mode μ = 0 sets 0 dB in each frame. A zero pump cannot serve as a reference.",
+        "以第一束泵浦所驱动的腔内梳齿为 0 dB 参考。该梳齿振幅为零时不可用。",
+        "The cavity mode driven by pump 1 sets 0 dB in each frame. Its amplitude must be nonzero.",
     ),
     "dB · 最强线": (
         "整帧最强线为 0 dB。缩放横轴不会改变参考。",
@@ -85,22 +105,6 @@ TOPICS = {
     "E08": (
         "腔内占比以腔内总量为分母。波导输出效率以入射泵为分母，直通泵与泄漏场相干相加。",
         "The internal fraction uses the intracavity total. The output efficiency uses the input pump. Combine the bus and leakage fields coherently.",
-    ),
-    "cut.time": (
-        "各段起点用 μs 表示，首行固定为 0。新参数从切换时刻起生效，原复场连续传递。",
-        "Enter start times in µs. The first is fixed at zero. Coefficients change at the exact switch while the field stays continuous.",
-    ),
-    "cut.detuning": (
-        "表中 Δ₀/2π 用 MHz 表示。裸泵模参照还要加泵模频移，移频泵模参照直接采用表内值。",
-        "Enter Δ₀/2π in MHz. Add the pump shift for the bare reference. The shifted reference already includes it.",
-    ),
-    "cut.shift": (
-        "相对裸共振的绝对频移，单位 MHz。各行不累加。μ = 0 表示泵模。",
-        "Absolute shift from the bare resonance in MHz. Values do not accumulate across rows. μ = 0 is the pumped mode.",
-    ),
-    "cut.lock": (
-        "分段协议包含多个失谐、泵幅或色散状态。请另存完整工程，单段操作无法保留这些变化。",
-        "Several detunings, drives or resonances are set by this schedule. Save the full project to keep these changes.",
     ),
     "duplicate": (
         "将本页复制为独立可编辑的标签页。保留两套草稿、已有结果和选定帧，不复制正在运行或排队的任务。",
@@ -143,12 +147,12 @@ TOPICS = {
         "Cold resonance offset from an equidistant grid. Device units show D_int/(2π), normalized units show qμ = 2D_int/κᵣ. Pump detuning is excluded.",
     ),
     "detuning": (
-        "Δ₀ = ω₀ − ωₚ。输入 Δ₀/2π，单位 MHz。正值表示泵浦在冷腔共振的红侧。",
-        "Δ₀ = ω₀ − ωₚ. Enter Δ₀/2π in MHz. Positive values put the pump on the red side of the cold resonance.",
+        "Δ/2π 的单位是 MHz。正值表示激光低于本束光选择的冷腔或等间隔网格频率。相同失谐可能对应多个时刻。",
+        "Δ/2π in MHz. Positive detuning puts the laser below the selected cold resonance or grid frequency. One detuning can occur at several times.",
     ),
     "power": (
-        "入射到总线波导的泵浦功率，单位 mW。腔内循环功率还取决于耦合与失谐。",
-        "Pump power incident on the bus in mW. Circulating power also depends on coupling and detuning.",
+        "单束输入光的功率，单位 mW。多束同齿输入会相干干涉。",
+        "Power in mW for one input. Multiple pumps on one mode interfere coherently.",
     ),
     "复位": (
         "恢复这一图的自动缩放。保留当前帧和其他图区的视野。",
@@ -158,17 +162,13 @@ TOPICS = {
         "开关各窗口的双语说明。关闭后仍可查看路径、输入错误和运行状态。",
         "Toggle hover help across windows. File paths, errors and status messages remain available.",
     ),
-    "end_rad_s": (
-        "扫频到达的失谐 Δ₁/2π，单位 MHz。停扫后泵浦频率保持在这个值对应的位置。",
-        "Final detuning Δ₁/2π in MHz. The pump stays at this frequency setting during the hold.",
-    ),
     "phase": (
         "输入 0 到 1 的小数。泵浦相位为该数乘 2π 弧度，0 和 1 相差整整一圈。",
         "Enter a fraction of one turn from 0 to 1. Multiply by 2π for the pump phase in radians.",
     ),
     "omega0": (
-        "泵浦模的冷腔共振频率 ω₀/2π，单位 THz。实际泵浦频率由它减去失谐得到。",
-        "Cold resonance ω₀/2π of the pumped mode in THz. Subtract the detuning in matching units to find the pump frequency.",
+        "中心模 μ = 0 的冷腔频率 ω₀/2π，单位 THz。各泵的激光频率还取决于注入梳齿和失谐参考。",
+        "Cold frequency ω₀/2π of mode μ = 0, in THz. Each pump frequency also depends on its mode and detuning reference.",
     ),
     "d1": (
         "自由光谱范围 FSR = D₁/2π，单位 GHz。其倒数是参考往返时间。",
@@ -199,22 +199,6 @@ TOPICS = {
         "总线耦合引起的能量衰减率 κₑₓ/2π，单位 MHz。改变它会影响线宽、泵浦注入和输出场。",
         "Energy decay into the bus, κₑₓ/2π in MHz. It affects linewidth, pump injection and the field at the through port.",
     ),
-    "start_s": (
-        "起扫时刻，单位 μs。开始前保持起始失谐，之后线性扫至终点。",
-        "Ramp start in μs. The initial detuning is held until this time, then swept linearly.",
-    ),
-    "stop_s": (
-        "停扫时刻，单位 μs。之后继续保持终点失谐，直到仿真结束。",
-        "Ramp end in μs. Detuning stays at its final value until the simulation ends.",
-    ),
-    "finish_s": (
-        "结束时刻，单位 μs。输出点数不变时，改变总时长会改变输出间隔。",
-        "End time in μs. With a fixed sample count, changing the duration also changes the output spacing.",
-    ),
-    "samples": (
-        "保存的慢时间采样点数，含起止点。采样间隔决定能观察到多少细节。积分步长另行设置。",
-        "Number of saved slow-time samples, including both endpoints. This controls observable detail. The integration step is set separately.",
-    ),
     "seed": (
         "PCG64 根据整数种子生成一次复场微扰。新工程按 0、+1、−1… 分配。比较时还要固定算法、幅度和受扰范围。",
         "PCG64 assigns the initial perturbation in order 0, +1, −1 and outward in new projects. For numerical comparisons, fix the seed, algorithm, amplitude and perturbed range.",
@@ -236,20 +220,12 @@ TOPICS = {
         "Absolute tolerance in √photons for DOP853 near zero amplitude. Weak sidebands may be especially sensitive to this setting.",
     ),
     "norm.detuning": (
-        "α = 2(ω₀ − ωₚ)/κ，κ 取泵浦模总线宽。α > 0 为红失谐。",
-        "α = 2(ω₀ − ωₚ)/κ uses the pumped mode’s loaded linewidth. Positive α is red detuning.",
-    ),
-    "norm.end_rad_s": (
-        "停扫后保持的归一化失谐 α₁ = 2Δ₁/κ。",
-        "Final normalized detuning α₁ = 2Δ₁/κ, held after the ramp.",
+        "α = 2Δ/κᵣ。全局参考模的加载线宽 κᵣ 对所有输入光相同。局部 α 按该泵的冷腔失谐与本模线宽计算。",
+        "α = 2Δ/κᵣ uses the shared reference linewidth. The separate local α uses each pump’s cold detuning and its own mode linewidth.",
     ),
     "norm.power": (
-        "X = |F|² 是无量纲驱动强度。从工程参数转换时取起扫值。归一化扫频只改变失谐，保持 X 不变。",
-        "X = |F|² is the dimensionless drive intensity. Conversion takes its initial value. A normalized sweep varies detuning while holding X fixed.",
-    ),
-    "norm.drive": (
-        "|F| 是无量纲泵浦场幅，平方后得到 X。相位单独填写。",
-        "|F| is the dimensionless pump amplitude. Square it to get X. Enter the phase separately.",
+        "X 是单束光的归一化驱动强度，复驱动振幅的模为 √X。",
+        "X is the normalized drive intensity of one pump. Its field amplitude is √X.",
     ),
     "norm.d2": (
         "d₂ = D₂/κ。μ 模的二阶归一化积分色散为 d₂μ²，常用 LLE 写法有 β = −2d₂。",
@@ -262,18 +238,6 @@ TOPICS = {
     "norm.kappa_ex": (
         "实际器件的 κₑₓ/κ。改变它会改变器件和驱动的换算。未标定工程另有分析用 η。",
         "Device coupling fraction κₑₓ/κ. Changing it affects the device and drive conversion. Uncalibrated projects have a separate analysis η.",
-    ),
-    "norm.start_s": (
-        "归一化起扫时刻 T₁ = κt₁/2。之前保持起始失谐。",
-        "Normalized ramp start T₁ = κt₁/2. The initial detuning is held before this time.",
-    ),
-    "norm.stop_s": (
-        "归一化停扫时刻 T₂ = κt₂/2。T₂ 到 T₃ 是停扫观察区间。",
-        "Normalized ramp end T₂ = κt₂/2. The interval from T₂ to T₃ is the hold.",
-    ),
-    "norm.finish_s": (
-        "归一化结束时刻 T₃ = κt₃/2。延长保持区间可以检验暂态是否消失。",
-        "Normalized end time T₃ = κt₃/2. A longer hold can reveal whether transients decay.",
     ),
     "norm.step": (
         "无量纲 RK4 步长 h = κΔt/2。用 h/2 复算可检验目标观测量对步长的敏感性。",
@@ -312,16 +276,16 @@ TOPICS = {
         "Double-precision CUDA RK4 needs a supported centered mode window and FFT. Choose CPU for direct summation or DOP853.",
     ),
     "腔内频谱": (
-        "每根谱线对应一个腔模。μ = 0 是泵浦模。滚轮缩放，拖动平移，右上角复位。",
-        "Each line represents one cavity mode. μ = 0 is the pumped mode. Scroll to zoom, drag to pan and use Reset zoom to fit.",
+        "每根谱线对应一个腔模。μ = 0 是中心模，泵可注入其他模。滚轮缩放，拖动平移。",
+        "Each line is a cavity mode. μ = 0 marks the center. Pumps may drive any retained mode. Scroll to zoom and drag to pan.",
     ),
     "快时间波形": (
         "同一慢时间帧内把各模复场相干相加，得到一圈的包络。滚轮缩放，拖动平移。",
         "Coherently sum the modes at one slow-time sample to reconstruct one round trip. Scroll to zoom or drag to pan.",
     ),
     "模号 μ": (
-        "μ = 0 标记泵浦模，正负整数按相邻模式计数。归一化视图使用模号。",
-        "μ = 0 marks the pump. Signed integers count modes relative to it. The normalized view uses indices.",
+        "μ 从中心模 0 向两侧按相邻模式计数。输入光可以注入任意保留模式。",
+        "Count adjacent modes from the central μ = 0. A pump can drive any retained mode.",
     ),
     "冷腔 THz": (
         "冷腔共振频率，单位 THz。包含积分色散，尚未计入泵浦引起的 Kerr 频移。",
@@ -384,36 +348,24 @@ TOPICS = {
         "Slow time t in μs. Each sample contains a whole round trip. The vertical line marks the selected frame.",
     ),
     "T": (
-        "慢时间 T = κt/2，κ 为泵浦模的总能量衰减率。竖线标出当前样本。",
-        "Slow time T = κt/2, using the pump mode’s loaded energy decay rate. The vertical line marks the current sample.",
+        "慢时间 T = κᵣt/2。κᵣ 取全局参考模的总能量衰减率。竖线标出当前样本。",
+        "Slow time T = κᵣt/2 uses the total energy decay rate of the shared reference mode. The cursor marks the selected sample.",
     ),
     "腔内循环功率": (
-        "一圈平均循环功率 = FSR × 腔内能量，单位 W。按各模冷腔频率加权。实线含泵浦模，虚线去掉 μ = 0。",
-        "Mean circulating power in W is FSR times cavity energy, weighted by cold resonances. The solid line includes the pump. The dashed line excludes μ = 0.",
+        "一圈平均循环功率 = FSR × 腔内能量，单位 W。各模按自己的冷腔频率加权。",
+        "Mean circulating power in W equals FSR times cavity energy. Each mode uses its own cold frequency.",
     ),
     "归一化平均强度": (
-        "一圈平均归一化强度为 Σ|uμ|²。实线含泵浦模，虚线只求非零模之和。",
-        "Round-trip mean normalized intensity Σ|uμ|². The solid line includes the pump. The dashed line sums only nonzero modes.",
+        "腔内按所选梳齿求和 Σ|uμ|²，归一化尺度由全局参考模决定。",
+        "Sum |uμ|² over the selected cavity modes using the common reference scale.",
     ),
     "波导输出功率": (
-        "波导输出用 νₚ + μ·FSR 近似换算为 mW。实线包含入射光与腔泄漏场在泵浦模的相干干涉，虚线只计非零模。",
-        "Through power in mW uses the approximate grid νₚ + μ·FSR. The solid line includes coherent pump–leakage interference. The dashed line excludes the pumped mode.",
+        "波导输出用参考梳格换算为 mW。同齿入射光和腔泄漏场先相干干涉，再统计功率。",
+        "Through-port power in mW uses the reference grid. Incident light and cavity leakage interfere on each mode before summation.",
     ),
     "相对输出光子流": (
-        "输出与入射光子流之比，无量纲。需要非零驱动、各模一致的损耗及假设 η。实线计入泵浦干涉，虚线去泵浦。",
-        "Dimensionless output-to-input photon flux ratio. Requires nonzero drive, uniform loss and assumed η. The solid line includes pump interference. The dashed line omits the pump.",
-    ),
-    "总量与梳齿": (
-        "实线显示总量，虚线排除 μ = 0。两条曲线共用同一位置、时间轴和单位。",
-        "Solid shows the total. Dashed omits μ = 0. Both traces refer to the same location, time axis and units.",
-    ),
-    "仅总量": (
-        "显示全部保留模式的总量，含 μ = 0。波导端的泵浦项含相干干涉。",
-        "Sum all retained modes including μ = 0. At the through port the pump term includes coherent interference.",
-    ),
-    "仅梳齿 · 去泵浦": (
-        "只保留 μ ≠ 0 的梳齿，等效于理想滤除泵浦模。直接对非零模求和。",
-        "Sum μ ≠ 0 directly, as for an ideal filter that rejects the entire pumped mode.",
+        "归一化输出 X_out 在驱动强度单位下计量同齿干涉。未标定时需给出 η。关泵后仍能读出腔中余场的泄漏。",
+        "X_out uses drive-intensity units and includes coherent interference. Uncalibrated output requires η. Residual photon leakage remains visible after switch-off.",
     ),
     "＋ 添加图区": (
         "增加一个独立图区，最多同时显示三个。同一种图可用不同坐标或单位并排比较。",
@@ -476,8 +428,8 @@ TOPICS = {
         "Create a device from a mode table CSV. Parameter and dispersion JSON must match the current units.",
     ),
     "tabs.full": (
-        "已打开 10 个工程或案例。请先关闭其中一页。二维扫描、多种子统计和工作区间页仍可单独使用。",
-        "All 10 project and example tabs are in use. Close one to open another. The three research tabs remain available.",
+        "已打开 10 个工程或案例。请先关闭其中一页。",
+        "Ten projects or examples are open. Close one tab first.",
     ),
     "project.export": (
         "保存当前输入、色散、上次计算结果或选中时刻的频谱。结果与频谱需要先运行或打开存档。",
@@ -564,8 +516,8 @@ TOPICS = {
         "Return to the normalized draft with its edits and existing result.",
     ),
     "从工程重新转换": (
-        "用当前工程输入重建归一化一侧。按起扫频率固定 X，保留失谐扫描和原工程。",
-        "Rebuild the normalized draft from the current device. Fix X at the starting pump frequency and keep the detuning sweep and device draft.",
+        "用当前器件、输入光和积分设置重新生成归一化草稿。注意线性插值的列从输入功率变为归一化驱动强度。",
+        "Rebuild the normalized draft from the current device, inputs and solver. The interpolated column now represents drive intensity X.",
     ),
     "使用归一化默认值": (
         "用归一化模板或内置默认值替换归一化草稿。工程侧不变。",
@@ -584,8 +536,8 @@ TOPICS = {
         "Restore the default three plots and pane sizes for this project type. The other layout is retained.",
     ),
     "仿真": (
-        "选择计算后端，开始或取消当前任务，或打开二维扫描。",
-        "Select a backend, run or cancel a job, or set up a two-dimensional scan.",
+        "选择后端，运行或取消当前工程。从已保存的复场可另起一次停扫续算。",
+        "Choose a backend, run or cancel the project. A saved field can start a separate hold.",
     ),
     "运行仿真": (
         "检查并提交当前输入。全程序按提交顺序运行，等待和运行期间可复制本页继续调参。",
@@ -599,33 +551,13 @@ TOPICS = {
         "控制下一次求解。关于窗口可核对上次实际使用的设备。",
         "Select the backend for the next run. Check About for the device used for the last result.",
     ),
-    "grid.source": (
-        "请先切换到非分段工程并选择可用的计算后端，然后打开扫描。",
-        "Select a project without segments and an available backend before opening a scan.",
-    ),
-    "grid.busy": (
-        "任务尚未结束。请先完成或撤回对应任务，再更换输入。",
-        "Finish or cancel the pending task before replacing its inputs.",
-    ),
-    "grid.backend": (
-        "请先为当前工程选择可用的计算后端。",
-        "First select an available backend for this project.",
-    ),
-    "二维扫描": (
-        "首次打开复制本页输入，再次打开回到已有网格。切换工程后如需重建，选择“用本页参数更新二维扫描”。",
-        "The first visit copies this tab’s inputs. Later visits return to the existing map. Use Replace scan inputs from this tab to start over.",
-    ),
-    "用本页参数更新二维扫描…": (
-        "确认后用当前页重建扫描输入。先另存需要保留的网格、停扫结果和复核。",
-        "Replace the scan configuration with this tab’s inputs after confirmation. First save any maps, hold results and reviews you need.",
-    ),
     "固定失谐续算…": (
-        "在连续扫频结果中选点，从相应复场保持失谐继续计算，检查动态状态能否维持。",
-        "Select points from a continuous sweep and evolve their fields at fixed detuning to check persistence.",
+        "从选中帧或积分末态的复场和累计相位出发，保持各束光的频率和功率继续计算。",
+        "Continue from the selected frame or integrated terminal field. Keep the accumulated phases, frequencies and powers.",
     ),
     "示例": (
-        "在新标签页载入算例。多种子统计与工作区间研究各有一个独立标签页。",
-        "Open a case in a new tab. Seed statistics and operating maps each have one dedicated tab.",
+        "在新标签页载入单次工程。需要多次对照时，可在离线教材中导出脚本。",
+        "Load one project in a new tab. For repeated comparisons, download a script from the offline guide.",
     ),
     "七模短时验证": (
         "七模短程算例可用于检查安装、求解器和导出。",
@@ -804,8 +736,8 @@ TOPICS = {
         "Keep the original mode table and create a device project without interpolation or fitting.",
     ),
     "dint": (
-        "积分色散 Dint = ωμ − ω₀ − μD₁，原始单位 rad/s。泵浦模取零。",
-        "Integrated dispersion Dint = ωμ − ω₀ − μD₁ in rad/s. It vanishes at the pump.",
+        "积分色散 Dint = ωμ − ω₀ − μD₁，单位 rad/s，中心模取零。",
+        "Integrated dispersion Dint = ωμ − ω₀ − μD₁ in rad/s. It vanishes at the center mode.",
     ),
     "dint.mhz": (
         "原始积分色散除以 2π 并换算为 MHz。保留每个模式的原始值。",
@@ -819,377 +751,17 @@ TOPICS = {
         "逐模外耦合能量衰减率 κₑₓ，原始单位 s⁻¹。除以 2π 得 Hz。",
         "External coupling rate κₑₓ of each mode in s⁻¹. Divide by 2π to obtain Hz.",
     ),
-    "独立起算": (
-        "每个工作点从相同的项目初场独立演化。适合比较不同参数对同一初场的影响。",
-        "Start every point from the same project field. Compare the response to different parameters with the initial field held fixed.",
-    ),
-    "共用制备态": (
-        "先用项目参数制备一次，再把同一复场分别带入各个目标点。",
-        "Prepare once at the project conditions and use that same complex field at every target.",
-    ),
-    "连续扫频": (
-        "每行连续改变失谐。图上是扫频中的动态样本，判断稳定性前请选点停扫续算。",
-        "Sweep detuning continuously along each row. Points are dynamic samples. Hold selected points before assessing stability.",
-    ),
-    "点间继承": (
-        "各行独立。沿该行逐点保持，下一点继承上一点末态，正反向可能经历不同路径。",
-        "Start each row independently. Dwell at each point and pass its final field to the next. The two directions can follow different paths.",
-    ),
-    "正向": (
-        "从低失谐走向高失谐。失谐定义为冷腔共振频率减去泵浦频率。",
-        "Move from lower to higher detuning, defined as the cold resonance minus the pump frequency.",
-    ),
-    "反向": (
-        "从高失谐走向低失谐。路径依赖可能使同一坐标出现不同结果。",
-        "Move from higher to lower detuning. Path dependence can produce different results at the same coordinates.",
-    ),
-    "往返": (
-        "沿同一路径去程再回扫。两个方向各自保留读数，可检查滞回。",
-        "Sweep out and back. Readings are kept by direction to investigate hysteresis.",
-    ),
-    "工程量 · MHz / mW": (
-        "横轴为泵浦失谐 Δ/2π，单位 MHz。纵轴为总线入射功率，单位 mW。",
-        "Horizontal axis: pump detuning Δ/2π in MHz. Vertical axis: incident power in mW.",
-    ),
-    "归一化 · α / X": (
-        "横轴为归一化失谐 α，纵轴为归一化驱动强度 X。二者均无量纲。",
-        "Axes show normalized detuning α and normalized drive intensity X. Both are dimensionless.",
-    ),
-    "每点复场与统计": (
-        "每点保留对应复场及统计。可查看频谱、波形或从选中点继续演化。",
-        "Store each point’s field and statistics. Inspect its spectrum and waveform or continue from the selected field.",
-    ),
-    "轻量 · 只存统计": (
-        "存档仅保留统计。重开后如需复场或继续计算，先按原协议复算并核对。",
-        "Store statistics only. Replay and check the original protocol to recover fields after reopening.",
-    ),
-    "完整轨迹与统计": (
-        "保留所有请求的复场样本和统计。可逐帧回看，文件随采样数和模式数增长。",
-        "Store every requested field sample and the statistics. Browse the time history at a storage cost proportional to samples and modes.",
-    ),
-    "CPU 并行数": (
-        "并行求解独立任务的 CPU 进程上限。相互继承的点按路径顺序推进。进程越多占用的内存越多。",
-        "Maximum CPU workers for independent jobs. Dependent points follow path order. More workers use more memory.",
-    ),
-    "GPU 组宽": (
-        "GPU 同时处理的独立轨迹数上限。更大的批量占用更多显存，实际并行数受任务依赖限制。",
-        "Maximum number of independent trajectories grouped on the GPU. Larger batches use more memory and depend on available parallel work.",
-    ),
-    "estimate": (
-        "估算工作内存、输出大小及 GPU 计算数组。驱动、运行库和额外缓存可能增加实际占用。",
-        "Estimates for working memory, saved data and GPU arrays. Drivers, libraries and caches add to actual usage.",
-    ),
-    "prepare": (
-        "先在原工程参数下演化这段时间，再复制末态到各个目标点。单位见左侧。",
-        "Evolve for this duration at the original settings. Copy the final field to the targets. Use the displayed time unit.",
-    ),
-    "duration": (
-        "固定点的演化时长，或每一行单程扫频时长。按标签使用 μs 或归一化慢时间 T。",
-        "Time per held point or per one-way sweep of a row. Enter μs or normalized slow time T as labeled.",
-    ),
-    "hold.duration": (
-        "从每个已选动态样本开始，固定当时的失谐和驱动继续演化。按显示的 μs 或 T 输入时长。",
-        "Continue each selected sample at its instantaneous detuning and drive. Enter a duration in the displayed μs or T.",
-    ),
-    "末段占比": (
-        "取演化末段的指定百分比统计波动和周期性。尾窗过短或采样过稀时难以判断稳定性。",
-        "Fraction of the final interval used to estimate fluctuations and periodicity. Short or sparsely sampled tails can be inconclusive.",
-    ),
-    "点数": (
-        "沿对应轴布置的网格点数。两轴点数相乘得到单个方向的工作点数。",
-        "Number of points on this axis. Multiply both axis counts to obtain the number of points in one direction.",
-    ),
-    "运行扫描": (
-        "按左侧配置运行新扫描，替换当前窗口的结果。请先保存需要保留的复核。",
-        "Run a new scan with the settings on the left. Save any reviews before replacing the displayed results.",
-    ),
-    "打开结果": (
-        "打开扫描或停扫存档。左侧新扫描设置独立保留。",
-        "Open a scan or hold archive. Settings for a new scan on the left are separate.",
-    ),
-    "另存结果": (
-        "将当前扫描或停扫结果及人工复核写入新文件，不覆盖已有文件。",
-        "Write the selected scan or hold and its manual reviews to a new file. Existing files are protected.",
-    ),
-    "按存档复算": (
-        "使用存档的工程、网格和后端复算，核对各点统计和候选，再使用重建的复场。",
-        "Replay the saved project, grid and backend. Compare statistics and candidates before using reconstructed fields.",
-    ),
-    "allPoints": (
-        "选中结果中的全部方向。往返扫描在同一坐标保留两次到访。",
-        "Select points in every direction. A round trip can visit the same coordinate twice.",
-    ),
-    "停扫续算": (
-        "以选中点的复场为初态，保持该点失谐继续计算。沿用原求解器、后端和存储方式。",
-        "Start from each selected field and hold detuning fixed. Keep the original solver, backend and storage mode.",
-    ),
-    "记录人工复核": (
-        "把判断记在当前工作点上。请另存对应结果以便下次打开。",
-        "Attach your decision to this point. Save the corresponding result to retain it after reopening.",
-    ),
-    "工作点分布": (
-        "单击选择工作点，拖动框选多个点。颜色对应当前图层，扫频中的点需要停扫后再判稳。",
-        "Click a point or drag over a region. Colors represent the selected layer. Hold sweep samples before assessing stability.",
-    ),
-    "光谱与波形": (
-        "查看选中点的复场。仅保存统计时需要先复算，完整轨迹可拖动滑块逐帧观察。",
-        "Inspect the selected field. Statistics-only archives need a replay. Full trajectories support frame browsing.",
-    ),
-    "全部观测量": (
-        "逐项查看选中点的观测量。不同物理尺度与演化方式可提供的读数不同。",
-        "Inspect the selected point’s observables. Availability depends on physical scales and the evolution protocol.",
-    ),
-    "dataset": (
-        "切换本次扫描和后续停扫结果。另存操作只保存当前选中的结果及其复核。",
-        "Switch between scan and hold results. Saving includes only the selected result and its reviews.",
-    ),
-    "gridFrame": (
-        "查看实际保留的复场采样帧。只存工作点时，没有中间帧可供查看。",
-        "Browse the stored field samples. A single point field does not include intermediate frames.",
-    ),
-    "point": (
-        "按存档编号定位工作点。往返扫描中相同坐标的不同到访有不同编号。",
-        "Select by record number. Outbound and return visits to the same coordinate have different numbers.",
-    ),
-    "side_fraction": (
-        "非泵浦模光子数之和占总光子数的比例。它描述腔内的光谱分配。",
-        "Fraction of intracavity photons in modes other than the pump. It describes the modal distribution.",
-    ),
-    "contrast": (
-        "一圈内包络强度的最大值除以平均值。连续波的峰均比约为 1。",
-        "Maximum envelope intensity divided by its round-trip mean. A continuous wave has a ratio near one.",
-    ),
-    "comb_fraction": (
-        "当峰区数 n ≥ 2 时，统计模号为 n 的整数倍的非零模在边带光子数中的占比。",
-        "For n ≥ 2 peak regions, fraction of sideband photons at nonzero multiples of n.",
-    ),
-    "bandwidth_modes": (
-        "以各模光子数为权重，计算模号相对加权中心的标准差，单位为模式间隔。",
-        "Photon-weighted standard deviation of mode index around its weighted mean, in mode spacings.",
-    ),
-    "span": (
-        "尾窗峰峰差除以尾窗平均值。未标定时用归一化总强度，有器件尺度时使用腔内能量。",
-        "Peak-to-peak variation divided by the tail mean. Uses cavity energy or, without calibration, total normalized intensity.",
-    ),
-    "periodicity": (
-        "尾窗去均值加窗后，最强可分辨频率及相邻两格的功率占交流功率的比例。采样不足时零值不能排除周期运动。",
-        "Fraction of AC power in three bins around the strongest resolved frequency of the windowed, mean-subtracted tail. Zero can reflect insufficient sampling.",
-    ),
-    "tail_samples": (
-        "用于尾窗统计的实际帧数。连续扫频中的工作点只代表单个动态样本。",
-        "Actual number of samples in the tail. An operating point on a continuous sweep represents a single dynamic sample.",
-    ),
-    "energy_j": (
-        "腔内各模光子数按 ℏωμ 加权求和，单位 pJ。乘以 FSR 可得到平均循环功率。",
-        "Cavity energy in pJ sums modal photons weighted by ℏωμ. Multiply energy by the FSR for mean circulating power.",
-    ),
-    "peak_w": (
-        "由包络峰值按 ℏω₀·FSR 换算的瞬时循环峰值功率，单位 W，采用窄带近似。",
-        "Instantaneous peak circulating power in W using the narrowband factor ℏω₀·FSR.",
-    ),
-    "width_s": (
-        "最强峰两侧半高交点之间的宽度，按标注读取 fs 或 ps。没有独立峰区时无定义。",
-        "Width between the strongest peak’s half-height crossings. Read fs or ps as labeled. Undefined without an isolated region.",
-    ),
-    "bandwidth_hz": (
-        "以光子数加权的模号标准差乘以 FSR，按 THz 显示。",
-        "Photon-weighted standard deviation of mode index multiplied by the FSR, displayed in THz.",
-    ),
-    "energy_u": (
-        "Σ|uμ|² 是一圈平均归一化强度，无量纲。",
-        "Σ|uμ|² is the dimensionless mean normalized intensity around the ring.",
-    ),
-    "peak_u": (
-        "一圈内 |u(θ)|² 的最大值，保留不同帧的相对高度。",
-        "Maximum |u(θ)|² over one round trip, with a common scale across frames.",
-    ),
-    "width_rad": (
-        "最强峰的半高全宽，单位 rad。补充器件尺度后可除以 D₁ 换成时间。",
-        "Angular FWHM of the strongest peak in rad. With device scales, divide by D₁ to obtain time.",
-    ),
-    "candidate": (
-        "由尾窗和末态特征得到的自动候选，只供探索。请结合时序、频谱和独立判断复核。",
-        "Exploratory classification from the tail and final field. Check it against the time series, spectrum and independent judgment.",
-    ),
-    "human": (
-        "人工判读记录。信息不足时可选问号。它与算法候选和文献标签分开保存。",
-        "Manual review. Choose ? for insufficient evidence. Your decision is kept separate from predictions and published labels.",
-    ),
-    "?": (
-        "证据不足，暂不判定。可延长演化或加密采样后再看。",
-        "Insufficient evidence. Consider a longer hold or denser sampling before deciding.",
-    ),
-    "未标注": (
-        "此点尚未记录判断。选择状态后点击记录人工复核。",
-        "No decision has been recorded. Choose a state and record the review.",
-    ),
-    "CW": (
-        "CW 为连续波。检查场是否近似均匀、边带是否很弱，并确认时间演化。",
-        "CW means continuous wave. Check field uniformity, weak sidebands and temporal evolution.",
-    ),
-    "SMI": (
-        "SMI 为稳定的调制不稳定性图案。检查空间周期结构是否在尾窗中保持。",
-        "SMI denotes a stable modulation-instability pattern. Check whether its spatial periodicity persists in time.",
-    ),
-    "UMI": (
-        "UMI 为不稳定的调制不稳定性状态。结合较长的时间序列和光谱判读。",
-        "UMI denotes an unstable modulation-instability state. Inspect a sufficiently long time series and the spectrum.",
-    ),
-    "UCS": (
-        "UCS 为不稳定腔孤子状态。结合脉冲形态和随时间变化的证据判断。",
-        "UCS denotes unstable cavity solitons. Examine pulse shape together with evidence of temporal variation.",
-    ),
-    "SCS": (
-        "SCS 为稳定腔孤子状态。核对局域脉冲是否持续，单帧尖峰不足以判稳。",
-        "SCS denotes stable cavity solitons. Verify a persistent localized pulse. A single sharp peak is insufficient.",
-    ),
-    "E03  快速教学": (
-        "E03 用少量不同初始种子演示分布的生成过程。小样本不能确定产生概率。",
-        "E03 demonstrates histogram formation with a few initial seeds. A small sample cannot establish a formation probability.",
-    ),
-    "E03  科研规模": (
-        "E03 默认 1000 个种子。从频数、累计分布和区间估计比较统计结论。",
-        "E03 defaults to 1,000 seeds. Compare counts, cumulative distributions and intervals to assess statistical conclusions.",
-    ),
-    "E04  四个代表点": (
-        "E04 使用同一制备态，分别进入四个工作点。独立观察后再查看候选和论文标签。",
-        "E04 uses a common preparation for four operating points. Review independently before revealing candidate and paper labels.",
-    ),
-    "E04  二维扫描": (
-        "E04 在归一化失谐 Δ 和驱动 X 上取样。观察工作区间，对边界和未定点保留判断。",
-        "E04 samples normalized detuning Δ and drive X. Inspect operating regions and treat boundaries and undecided points cautiously.",
-    ),
-    "样本": (
-        "E03 从起始种子开始依次取样。增加样本数能改善频率估计，同时增加计算量。",
-        "E03 uses consecutive seeds starting at the chosen value. Larger samples improve frequency estimates at a higher compute cost.",
-    ),
-    "仅种子与环境": (
-        "记录复算所需的输入和运行环境，重新打开后按需复算。当前会话中的轨迹不随之存档。",
-        "Save replay inputs and runtime information. Recompute on demand after reopening. In-session trajectories are not archived.",
-    ),
-    "分层保存": (
-        "部分任务保留完整轨迹，其余保留尾段复场和全程统计。可指定额外的完整任务。",
-        "Keep full trajectories for selected tasks and tail fields with time-series statistics for the rest. Add full tasks by number.",
-    ),
-    "全部完整": (
-        "为每项任务保留请求的所有复场样本。大批量运行前核对预计存储量。",
-        "Retain all requested field samples for every trajectory. Check the storage estimate before a large run.",
-    ),
-    "额外全存编号": (
-        "输入从 1 开始的批次任务编号，用逗号分隔。仅在分层保存时使用。",
-        "Enter one-based task numbers separated by commas. Applies to tiered storage only.",
-    ),
-    "显示候选与论文标签": (
-        "为保留独立判断，请先阅读时序、频谱和波形，记录意见后再打开对照。",
-        "Inspect the time series, spectrum and waveform independently. Record your assessment before revealing comparisons.",
-    ),
-    "新建批次并运行": (
-        "选择新目录保存批次。每项任务沿用当前研究方案的物理参数与演化协议。",
-        "Select a new folder for this batch. Each task follows the current study’s physical parameters and evolution protocol.",
-    ),
-    "重开批次": (
-        "读取已有批次和复核。仅保存了复算信息时，需手动选择任务再计算。",
-        "Read an existing batch and its reviews. For replay-only storage, select tasks to recompute.",
-    ),
-    "复算选中": (
-        "按保留的输入重新计算所选任务，不使用当前编辑器中的参数。",
-        "Recompute the selected task from its saved inputs, independently of current editor values.",
-    ),
-    "整批复算": (
-        "按原协议复算整个批次。先核对任务数、后端和预计耗时。",
-        "Replay the batch under its original protocol. Check the task count, backend and estimated cost first.",
-    ),
-    "保存人工复核": (
-        "把自己的判断与任务关联。候选和论文标签不替代你的独立判断。",
-        "Associate your decision with the selected task. Candidate and paper labels are separate from your review.",
-    ),
     "导出": (
-        "导出逐条任务数据、批次图表统计或峰区频数。",
-        "Export task data, chart statistics or peak-region counts.",
-    ),
-    "逐条 CSV": (
-        "按任务逐行导出。盲评时请保持候选和论文标签隐藏。",
-        "Export one row per task. Keep candidate and paper labels hidden during independent review.",
-    ),
-    "批次图表与统计": (
-        "保存本次显示的分布或工作点统计，便于继续分析。",
-        "Save the distribution or operating-point statistics for further analysis.",
-    ),
-    "复制峰区频数": (
-        "将各个末态峰区数对应的样本数复制到剪贴板。",
-        "Copy the sample count for each final peak-region number to the clipboard.",
+        "将计算结果保存为 HDF5，或导出当前帧的频谱 CSV。",
+        "Save the result as HDF5 or export the current spectrum to CSV.",
     ),
     "关闭窗口": (
         "返回主窗口。保存有用的结果和人工意见后再关闭。",
         "Return to the main window. Save needed results and reviews before closing.",
     ),
-    "task": (
-        "编号从 1 开始，指向该批次中的一条任务。点击行查看对应数据。",
-        "One-based task number in this batch. Select its row to inspect the available data.",
-    ),
-    "jobStatus": (
-        "检查任务是否完成、取消、失败或缺失。保留原始失败信息，避免把缺失结果当作零。",
-        "Check completion, cancellation, failure or missing data. Missing outcomes are not zero measurements.",
-    ),
-    "retained": (
-        "前者为保留或已缓存的帧数，后者为请求的采样数。重开后可按存储方式复算。",
-        "Stored or cached frames followed by requested samples. Replay availability depends on storage.",
-    ),
-    "delta": (
-        "文献所用的归一化失谐 Δ，按泵浦频率相对冷腔共振的位置定义。Δ 为正表示红失谐。",
-        "Normalized detuning Δ in the paper’s convention. Positive Δ means red detuning from the cold resonance.",
-    ),
-    "paper": (
-        "论文报告的对照信息。独立复核时隐藏，空白表示未显示或无可用标签。",
-        "Published comparison information. Hidden during independent review. A blank can mean hidden or unavailable.",
-    ),
-    "frequency": (
-        "各末态峰区数对应的样本占比。青色是本次，棕色是对论文图的估读。",
-        "Fraction of samples at each final region count. Teal shows this run, brown the values read from the paper.",
-    ),
-    "cumulative": (
-        "峰区数小于等于横轴值的样本占比。累计曲线的最大间距 D 用于描述分布差异。",
-        "Fraction with count at or below the horizontal coordinate. The maximum gap D describes differences between cumulative distributions.",
-    ),
-    "distribution": (
-        "本次单峰比例附 95% 二项区间。与论文图估读值的距离 D 只描述分布差异。",
-        "The one-region fraction includes a 95% binomial interval. D describes distance to the distribution read from the paper.",
-    ),
-    "study.map": (
-        "点选一个工作点查看可用数据。颜色只反映当前图层。叉号表示读数缺失。",
-        "Select a point to inspect available data. Colors follow the selected layer. A cross marks missing data.",
-    ),
-    "study.time": (
-        "慢时间以 μs 表示。全程序列用来检查尾段波动及脉冲是否保持。",
-        "Slow time in μs. Inspect the full time series for tail fluctuations and pulse persistence.",
-    ),
-    "study.estimate": (
-        "预计用量由模式数、步数、任务数和保存策略决定。GPU 版批次使用按需复算。",
-        "Estimates reflect mode window, steps, task count and storage. GPU ensembles use on-demand replay.",
-    ),
     "solver": (
         "选择 RK4 固定步长或 CPU DOP853 自适应积分。改变算法后应重新检查观测量收敛。",
         "Choose fixed-step RK4 or adaptive CPU DOP853. Recheck observable convergence when switching algorithms.",
-    ),
-    "grid.layout": (
-        "横轴失谐，纵轴驱动。点数、方向和演化协议共同决定计算量。",
-        "Detuning runs horizontally and drive vertically. Counts, direction and evolution protocol determine workload.",
-    ),
-    "grid.units": (
-        "选择网格坐标所用的参数。独立未标定工程仅使用归一化坐标。",
-        "Choose the grid coordinate convention. Uncalibrated projects use normalized axes only.",
-    ),
-    "grid.storage": (
-        "选择保留复场样本的范围，影响重开结果后能否直接浏览和续算。",
-        "Select which fields to store. This determines whether browsing and continuation are available without replay.",
-    ),
-    "grid.direction": (
-        "确定沿失谐轴的运动方向。正反扫描的同一坐标可能对应不同历史。",
-        "Choose the path along detuning. The same point can have different histories in the two directions.",
-    ),
-    "grid.mode": (
-        "选择各工作点独立起算、共用制备态、连续扫频或依次继承。路径影响到达的状态。",
-        "Start independently, share a preparation, sweep continuously or inherit each previous field. The path can affect the final state.",
     ),
     "dismiss": (
         "关闭此对话框，放弃尚未确认的更改。",
@@ -1199,22 +771,6 @@ TOPICS = {
         "确定并应用这次修改。",
         "Confirm and apply these changes.",
     ),
-    "grid.legend": (
-        "浅色到深色表示数值由低到高，叉号表示缺值。",
-        "Light to dark runs from low to high. A cross marks missing data.",
-    ),
-    "hold.result": (
-        "停扫与原扫描分开保留。切换后请核对图轴、来源和当前要保存的结果。",
-        "Holds and the original map are separate. Check the axes and source before saving the selected result.",
-    ),
-    "low": (
-        "该轴的最小取值。请核对当前网格的坐标单位。",
-        "Smallest coordinate on this axis. Check the units of the current grid.",
-    ),
-    "high": (
-        "该轴的最大取值。往返扫描会沿该轴返回起点。",
-        "Largest coordinate on this axis. A round trip returns along the same axis.",
-    ),
     "source": (
         "色散预览反映当前有效输入。其他曲线与结果导出使用上一次实际运行的设置和初态。",
         "Dispersion previews current valid inputs. Other plots and result exports use the inputs and initial field of the previous run.",
@@ -1222,9 +778,5 @@ TOPICS = {
     "fit": (
         "输入为按模式排列的原始表格。检查表头中的频率单位与衰减率。",
         "Inspect the mode-resolved input table. Check frequency units and decay rates in its headings.",
-    ),
-    "axis.label": (
-        "横轴失谐和纵轴驱动给出网格位置。对照时请确认使用相同的参数表示。",
-        "Detuning and drive locate each grid point. Compare in the same parameter convention.",
     ),
 }

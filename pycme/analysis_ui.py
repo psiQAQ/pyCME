@@ -1,4 +1,4 @@
-"""Read-only Qt inspector shared by documents, grid points and retained study frames."""
+"""Read-only Qt inspector for the active single simulation."""
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
@@ -14,7 +14,6 @@ from .localization import StatusLabel, translate_widgets
 from .messages import tr, translate_error
 from .normalized import scales
 from .plot_axes import PlotWidget
-from .solve import Trajectory
 
 
 PAGES = {"time": "时间动力学", "space": "空间结构", "spectrum": "光谱与色散", "power": "功率与效率"}
@@ -28,29 +27,10 @@ REASONS = {
 }
 
 
-def _source(page, kind):
-    if kind == "project":
-        panel = page.case_panel
-        if panel is not None and not panel.isHidden():
-            if panel.trajectory is None:
-                return None
-            return panel.project, panel.trajectory, panel.playback
-        if page.result is None:
-            return None
-        return page.analysis_view(page.project), page.result, page.playback
-    if kind == "grid":
-        from .grid import analysis_input
-        point = getattr(page, "field_point", None)
-        if point is not None:
-            return *analysis_input(page.result, point), page.playback
-    elif kind == "batch":
-        record = getattr(page, "record", None)
-        if record is not None and len(record.indices):
-            continuous = np.all(np.diff(record.indices) == 1)
-            status = record.status if continuous else "sparse"
-            r = Trajectory(record.time[record.indices], record.fields, status)
-            return record.project, r, page.playback
-    return None
+def _source(page):
+    if page.result is None:
+        return None
+    return page.analysis_view(page.project), page.result, page.playback
 
 
 def release_analysis(page):
@@ -66,17 +46,13 @@ def translate_analysis(page):
         dialog.translate()
 
 
-def analysis_menu(page, bar, kind):
+def analysis_menu(page, bar):
     menu = page.analysis_menu = bar.addMenu("分析")
     actions = page.analysis_actions = {}
     page.analysis_dialog = None
 
     def show(key):
-        if key == "case":
-            from .case_ui import open_study
-            open_study(page)
-            return
-        inputs = _source(page, kind)
+        inputs = _source(page)
         if inputs is None:
             return
         p, r, playback = inputs
@@ -92,25 +68,17 @@ def analysis_menu(page, bar, kind):
         dialog.raise_()
 
     def refresh():
-        has_data = _source(page, kind)
+        has_data = _source(page)
         for key in PAGES:
             allowed = has_data is not None
             if allowed and key == "time":
                 allowed = len(has_data[1].time) > 1 and has_data[1].status != "sparse"
             actions[key].setEnabled(allowed)
-        if kind == "project":
-            actions["case"].setVisible(page.editor.base.preset in PRESETS)
-            actions["case"].setEnabled(not page.queue.busy(page))
 
     for key, caption in PAGES.items():
         actions[key] = menu.addAction(caption)
         actions[key].triggered.connect(partial(show, key))
         bind(actions[key], "analysis."+key)
-    if kind == "project":
-        menu.addSeparator()
-        actions["case"] = menu.addAction("案例研究…")
-        actions["case"].triggered.connect(partial(show, "case"))
-        bind(actions["case"], "analysis.case")
     menu.aboutToShow.connect(refresh)
 
 
@@ -179,7 +147,7 @@ class AnalysisDialog(W.QDialog):
         if playback:
             playback.slider.valueChanged.connect(self.frame.setValue)
         self.temporal = count > 1 and trajectory.status != "sparse"
-        scaled = m.g0 > 0 and m.kappa[m.pump_index] > 0
+        scaled = m.g0 > 0 and m.kappa[m.reference_index] > 0
         rate, self.factor = scales(m) if scaled else (1., 1.)
         self.unit = "T" if scaled else "s"
         self.time = t*rate

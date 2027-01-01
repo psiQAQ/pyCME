@@ -91,7 +91,7 @@ def plot_layout(settings, normalized):
         return fallback
     for i, panel in enumerate(panels):
         if not isinstance(panel, dict) or panel.get("kind") not in (
-                "spectrum", "wave", "cavity", "port", "dispersion"):
+                "spectrum", "wave", "cavity", "port", "input", "dispersion"):
             panels[i] = fallback[i]
         elif panel.get("version") != 2:
             # The original layout saved the implicit linear scale on every exit.

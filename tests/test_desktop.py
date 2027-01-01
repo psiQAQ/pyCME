@@ -248,24 +248,24 @@ def test_plots_follow_the_real_worker_and_invalid_input_is_localized(window):
                                rtol=1e-13)
     assert " W" in wave.info.text() and "W" in wave.plot.getAxis("left").labelText
     assert not window.pending.isVisible()
-    window.edits["power"].setText("-1")
+    window.edits["sample_every"].setText("-1")
     window.run_button.click()
     assert window.status == "failed"
-    assert "power" in window.message.text()
+    assert "sample_every" in window.message.text()
     assert not window.worker.isRunning()
 
 
-def test_desktop_exports_use_the_start_snapshot_even_after_further_edits(window, tmp_path):
+def test_desktop_exports_use_the_start_snapshot_even_after_further_edits(window, tmp_path, edit_nodes):
     from pycme.archive import load_result
 
-    window.edits["detuning"].setText(str(.45 / (2*np.pi*1e6)))
+    edit_nodes(window.editor, [(0, "DELTA", .45 / (2*np.pi*1e6))])
     case = tmp_path / "新 项目.json"
     window.save_file(case, "json")
     window.load_project(case)
     window.run_button.click()
     wait_until(lambda: window.status != "running")
     assert window.status == "completed"
-    window.edits["detuning"].setText(str(.9 / (2*np.pi*1e6)))
+    edit_nodes(window.editor, [(0, "DELTA", .9 / (2*np.pi*1e6))])
     output = tmp_path / "有 空格.h5"
     window.save_file(output, "h5")
     project, actual = load_result(output)
@@ -336,7 +336,7 @@ def test_numerical_failure_reaches_the_window_without_losing_the_initial_state(w
 
 
 @pytest.mark.parametrize("key,text", [
-    ("detuning", "1000"), ("d2", "900"), ("kappa0", "[[0.2],0.2]"),
+    ("sample_every", "1.1"), ("d2", "900"), ("kappa0", "[[0.2],0.2]"),
 ])
 def test_editor_identifies_an_invalid_model_field(window, key, text):
     window.edits[key].setText(text)
@@ -357,7 +357,7 @@ def test_table_project_roundtrips_without_injecting_polynomial_controls(window):
     from pycme import CME
 
     table = "mu,dint_rad_s,kappa0_s_inv,kappa_ex_s_inv\n0,0,1,1\n"
-    p = Project(CME(mode_table_csv=table, omega0=100, d1=2), [1], [0, .1])
+    p = Project(CME(mode_table_csv=table, omega0=100, d1=2), [1], [0, .1]).as_path()
     window.editor.load(p)
     assert window.edits["d2"].isReadOnly()
     assert window.editor.snapshot().to_json() == p.to_json()
@@ -370,7 +370,7 @@ def test_selecting_a_sample_updates_power_fields_and_export(window, tmp_path):
 
     m = CME(mu=[-1,0,1], omega0=100, d1=10, kappa0=1, kappa_ex=0, detuning=0)
     p = Project(m, Perturbation(seed=2, rms=.1, mu_min=-1, mu_max=1),
-                [0,.2,.4,.6], scan=Scan(start_s=0, stop_s=.4, end_rad_s=2))
+                [0,.2,.4,.6], scan=Scan(start_s=0, stop_s=.4, end_rad_s=2)).as_path()
     path = tmp_path / "扫描.json"
     p.save(path)
     window.load_project(path)
@@ -393,7 +393,7 @@ def test_selecting_a_sample_updates_power_fields_and_export(window, tmp_path):
     window.save_file(output, "csv")
     with output.open(encoding="utf-8-sig") as f:
         row = next(csv.DictReader(f))
-    assert float(row["time_s"]) == .2 and float(row["reference_rad_s"]) == 89
+    assert float(row["time_s"]) == pytest.approx(.2) and float(row["reference_rad_s"]) == 89
 
 
 def test_power_axes_zoom_independently_or_share_one_scale(window, qt_app):
@@ -433,10 +433,11 @@ def test_power_axes_zoom_independently_or_share_one_scale(window, qt_app):
     plot.setYRange(.02, .04, padding=0)
     np.testing.assert_array_equal(left.range, right.range)
     assert panel.comb.getViewBox() is plot.getViewBox()
-    panel.lines.setCurrentIndex(panel.lines.findData("comb"))
-    assert right.isVisible() and not left.isVisible() and panel.link_axes.isHidden()
-    panel.lines.setCurrentIndex(panel.lines.findData("total"))
-    assert not right.isVisible() and left.isVisible()
+    panel.slow.right.kind.setCurrentIndex(panel.slow.right.kind.findData("none"))
+    assert not right.isVisible() and left.isVisible() and panel.link_axes.isHidden()
+    panel.slow.right.kind.setCurrentIndex(panel.slow.right.kind.findData("detuning"))
+    assert right.isVisible() and left.isVisible() and panel.link_axes.isHidden()
+    assert right.linkedView() is panel.right.view
     panel.content.setCurrentIndex(panel.content.findData("spectrum"))
     assert right.linkedView() is panel.right.view
     np.testing.assert_allclose(right.range, [-.5, .5])
@@ -460,44 +461,53 @@ def test_switching_to_through_port_shows_coherent_pump_and_weak_comb(window):
     np.testing.assert_allclose(panel.comb.getData()[1], 1e3*watts[:, m.mu != 0].sum(axis=1), rtol=1e-12)
     assert "mW" in panel.plot.getAxis("left").labelText
     assert panel.cursor.value() == result.time[3]*1e6
-    panel.lines.setCurrentIndex(panel.lines.findData("comb"))
-    assert not panel.curve.isVisible() and panel.comb.isVisible()
+    panel.slow.left.kind.setCurrentIndex(panel.slow.left.kind.findData("through_comb"))
+    panel.slow.right.kind.setCurrentIndex(panel.slow.right.kind.findData("none"))
+    assert panel.curve.isVisible() and not panel.comb.isVisible()
+    np.testing.assert_allclose(panel.curve.getData()[1], 1e3*watts[:, m.mu != 0].sum(axis=1), rtol=1e-12)
     assert window.result is result and not window.pending.isVisible()
 
 
-def test_engineering_panel_preserves_source_and_converts_edits(window):
+def test_engineering_panel_preserves_source_and_converts_edits(window, edit_nodes):
     window.load_project("examples/fixed_power.json")
     edits = window.edits
     assert [float(edits[k].text()) for k in
-            ("omega0", "d1", "d2", "g0", "kappa0", "kappa_ex", "detuning", "end_rad_s")] == [
-                193.5, 100, 24, 1, 100, 100, -200, 310]
+            ("omega0", "d1", "d2", "g0", "kappa0", "kappa_ex")] == [193.5, 100, 24, 1, 100, 100]
     assert float(edits["step"].text()) == pytest.approx(7.9577471546)
-    assert float(edits["power"].text()) == pytest.approx(24.1678558476)
     assert window.editor.snapshot().to_json() == window.editor.base.to_json()
-    edits["power"].setText("32")
-    edits["phase"].setText("0.25")
-    edits["detuning"].setText("-50")
-    p = window.editor.snapshot()
+
+    def modify(d):
+        assert [float(d.table.item(i, d.DELTA).text()) for i in (0, 1)] == [-200, 310]
+        assert float(d.table.item(0, d.POWER).text()) == pytest.approx(24.1678558476)
+        d.table.item(0, d.POWER).setText("-1")
+        assert d.error.text()
+        d.table.item(0, d.POWER).setText("32")
+        d.table.item(0, d.DELTA).setText("-50")
+        d.phase.setText("1.1")
+        d.phase.editingFinished.emit()
+        assert d.error.text() and d.pump.phase == 0.
+        d.phase.setText("0.25")
+        d.phase.editingFinished.emit()
+
+    p = edit_nodes(window.editor, modify)
     assert p.model.power == .032 and p.model.phase == np.pi/2
     assert p.model.detuning == pytest.approx(-np.pi*1e8)
-    edits["phase"].setText("1.1")
-    with pytest.raises(ValueError, match="phase"):
-        window.editor.snapshot()
 
 
-def test_scan_editor_updates_and_restores_seed_ramp_and_observation_window(window):
+def test_scan_editor_updates_and_restores_seed_ramp_and_observation_window(window, edit_nodes):
     path = Path("examples/fixed_power.json")
     original = Project.load(path)
     window.load_project(path)
     assert window.editor.snapshot().to_json() == original.to_json()
     window.edits["rms"].setText("0.02")
-    window.edits["end_rad_s"].setText(str(1e9 / (2*np.pi*1e6)))
-    window.edits["stop_s"].setText("0.12")
-    window.edits["finish_s"].setText("0.3")
-    changed = window.editor.snapshot()
+    end = 1e9 / (2*np.pi*1e6)
+    changed = edit_nodes(window.editor, [(1, "DELTA", end), (1, "TIME", .12),
+                                          (2, "DELTA", end), (2, "TIME", .3)])
     np.testing.assert_array_equal(changed.initial, 2*original.initial)
-    assert changed.scan.end_rad_s == 1e9 and changed.scan.stop_s == 1.2e-7
-    assert changed.time_s[-1] == 3e-7 and len(changed.time_s) == len(original.time_s)
+    assert changed.scan.end_rad_s == pytest.approx(1e9) and changed.scan.stop_s == 1.2e-7
+    assert changed.program.end == 3e-7
+    assert len(changed.time_s) == 1 + int(.3e-6 / original.sampling.interval)
+    assert changed.time_s[-1] < changed.program.end < changed.time_s[-1] + changed.sampling.interval
     window.edits["seed"].setText("4")
     assert window.editor.snapshot().perturbation.seed == 4
     window.editor.reset_button.click()
@@ -519,11 +529,11 @@ def test_log_spectrum_preserves_weak_modes_and_hides_only_zeros(window):
     np.testing.assert_array_equal(window.panels[0].curve.getData()[0], p.model.mu)
 
 
-def test_unlabelled_scan_reports_hold_without_assuming_a_literature_source(window, tmp_path):
+def test_unlabelled_scan_reports_hold_without_assuming_a_literature_source(window, tmp_path, edit_nodes):
     from pycme import CME, Scan
 
     m = CME(mu=[0,1], omega0=100, d1=10, kappa0=2, kappa_ex=0, detuning=0)
-    p = Project(m, [1,1], [0,.5,.75,1], scan=Scan(start_s=0, stop_s=.5, end_rad_s=2))
+    p = Project(m, [1,1], [0,.25,.5,.75,1], scan=Scan(start_s=0, stop_s=.5, end_rad_s=2)).as_path()
     case = tmp_path / "variant.json"
     p.save(case)
     window.load_project(case)
@@ -531,15 +541,15 @@ def test_unlabelled_scan_reports_hold_without_assuming_a_literature_source(windo
     wait_until(lambda: window.status != "running")
     assert window.status == "completed"
     assert not window.changed and not window.guide_info.isVisible()
-    window.edits["power"].setText("1e-36")
-    window.edits["end_rad_s"].setText(str(3 / (2*np.pi*1e6)))
+    end = 3 / (2*np.pi*1e6)
+    edit_nodes(window.editor, [(1, "DELTA", end), (2, "DELTA", end)])
     assert "3" in window.hold_text.text()
     hold = window.worker.hold
     assert hold.samples == 3 and hold.count_range == (1,1)
     assert hold.energy_span_j > 0 and hold.peak_span_w > 0 and hold.width_span_s < 1e-12
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
-    assert "相对载入项目变动 power, end_rad_s" in window.message.text()
+    assert "输入光与扫频路径" in window.message.text()
 
 
 def test_changing_only_rms_scales_loaded_older_numpy_perturbation(window):
@@ -557,7 +567,7 @@ def test_changing_only_rms_scales_loaded_older_numpy_perturbation(window):
 def test_bundled_examples_load_from_a_foreign_directory_without_creating_outputs(window, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     menu = window.examples_button.menu()
-    projects = [("孤子形成与消失", 97, 54), ("七模短时验证", 7, None), ("固定功率扫频", 97, 42)]
+    projects = [("孤子形成与消失", 97, 5), ("七模短时验证", 7, None), ("固定功率扫频", 97, 42)]
     for action, (title, modes, seed) in zip(menu.actions()[:3], projects, strict=True):
         assert action.text() == title
         action.trigger()
@@ -613,14 +623,14 @@ def test_noise_readings_export_and_guide_url(window, tmp_path, monkeypatch, guid
         assert next(csv.DictReader(stream))["preset"] == "E01-noise-v1"
 
 
-def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, monkeypatch, guide_file):
+def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, monkeypatch, guide_file, edit_nodes):
     from pycme.desktop import QtGui
     from pycme.literature import TITLES
 
     monkeypatch.setattr("pycme.desktop.EXAMPLES", guide_file.parents[2])
     opened = []
     monkeypatch.setattr(QtGui.QDesktopServices, "openUrl", lambda url: opened.append(url) or True)
-    window.edits["detuning"].setText(str(.45 / (2*np.pi*1e6)))
+    edit_nodes(window.editor, [(0, "DELTA", .45 / (2*np.pi*1e6))])
     project = window.editor.snapshot().to_json()
     menu = window.examples_button.menu()
     assert not any("教程" in a.text() for a in menu.actions())
@@ -640,9 +650,9 @@ def test_opening_foundations_and_case_lessons_keeps_the_live_project(window, mon
         assert f'id="run-{name}"' in guide
 
 
-def test_guide_uses_the_same_distribution_as_the_desktop(qt_app, guide_file):
+def test_guide_matches_the_histogram_script(qt_app, guide_file):
     from PySide6.QtQml import QJSEngine
-    from pycme.research import FIGURE_COUNTS, distribution
+    from examples.guide.data.histograms import FIGURE_COUNTS, distribution
 
     guide = guide_file.read_text(encoding="utf-8")
     script = guide.split('<script id="frequencyCheck">')[1].split('</script>')[0]
@@ -705,7 +715,7 @@ def test_guide_preserves_gpu_time_slices_and_unknown_grid_points(qt_app, guide_f
     from itertools import zip_longest
 
     from PySide6.QtQml import QJSEngine
-    from pycme.research import distribution
+    from examples.guide.data.histograms import distribution
 
     guide = guide_file.read_text(encoding="utf-8")
     engine = QJSEngine()
@@ -805,7 +815,7 @@ def comparison_fields(window):
     return fields
 
 
-def test_references_keep_the_published_target_separate_from_each_run(window):
+def test_references_keep_the_published_target_separate_from_each_run(window, edit_nodes):
     from pycme.literature import TITLES
 
     assert not window.compare_action.isVisible()
@@ -848,11 +858,11 @@ def test_references_keep_the_published_target_separate_from_each_run(window):
     assert "实测 -0.146372" in changed["本次输出"]
     for heading in ("文献目标", "解析预期", "本地基准"):
         assert original[heading] == changed[heading]
-    window.edits["power"].setText("0.02")
+    edit_nodes(window.editor, [(0, "POWER", .02)])
     pending = comparison_fields(window)
     assert pending["本次输出"] == changed["本次输出"]
-    assert "power" in pending["说明"] and "d2" not in pending["说明"]
-    window.edits["power"].setText("-1")
+    assert "输入光与扫频路径" in pending["说明"] and "d2" not in pending["说明"]
+    window.edits["sample_every"].setText("-1")
     window.run_button.click()
     failed = comparison_fields(window)
     assert "失败" in failed["本次输出"] and "实测" not in failed["本次输出"]
@@ -867,7 +877,7 @@ def test_power_step_comparison_tracks_the_frame_not_the_last_sample(window):
     window.run_button.click()
     assert window.worker.wait(30000)
     wait_until(lambda: window.status == "completed")
-    for frame, delta, intensity, peaks in [(769, "26.00", "2.7948", 6), (817, "28.25", "2.4956", 5)]:
+    for frame, delta, intensity, peaks in [(721, "23.75", "3.0163", 7), (769, "26.00", "1.908", 4)]:
         window.sample_slider.setValue(frame-1)
         text = comparison_fields(window)["本次输出"]
         assert f"第 {frame} 帧" in text and f"ζ₀ = {delta}" in text
@@ -906,7 +916,7 @@ def test_incomplete_and_invalid_trajectories_have_no_final_measurement(window):
     wait_until(lambda: window.status == "cancelled")
     text = comparison_fields(window)["本次输出"]
     assert "取消" in text and "末帧半高峰区" not in text
-    window.edits["power"].setText("-1")
+    window.edits["sample_every"].setText("-1")
     window.run_button.click()
     assert window.status == "failed"
     assert "暂无可对照的结果" in comparison_fields(window)["本次输出"]
@@ -992,7 +1002,7 @@ def test_close_cancels_a_slow_guide_build_and_running_solver(window, tmp_path, m
 def test_uncalibrated_output_uses_optional_eta_without_reintegrating(window):
     from pycme.normalized import normalized_project
 
-    p = normalized_project(modes=7, stop=.02, finish=.03, samples=7, phase=.31)
+    p = normalized_project(modes=7, stop=.02, finish=.03, samples=7, phase=.31).as_path()
     window.display_project(p, title="新建归一化工程")
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
@@ -1001,11 +1011,11 @@ def test_uncalibrated_output_uses_optional_eta_without_reintegrating(window):
     result = window.result
     assert window.eta_edit.isVisible() and not window.eta_edit.text()
     panel.content.setCurrentIndex(panel.content.findData("port"))
-    assert "η" in panel.info.text() and not panel.lines.isEnabled()
+    assert "η" in panel.info.text() and panel.series is None
     assert "W" not in panel.plot.getAxis("left").labelText
     window.eta_edit.setText("0.25")
     comb = panel.comb.getData()[1].copy()
-    assert np.all(comb > 0) and panel.lines.isEnabled()
+    assert np.all(comb > 0) and panel.series is not None
     panel.plot.setXRange(.01, .02, padding=0)
     window.eta_edit.setText("0.5")
     np.testing.assert_allclose(panel.comb.getData()[1], 4*comb, rtol=1e-12)
@@ -1014,7 +1024,7 @@ def test_uncalibrated_output_uses_optional_eta_without_reintegrating(window):
     assert not window.worker.isRunning() and not window.pending.isVisible()
     assert "α" in window.sample_info.text()
     window.eta_edit.setText("1e-")
-    assert not panel.lines.isEnabled() and panel.curve.getData()[0] is None
+    assert panel.series is None and panel.curve.getData()[0] is None
     window.set_language("en")
     assert window.eta_edit.text() == "1e-" and "η" in panel.info.text()
     window.eta_edit.clear()
@@ -1027,7 +1037,7 @@ def test_rerun_shows_one_new_initial_field_even_if_backend_rejects_it(window, mo
     from threading import Event
     from pycme.normalized import normalized_project, scales
 
-    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6).as_path()
     window.display_project(p, title="test")
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
@@ -1071,7 +1081,7 @@ def test_port_series_follows_device_draft_and_is_released_on_load(window):
     assert window.traces is None and window.result is None
     window.switch_system(False)
     panel = window.panels[-1]
-    np.testing.assert_array_equal(panel.series.total, series.total)
+    np.testing.assert_array_equal(panel.series, series)
     np.testing.assert_array_equal(panel.times, times)
     window.load_project(EXAMPLE)
     assert window.result is None and window.worker.result is None and window.traces is None
@@ -1082,7 +1092,7 @@ def test_one_sample_prefix_has_power_markers_and_no_stale_hold(window, tmp_path)
     from pycme.archive import save_result
     from pycme.normalized import normalized_project
 
-    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6).as_path()
     path = tmp_path / "单帧.h5"
     save_result(path, p, p.run(cancelled=lambda: True))
     window.load_project(path)
@@ -1093,7 +1103,7 @@ def test_one_sample_prefix_has_power_markers_and_no_stale_hold(window, tmp_path)
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
     assert "峰区" in window.hold_text.text()
-    assert not power.curve.scatter.isVisible() and not power.comb.scatter.isVisible()
+    assert len(power.curve.scatter.points()) == len(power.comb.scatter.points()) == len(p.time_s)
     window.load_project(path)
     assert not window.hold_text.text() and power.comb.scatter.isVisible()
 
@@ -1101,7 +1111,7 @@ def test_one_sample_prefix_has_power_markers_and_no_stale_hold(window, tmp_path)
 def test_reopened_scan_recovers_hold_without_reintegrating_or_changing_frame(window, tmp_path, monkeypatch):
     from pycme.normalized import normalized_project
 
-    p = normalized_project(modes=7, finish=.05, stop=.03, samples=11)
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=11).as_path()
     window.display_project(p, title="test")
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
@@ -1126,7 +1136,7 @@ def test_switching_project_abandons_old_hold_summary(window, tmp_path, monkeypat
     from pycme.archive import save_result
     from pycme.normalized import normalized_project
 
-    p = normalized_project(modes=7, stop=.02, finish=.05, samples=11)
+    p = normalized_project(modes=7, stop=.02, finish=.05, samples=11).as_path()
     path = tmp_path / "重新载入.h5"
     save_result(path, p, p.run())
     started, stopped = Event(), Event()
@@ -1180,7 +1190,7 @@ def test_discard_eta_while_stopping_does_not_prompt_again_on_prefix(window, monk
 def test_replacing_or_removing_panels_does_not_own_the_timeline_or_hold(window):
     from pycme.normalized import normalized_project
 
-    p = normalized_project(modes=7, stop=.02, finish=.05, samples=11)
+    p = normalized_project(modes=7, stop=.02, finish=.05, samples=11).as_path()
     window.display_project(p, title="新建归一化工程")
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
@@ -1206,9 +1216,14 @@ def test_replacing_or_removing_panels_does_not_own_the_timeline_or_hold(window):
     window.sample_slider.setValue(5)
     assert all(panel.cursor.value() == pytest.approx(.025) for panel in window.panels)
     for panel in window.panels:
-        assert panel.plot.listDataItems() == [panel.curve]
+        left, right = panel.slow.marks
+        assert set(panel.plot.listDataItems()) == {panel.curve, left}
         assert panel.right.view.addedItems == [panel.comb]
+        assert right.getViewBox() is panel.right.view
+        assert left.getData()[0][0] == right.getData()[0][0] == panel.times[5]
+    marker = window.panels[1].slow.marks[1]
     window.panels[1].content.setCurrentIndex(window.panels[1].content.findData("wave"))
+    assert marker.scene() is None
     assert len(window.panels[1].plot.listDataItems()) == 1
     assert not window.panels[1].right.view.addedItems
     assert first.info.text() and window.sample_slider.value() == 5
@@ -1227,7 +1242,8 @@ def test_small_english_workspace_keeps_units_on_each_visible_axis(window):
         for panel in window.panels:
             axis = panel.plot.getAxis("left")
             assert axis.label.sceneBoundingRect().height() <= axis.geometry().height(), axis.labelText
-            for box in (panel.content, panel.scale, panel.frequency, panel.wave_unit, panel.lines):
+            for box in (panel.content, panel.scale, panel.frequency, panel.wave_unit,
+                        panel.slow.left.kind, panel.slow.right.kind, panel.slow.x):
                 if box.isVisible():
                     style = QtWidgets.QStyle
                     option = QtWidgets.QStyleOptionComboBox()
@@ -1241,11 +1257,11 @@ def test_small_english_workspace_keeps_units_on_each_visible_axis(window):
         window.set_language("zh-CN")
 
 
-def test_analysis_changes_are_saved_independently_of_unsolved_edits(window, tmp_path, monkeypatch):
+def test_analysis_changes_are_saved_independently_of_unsolved_edits(window, tmp_path, monkeypatch, edit_nodes):
     from pycme.archive import load_result
     from pycme.normalized import normalized_project
 
-    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6).as_path()
     window.display_project(p, title="新建归一化工程")
     window.run_button.click()
     wait_until(lambda: window.status == "completed")
@@ -1265,7 +1281,7 @@ def test_analysis_changes_are_saved_independently_of_unsolved_edits(window, tmp_
     window.eta_edit.setText(".5")
     window.set_language("en")
     assert "unsaved" in window.eta_notice.text().lower()
-    window.editor.edits["power"].setText("4")
+    edit_nodes(window.editor, [(0, "POWER", 4)])
     assert window.dirty and window.pending.isVisible()
     archive = tmp_path / "上次 结果.h5"
     window.save_file(archive, "h5")
@@ -1284,17 +1300,52 @@ def test_analysis_changes_are_saved_independently_of_unsolved_edits(window, tmp_
     assert window.eta_value() == .5 and not window.eta_notice.text()
     panel = window.panels[2]
     panel.content.setCurrentIndex(panel.content.findData("port"))
-    assert panel.lines.isEnabled()
+    assert panel.series is not None
     window.eta_edit.setText("1e-")
     for kind in ("h5", "json"):
         with pytest.raises(ValueError, match="η"):
             window.save_file(tmp_path / f"invalid.{kind}", kind)
     assert window.result.project_json == result.project_json
     window.eta_edit.clear()
-    assert "unsaved" in window.eta_notice.text().lower() and not panel.lines.isEnabled()
+    assert "unsaved" in window.eta_notice.text().lower() and panel.series is None
     missing = tmp_path / "无假定.h5"
     window.save_file(missing, "h5")
     window.eta_edit.setText("0.25")
     window.load_project(missing)
-    assert window.eta_edit.text() == "" and not panel.lines.isEnabled()
+    assert window.eta_edit.text() == "" and panel.series is None
     window.set_language("zh-CN")
+
+
+def test_book_build_ignores_generated_index_and_detects_changed_script_or_data(tmp_path):
+    from pycme.desktop import guide_build_reason
+    guide = tmp_path/"examples"/"guide"
+    page = guide/"zh"/"index.html"
+    page.parent.mkdir(parents=True)
+    page.write_text("book")
+    os.utime(page, (100, 100))
+    (guide/"script-index.json").write_text("{}")
+    assert not guide_build_reason(page)
+    for name in ("scripts/one.py", "data/reproduction/one.csv"):
+        source = guide/name
+        source.parent.mkdir(parents=True)
+        source.write_text("data")
+        assert guide_build_reason(page)
+        os.utime(source, (90, 90))
+        assert not guide_build_reason(page)
+
+
+def test_spectrum_references_the_first_driven_tooth_off_center(window):
+    from dataclasses import replace
+
+    base = Project.load(EXAMPLE)
+    p = base.with_pumps([replace(base.pumps[0], mu=-1), replace(base.pumps[0], key=2, mu=2)])
+    panel = window.panels[0]
+    panel.scale.setCurrentIndex(panel.scale.findData("pump"))
+    panel.relative_phase.setChecked(True)
+    state = np.zeros(7, complex)
+    state[p.model.mu == -1] = 2j
+    state[p.model.mu == 2] = 1
+    window.draw(p, state, 0., [panel])
+    np.testing.assert_allclose(panel.curve.getData()[1], [0., -20*np.log10(2)])
+    np.testing.assert_allclose(panel.phase_curve.getData()[1], [0., -.25])
+    assert "μ = -1" in panel.info.text()

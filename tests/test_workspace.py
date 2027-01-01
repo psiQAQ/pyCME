@@ -11,8 +11,6 @@ pytest.importorskip("PySide6", reason="requires GUI")
 from PySide6 import QtCore, QtGui, QtTest, QtWidgets as W
 
 from pycme.desktop import EXAMPLES
-from pycme.replay import SeedBatch
-from pycme.study import Study
 from pycme.workspace import Workspace
 
 
@@ -98,7 +96,7 @@ def test_file_groups_and_view_commands_follow_the_current_plot(desk):
     old_scale.trigger()
 
 
-def test_example_submenus_match_documents_and_research_in_both_languages(desk):
+def test_example_submenus_open_only_single_projects_in_both_languages(desk):
     from pycme.literature import TITLES, preset_title
 
     def cases(page):
@@ -107,39 +105,25 @@ def test_example_submenus_match_documents_and_research_in_both_languages(desk):
         assert list(groups) == [f"E{i:02d}" for i in range(1, 13)]
         assert menu.actions()[0].text() in ("孤子形成与消失", "Soliton formation and extinction")
         assert menu.actions()[1].text() in ("七模短时验证", "Seven-mode check")
-        presets = page.presets if hasattr(page, "presets") else page.case_actions
+        presets = page.presets
         assert list(presets) == list(TITLES)
         for key, action in presets.items():
             assert action in groups[key[:3]].actions() and action.text() == preset_title(key)
         return groups
 
     doc = desk.current
-    cases(doc)["E03"].actions()[-1].trigger()
-    seeds = desk.current
-    assert seeds.section == "E03" and seeds.suggest.isHidden()
-    cases(seeds)["E04"].actions()[-1].trigger()
-    review = desk.current
-    assert review.section == "E04" and not review.suggest.isHidden()
+    for tag, key in (("E03", "E03-ramp-v1"), ("E04", "E04-prep-v1")):
+        menu = cases(doc)[tag]
+        assert menu.actions() == [doc.presets[key]]
+        menu.actions()[0].trigger()
+        assert desk.current.editor.base.preset == key
+        assert desk.current.result is None and not desk.queue.active
+        desk.tabs.setCurrentWidget(doc)
     desk.set_language("en")
-    cases(review)["E03"].actions()[-1].trigger()
-    assert desk.current is seeds
-    assert all(group.title().replace("·", "").isascii() for group in cases(seeds).values())
-    cases(seeds)["E07"].actions()[1].trigger()
-    page = desk.current
-    assert page.editor.base.preset == "E07-one-v1"
-    assert not page.refresh_grid_action.isEnabled()
-    page.refresh_grid_action.trigger()
-    assert "grid" not in desk.research
-    desk.tabs.setCurrentWidget(doc)
-    assert not doc.refresh_grid_action.isVisible()
-    doc.grid_action.trigger()
-    assert desk.current.section == "grid"
-    cases(desk.current)["E04"].actions()[-1].trigger()
-    assert desk.current is review
-    desk.tabs.setCurrentWidget(doc)
-    assert doc.refresh_grid_action.isVisible() and doc.refresh_grid_action.isEnabled()
-    desk.tabs.setCurrentWidget(page)
-    assert page.refresh_grid_action.isVisible() and not page.refresh_grid_action.isEnabled()
+    assert all(group.title().replace("·", "").isascii() for group in cases(doc).values())
+    cases(doc)["E07"].actions()[1].trigger()
+    assert desk.current.editor.base.preset == "E07-one-v1"
+    assert desk.tabs.count() == len(desk.documents) == 4
 
 
 def test_only_active_document_replays_and_queue_submission_cancels_the_timer(desk, qt_app):
@@ -208,10 +192,10 @@ def test_shortcuts_only_affect_active_tab_and_switch_language_in_place(desk, qt_
     second = desk.current
     assert second is not first and second.editor.base.preset == "E02-rk4-v1"
     assert not second.editor.modes.isEnabled()
-    second.edits["power"].setText("120")
+    second.edits["sample_every"].setText("120")
     desk.tabs.setCurrentWidget(first)
     first.set_language("en")
-    assert second.edits["power"].text() == "120"
+    assert second.edits["sample_every"].text() == "120"
     assert desk.menuBar().actions()[0].text() == "File"
     assert second.run_button.text() == first.run_button.text()
     first.hover_action.setChecked(False)
@@ -234,7 +218,7 @@ def test_shortcuts_only_affect_active_tab_and_switch_language_in_place(desk, qt_
     assert len(desk.documents) == 3 and desk.current.editor.base.model.mu.size == 97
 
 
-def test_singletons_capacity_and_explicit_grid_refresh(desk, qt_app):
+def test_document_capacity_applies_to_copies_and_lesson_finder(desk, qt_app):
     a = desk.current
     for _ in range(9):
         desk.duplicate()
@@ -244,56 +228,22 @@ def test_singletons_capacity_and_explicit_grid_refresh(desk, qt_app):
     assert not b.new_action.isEnabled() and not b.presets["E05-x10d8-v1"].isEnabled()
     assert not b.examples_button.menu().actions()[0].isEnabled()
     assert b.parameters_in.isEnabled()
-    b.edits["phase"].setText(".2")
-    g = desk.open_grid(b)
-    assert g.project.same_calculation(b.editor.snapshot())
-    assert g is desk.open_grid(a)
-    assert not g.project.same_calculation(a.editor.snapshot())
-    g = desk.open_grid(a, refresh=True)
-    assert g.project.same_calculation(a.editor.snapshot())
-    e3 = desk.open_study(0)
-    e3.seed.setValue(93)
-    e4 = desk.open_study(2)
-    assert e3 is desk.open_study(0) and e3.seed.value() == 93
-    assert e4 is desk.open_study(2) and e4.seed.value() == 42
-    assert e3.mode.count() == e4.mode.count() == 2
-    assert not e3.case_actions["E03-ramp-v1"].isEnabled()
-    assert e3.case_actions["E03-ramp-v1"].parent().actions()[-1].isEnabled()
-    assert not e3.settings().targets and len(e4.settings().targets) == 4
     desk.tabs.setCurrentWidget(a)
     before = desk.documents
-    assert desk.duplicate() is None and desk.tabs.count() == 13
+    assert desk.duplicate() is None and desk.tabs.count() == 10
     assert "10" in desk.statusBar().currentMessage() and desk.documents == before
     desk.find_lesson()
     qt_app.processEvents()
     finder = qt_app.activeModalWidget()
-    finder.query.setText("E10-study-selection")
+    finder.query.setText("E10-train-v1")
     finder.open_button.click()
     assert "10" in finder.note.text() and desk.current is a and desk.documents == before
-    finder.query.setText("E03-study")
-    finder.open_button.click()
-    assert desk.current is e3 and e3.seed.value() == 93 and desk.documents == before
+    finder.reject()
     desk.close_page(b)
     qt_app.processEvents()
     desk.tabs.setCurrentWidget(a)
     assert desk.copy_button.isEnabled() and a.presets["E05-x10d8-v1"].isEnabled()
-    assert desk.duplicate() is not None and desk.tabs.count() == 13
-
-
-def test_research_tab_refuses_an_archive_from_the_other_study(desk, tmp_path):
-    folder = tmp_path/"多种子"
-    SeedBatch.create(folder, Study(seed=42, count=1), radius=3, step=5e-10)
-    e3, e4 = desk.open_study(0), desk.open_study(2)
-    e3.reopen(folder)
-    e4.reopen(folder)
-    wait(lambda: desk.queue.active is None)
-    assert e3.batch is not None and e3.report.rows[0].seed == 42
-    assert e4.report is None and "E03" in e4.status.text()
-    e3.repeat(0)
-    desk.set_language("en")
-    wait(lambda: desk.queue.active is None)
-    assert e3.report.rows[0].status == "completed"
-    assert e4.report is None
+    assert desk.duplicate() is not None and desk.tabs.count() == 10
 
 
 def test_close_running_and_queued_pages_never_reassigns_a_result(desk, qt_app, monkeypatch):
@@ -312,7 +262,7 @@ def test_close_running_and_queued_pages_never_reassigns_a_result(desk, qt_app, m
     try:
         b = desk.duplicate()
         assert b.editor.isEnabled()
-        b.edits["phase"].setText(".1")
+        b.edits["sample_every"].setText("3")
         b.start()
         c = desk.duplicate()
         c.start()
@@ -342,7 +292,7 @@ def test_close_running_and_queued_pages_never_reassigns_a_result(desk, qt_app, m
 def test_exit_can_save_the_inactive_draft_while_its_sibling_runs(desk, tmp_path, monkeypatch):
     a = desk.current
     a.switch_system(True)
-    a.edits["phase"].setText(".2")
+    a.edits["sample_every"].setText("3")
     a.eta_edit.setText(".33")
     target = a.editor.snapshot().with_analysis_eta(.33)
     a.switch_system(False)
@@ -379,48 +329,32 @@ def test_exit_can_save_the_inactive_draft_while_its_sibling_runs(desk, tmp_path,
     assert seen == [] and a.status == "cancelled" and not a.worker.isRunning()
 
 
-def test_hold_uses_submitted_indices_and_fields_while_selection_changes(desk):
-    a = desk.current
-    g = desk.open_grid(a)
-    g.mode.setCurrentIndex(g.mode.findData("scan"))
-    g.columns.setValue(2)
-    g.rows.setValue(3)
-    g.direction.setCurrentIndex(g.direction.findData("roundtrip"))
-    g.start()
-    wait(lambda: not g.busy)
-    assert len(g.result.points) == 12
-    entered, release = Event(), Event()
-
-    def checkpoint(*args):
-        entered.set()
-        release.wait(12)
-
-    a.worker.progress.connect(checkpoint, QtCore.Qt.DirectConnection)
-    a.start()
-    wait(entered.is_set)
-    try:
-        chosen = [0, 1]
-        g.select(chosen)
-        fields = np.stack([g.result.points[i].field for i in chosen])
-        g.hold_button.click()
-        assert g in desk.queue.waiting and g.overview.isEnabled()
-        assert not g.hold_button.isEnabled() and not g.hold_duration.isEnabled()
-        g.point_number.setValue(4)
-        desk.set_language("en")
-        assert g.selected == [3]
-        assert g.status.text().startswith("Queued")
-        assert g.origin.text().startswith("1  ")
-    finally:
-        release.set()
+@pytest.mark.parametrize("terminal", [False, True])
+def test_hold_from_selected_frame_or_terminal_field_opens_an_idle_document(desk, monkeypatch, terminal):
+    original = desk.open_lesson("multi_pump")
+    original.start()
     wait(lambda: desk.queue.active is None)
-    assert g.result.kind == "hold" and len(g.result.points) == 2
-    np.testing.assert_array_equal(g.result.hold_inputs, fields)
-    assert len(g.maps["grid"].points) == 12 and g.maps["hold"] is g.result
+    original.sample_slider.setValue(14)
+    result = original.result
+
+    def choose(dialog):
+        dialog.findChild(W.QComboBox).setCurrentIndex(int(terminal))
+        dialog.findChild(W.QLineEdit).setText("1.0")
+        return W.QDialog.Accepted
+
+    monkeypatch.setattr(W.QDialog, "exec", choose)
+    original.open_hold()
+    held = desk.current
+    assert held is not original and held.result is None and desk.queue.active is None
+    p = held.editor.snapshot()
+    np.testing.assert_array_equal(p.initial, result.final_field if terminal else result.amplitudes[14])
+    assert p.sampling.end*p.program.rate == pytest.approx(1.)
+    assert original.result is result and original.sample_slider.value() == 14
 
 
 def test_find_a_lesson_by_id_or_either_title_keeps_unsaved_edits(desk, qt_app):
     original = desk.current
-    original.edits["detuning"].setText(str(.45 / (2*np.pi*1e6)))
+    original.edits["sample_every"].setText("2")
     edited = original.editor.snapshot().to_json()
     menu = original.examples_button.menu()
     next(a for a in menu.actions() if a.text() == "查找教材示例…").trigger()
@@ -460,7 +394,7 @@ def test_each_book_entry_opens_its_own_input_and_returns_to_the_same_row(
     entries = json.loads((EXAMPLES / "guide/lessons.json").read_text("utf8"))
     book = {key: names for group in entries.values() for key, names in group.items()}
     titles = lesson_titles()
-    assert len(book) == len(titles) == sum(len(group) for group in entries.values()) == 78
+    assert len(book) == len(titles) == sum(len(group) for group in entries.values()) == 60
     assert {key: list(map(search_text, names)) for key, names in titles.items()} == {
         key: list(map(search_text, names)) for key, names in book.items()
     }
@@ -471,7 +405,7 @@ def test_each_book_entry_opens_its_own_input_and_returns_to_the_same_row(
                         lambda url: seen.append((url.toLocalFile(), url.fragment())) or True)
     desk.set_language(language)
     first = desk.current
-    first.edits["detuning"].setText(str(.45 / (2*np.pi*1e6)))
+    first.edits["sample_every"].setText("2")
     edited = first.editor.snapshot().to_json()
     for key, names in book.items():
         desk.find_lesson()
@@ -486,16 +420,8 @@ def test_each_book_entry_opens_its_own_input_and_returns_to_the_same_row(
         qt_app.processEvents()
         page = desk.current
         assert page is not first and desk.queue.active is None
-        if "-study-" in key:
-            assert page.case_panel.isVisible()
-            assert page.case_panel.study.currentData() == key.split("-study-")[1]
-            assert page.case_panel.report is None
-        elif key in ("sweep-stability", "sweep-capture"):
-            assert page.section == key and desk.open_lesson(key) is page and page.study is None
-        elif key.endswith("-study"):
-            assert page.section == key[:3] and desk.open_lesson(key) is page
-        elif key.startswith("E"):
-            assert page.editor.base.to_json() == example(key).to_json()
+        if key.startswith("E"):
+            assert page.editor.base.to_json() == example(key).as_path().to_json()
             assert page.result is None
         else:
             assert page.basic_lesson == key
@@ -558,8 +484,7 @@ def test_guides_follow_each_active_tab_even_after_a_language_change(desk, monkey
                         lambda url: seen.append((url.toLocalFile(), url.fragment())) or True)
     doc = desk.current
     case = doc.load_example("E04-prep-v1")
-    pages = [(doc, "run-seven_modes"), (case, "run-E04-prep-v1"), (desk.open_grid(case), "grid"),
-             (desk.open_study(0), "run-E03-study"), (desk.open_study(2), "run-E04-study")]
+    pages = [(doc, "run-seven_modes"), (case, "run-E04-prep-v1")]
     for lang in ("en", "zh-CN"):
         desk.set_language(lang)
         for page, target in pages:
@@ -626,88 +551,6 @@ def test_queue_releases_a_bad_display_and_dispatches_the_next_page(desk, monkeyp
             desk.queue.current = None
 
 
-def test_exit_rechecks_the_grid_completed_in_a_modal_prompt(desk, monkeypatch):
-    a = desk.current
-    g = desk.open_grid(a)
-    g.columns.setValue(2)
-    g.rows.setValue(2)
-    g.start()
-    prompts = []
-    box = W.QMessageBox
-
-    def question(_, title, *args):
-        prompts.append(title)
-        if title == "停止任务":
-            wait(lambda: not g.busy)
-            return box.Yes
-        return box.Cancel
-
-    monkeypatch.setattr(box, "question", question)
-    assert not desk.close()
-    assert prompts == ["停止任务", "二维扫描"]
-    assert desk.isVisible() and not desk.exiting and g.unsaved == {"grid"}
-
-
-def test_preferences_with_only_a_research_page_open(desk, qt_app, monkeypatch):
-    a = desk.current
-    e4 = desk.open_study(2)
-    desk.close_page(a)
-    assert desk.current is e4 and not desk.documents
-
-    def choose(dialog):
-        language = next(w for w in dialog.findChildren(W.QComboBox) if w.findData("en") >= 0)
-        language.setCurrentIndex(language.findData("en"))
-        return 1
-
-    monkeypatch.setattr(W.QDialog, "exec", choose)
-    desk.show_preferences()
-    qt_app.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
-    assert desk.preferences.value("language") == "en" and desk.copy_button.text() != "复制页"
-    assert not e4.findChildren(W.QDialog, options=QtCore.Qt.FindDirectChildrenOnly)
-
-
-def test_only_loaded_inputs_and_unsuccessful_replays_never_report_completion(desk, tmp_path, monkeypatch):
-    e3 = desk.open_study(0)
-    folder = tmp_path/"种子"
-    SeedBatch.create(folder, Study(seed=77, count=1), radius=3, step=5e-10)
-    e3.reopen(folder)
-    wait(lambda: not desk.queue.active)
-    assert e3.last_status == "ready"
-
-    def failed(batch, *args, **kwargs):
-        batch.last_status = "failed"
-
-    monkeypatch.setattr(SeedBatch, "run", failed)
-    e3.repeat(0)
-    wait(lambda: not desk.queue.active)
-    assert e3.last_status == "failed" and "失败" in e3.status.text()
-    assert "失败" in desk.tabs.tabText(desk.tabs.indexOf(e3))
-
-
-def test_grid_archive_io_does_not_wait_for_an_unrelated_simulation(desk, tmp_path):
-    a = desk.current
-    g = desk.open_grid(a)
-    g.columns.setValue(2)
-    g.rows.setValue(2)
-    g.start()
-    wait(lambda: not g.busy)
-    desk.queue.paused = True
-    try:
-        a.start()
-        file = tmp_path/"网格.h5"
-        g.save_path(file)
-        assert desk.queue.waiting == [a]
-        wait(lambda: not g.busy)
-        assert file.is_file() and not g.unsaved
-        g.open_path(file)
-        wait(lambda: not g.busy)
-        assert g.result.status == "completed"
-    finally:
-        desk.queue.paused = False
-        desk.queue.dispatch()
-    wait(lambda: not desk.queue.active)
-
-
 def test_failure_keeps_the_last_result_browsable_and_follows_the_document(desk, monkeypatch):
     a = desk.current
     a.start()
@@ -720,7 +563,7 @@ def test_failure_keeps_the_last_result_browsable_and_follows_the_document(desk, 
         raise ValueError("no device")
 
     monkeypatch.setattr("pycme.desktop.run_project", unavailable)
-    a.edits["phase"].setText(".123")
+    a.edits["sample_every"].setText("3")
     a.start()
     try:
         assert a.sample_slider.isVisible() and a.pending.isVisible()
@@ -741,46 +584,13 @@ def test_failure_keeps_the_last_result_browsable_and_follows_the_document(desk, 
     assert b.result.runtime == first.runtime and b.sample_slider.value() == 1
 
 
-def test_reopening_a_queued_archive_rechecks_ordered_tasks_before_dispatch(desk, tmp_path):
-    from pycme import Project
-    from pycme.ensemble import run_batch
-    from pycme.jaramillo import fixed_power
-
-    document = desk.current
-    e3 = desk.open_study(0)
-    path = tmp_path/"shared"
-    other = tmp_path/"other"
-    for seed, directory in [(42, path), (57, other)]:
-        p = fixed_power(seed)
-        short = Project(p.model, p.perturbation, [0., 1e-12, 2e-12], preset=p.preset, **p.solver)
-        run_batch(directory, [short], window_s=0)
-    assert (path/"batch.json").read_bytes() == (other/"batch.json").read_bytes()
-    desk.queue.paused = True
-    try:
-        e3.reopen(path)
-        document.start()
-        desk.tabs.setCurrentWidget(document)
-        assert desk.open_lesson("E03-study") is e3
-        assert desk.queue.waiting == [e3, document] and "E03" in desk.statusBar().currentMessage()
-        for name in ("000000.json", "000000.h5"):
-            (path/name).write_bytes((other/name).read_bytes())
-    finally:
-        desk.queue.paused = False
-        desk.queue.dispatch()
-    wait(lambda: not desk.queue.active)
-    assert "已更改" in e3.status.text() and e3.report is None and document.status == "completed"
-    e3.reopen(path)
-    wait(lambda: not desk.queue.active)
-    assert e3.report.rows[0].seed == 57
-
-
 def test_archived_statistics_follow_a_switched_or_copied_draft(desk, tmp_path, monkeypatch):
     from pycme import CME, Scan, Project
     from pycme.archive import save_result
     from pycme import desktop
 
-    m = CME(mu=[0, 1], omega0=100, d1=10, kappa0=2, kappa_ex=0, detuning=0)
-    p = Project(m, [1, 1], [0, .5, .75, 1], scan=Scan(start_s=0, stop_s=.5, end_rad_s=2))
+    m = CME(mu=[-1, 0, 1], omega0=100, d1=10, kappa0=2, kappa_ex=0, detuning=0)
+    p = Project(m, [1, 1, 1], [0, .25, .5, .75, 1], scan=Scan(start_s=0, stop_s=.5, end_rad_s=2)).as_path()
     path = tmp_path/"旧复场.h5"
     save_result(path, p, p.run())
     original = desktop.hold_statistics
@@ -809,27 +619,6 @@ def test_archived_statistics_follow_a_switched_or_copied_draft(desk, tmp_path, m
     assert "3" in a.hold_text.text() and b.hold_text.text() == a.hold_text.text()
 
 
-def test_grid_save_failure_while_closing_keeps_unsaved_map(desk, tmp_path, monkeypatch):
-    from pycme import grid
-    g = desk.open_grid(desk.current)
-    g.columns.setValue(2)
-    g.rows.setValue(2)
-    g.start()
-    wait(lambda: not g.busy)
-    result = g.result
-
-    def denied(*args):
-        sleep(.1)
-        raise OSError("read-only")
-
-    monkeypatch.setattr(grid, "save_grid", denied)
-    g.save_path(tmp_path/"grid.h5")
-    assert not desk.close()
-    assert g in desk.pages and g.result is result
-    assert g.unsaved == {"grid"} and "read-only" in g.status.text()
-    assert not g.worker.isRunning() and not desk.queue.paused
-
-
 def test_overflowing_perturbation_cannot_stick_the_global_queue(desk):
     a = desk.current
     a.load_project(EXAMPLES/"fixed_power.json")
@@ -845,7 +634,7 @@ def test_heading_fits_the_editor_and_preserves_the_case_after_conversion(desk, q
     page = desk.current.load_example("E02-rk4-v1")
     desk.resize(1000, 680)
     page.splitter.setSizes([315, 660])
-    page.edits["power"].setText("120")
+    page.edits["sample_every"].setText("120")
     desk.set_language("en")
     qt_app.processEvents()
     heading = page.filename
@@ -969,10 +758,9 @@ def test_segment_schedule_is_locked_and_submitted_as_one_job_per_tab(desk):
     from pycme import Project, example
 
     p = example("E07-one-v1")
-    rows = tuple(replace(row, start_s=row.start_s/1000) for row in p.protocol.rows)
-    brief = Project(p.model, p.perturbation, np.linspace(0., 180.e-12, 10),
-                    protocol=replace(p.protocol, rows=rows), preset=p.preset,
-                    pump_background=p.pump_background, **p.solver)
+    pump = p.pumps[0]
+    nodes = tuple(replace(node, time=node.time/1000) for node in pump.nodes)
+    brief = p.with_pumps((replace(pump, nodes=nodes),), sample_every=10)
     a = desk.add_document(brief)
     entered, release = Event(), Event()
 
@@ -987,16 +775,16 @@ def test_segment_schedule_is_locked_and_submitted_as_one_job_per_tab(desk):
     wait(entered.is_set)
     try:
         b = desk.duplicate()
-        field = b.editor.timeline.cells[-1][-1]
+        field = b.edits["sample_every"]
         assert field.isEnabled()
-        field.setText("52")
+        field.setText("20")
         b.start()
         desk.set_language("en")
         assert desk.queue.waiting == [b] and order == [a]
-        assert not field.isEnabled() and not a.editor.timeline.isEnabled()
+        assert not field.isEnabled() and not a.editor.scan_button.isEnabled()
         b.cancel_button.click()
         assert not desk.queue.waiting and field.isEnabled()
-        assert field.text() == "52"
+        assert field.text() == "20"
         b.start()
         assert desk.queue.waiting == [b] and not field.isEnabled()
     finally:
@@ -1004,14 +792,13 @@ def test_segment_schedule_is_locked_and_submitted_as_one_job_per_tab(desk):
     wait(lambda: desk.queue.active is None)
     assert order == [a, b] and a.status == b.status == "completed"
     assert a.project.same_calculation(brief)
-    assert b.project.protocol.rows[-1].shifts_hz[-1] == (1, 52.e6)
+    assert b.project.sampling.every == 20
     assert b.project.same_calculation(b.editor.snapshot())
-    shared = brief.time_s <= rows[-1].start_s
-    np.testing.assert_equal(a.result.amplitudes[shared], b.result.amplitudes[shared])
-    assert not np.array_equal(a.result.amplitudes[-1], b.result.amplitudes[-1])
+    assert a.project.pumps == b.project.pumps
+    np.testing.assert_equal(a.result.amplitudes[::2], b.result.amplitudes)
     field.setText("54")
     assert not b.pending.isHidden() and a.pending.isHidden()
-    assert b.project.protocol.rows[-1].shifts_hz[-1] == (1, 52.e6)
+    assert b.project.sampling.every == 20
 
 
 def test_all_dynamics_presets_open_and_preserve_equation_and_time_grid(desk, qt_app):

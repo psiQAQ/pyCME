@@ -8,6 +8,7 @@ from PySide6 import QtCore, QtWidgets
 from pycme import Project, example
 from pycme.desktop import Window, changed_fields
 from pycme.literature import DARK_PRESETS
+from pycme.scan_editor import ScanDialog
 from pycme.workspace import Workspace
 
 
@@ -32,77 +33,71 @@ def test_all_presets_reopen_without_losing_switches_or_initial_fields(window):
         assert window.editor.snapshot().to_json() == p.to_json()
         assert window.eta_value() == p.postprocess_eta
         assert not window.exploring
-        assert window.editor.timeline.isVisible() == key.startswith("E07")
+        assert window.editor.scan_button.isVisible()
         assert window.guide_section() == "run-" + key
         assert window.guide_button.text().endswith(key[:3])
         assert not window.editor.modes.isEnabled()
-        if p.protocol is not None:
-            for control in (window.system, window.default_action, window.grid_action,
-                            window.hold_action, window.curve_out, window.editor.source):
-                assert not control.isEnabled()
+        if key.startswith("E07"):
+            d = ScanDialog(window, p)
+            assert not d.table.isColumnHidden(d.SHIFT)
+            assert d.table.item(0, d.SHIFT).text()
+            d.deleteLater()
     window.load_example("E01-pair-v1")
-    assert not window.editor.timeline.isVisible()
+    assert window.editor.scan_button.isVisible()
     assert window.editor.source.isEnabled() and window.system.isEnabled()
 
 
-def test_only_e07_has_editable_cuts_and_survives_half_typed_language_switch(window):
+def test_e07_edits_preserve_the_shift_schedule_and_sampling_grid(window, edit_nodes):
     window.load_example("E07-one-v1")
     editor = window.editor
-    table = editor.timeline
     base = editor.snapshot()
-    assert table.cells[0][0].isReadOnly()
-    assert not table.cells[0][1].isReadOnly()
-    assert "μ=0" in table.headers[2].text()
-    table.cells[2][3].setText("52")
-    modified = editor.snapshot()
-    assert modified.protocol.rows[-1].shifts_hz[-1] == (1, 52e6)
-    assert window.exploring and changed_fields(modified, base) == ["分段时序"]
+
+    def change(d):
+        assert not d.table.item(0, d.TIME).flags() & QtCore.Qt.ItemIsEditable
+        assert d.table.item(0, d.DELTA).flags() & QtCore.Qt.ItemIsEditable
+        d.table.item(2, d.TIME).setText("1e-")
+        assert "3" in d.error.text() and d.snapshot().same_calculation(base)
+        d.table.item(2, d.SHIFT).setText("0=-80,1=52")
+        assert not d.error.text()
+
+    modified = edit_nodes(editor, change)
+    assert modified.pumps[0].nodes[2].shifts_hz[-1] == (1, 52e6)
+    assert window.exploring and changed_fields(modified, base) == ["输入光与扫频路径"]
     assert not np.array_equal(modified.model_at(modified.time_s[-1]).dint,
                               base.model_at(base.time_s[-1]).dint)
-    field = table.cells[2][0]
-    field.setText("1e-")
-    field.setCursorPosition(1)
     window.set_language("en", remember=False)
-    assert field.text() == "1e-" and field.cursorPosition() == 1
-    assert "bare" in table.note.text().lower()
-    with pytest.raises(ValueError, match="3"):
-        editor.snapshot()
-    field.setText("0.12")
-    moved = editor.snapshot()
-    assert moved.protocol.rows[-1].start_s == pytest.approx(120.e-9, abs=1e-20)
+    moved = edit_nodes(editor, [(2, "TIME", .12)])
+    assert moved.pumps[0].nodes[2].time == pytest.approx(120.e-9, abs=1e-20)
     assert len(moved.time_s) == len(base.time_s)
     np.testing.assert_array_equal(moved.initial, base.initial)
-    editor.edits["samples"].setText("20")
+    editor.edits["sample_every"].setText("4501")
     p = editor.snapshot()
-    assert len(p.requested_time_s) == 20 and len(p.time_s) == 22
-    assert not np.any(np.isclose(p.time_s, 105e-9, rtol=1e-12, atol=0.))
+    assert len(p.requested_time_s) == len(p.time_s) == 20
+    assert not np.any(np.isclose(p.time_s, 120e-9, rtol=1e-12, atol=0.))
     editor.load(p)
     assert editor.snapshot().same_calculation(p)
-    editor.timeline.cells[2][0].setText("0.2")
-    window.start()
-    assert window.status == "failed" and not window.worker.isRunning()
     window.restore_preset(confirm=False)
     assert editor.snapshot().same_calculation(base)
     assert not window.exploring
 
 
-def test_copied_case_has_its_own_unfinished_schedule(qt_app, tmp_path, monkeypatch):
+def test_duplicate_preserves_independent_schedules_and_cancellation(qt_app, tmp_path, monkeypatch, edit_nodes):
     monkeypatch.setattr(QtWidgets.QMessageBox, "question", lambda *args: QtWidgets.QMessageBox.Discard)
     win = Workspace(config_path=tmp_path/"workspace.ini", language="zh-CN")
     win.show()
     try:
         p = win.add_document(example("E07-two-v1"))
-        p.editor.timeline.cells[1][1].setText("82e")
+        original = edit_nodes(p.editor, [(1, "DELTA", 810)])
         q = win.duplicate()
-        assert q.editor.timeline.cells[1][1].text() == "82e"
-        q.editor.timeline.cells[1][1].setText("820")
-        assert q.exploring
-        assert q.editor.snapshot().protocol.rows[1].detuning == pytest.approx(820e6*2*np.pi)
-        assert p.editor.timeline.cells[1][1].text() == "82e"
-        assert win.open_grid(q) is None
+        assert q.editor.snapshot().same_calculation(original)
+        edit_nodes(q.editor, [(1, "DELTA", 820)], accept=False)
+        assert q.editor.snapshot().same_calculation(original)
+        modified = edit_nodes(q.editor, [(1, "DELTA", 820)])
+        assert q.exploring and not modified.same_calculation(original)
+        assert modified.program.detuning(0, modified.pumps[0].nodes[1].time) == pytest.approx(820e6*2*np.pi)
+        assert p.editor.snapshot().same_calculation(original)
         q.restore_preset(confirm=False)
-        assert not q.exploring
-        assert p.editor.timeline.cells[1][1].text() == "82e"
+        assert not q.exploring and p.editor.snapshot().same_calculation(original)
     finally:
         for page in win.pages:
             page.dirty = False
@@ -113,7 +108,7 @@ def test_copied_case_has_its_own_unfinished_schedule(qt_app, tmp_path, monkeypat
 def test_changed_eta_updates_only_selected_output_and_keeps_the_trajectory(window):
     p = example("E08-dark-v1")
     short = Project(p.model, p.initial, p.time_s[:3], normalized=True, preset=p.preset,
-                    **p.solver).with_analysis_eta(1.)
+                    **p.solver).as_path().with_analysis_eta(1.)
     window.display_project(short)
     window.worker.result = short.run()
     window.show_result()
@@ -149,9 +144,10 @@ def test_preflight_reports_each_bad_row_in_both_languages(window):
     from pycme.desktop import diagnostic
 
     window.load_example("E07-one-v1")
-    window.editor.timeline.cells[-1][1].setText("300000")
+    d = ScanDialog(window, window.editor.snapshot())
+    d.table.item(2, d.DELTA).setText("300000")
     with pytest.raises(ValueError, match="segment 3") as raised:
-        window.editor.snapshot()
+        d.snapshot()
     for language, phrase in [("zh-CN", "第 3 段"), ("en", "Segment 3")]:
         window.set_language(language)
         assert phrase in diagnostic(raised.value, window.project)
@@ -189,16 +185,16 @@ def test_cached_power_traces_use_each_active_segment():
 
     p = example("E07-one-v1")
     from dataclasses import replace
-    rows = tuple(replace(row, start_s=row.start_s/1000) for row in p.protocol.rows)
-    q = Project(p.model, p.initial, np.linspace(0., 180.e-12, 10),
-                protocol=replace(p.protocol, rows=rows), **p.solver)
+    pump = p.pumps[0]
+    nodes = tuple(replace(node, time=node.time/1000) for node in pump.nodes)
+    q = p.with_pumps([replace(pump, nodes=nodes)], sample_every=10)
     r = q.run()
     traces = SlowTraces(q, r)
     np.testing.assert_equal(traces.get("port", False).comb,
                             1e3*through_power(q, r.time, r.amplitudes).comb)
     np.testing.assert_equal(traces.get("cavity", False).total,
                             circulating_trace(q, r.time, r.amplitudes).total)
-    p = fronts(2, modes=33, change="drive", step=.02, finish=35., samples=71)
+    p = fronts(2, modes=33, change="drive", step=.02, finish=35., samples=71).as_path()
     result = p.run()
     traces = SlowTraces(p, result)
     traces.set_eta(.6)

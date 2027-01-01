@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
+import math
 import sys
 import time
 
@@ -13,9 +14,10 @@ from . import preferences, messages
 from .hints import HoverHelp, bind
 from .menus import examples_menu, main_menu
 from .plots import PlotPanel, SlowTraces, width_text
+from .trace_ui import POWER_KINDS
 from .playback import PlaybackBar
 from .localization import StatusLabel, default_config, install_language, system_language, translate_widgets
-from .messages import tr, translate_error
+from .messages import diagnostic, tr, translate_error
 from . import Project, run_project, spectrum
 from .archive import export_spectrum, load_result, save_result
 from .controls import Segments, Selector
@@ -47,39 +49,19 @@ def guide_build_reason(path):
         return tr("尚未生成离线教材。")
     output_time = path.stat().st_mtime_ns
     tools = path.parents[3] / "tools" / "guide"
-    for source in path.parents[1].rglob("*"):
+    folder = path.parents[1]
+    for source in folder.rglob("*"):
+        # The builder emits the machine-readable index after both books.
+        if source == folder / "script-index.json":
+            continue
         if (source.suffix.lower() in {".md", ".json", ".css", ".in", ".js", ".svg", ".txt",
-                                      ".png", ".jpg", ".jpeg", ".webp"}
+                                      ".png", ".jpg", ".jpeg", ".webp", ".py", ".csv"}
                 and source.stat().st_mtime_ns > output_time):
             return tr("教材内容已更新。")
     for source in tools.glob("*"):
         if source.suffix in {".mjs", ".json"} and source.stat().st_mtime_ns > output_time:
             return tr("教材构建工具已更新。")
     return ""
-
-
-def diagnostic(error, project):
-    text = str(error)
-    prefix, separator, cause = text.partition(": ")
-    if separator and prefix.startswith("segment ") and prefix[8:].isdigit():
-        return tr("第 {0} 段 · {1}", prefix[8:], diagnostic(cause, project))
-    if text.startswith("CUDA requires centered modes, N in "):
-        return tr("{0}。如要保留当前窗口，请选 CPU。详见“帮助 → GPU 模式数与 FFT”。", translate_error(text))
-    # Solver messages may contain the equivalent cavity's internal seconds.
-    if "is linearly unstable for mode " in text:
-        detail = text.split("is linearly unstable for mode ")[-1].split(". Reduce")[0]
-        step = tr("步长（ps）") if project.physical else tr("归一化步长 ΔT")
-        return tr("RK4 线性稳定性检查未通过，模式 {0}。请减小{1}。", detail, step)
-    if not project.physical and "photon balance" in text.lower():
-        return tr("场强平衡或有限值检查失败。请减小归一化步长 ΔT。")
-    return {
-        "power must be nonnegative": tr("驱动下限不能为负数。"),
-        "duration_s must be positive": tr("时长须大于零。"),
-        "step must be positive": tr("步长须大于零。"),
-        "scan requires at least two detunings": tr("连续扫频至少需要两个失谐点。"),
-        "at most 65536 points including both directions": tr("含往返在内，最多可计算 65536 点。"),
-        "use positive pre_s only for a common preparation": tr("制备时长须大于零。"),
-    }.get(text, translate_error(text))
 
 
 def check_output_path(path):
@@ -111,8 +93,11 @@ def changed_fields(project, base):
                 changed.append(key)
     if project.protocol != base.protocol:
         changed.append("分段时序")
-    if a["time_s"] != b["time_s"]:
-        changed.append("time_s")
+    if a.get("pumps") != b.get("pumps"):
+        changed.append("输入光与扫频路径")
+    for key in ("time_s", "sample_every", "output_interval"):
+        if a.get(key) != b.get(key):
+            changed.append(key)
     if not np.array_equal(project.initial, base.initial):
         changed.append("初态或微扰")
     if project.normalized != base.normalized:
@@ -215,12 +200,17 @@ def backend_selector():
 
 
 def _tail_measurement(project, result, cancelled):
-    if result.status != "completed":
+    if result.status != "completed" or len(result.time) < 2:
         return None
+    if (project.program and (len(project.pumps)>1 or (project.scan is None and len(project.program.times)>2))
+            and project.preset not in FRONT_MEASUREMENTS):
+        return evolution(project, result, cancelled=cancelled)
     if project.scan is not None:
-        if project.scan.knots and project.model.g0 > 0 and project.model.kappa[project.model.pump_index] > 0:
+        if project.scan.knots and project.model.g0 > 0 and project.model.kappa[project.model.reference_index] > 0:
             return evolution(project, result, cancelled=cancelled)
-        return hold_statistics(project, result, cancelled=cancelled)
+        if result.time[-2] >= project.scan.stop_s:
+            return hold_statistics(project, result, cancelled=cancelled)
+        return evolution(project, result, cancelled=cancelled)
     if project.preset in FRONT_MEASUREMENTS:
         return observe_tail(project, result, cancelled=cancelled)
     return None
@@ -228,7 +218,6 @@ def _tail_measurement(project, result, cancelled):
 
 class Worker(Qt.QThread):
     backend = "cpu"
-    case_job = None
     progress = Qt.Signal(int, int)
 
     def run(self):
@@ -241,14 +230,6 @@ class Worker(Qt.QThread):
                 last_update = now
                 self.progress.emit(done, total)
 
-        if self.case_job is not None:
-            self.case_output = None
-            self.case_error = ""
-            try:
-                self.case_output = self.case_job(cancelled=self.isInterruptionRequested, progress=report)
-            except Exception as error:
-                self.case_error = str(error) or type(error).__name__
-            return
         self.result = None
         self.hold = None
         self.error = ""
@@ -407,7 +388,7 @@ class DesktopHost(W.QMainWindow):
         p = normalized_project(modes=modes, end_alpha=3.1 if sweep else None, step=step)
         if not normalized:
             p = Project(p.model, p.perturbation, p.time_s, scan=p.scan, **p.solver)
-        return p, "新建归一化工程" if normalized else "新建器件工程"
+        return p.as_path(), "新建归一化工程" if normalized else "新建器件工程"
 
     def create_dialog(self):
         panel = W.QDialog(self)
@@ -570,7 +551,6 @@ class Window(DesktopHost):
         available = self.screen().availableGeometry()
         self.resize(min(1180, available.width() - 24), min(812, available.height() - 48))
         self.worker = Worker(self)
-        self.case_panel = None
         self.hold_reader = None
         self.closing = False
         self.queue = workspace.queue if workspace else queue or RunQueue(self)
@@ -587,7 +567,7 @@ class Window(DesktopHost):
         self.guide_closing = False
         menu = W.QMenu(self)
         self.presets, self.document_actions = examples_menu(
-            menu, lambda name: self.open_path(EXAMPLES / name), self.load_example, self.open_study, workspace)
+            menu, lambda name: self.open_path(EXAMPLES / name), self.load_example, workspace)
         body = self.splitter = W.QSplitter()
         body.setChildrenCollapsible(False)
         body.setHandleWidth(12)
@@ -723,8 +703,6 @@ class Window(DesktopHost):
         translate_widgets(self)
         translate_analysis(self)
         self.sweep_panel.translate()
-        if self.case_panel is not None:
-            self.case_panel.translate()
         for key, action in self.presets.items():
             action.setText(preset_title(key))
         self.editor.translate_controls()
@@ -738,9 +716,6 @@ class Window(DesktopHost):
             self.update_guide(self.editor.base, changed_conditions(self.editor.base, self.editor.base))
         self.message.refresh()
         self.update_exploration()
-        for child in (getattr(self, "study", None), getattr(self, "grid", None)):
-            if child and child.isVisible():
-                child.translate_results()
 
     @property
     def frequency(self):
@@ -774,6 +749,7 @@ class Window(DesktopHost):
         self.panels.append(panel)
         self.plot_rows.addWidget(panel, 1)
         panel.changed.connect(self.panel_changed)
+        panel.sampleRequested.connect(self.sample_slider.setValue)
         panel.activated.connect(self.focus_panel)
         panel.removed.connect(self.remove_panel)
         self.update_panel_actions()
@@ -811,7 +787,7 @@ class Window(DesktopHost):
         panel.update_titles(project, norm)
         self.focus_panel(panel)
         index = self.sample_slider.value()
-        if panel.kind in ("cavity", "port"):
+        if panel.kind in POWER_KINDS:
             panel.draw_power(project, self.traces, norm, index)
         elif self.result is not None:
             self.draw(project, self.result.amplitudes[index], self.result.time[index], [panel])
@@ -825,8 +801,8 @@ class Window(DesktopHost):
         for panel in self.panels if panels is None else panels:
             if panel.kind == "spectrum":
                 if spec is None:
-                    spec = spectrum(model, state, detuning=project.detuning_at(t))
-                panel.draw_spectrum(model, spec, norm)
+                    spec = spectrum(model, state, detuning=model.detuning if project.program else project.detuning_at(t))
+                panel.draw_spectrum(project, model, spec, norm)
             elif panel.kind == "wave":
                 if pulse is None:
                     size = profile_size(model) if project.preset in DARK_PRESETS else None
@@ -888,7 +864,7 @@ class Window(DesktopHost):
         norm = self.normalized_view(project)
         for panel in self.panels:
             panel.update_titles(project, norm)
-            if panel.kind in ("cavity", "port"):
+            if panel.kind in POWER_KINDS:
                 panel.draw_power(project, self.traces, norm, self.sample_slider.value())
         self.focus_panel(None)
 
@@ -922,7 +898,7 @@ class Window(DesktopHost):
                 dialog.changed()
             if redraw:
                 for panel in self.panels:
-                    if panel.kind == "port":
+                    if panel.kind in POWER_KINDS:
                         panel.draw_power(self.project, self.traces, True, self.sample_slider.value())
 
         if redraw and (self.project.preset in CONVERSION or (self.project.preset or "").startswith("E11-")):
@@ -964,48 +940,26 @@ class Window(DesktopHost):
         for item in (self.backend, self.default_action, self.save_action, self.editor, self.system,
                      self.parameters_in, self.parameters_out, self.curve_in, self.curve_out):
             item.setEnabled(not busy)
-        if self.editor.base.protocol is not None:
-            for item in (self.default_action, self.system, self.curve_in, self.curve_out, self.parameters_out):
-                item.setEnabled(False)
-                bind(item, "cut.lock")
-        else:
-            bind(self.system, "systems")
-            bind(self.default_action, "将当前参数设为新建工程默认值…")
-            bind(self.curve_out, "导出色散 JSON…")
-            bind(self.parameters_out, "导出参数 JSON…")
+        bind(self.system, "systems")
+        bind(self.default_action, "将当前参数设为新建工程默认值…")
+        bind(self.curve_out, "导出色散 JSON…")
+        bind(self.parameters_out, "导出参数 JSON…")
         self.update_run_actions()
         for item in (self.h5_action, self.csv_action):
-            item.setEnabled(not busy and self.result is not None
-                            and (self.case_panel is None or self.case_panel.isHidden()))
+            item.setEnabled(not busy and self.result is not None)
         if self.workspace:
             self.workspace.label_page(self)
 
     def update_run_actions(self):
         valid = self.backend.currentIndex() >= 0
         self.run_button.setEnabled(valid and self.status not in ("running", "queued"))
-        self.update_grid_actions()
-        if self.case_panel is not None and not self.case_panel.isHidden():
-            self.case_panel.lock_document()
+        self.update_hold_action()
         if not valid:
             self.message.report("已保存的后端在此版本不可用，请重新选择。")
 
-    def update_grid_actions(self):
-        segmented = hasattr(self.editor, "base") and self.editor.base.protocol is not None
-        reason = "cut.lock" if segmented else None
-        if self.backend.currentData() is None:
-            reason = "grid.backend"
-        elif not self.workspace and not self.run_button.isEnabled():
-            reason = "grid.busy"
-        for action, topic in ((self.grid_action, "二维扫描"), (self.hold_action, "固定失谐续算…")):
-            action.setEnabled(not reason)
-            bind(action, reason or topic)
-        if self.workspace:
-            scan = self.workspace.research.get("grid")
-            if scan and scan.busy:
-                reason = "grid.busy"
-            self.refresh_grid_action.setVisible(scan is not None)
-            self.refresh_grid_action.setEnabled(scan is not None and not reason)
-            bind(self.refresh_grid_action, reason or "用本页参数更新二维扫描…")
+    def update_hold_action(self):
+        self.hold_action.setEnabled(self.result is not None and self.run_button.isEnabled())
+        bind(self.hold_action, "固定失谐续算…")
 
     def backend_changed(self):
         self.update_run_actions()
@@ -1020,16 +974,22 @@ class Window(DesktopHost):
     def load_project(self, path):
         if Path(path).suffix.lower() in (".h5", ".hdf5"):
             project, result = load_result(path)
+            if project.program is None:
+                raise ValueError("Recompute this archive using a pump path project before opening it in the desktop.")
             self.display_project(project, path)
             self.worker.result = result
             self.changed = changed_conditions(project, project)
-            if result.status == "completed" and (
-                    (project.scan is not None and (project.scan.knots or result.time[-2] >= project.scan.stop_s))
-                    or (project.scan is None and project.preset in FRONT_MEASUREMENTS)):
+            if result.status == "completed" and len(result.time)>1 and (
+                    project.scan is not None or project.preset in FRONT_MEASUREMENTS
+                    or len(project.pumps)>1 or len(project.program.times)>2):
                 self.read_hold(project, result)
             self.show_result()
         else:
-            self.display_project(Project.load(path), path)
+            from .simulation import Simulation
+            config = Simulation.load(path)
+            self.display_project(config.project(), path)
+            if "backend" in config.config:
+                self.backend.setCurrentIndex(self.backend.findData(config.config["backend"]))
 
     def read_hold(self, project, result):
         reader = self.hold_reader = ArchivedHold(project, result, self)
@@ -1082,7 +1042,7 @@ class Window(DesktopHost):
                 name = tr("E02 · 功率台阶 · {0}", self.editor.base.solver["method"])
         elif self.project_title:
             self.title_path = name = tr(self.project_title)
-            if preset is not None and self.project_title == "工程转换 · 固定 X":
+            if preset is not None and self.project_title == "工程转换 · 输入功率 X":
                 name = preset.preset[:3] + " · " + name
         else:
             name = Path(self.title_path).name
@@ -1177,7 +1137,7 @@ class Window(DesktopHost):
         box = W.QMessageBox(self)
         box.setWindowTitle(tr("归一化参数"))
         box.setText(tr("已有独立归一化参数。重新转换或使用默认值会替换该侧的输入和结果。"))
-        box.setInformativeText(tr("转换只复制当前工程输入。失谐继续扫描，驱动 X 按起始泵频固定。"))
+        box.setInformativeText(tr("转换保留各束光的路径。每个功率节点按该时刻的激光频率换算为 X。"))
         keep = box.addButton(tr("继续使用已有参数"), W.QMessageBox.AcceptRole)
         convert = box.addButton(tr("从工程重新转换"), W.QMessageBox.ActionRole)
         default = box.addButton(tr("使用归一化默认值"), W.QMessageBox.ActionRole)
@@ -1206,7 +1166,7 @@ class Window(DesktopHost):
         try:
             if choice == "convert":
                 target = from_device(self.editor.snapshot())
-                label = "工程转换 · 固定 X"
+                label = "工程转换 · 输入功率 X"
             elif choice == "default":
                 target = self.project_defaults(normalized)
                 if target is None:
@@ -1280,13 +1240,38 @@ class Window(DesktopHost):
         self.display_project(example(preset), title=preset)
 
     def open_hold(self):
-        if self.workspace:
-            return self.workspace.open_grid(self, hold=True)
-        self.open_grid()
-        if getattr(self, "grid", None) and self.grid.isVisible():
-            if self.grid.result is None and not self.grid.busy:
-                self.grid.mode.setCurrentIndex(self.grid.mode.findData("scan"))
-            self.grid.status.report("选择连续扫频，运行后在图上选择工作点，点击停扫续算。")
+        """Start a new, editable project from a real output or terminal state."""
+        if self.result is None:
+            return
+        self.playback.pause()
+        project, result = self.project, self.result
+        frame = self.sample_slider.value()
+        dialog = W.QDialog(self)
+        dialog.setWindowTitle(tr("固定失谐续算…"))
+        form = W.QFormLayout(dialog)
+        source = W.QComboBox()
+        scale = project.program.rate if project.normalized else 1e6
+        unit = "T" if project.normalized else "μs"
+        source.addItem(tr("当前帧 #{0} · {1}", frame+1, f"{result.time[frame]*scale:.8g} {unit}"), frame)
+        source.addItem(tr("积分末态 · {0}", f"{result.final_time*scale:.8g} {unit}"), None)
+        length = W.QLineEdit("30" if project.normalized else f"{project.sampling.interval*scale*200:.9g}")
+        form.addRow(tr("续算起点"),source)
+        form.addRow(tr("持续时间") + f" / {unit}",length)
+        note = W.QLabel(tr("保留该时刻的复场、每束光的频率、功率和累计相位。新工程从零计时，手动运行。"))
+        note.setWordWrap(True)
+        form.addRow(note)
+        buttons = W.QDialogButtonBox(W.QDialogButtonBox.Ok | W.QDialogButtonBox.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        if dialog.exec() == W.QDialog.Accepted:
+            try:
+                held = self.analysis_view(project).hold(result, frame=source.currentData(),
+                                                        duration=float(length.text())/scale)
+                (self.workspace or self).receive_project(held, title=tr("停扫续算"))
+            except (ValueError, ArithmeticError) as error:
+                self.message.report("请检查参数    {0}", translate_error(error))
+        dialog.deleteLater()
 
     def restore_layout(self):
         available = self.screen().availableGeometry()
@@ -1320,8 +1305,6 @@ class Window(DesktopHost):
         if self.preferences is None:
             raise ValueError(tr("缺少有效的用户配置目录。"))
         project = self.editor.snapshot()
-        if project.protocol is not None:
-            raise ValueError(tr("请将分段时序另存为完整工程。"))
         # A template retains the actual field but makes no literature claim.
         data = project.to_dict()
         data.pop("preset", None)
@@ -1345,29 +1328,6 @@ class Window(DesktopHost):
         except (OSError, ValueError, ArithmeticError, RecursionError) as error:
             self.message.report("保存失败    {0}", partial(diagnostic, str(error), self.editor.base))
 
-    def open_grid(self):
-        if not self.grid_action.isEnabled():
-            return
-        if self.workspace:
-            return self.workspace.open_grid(self)
-        from .grid_ui import GridDialog
-
-        previous = getattr(self, "grid", None)
-        if previous is not None and previous.isVisible():
-            previous.raise_()
-            previous.activateWindow()
-            self.message.report("已打开的扫描使用创建窗口时的参数。更新输入后请重新打开扫描窗口。")
-            return
-        try:
-            project = self.editor.snapshot()
-            self.grid = GridDialog(project, self.backend.currentData(), self)
-        except (ValueError, ArithmeticError, RecursionError, OSError) as error:
-            self.message.report("检查扫描输入 · {0}", partial(diagnostic, str(error), self.editor.base))
-            return
-        if previous is not None:
-            previous.deleteLater()
-        self.grid.show()
-
     def new_project(self, normalized, modes, sweep):
         project, title = self.initial_project(normalized, modes, sweep)
         self.display_project(project, title=title)
@@ -1380,30 +1340,17 @@ class Window(DesktopHost):
         self.dirty = True
         return True
 
-    def open_study(self, mode):
-        if self.workspace:
-            return self.workspace.open_study(mode)
-        from .study_ui import StudyDialog
-
-        if getattr(self, "study", None) is not None:
-            if self.study.isVisible():
-                self.study.raise_()
-                return
-            self.study.deleteLater()
-        self.study = StudyDialog(self, mode)
-        self.study.open()
-
     def guide_section(self):
-        if self.case_panel is not None and not self.case_panel.isHidden():
-            return self.case_panel.guide_section()
         preset = self.editor.base.preset
         if preset in TITLES:
             return "run-" + preset
-        if self.basic_lesson in ("sweep-stability", "sweep-capture"):
+        if self.basic_lesson:
             return "run-" + self.basic_lesson
-        if self.editor.knots or isinstance(self.hold, Evolution):
+        if len(self.editor.base.pumps) > 1:
+            return "run-multi_pump"
+        if self.editor.base.scan and self.editor.base.scan.knots:
             return "run-soliton_sweep"
-        return "run-" + self.basic_lesson if self.basic_lesson else "welcome"
+        return "welcome"
 
     def open_guide(self, checked=False, *, section=None, rebuild=False):
         if self.workspace:
@@ -1522,10 +1469,7 @@ class Window(DesktopHost):
         self.pending.hide()
 
     def display_project(self, project, path=None, *, title=None, keep_other=False):
-        if self.case_panel is not None:
-            self.case_panel.leave()
-            self.case_panel.deleteLater()
-            self.case_panel = None
+        project = project.as_path()
         if not keep_other:
             self.drafts.clear()
         self.reset_result(project)
@@ -1569,8 +1513,6 @@ class Window(DesktopHost):
 
     def start(self):
         self.playback.pause()
-        if self.case_panel is not None and not self.case_panel.isHidden():
-            return
         if self.queue.busy(self):
             return
         if self.backend.currentIndex() < 0:
@@ -1578,9 +1520,9 @@ class Window(DesktopHost):
             return
         try:
             backend = self.backend.currentData()
-            project = self.editor.snapshot()
+            project = self.editor.snapshot().resolve_phases()
             spectrum(project.model_at(project.time_s[0]), project.initial,
-                     detuning=project.detuning_at(project.time_s[0]))
+                     detuning=project.model_at(project.time_s[0]).detuning)
             if backend == "cuda":
                 from .cuda import validate
                 validate(project)
@@ -1596,17 +1538,12 @@ class Window(DesktopHost):
         self.show_status("queued", "排队中 · 第 {0} 项", position)
 
     def withdrawn(self):
-        if self.worker.case_job is not None:
-            self.case_panel.settle(None, "")
         self.submission = None
         self.show_status("withdrawn", "已撤回，未启动计算。")
         if self.closing:
             self.close()
 
     def begin(self):
-        if self.worker.case_job is not None:
-            self.show_status("running", "正在运行案例研究…")
-            return
         project, self.worker.backend = self.submission
         self.submission = None
         self.worker.project = project
@@ -1620,44 +1557,30 @@ class Window(DesktopHost):
 
     def stop(self):
         self.cancel_button.setEnabled(False)
-        if self.worker.case_job is not None:
-            self.case_panel.cancel.setEnabled(False)
         self.message.report("正在停止，等待当前计算返回…")
         self.queue.cancel(self)
 
     @Qt.Slot(int, int)
     def progress(self, done, total):
         if self.cancel_button.isEnabled():
-            if self.worker.case_job is not None:
-                self.message.report("案例研究    ·    进度 {0} / {1}", done, total)
-                return
             self.message.report(
                 "正在计算    ·    {0}    ·    已采样 {1} / {2}",
                 self.backend.currentText, done, total)
 
     def task_failed(self, message):
-        if self.worker.case_job is not None:
-            self.case_panel.settle(None, message)
-            return
         self.submission = None
         if self.result is not None:
             self.pending.show()
         self.show_status("failed", "运行失败    {0}", partial(diagnostic, message, self.worker.project))
 
     def finish(self):
-        if self.worker.case_job is not None:
-            self.case_panel.settle(self.worker.case_output, self.worker.case_error)
-            self.worker.case_output = None
-            if self.closing:
-                self.close()
-            return
         if self.worker.result is None and self.result is not None:
             self.task_failed(self.worker.error)
             if self.closing:
                 self.close()
             return
         self.cancel_hold_reader()
-        self.changed = changed_conditions(self.worker.project, self.editor.base)
+        self.changed = changed_conditions(self.worker.project, self.editor.loaded)
         self.update_guide(self.worker.project, self.changed)
         self.pending.hide()
         self.hold_text.clear()
@@ -1704,6 +1627,14 @@ class Window(DesktopHost):
     def result_summary(self):
         result = self.result
         text = {"completed": tr("计算完成"), "failed": tr("计算失败"), "cancelled": tr("已取消")}[result.status]
+        if self.project.program is not None:
+            t = result.final_time
+            unit = f"{t*self.project.program.rate:.8g} T" if self.project.normalized else f"{t*1e6:.8g} μs"
+            text += " · " + tr("积分末态 · {0}", unit)
+            if any(p.phase_mode != "fixed" for p in self.project.pumps):
+                phases = ", ".join(f"#{i+1} = {(p.phase / math.tau) % 1:.12g}"
+                                   for i,p in enumerate(self.project.pumps))
+                text += " · " + tr("实际初相位（圈）{0}", phases)
         if self.changed:
             source = tr("文献预设") if self.project.preset in TITLES else tr("载入项目")
             fields = ", ".join(tr(key) for key in self.changed)
@@ -1902,20 +1833,6 @@ class Window(DesktopHost):
         self.dirty = False
         self.eta_changed = False
         self.stop_guide()
-        if getattr(self, "grid", None) is not None and self.grid.busy:
-            event.ignore()
-            if not getattr(self, "waiting_grid", False):
-                self.waiting_grid = True
-                self.grid.finished.connect(self.close)
-            if not self.grid.closing:
-                self.grid.reject()
-            return
-        if getattr(self, "study", None) is not None and self.queue.busy(self.study):
-            event.ignore()
-            if not self.study.closing:
-                self.study.finished.connect(self.close)
-                self.study.reject()
-            return
         if self.queue.busy(self):
             self.closing = True
             self.stop()

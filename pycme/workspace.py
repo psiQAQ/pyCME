@@ -1,25 +1,19 @@
-"""Native tabs for independent documents and long-running studies."""
-
-from pathlib import Path
+"""Native tabs for independent single simulations."""
 
 from PySide6 import QtCore as Qt, QtWidgets as W
 
 from . import preferences
-from .desktop import DEFAULT_EXAMPLE, DesktopHost, EXAMPLES, STYLE, Window, button, diagnostic
-from .grid_ui import GridDialog
+from .desktop import DEFAULT_EXAMPLE, DesktopHost, EXAMPLES, STYLE, Window, button
 from .hints import HoverHelp, bind
-from .lesson_ui import BASIC, RESEARCH_PAGES, STUDY_PRESETS, SWEEP_STUDIES, LessonFinder, study_key
-from .literature import TITLES, example, preset_title
+from .lesson_ui import BASIC, LessonFinder
+from .literature import TITLES, example
 from .localization import translate_widgets
-from .menus import command, examples_menu, hover_action
+from .menus import hover_action
 from .messages import tr, translate_error
 from .run_queue import RunQueue
-from .study_ui import StudyDialog
-from .sweep_study_ui import SweepStudyPage
 
 
 LIMIT = 10
-RESEARCH = {"grid": "二维扫描", "E03": "多种子统计", "E04": "工作区间与复核", **SWEEP_STUDIES}
 TABS = """
 QTabWidget::pane {border: none}
 QTabBar::tab {background: #dde6ed; margin-right: 2px; padding: 5px 8px;
@@ -41,7 +35,6 @@ class Workspace(DesktopHost):
         self.queue = RunQueue(self)
         self.queue.changed.connect(self.update_tabs)
         self.queue.settled.connect(self.settled)
-        self.research = {}
         self.last_document = None
         self.closing_pages = set()
         self.exiting = False
@@ -101,13 +94,7 @@ class Workspace(DesktopHost):
         super().set_language(language, remember=remember)
         self.translate_controls()
         for page in self.pages:
-            if isinstance(page, Window):
-                page.translate_page()
-            else:
-                translate_widgets(page)
-                page.translate_results()
-                for key, action in page.case_actions.items():
-                    action.setText(preset_title(key))
+            page.translate_page()
         self.update_tabs()
 
     def show_preferences(self):
@@ -116,52 +103,19 @@ class Workspace(DesktopHost):
         else:
             preferences.edit_preferences(self.current)
 
-    def add_research_menu(self, page, simulation):
-        menu = page.bar.addMenu("示例")
-        page.case_actions, page.document_actions = examples_menu(
-            menu, lambda name: self.open_path(EXAMPLES / name),
-            lambda key: self.add_document(example(key), title=key), self.open_study, self)
-        if isinstance(page, StudyDialog):
-            page.grid_action = command(simulation, "二维扫描", lambda: self.open_grid(self.last_document))
-
     def guide_section(self):
-        if isinstance(self.current, (Window, StudyDialog, SweepStudyPage)):
-            return self.current.guide_section()
-        return self.current.section
+        return self.current.guide_section()
 
     def find_lesson(self):
         LessonFinder(self).open()
 
     def open_lesson(self, key):
         """Only dispatch known entries. A search string is never a path."""
-        if key in SWEEP_STUDIES:
-            if key in self.research:
-                page = self.research[key]
-                self.tabs.setCurrentWidget(page)
-                return page
-            page = SweepStudyPage(self, key)
-            self.research[key] = page
-            return self.attach(page)
-        if key in RESEARCH_PAGES:
-            page = self.open_study(0 if key == "E03-study" else 2)
-            if self.queue.busy(page):
-                self.statusBar().showMessage(tr("已切回 {0}，原任务仍在运行或排队。", page.section), 7000)
-            return page
         if key in BASIC:
             return self.open_path(EXAMPLES / (key + ".json"))
         if key in TITLES:
             return self.add_document(example(key), title=key)
-        name = key.partition("-study-")[2]
-        if name not in STUDY_PRESETS or study_key(name) != key:
-            raise ValueError("Unknown study or example")
-        from .case_ui import open_study
-        preset = STUDY_PRESETS[name]
-        page = self.add_document(example(preset), title=preset)
-        if page is not None:
-            panel = open_study(page)
-            panel.study.setCurrentIndex(panel.study.findData(name))
-            panel.study.setFocus()
-        return page
+        raise ValueError("Unknown example")
 
     def activate(self):
         self.hints.hide()
@@ -169,10 +123,7 @@ class Workspace(DesktopHost):
         page = self.current
         if page is None:
             return
-        if isinstance(page, Window):
-            self.last_document = page
-        elif isinstance(page, SweepStudyPage):
-            page.refresh_sources()
+        self.last_document = page
         self.update_commands()
         self.menuBar().addActions(page.bar.actions())
         self.label_page(page)
@@ -181,13 +132,7 @@ class Workspace(DesktopHost):
         page = self.current
         if page is None:
             return
-        if isinstance(page, Window):
-            page.update_grid_actions()
-        elif isinstance(page, StudyDialog):
-            available = "grid" in self.research or (
-                self.last_document is not None and self.last_document.grid_action.isEnabled())
-            page.grid_action.setEnabled(available)
-            bind(page.grid_action, "二维扫描" if available else "grid.source")
+        page.update_hold_action()
         room = len(self.documents) < LIMIT
         self.new_button.setEnabled(room)
         self.copy_button.setEnabled(room and isinstance(page, Window) and page not in self.closing_pages)
@@ -216,27 +161,19 @@ class Workspace(DesktopHost):
         index = self.tabs.indexOf(page)
         if index < 0:
             return
-        if isinstance(page, Window):
-            name = page.filename.caption
-            key = page.editor.base.preset
-            if key in TITLES:
-                if page.project_title == "工程转换 · 固定 X":
-                    name = key[:3] + " · " + tr("工程转换 · 固定 X")
-                elif key.startswith("E02") and page.project_title in TITLES:
-                    name = "E02 · " + page.editor.base.solver["method"]
-            dirty = page.dirty or page.eta_changed or any(state.unsaved for state in page.drafts.values())
-            detail = page.title_path
-            status = getattr(page, "status", "ready")
-        else:
-            name = tr(RESEARCH[page.section])
-            dirty = bool(getattr(page, "unsaved", False))
-            detail = page.status.text()
-            status = getattr(page, "last_status", "ready")
+        name = page.filename.caption
+        key = page.editor.base.preset
+        if key in TITLES:
+            if page.project_title == "工程转换 · 输入功率 X":
+                name = key[:3] + " · " + tr("工程转换 · 输入功率 X")
+            elif key.startswith("E02") and page.project_title in TITLES:
+                name = "E02 · " + page.editor.base.solver["method"]
+        dirty = page.dirty or page.eta_changed or any(state.unsaved for state in page.drafts.values())
+        detail = page.title_path
+        status = getattr(page, "status", "ready")
         name = self.fontMetrics().elidedText(name, Qt.Qt.ElideMiddle, 154)
         text = f"{page.serial}  {name}" + (" *" if dirty else "")
-        if isinstance(page, GridDialog) and page.io_queue.busy(page):
-            suffix = tr(page.action)
-        elif page is self.queue.active:
+        if page is self.queue.active:
             suffix = tr("正在取消") if self.queue.current.cancelling else tr("运行中")
         elif page in self.queue.waiting:
             suffix = tr("等待 {0}", self.queue.waiting.index(page) + 1)
@@ -255,7 +192,7 @@ class Workspace(DesktopHost):
         for page in self.pages:
             self.label_page(page)
         if isinstance(self.current, Window):
-            self.current.update_grid_actions()
+            self.current.update_hold_action()
 
     def available(self):
         if len(self.documents) < LIMIT:
@@ -303,56 +240,6 @@ class Workspace(DesktopHost):
         self.label_page(page)
         return page
 
-    def open_grid(self, source, *, refresh=False, hold=False):
-        old = self.research.get("grid")
-        if old and not refresh:
-            self.tabs.setCurrentWidget(old)
-            return old
-        if not source:
-            self.statusBar().showMessage(tr("请先打开一个工程或案例。"), 6000)
-            return None
-        if old and old.busy:
-            self.statusBar().showMessage(tr("扫描仍在运行或排队，请先完成或撤回。"), 6000)
-            return None
-        try:
-            project = source.editor.snapshot()
-            if project.protocol is not None:
-                raise ValueError(tr("分段工程不适用于二维扫描或停扫验证。"))
-            backend = source.backend.currentData()
-            if backend is None:
-                raise ValueError(tr("请明确选择可用的计算后端。"))
-        except (ValueError, ArithmeticError, RecursionError, OSError) as error:
-            self.statusBar().showMessage(tr("检查扫描输入 · {0}", diagnostic(str(error), source.editor.base)), 8000)
-            return None
-        if old:
-            box = W.QMessageBox
-            if box.question(self, tr("二维扫描"), tr("用本页替换扫描输入并清除旧网格、停扫结果与未保存的复核？"),
-                            box.Yes | box.Cancel, box.Cancel) != box.Yes:
-                return old
-        origin = (source.serial, source.project_title, Path(source.title_path).name, source.exploring)
-        page = GridDialog(project, backend, self, workspace=self, origin=origin)
-        if old:
-            self.remove_page(old)
-        if hold:
-            page.mode.setCurrentIndex(page.mode.findData("scan"))
-            page.status.report("选择连续扫频，运行后在图上选择工作点，点击停扫续算。")
-        page.section = "grid"
-        self.research["grid"] = page
-        return self.attach(page)
-
-    def open_study(self, mode):
-        section = "E03" if mode < 2 else "E04"
-        if section in self.research:
-            page = self.research[section]
-            self.tabs.setCurrentWidget(page)
-            return page
-        page = StudyDialog(self, mode, workspace=self)
-        if self.last_document:
-            page.backend.setCurrentIndex(page.backend.findData(self.last_document.backend.currentData()))
-        page.section = section
-        self.research[section] = page
-        return self.attach(page)
-
     def settled(self, page):
         if page in self.closing_pages:
             self.remove_page(page)
@@ -363,19 +250,10 @@ class Workspace(DesktopHost):
         from .analysis_ui import release_analysis
         release_analysis(page)
         self.closing_pages.discard(page)
-        if isinstance(page, Window):
-            if page.case_panel is not None:
-                page.case_panel.playback.pause()
-            page.cancel_hold_reader()
-            preferences.persist(page)
-            if page is self.last_document:
-                self.last_document = next((p for p in self.documents if p is not page), None)
-        else:
-            self.research.pop(page.section, None)
-            if isinstance(page, GridDialog):
-                page.release()
-            else:
-                page.release_results()
+        page.cancel_hold_reader()
+        preferences.persist(page)
+        if page is self.last_document:
+            self.last_document = next((p for p in self.documents if p is not page), None)
         self.tabs.removeTab(self.tabs.indexOf(page))
         self.update_commands()
         page.deleteLater()
@@ -383,19 +261,9 @@ class Workspace(DesktopHost):
     def confirm_page(self, page):
         if page in self.closing_pages:
             return True
-        if isinstance(page, Window):
-            if page.dirty or page.eta_changed or page.drafts:
-                self.tabs.setCurrentWidget(page)
-            return page.confirm_changes()
-        if isinstance(page, GridDialog) and page.unsaved:
+        if page.dirty or page.eta_changed or page.drafts:
             self.tabs.setCurrentWidget(page)
-            box = W.QMessageBox
-            return box.question(self, tr("二维扫描"), tr("放弃未另存的网格、停扫结果和复核记录？"),
-                                box.Discard | box.Cancel, box.Cancel) == box.Discard
-        if isinstance(page, SweepStudyPage) and page.unsaved:
-            self.tabs.setCurrentWidget(page)
-            return page.confirm_discard()
-        return True
+        return page.confirm_changes()
 
     def confirm_stop(self):
         box = W.QMessageBox
@@ -403,39 +271,10 @@ class Workspace(DesktopHost):
                             box.Yes | box.Cancel, box.Cancel) == box.Yes
 
     def allow_close(self, pages):
-        grid = self.research.get("grid")
-        if grid not in pages:
-            grid = None
-        if grid and grid.io_queue.busy(grid):
-            # A save must succeed or return to the page before any discard prompt.
-            loop = Qt.QEventLoop()
-            connection = grid.io_queue.settled.connect(loop.quit)
-            grid.status.report("等待当前操作结束后关闭…")
-            loop.exec(Qt.QEventLoop.ExcludeUserInputEvents)
-            Qt.QObject.disconnect(connection)
-            if grid.last_status == "failed":
-                self.tabs.setCurrentWidget(grid)
-                return False
         for page in pages:
-            if isinstance(page, Window) and not self.confirm_page(page):
-                return False
-        studies = {p: p.study for p in pages if isinstance(p, SweepStudyPage)}
-        for page in studies:
             if not self.confirm_page(page):
                 return False
-        reviewed = {}
-        if grid:
-            reviewed = {kind: grid.maps[kind] for kind in grid.unsaved}
-            if not self.confirm_page(grid):
-                return False
-        if any(self.queue.busy(page) for page in pages) and not self.confirm_stop():
-            return False
-        # Modal prompts process queued completion signals. A newly finished map
-        # was never part of the user's previous discard decision.
-        if grid and any(reviewed.get(k) is not grid.maps[k] for k in grid.unsaved):
-            if not self.confirm_page(grid):
-                return False
-        return all(page.study is before or self.confirm_page(page) for page, before in studies.items())
+        return not any(self.queue.busy(page) for page in pages) or self.confirm_stop()
 
     def close_current(self):
         self.close_page(self.current)

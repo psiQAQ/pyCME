@@ -30,6 +30,34 @@ def guide_file(tmp_path_factory):
     examples = tmp_path_factory.mktemp("textbook") / "examples"
     path = examples / "guide"
     subprocess.run(["node", "tools/guide/build.mjs", "--out", path], cwd=root, check=True)
-    for name in ("soliton_sweep.json", "seven_modes.json", "fixed_power.json"):
+    for name in ("soliton_sweep.json", "seven_modes.json", "fixed_power.json", "multi_pump.json"):
         shutil.copyfile(root / "examples" / name, examples / name)
     return path / "zh/index.html"
+
+
+@pytest.fixture
+def edit_nodes(monkeypatch):
+    """Exercise the actual dialog and editor apply path without modal event loops."""
+    from PySide6.QtWidgets import QDialog
+    from pycme.scan_editor import ScanDialog
+
+    def apply(editor, changes, *, accept=True):
+        def edit(dialog):
+            if callable(changes):
+                changes(dialog)
+            else:
+                for row, name, value in changes:
+                    dialog.table.item(row, getattr(dialog, name)).setText(str(value))
+                    assert not dialog.error.text(), dialog.error.text()
+            if not accept:
+                return QDialog.Rejected
+            dialog.accept()
+            assert dialog.result() == QDialog.Accepted, dialog.error.text()
+            return dialog.result()
+
+        with monkeypatch.context() as patch:
+            patch.setattr(ScanDialog, "exec", edit)
+            editor.edit_scan()
+        return editor.snapshot()
+
+    return apply

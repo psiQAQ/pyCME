@@ -1,5 +1,6 @@
 """Desktop language, commands and preferences as experienced by a user."""
 
+import math
 import os
 from pathlib import Path
 
@@ -42,14 +43,14 @@ def test_language_changes_in_place_and_survives_relaunch(qt_app, tmp_path):
         wait_for(lambda: win.status == "completed")
         win.sample_slider.setValue(2)
         result = win.result
-        win.edits["power"].setText("1e-")
+        win.edits["sample_every"].setText("1e-")
         win.set_language("en")
         assert win.run_button.text() == "Run"
-        assert win.editor.label("power").text().startswith("Pump")
+        assert win.editor.label("sample_every").text() == "Stride K"
         assert "gain" in win.guide_info.text()
         assert "samples" in win.message.text()
         assert win.sample_slider.value() == 2 and win.result is result
-        assert win.edits["power"].text() == "1e-" and win.pending.isVisible()
+        assert win.edits["sample_every"].text() == "1e-" and win.pending.isVisible()
         win.editor.reset_button.click()
     finally:
         win.close()
@@ -71,7 +72,7 @@ def test_restore_loaded_parameters_after_save_as_marks_old_output_and_protects_c
     monkeypatch.setattr(box, "question", lambda *_: box.Cancel)
     try:
         assert win.system.currentData() is False
-        win.edits["phase"].setText("0.25")
+        win.edits["sample_every"].setText("2")
         win.run_button.click()
         wait_for(lambda: win.status == "completed")
         output = win.result
@@ -93,28 +94,28 @@ def test_failed_input_is_not_replaced_by_previous_success_on_translation(qt_app)
         win.run_button.click()
         wait_for(lambda: win.status == "completed")
         output = win.result
-        win.edits["phase"].setText("1e-")
+        win.edits["sample_every"].setText("1e-")
         win.run_button.click()
         assert win.status == "failed"
         win.set_language("zh-CN")
         assert win.status == "failed" and "请检查参数" in win.message.text()
-        assert "泵浦相位" in win.message.text()
+        assert "每 K 步采样" in win.message.text()
         win.backend_changed()
         assert win.status == "failed" and "请检查参数" in win.message.text()
         win.set_language("en")
         assert "Check inputs" in win.message.text()
-        assert win.result is output and win.edits["phase"].text() == "1e-"
+        assert win.result is output and win.edits["sample_every"].text() == "1e-"
     finally:
         win.dirty = False
         win.close()
 
 
-def test_changed_noise_description_translates_both_ways(qt_app):
+def test_changed_noise_description_translates_both_ways(qt_app, edit_nodes):
     win = Window(EXAMPLE, language="en")
     win.load_example("E01-noise-v1")
     try:
         win.edits["seed"].setText("321")
-        win.edits["finish_s"].setText("0.001")
+        edit_nodes(win.editor, [(1, "TIME", .001)])
         win.run_button.click()
         wait_for(lambda: win.status != "running")
         assert "initial state or perturbation" in win.message.text()
@@ -149,34 +150,6 @@ def test_current_layout_and_project_title_follow_the_selected_view(qt_app, tmp_p
         win.close()
 
 
-def test_translating_open_scans_preserves_inputs_and_blind_review(qt_app):
-    win = Window(EXAMPLE, language="zh-CN")
-    win.show()
-    win.open_grid()
-    grid = win.grid
-    grid.power_min.setText("3e-")
-    win.open_study(2)
-    study = win.study
-    study.seed.setValue(43)
-    study.manual.setCurrentText("SMI")
-    try:
-        win.set_language("en")
-        assert grid.power_min.text() == "3e-"
-        assert "scan" in grid.run_button.text().lower()
-        assert "Detuning" in grid.detuning_label.text()
-        assert study.seed.value() == 43 and study.manual.currentText() == "SMI"
-        assert not study.suggest.isChecked()
-        assert "Replay" in study.replay_one.text()
-        assert "513 modes" in study.estimate.text()
-        win.set_language("zh-CN")
-        assert grid.run_button.text() == "运行扫描"
-        assert "失谐" in grid.detuning_label.text()
-    finally:
-        study.close()
-        grid.close()
-        win.close()
-
-
 def test_single_backend_build_hides_the_backend_selector_in_both_places(qt_app, monkeypatch):
     import sys
 
@@ -190,7 +163,7 @@ def test_single_backend_build_hides_the_backend_selector_in_both_places(qt_app, 
         win.close()
 
 
-def test_menus_shortcuts_and_unsaved_project_guard(qt_app, tmp_path, monkeypatch):
+def test_menus_shortcuts_and_unsaved_project_guard(qt_app, tmp_path, monkeypatch, edit_nodes):
     win = Window(EXAMPLE, config_path=tmp_path / "ui.ini", language="en")
     win.show()
     qt_app.processEvents()
@@ -210,12 +183,16 @@ def test_menus_shortcuts_and_unsaved_project_guard(qt_app, tmp_path, monkeypatch
     assert run.isEnabled() and not stop.isEnabled()
     menus[4].menu().aboutToShow.emit()
     assert win.analysis_actions["time"].isEnabled()
-    win.edits["phase"].setText("0.25")
+    def phase(dialog):
+        dialog.phase.setText("0.25")
+        dialog.phase.editingFinished.emit()
+
+    edit_nodes(win.editor, phase)
     box = QtWidgets.QMessageBox
     choices = iter((box.Cancel, box.Save, box.Save))
     monkeypatch.setattr(box, "question", lambda *_: next(choices))
     win.open_path("examples/fixed_power.json")
-    assert win.edits["phase"].text() == "0.25"
+    assert win.editor.snapshot().pumps[0].phase == pytest.approx(math.pi/2)
     saved = tmp_path / "new.json"
     paths = iter(("", str(saved)))
     monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a, **kw: (next(paths), ""))
@@ -289,7 +266,7 @@ def test_gpu_mode_guidance_is_reachable_in_both_languages(qt_app, tmp_path, monk
         win.close()
 
 
-def test_unavailable_backend_and_empty_batch_never_offer_invalid_actions(qt_app, tmp_path):
+def test_unavailable_backend_and_missing_history_disable_run_and_hold(qt_app, tmp_path):
     from pycme.preferences import backend_key
     path = tmp_path / "settings.ini"
     settings = QtCore.QSettings(str(path), QtCore.QSettings.IniFormat)
@@ -303,14 +280,7 @@ def test_unavailable_backend_and_empty_batch_never_offer_invalid_actions(qt_app,
     assert not win.run_button.isEnabled() and not win.hold_action.isEnabled()
     assert "后端" in win.message.text()
     win.backend.setCurrentIndex(0)
-    assert win.run_button.isEnabled() and win.hold_action.isEnabled()
-    win.open_study(0)
-    qt_app.processEvents()
-    bar = win.study.layout().menuBar()
-    file, simulate = [a.menu() for a in bar.actions()[:2]]
-    assert not file.actions()[1].isEnabled()
-    assert all(not item.isEnabled() for item in simulate.actions()[2:])
-    win.study.close()
+    assert win.run_button.isEnabled() and not win.hold_action.isEnabled()
     win.close()
 
 
@@ -338,7 +308,10 @@ def test_measured_csv_preview_and_preflight_use_the_original_rows(qt_app, tmp_pa
     assert dialog.project.perturbation.mu_min == -1
     assert dialog.project.perturbation.mu_max == 2
     assert Project.from_json(dialog.project.to_json()).model.mode_table_csv == text
-    for field in ("omega0", "seed", "samples", "phase"):
+    assert "samples" not in dialog.fields and dialog.project.sampling.step == 1e-12
+    assert dialog.project.sampling.every == 50
+    assert "5093" in dialog.notice.text()
+    for field in ("omega0", "seed", "sample_every", "rms"):
         edit = dialog.fields[field]
         old = edit.text()
         edit.clear()
@@ -364,7 +337,9 @@ def test_remember_each_plot_layout_by_protocol_and_restore_only_one(qt_app, tmp_
         win.panels[0].remove.click()
         win.panels[0].wave_unit.setCurrentIndex(2)
         win.panels[1].content.setCurrentIndex(win.panels[1].content.findData("port"))
-        win.panels[1].lines.setCurrentIndex(2)
+        controls = win.panels[1].slow
+        controls.left.kind.setCurrentIndex(controls.left.kind.findData("through_comb"))
+        controls.right.kind.setCurrentIndex(controls.right.kind.findData("none"))
         assert [p.kind for p in win.panels] == ["wave", "port"]
         win.switch_system(True)
         assert [p.kind for p in win.panels] == ["spectrum", "wave", "cavity"]
@@ -382,7 +357,8 @@ def test_remember_each_plot_layout_by_protocol_and_restore_only_one(qt_app, tmp_
     try:
         assert [p.kind for p in win.panels] == ["wave", "port"]
         assert win.panels[0].wave_unit.currentData() == "watts"
-        assert win.panels[1].lines.currentData() == "comb"
+        assert win.panels[1].slow.left.kind.currentData() == "through_comb"
+        assert win.panels[1].slow.right.kind.currentData() == "none"
         win.restore_layout()
         assert [p.kind for p in win.panels] == ["spectrum", "wave", "cavity"]
         win.new_project(True, 7, True)
@@ -466,7 +442,8 @@ def test_corrupted_plot_choice_is_local_and_does_not_override_legacy_units(qt_ap
         assert w.frequency.currentData() == "reference"
         w.new_project(True, 7, True)
         assert [p.kind for p in w.panels] == ["port", "wave"]
-        assert w.panels[0].lines.currentData() == "both"
+        assert w.panels[0].slow.left.kind.currentData() == "through_total"
+        assert w.panels[0].slow.right.kind.currentData() == "through_comb"
         assert w.eta_edit.text() == ""
         w.dirty = False
         assert not w.open_path(tmp_path / "missing.h5")

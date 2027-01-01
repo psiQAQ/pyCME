@@ -18,45 +18,35 @@ def translate_error(error):
     return diagnostic_text(error, language)
 
 
+def diagnostic(error, project):
+    text = str(error)
+    prefix, separator, cause = text.partition(": ")
+    if separator and prefix.startswith("segment ") and prefix[8:].isdigit():
+        return tr("第 {0} 段 · {1}", prefix[8:], diagnostic(cause, project))
+    if text.startswith("CUDA requires centered modes, N in "):
+        return tr("{0}。如要保留当前窗口，请选 CPU。详见“帮助 → GPU 模式数与 FFT”。", translate_error(text))
+    # Solver messages may contain the equivalent cavity's internal seconds.
+    if "is linearly unstable for mode " in text:
+        detail = text.split("is linearly unstable for mode ")[-1].split(". Reduce")[0]
+        step = tr("步长（ps）") if not project.normalized else tr("归一化步长 ΔT")
+        return tr("RK4 线性稳定性检查未通过，模式 {0}。请减小{1}。", detail, step)
+    if not project.physical and "photon balance" in text.lower():
+        return tr("场强平衡或有限值检查失败。请减小归一化步长 ΔT。")
+    return {
+        "power must be nonnegative": tr("驱动下限不能为负数。"),
+        "duration_s must be positive": tr("时长须大于零。"),
+        "step must be positive": tr("步长须大于零。"),
+    }.get(text, translate_error(text))
+
+
 ZH_ERRORS = {
-    "use 1 to 6 increasing perturbation levels up to 0.1": "请按升序填写 1 至 6 个扰动幅度，最大为 0.1。",
     "relative perturbation must be positive": "相对扰动幅度必须为正。",
-    "select a pumped sweep with four interior holds": "请选择带泵浦且包含四段内部驻留的扫频工程。",
-    "increase the smallest kick. It vanishes at double precision": "最小扰动在双精度下会舍入为零，请增大扰动幅度。",
-    "capture needs a nonzero, seeded initial field": "捕获研究需要种子生成的非零初场。",
-    "exclude the source seed from the independent trials": "请让独立种子范围避开来源工程的种子。",
-    "choose a frame inside the verified single-soliton window": "请在已检出的单孤子窗口内选择起始帧。",
-    "pairing requires identical capture plans": "配对比较需要相同的扫频条件、扰动和种子计划。",
-    "paired trials have different initial fields": "配对试验的实际复初场不同。",
-    "unsupported sweep study or criteria version": "这份扫频研究的格式或判据版本不受支持。",
-    "study archive budget exceeded. Reduce seeds, levels, duration or modes": "预计研究记录过大，请减少种子、扰动级数、驻留时长或模式数。",
-    "the unperturbed control did not retain one stable soliton": "未扰动对照未保持稳定单孤子，无法继续判读恢复。",
     "scan knots must increase strictly between start_s and stop_s": "节点时间须严格递增，且位于起扫和停扫时刻之间。",
     "scan knots must be time and detuning pairs": "每个扫频节点需要时间和失谐。",
     "scan detuning exceeds drive range": "扫频失谐超出驱动范围。",
     "no separate refinement is defined for this preset": "该预设没有单独的细化复核配置。",
     "could not prepare a stationary eight-pulse train": "未能制备满足残差要求的八脉冲定态。",
-    "open this study in its corresponding example": "请在相应案例页中重开此研究。",
-    "study exceeds 1 GiB working budget. Use fewer CPU processes.": "研究工作内存超过 1 GiB。请减少 CPU 进程数。",
-    "CUDA study exceeds 1 GiB buffer budget": "CUDA 研究批次的缓冲区超过 1 GiB 限制。",
     "CUDA step schedule exceeds 256 MiB. Use a shorter interval.": "CUDA 积分步表超过 256 MiB。请缩短积分区间。",
-    "choose an odd grid side between 3 and 31": "每轴点数须为 3 至 31 的奇数。",
-    "choose an empty or new study folder": "请选择一个新的空目录保存研究。",
-    "invalid case study manifest": "案例研究清单无效。",
-    "invalid study record": "研究记录损坏或与当前清单不符。",
-    "another result already occupies this study point": "该点已有不同的计算结果，原文件已保留。请检查目录或新建研究。",
-    "full record does not match the study point": "所存完整轨迹与研究点不符。请检查原始记录和计算后端。",
-    "missing full study record": "缺少该研究点的完整轨迹文件。",
-    "missing study record metrics": "该研究点的统计读数不完整。",
-    "missing parent record": "缺少当前工作点所需的前一步记录。",
-    "invalid study record state": "研究点的状态标记无效。",
-    "invalid study record field": "研究点的末帧复场无效。",
-    "invalid study record field size": "研究点的末帧复场与模式数不符。",
-    "this point is not complete": "该工作点尚未算完。",
-    "recreated input differs from the saved record": "复算初场或计算参数与存档不符。",
-    "recalculated field differs from the saved study point": "复算轨迹与研究记录不符。",
-    "study environment changed. Start a new study.": "复算环境已改变。请在原环境复算或新建研究。",
-    "study options or computing environment do not match": "研究参数或计算环境与存档不符。",
     "analysis refers to different input data or port settings": "分析记录所用的复场或端口设置与当前轨迹不同。",
     "expected pycme-analysis version 1": "需要 pycme-analysis 第 1 版记录。",
     "expected two inclusive mode bands": "请选择两组包含端点的模号区间。",
@@ -88,19 +78,17 @@ ZH_ERRORS = {
     "eta must be positive": "外耦合占比 η 必须大于 0。",
     "eta must not exceed 1": "外耦合占比 η 不能超过 1。",
     "use --task or --all to compute results for --csv": "导出 CSV 需要 --task 或 --all 进行复算",
-    "choose a task between 1 and {0}": "请选择 1 到 {0} 之间的任务编号",
     "CSV already exists or its parent directory is missing": "CSV 已存在或其上级目录不存在",
     "desktop dependencies missing. Install the gui extra.": "缺少桌面依赖，请安装 gui 可选组。",
     "output paths must differ": "两个输出文件的路径不能相同",
     "choose a new file in an existing folder: {0}": "请在已有目录内选择新文件，请检查路径 {0}",
-    "use --output for more than 100000 complex amplitudes": "复振幅超过 100000 个，请用 --output 保存",
     "direct evaluates {0} triples per RHS. Use fft for large systems.":
         "直接求和每次计算右端项需要枚举 {0} 个三元组，大规模问题建议使用 fft。",
     "project JSON exceeds 16 MiB": "工程 JSON 超过 16 MiB",
     "unsupported project version": "不支持此工程版本",
     "seed must be a nonnegative integer": "种子必须为非负整数",
     "perturbation range exceeds the retained modes": "微扰范围超出模式窗口",
-    "normalization requires positive pump linewidth and g0": "归一化要求泵浦模线宽和 g₀ 大于零",
+    "normalization requires positive reference linewidth and g0": "归一化要求参考模线宽和 g₀ 大于零",
     "duplicate field: {0}": "字段重复 · {0}",
     "missing {0} fields: {1}": "{0} 缺少字段 · {1}",
     "unknown {0} fields: {1}": "{0} 含未知字段 · {1}",

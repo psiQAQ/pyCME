@@ -160,6 +160,9 @@ class SweepPanel(W.QFrame):
         self.toggle.setToolTip(tr("展开或折叠全程演化图"))
         self.export.setToolTip(tr("导出五阶段读数 CSV"))
         self.plot.setToolTip(tr("点击慢时间选帧。上方标出判读窗口的失谐，同一视图的颜色范围全程固定。"))
+        applicable = any(s.reason not in ("holds", "not_applicable") for s in self.data.report.stages)
+        for control in (*self.buttons, self.info, self.export):
+            control.setVisible(applicable)
         short = {"mi": "MI", "single": "单孤子", "off": "CW"} if self.compact else {}
         for button, stage in zip(self.buttons, self.data.report.stages, strict=True):
             marker = {"detected": "", "absent": " ×", "unresolved": " ?"}[stage.status]
@@ -200,9 +203,10 @@ class SweepPanel(W.QFrame):
         self.image.setImage(matrix, autoLevels=False, levels=levels)
         self.image.setRect(Qt.QRectF(t[0]-.5*step, y, matrix.shape[1]*step, height))
         self.bar.setLevels(levels)
-        self.bar.getAxis("left").setLabel("dB" if spectrum else "|u|²", color="#294965")
+        self.bar.getAxis("left").setLabel("dB" if spectrum else ("|u|²" if data.scaled else "|A|²"),
+                                            color="#294965")
         self.plot.setLabel("left", label, color="#294965")
-        self.plot.setLabel("bottom", "T", color="#294965")
+        self.plot.setLabel("bottom", "T" if data.scaled else "t / μs", color="#294965")
         margin = .055*(t[-1]-t[0])
         positions = [(min(max(t[stage.frame], t[0]+margin), t[-1]-margin), f"α {data.alpha[stage.frame]:.4g}")
                      for stage in data.report.stages if stage.first < stage.last]

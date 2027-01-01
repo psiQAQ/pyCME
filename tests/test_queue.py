@@ -10,8 +10,6 @@ pytest.importorskip("PySide6", reason="requires GUI")
 from PySide6 import QtCore, QtWidgets
 
 from pycme.desktop import Window
-from pycme.replay import SeedBatch
-from pycme.study import Study
 
 
 def until(predicate, seconds=12):
@@ -52,12 +50,8 @@ def pair(qt_app, monkeypatch):
 
 def test_fifo_withdraw_resubmit_cancel_and_drop_late_signals(pair):
     a, b = pair
-    a.open_grid()
-    g = a.grid
-    g.columns.setValue(2)
-    g.rows.setValue(3)
-    g.mode.setCurrentIndex(g.mode.findData("scan"))
-    g.direction.setCurrentIndex(g.direction.findData("roundtrip"))
+    g = Window("examples/multi_pump.json", queue=a.queue)
+    g.show()
     queue = a.queue
     order = []
     queue.started.connect(order.append)
@@ -69,13 +63,13 @@ def test_fifo_withdraw_resubmit_cancel_and_drop_late_signals(pair):
         g.start()
         assert queue.waiting == [b, g]
         assert b.status == "queued" and not b.editor.isEnabled()
-        assert g.busy and not g.inputs.isEnabled() and not g.worker.isRunning()
+        assert g.status == "queued" and not g.editor.isEnabled() and not g.worker.isRunning()
         a.set_language("en")
-        assert "2" in g.status.text()
+        assert "2" in g.message.text()
         b.cancel_button.click()
         assert b.status == "withdrawn" and b.editor.isEnabled() and b.result is None
-        assert "1" in g.status.text()
-        b.edits["phase"].setText(".2")
+        assert "1" in g.message.text()
+        b.edits["sample_every"].setText("3")
         expected = b.editor.snapshot()
         b.start()
         assert queue.waiting == [g, b]
@@ -85,7 +79,7 @@ def test_fifo_withdraw_resubmit_cancel_and_drop_late_signals(pair):
         release.set()
     until(lambda: queue.active is None)
     assert order == [a, g, b]
-    assert g.result.status == "completed" and len(g.result.points) == 12
+    assert g.result.status == "completed" and len(g.result.time) == 241
     assert a.status == "cancelled" and b.status == "completed"
     assert b.project.same_calculation(expected)
     assert not a.worker.isRunning() and not b.worker.isRunning() and not g.worker.isRunning()
@@ -94,48 +88,5 @@ def test_fifo_withdraw_resubmit_cancel_and_drop_late_signals(pair):
     first.report(4, 20)
     first.complete()
     assert a.message.text() == message and order == [a, g, b]
-
-
-def test_replay_rechecks_inputs_and_queued_batch_never_starts_on_withdrawal(pair, tmp_path):
-    a, b = pair
-    b.open_study(0)
-    d = b.study
-    path = tmp_path/"原始清单"
-    SeedBatch.create(path, Study(seed=77, count=1), radius=3, step=5e-10)
-    d.reopen(path)
-    until(lambda: a.queue.active is None)
-    assert d.report is not None
-    release = block(a)
-    try:
-        d.start(tmp_path/"withdrawn")
-        assert not d.worker.isRunning() and not d.seed.isEnabled()
-        d.stop_button.click()
-        assert not (tmp_path/"withdrawn").exists()
-        d.repeat(0)
-        b.start()
-        source = path/"seeds.json"
-        source.write_text("{}", encoding="utf-8")
-    finally:
-        release.set()
-    until(lambda: a.queue.active is None)
-    assert d.worker.error and d.batch.last_status == "inputs_only"
-    assert b.status == "completed" and b.result is not None
-    assert not d.stop_button.isEnabled()
-
-
-def test_dispatch_rejects_new_collision_without_replacing_the_old_output(pair, tmp_path):
-    a, b = pair
-    a.open_study(0)
-    d = a.study
-    path = tmp_path/"出队时被占用"
-    release = block(a)
-    try:
-        d.start(path)
-        b.start()
-        path.mkdir()
-        (path/"keep").write_text("keep", encoding="utf-8")
-    finally:
-        release.set()
-    until(lambda: a.queue.active is None)
-    assert d.worker.error and list(path.iterdir()) == [path/"keep"]
-    assert b.status == "completed"
+    g.close()
+    g.deleteLater()

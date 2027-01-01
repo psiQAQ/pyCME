@@ -10,7 +10,7 @@ sys.path.insert(0, str(root / "tools"))
 from windows_runtime import runtime_origin
 
 datas = [(str(root / "examples" / name), "examples")
-         for name in ("soliton_sweep.json", "seven_modes.json", "fixed_power.json")]
+         for name in ("soliton_sweep.json", "seven_modes.json", "fixed_power.json", "multi_pump.json")]
 datas.append((str(root / "pycme/icon.svg"), "pycme"))
 for language in ("en", "zh"):
     book = Path(os.environ["PYCME_BUILD_GUIDE"]) / language / "index.html"

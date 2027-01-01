@@ -55,7 +55,7 @@ def test_two_choices_load_only_the_sweep_then_examples_are_available(source, mon
             assert page.filename.caption == "soliton_sweep.json"
             assert page.guide_section() == "run-soliton_sweep"
             assert page.editor.base.model.mu.size == 97
-            assert page.editor.snapshot().perturbation.seed == 54
+            assert page.editor.snapshot().perturbation.seed == 5
             assert len(page.editor.snapshot().scan.knots) == 8
             seen.append((messages.language, page.backend.currentData()))
             page.presets["E09-yu-v1"].trigger()

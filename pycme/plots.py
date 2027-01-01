@@ -9,10 +9,12 @@ from .hints import bind, plot_topics, source
 from .localization import translate_widgets
 from .normalized import scales
 from .plot_axes import PlotWidget, RightAxis
+from .trace_ui import TraceControls, POWER_KINDS, DEFAULTS
+from .traces import read_curves
 from .dark import notches
 from .literature import CONVERSION, EXCITATION, FRONTS
 from .observables import (ModalTotals, centered_waveform, circulating_trace, mean_intensity,
-                          pulse_metrics, reference_frequencies, relative_output, spectrum,
+                          reference_frequencies, relative_output,
                           spectrum_readout, through_power)
 
 
@@ -68,9 +70,22 @@ class SlowTraces:
             self._traces[key] = series
         return self._traces[key]
 
+    def curves(self, requests, normalized, dynamic):
+        key = (normalized, dynamic)
+        cache = self._traces.setdefault(key, {})
+        missing = [q for q in requests if q not in cache]
+        if missing:
+            data = read_curves(self.project, self.result.time, self.result.amplitudes,
+                               missing, normalized=normalized, dynamic=dynamic, eta=self.eta)
+            # Bound the cache when navigating individual comb teeth.
+            if len(cache) + len(data) > 24:
+                cache = self._traces[key] = {q:cache[q] for q in requests if q in cache}
+            cache.update(data)
+        return cache
+
     def set_eta(self, eta):
         if eta != self.eta:
-            self._traces.pop("port", None)
+            self._traces.clear()
             self.eta = eta
 
 
@@ -87,6 +102,12 @@ class PlotPanel(W.QFrame):
     changed = Qt.Signal(object)
     activated = Qt.Signal(object)
     removed = Qt.Signal(object)
+    sampleRequested = Qt.Signal(int)
+
+    def hasHeightForWidth(self):
+        # The scroll area distributes remaining space after each panel's
+        # minimum, including the optional local time trace.
+        return False
 
     def __init__(self, kind, saved=None, *, fixed=False):
         super().__init__()
@@ -104,7 +125,7 @@ class PlotPanel(W.QFrame):
         self.tools = W.QHBoxLayout()
         self.content = selector("图表内容", [
             ("spectrum", "腔内频谱"), ("wave", "快时间波形"),
-            ("cavity", "腔内循环功率"), ("port", "波导输出功率"), ("dispersion", "积分色散")])
+            ("cavity", "腔内循环功率"), ("port", "波导输出功率"), ("input", "输入光功率"), ("dispersion", "积分色散")])
         self.content.setObjectName("content")
         self.content.setCurrentIndex(self.content.findData(kind))
         self.frequency = selector("光谱横轴", [
@@ -118,10 +139,8 @@ class PlotPanel(W.QFrame):
         self.wave_unit = selector("快时间纵轴", [
             ("normalized", "归一化强度 |u|²"), ("envelope", "包络强度 |A|²"),
             ("watts", "瞬时循环功率 · W")])
-        self.lines = selector("功率曲线", [
-            ("both", "总量与梳齿"), ("total", "仅总量"), ("comb", "仅梳齿 · 去泵浦")])
         if saved:
-            for name in ("frequency", "scale", "wave_axis", "wave_unit", "lines", "dispersion_unit"):
+            for name in ("frequency", "scale", "wave_axis", "wave_unit", "dispersion_unit"):
                 value = saved.get(name)
                 if isinstance(value, str):
                     box = getattr(self, name)
@@ -146,19 +165,20 @@ class PlotPanel(W.QFrame):
         bind(self.phase_options, "相位")
         self.build_phase_menu(saved or {})
         self.tools.addWidget(self.phase_options)
-        for box in (self.frequency, self.scale, self.wave_axis, self.wave_unit, self.lines, self.dispersion_unit):
+        for box in (self.frequency, self.scale, self.wave_axis, self.wave_unit, self.dispersion_unit):
             self.tools.addWidget(box)
             box.currentIndexChanged.connect(self.option_changed)
         self.link_axes = W.QCheckBox("同刻度")
         self.link_axes.clicked.connect(self.change_link)
         self.tools.addWidget(self.link_axes)
-        self.linked = {"cavity": False, "port": False, "dispersion": True}
+        self.linked = {"cavity": False, "input": False, "port": False, "dispersion": True}
         for key in self.linked:
             value = (saved or {}).get(key + "_linked")
             if isinstance(value, bool):
                 self.linked[key] = value
         self.tools.addStretch()
         layout.addLayout(self.tools)
+        self.slow = TraceControls(self, (saved or {}).get("slow"))
         self.info = W.QLabel()
         self.info.setObjectName("muted")
         self.info.setWordWrap(True)
@@ -169,6 +189,7 @@ class PlotPanel(W.QFrame):
         self.plot.hideButtons()
         self.plot.showGrid(x=False, y=True, alpha=.16)
         self.right = RightAxis(self.plot)
+        self.plot.scene().sigMouseClicked.connect(self.slow.plot_click)
         self.cached_paths = ()
         self.right.main.sigRangeChanged.connect(self.refresh_paths)
         self.right.view.sigRangeChanged.connect(self.refresh_paths)
@@ -280,7 +301,7 @@ class PlotPanel(W.QFrame):
                     spectrum_lines=visible, relative_phase=self.relative_phase.isChecked(),
                     gate=self.gate.isChecked(), threshold=self.threshold.value(),
                     wave_axis=self.wave_axis.currentData(), wave_unit=self.preferred_wave,
-                    lines=self.lines.currentData(),
+                    slow=self.slow.choices() if self.kind in POWER_KINDS else {},
                     dispersion_unit=self.dispersion_unit.currentData(),
                     **{key + "_linked": value for key, value in self.linked.items()})
 
@@ -311,6 +332,7 @@ class PlotPanel(W.QFrame):
 
     def setup(self):
         self.cached_paths = ()
+        self.slow.clear_marks()
         self.plot.clear()
         self.right.view.clear()
         self.right.hide()
@@ -330,7 +352,7 @@ class PlotPanel(W.QFrame):
         self.wave_half_range = .5
         self.wave_axis.hide()
         self.wave_unit.hide()
-        self.lines.setVisible(self.kind in ("cavity", "port"))
+        self.slow.setup()
         if spectrum:
             self.phase_curve = pg.PlotDataItem(pen=None, symbol="o", symbolSize=5,
                                                symbolBrush="#99336f", symbolPen=None)
@@ -353,7 +375,12 @@ class PlotPanel(W.QFrame):
         self.content.setItemText(self.content.findData("cavity"),
                                  tr("归一化平均强度") if normalized else tr("腔内循环功率"))
         self.content.setItemText(self.content.findData("port"),
-                                 tr("波导输出功率") if project.physical else tr("相对输出光子流"))
+                                 tr("归一化输出功率") if normalized else tr("波导输出功率"))
+        self.content.setItemText(self.content.findData("input"), tr("输入光功率"))
+        if self.kind in POWER_KINDS:
+            axes = self.slow.left.kind.currentData(), self.slow.right.kind.currentData()
+            if axes != DEFAULTS[self.kind]:
+                self.content.setItemText(self.content.currentIndex(), tr("演化曲线"))
         self.frequency.setEnabled(project.physical and not normalized)
         self.frequency.setVisible(self.kind in ("spectrum", "dispersion") and self.frequency.isEnabled())
         with Qt.QSignalBlocker(self.frequency):
@@ -457,7 +484,7 @@ class PlotPanel(W.QFrame):
         self.frequency.setEnabled(not normalized)
         t = project.time_s[0] if frame is None else project.time_s[frame]
         m = project.model_at(t)
-        reference = reference_frequencies(m, project.detuning_at(t))
+        reference = reference_frequencies(m, m.detuning if project.program else project.detuning_at(t))
         axis, x, title = self.frequency_axis(m, reference)
         unit = self.dispersion_unit.currentData()
         if normalized:
@@ -490,7 +517,7 @@ class PlotPanel(W.QFrame):
         self.info.setText(f"{context}    ·    μ = {m.mu[0]} … {m.mu[-1]}")
         self.curve.setData(x, values, symbol="o" if len(x) <= 129 else None)
 
-    def draw_spectrum(self, model, spec, normalized):
+    def draw_spectrum(self, project, model, spec, normalized):
         axis, mu, title = self.frequency_axis(model, spec.reference_omega)
         factor = scales(model)[1]**2 if normalized else 1.
         photons = spec.photons.sum()
@@ -501,8 +528,9 @@ class PlotPanel(W.QFrame):
         scale = self.scale.currentData()
         threshold = self.threshold.value() if self.gate.isChecked() else None
         relative = self.relative_phase.isChecked()
+        pump = project.program.slots[0] if project.program else model.pump_index
         intensity, phase = spectrum_readout(model, spec, scale=scale, normalized=normalized,
-                                           relative=relative, threshold=threshold)
+                                           relative=relative, threshold=threshold, pump_index=pump)
         self.spectral_data = mu, model.mu, intensity, phase
         show_i = self.show_intensity.isChecked()
         show_p = self.show_phase.isChecked()
@@ -513,6 +541,8 @@ class PlotPanel(W.QFrame):
                     "腔内频谱", "相位")
         bind(self.info, source(self.scale.itemText(0)))
         details = [self.info.text()]
+        if (show_i and scale == "pump") or (show_p and relative):
+            details.append(tr("泵 1 的腔模 μ = {0}", model.mu[pump]))
         if show_i and not intensity.count():
             details.append(tr("泵模为零，无法作为 dB 参考") if scale == "pump" else tr("无非零谱线"))
         if show_p:
@@ -555,7 +585,7 @@ class PlotPanel(W.QFrame):
 
     def draw_wave(self, project, pulse, normalized, *, time=None):
         m = project.model if time is None else project.model_at(time)
-        valid = m.g0 > 0 and m.kappa[m.pump_index] > 0
+        valid = m.g0 > 0 and m.kappa[m.reference_index] > 0
         self.wave_axis.setVisible(project.physical)
         ps = project.physical and self.wave_axis.currentData() == "ps"
         box = self.wave_unit
@@ -620,74 +650,10 @@ class PlotPanel(W.QFrame):
         self.series = None
 
     def draw_power(self, project, traces, normalized, index):
-        port = self.kind == "port"
-        if port:
-            unit = "mW" if project.physical else ""
-            y = tr("输出功率 / mW") if project.physical else tr("光子流比")
-        else:
-            unit = "" if normalized else "W"
-            y = "Σ|uμ|²" if normalized else tr("循环功率 / W")
-        x = tr("慢时间 T") if normalized else tr("慢时间 t / μs")
-        compact = ("P/" + unit) if unit else ("R" if port else "Σ|uμ|²")
-        topic = source(self.content.currentText())
-        plot_topics(self.plot, "T" if normalized else "slow", topic, "plot", topic)
-        bind(self.info, topic)
-        self.unit = unit
-        self.series = self.times = None
-        self.cursor.hide()
-        unavailable = ""
-        if traces is None:
-            unavailable = tr("运行仿真后显示慢时间曲线。")
-        elif port and not project.physical and traces.eta is None:
-            unavailable = tr("请填写外耦合占比 η（0 < η ≤ 1）。")
-        else:
-            try:
-                self.series = traces.get(self.content.currentData(), normalized)
-            except (ArithmeticError, ValueError) as error:
-                unavailable = translate_error(error)
-        self.lines.setEnabled(not unavailable)
-        which = self.lines.currentData()
-        linked = self.link_axes.isChecked()
-        self.link_axes.setVisible(which == "both" and not unavailable)
-        if which == "total" or unavailable:
-            self.right.hide()
-        else:
-            self.right.compare(self.comb, compact, "#00776c", linked=linked, left=which == "both")
-        self.plot.getAxis("left").setTextPen("#a25612")
-        self.axes((self.kind, normalized, unit, which, linked), x, y, compact)
-        if unavailable:
-            self.curve.clear()
-            self.comb.clear()
-            self.info.setTextFormat(Qt.Qt.PlainText)
-            self.info.setText(unavailable)
-            return
-        self.info.setTextFormat(Qt.Qt.RichText)
-        self.times = traces.result.time * (scales(project.model)[0] if normalized else 1e6)
-        single = len(self.times) == 1
-        self.curve.setData(self.times, self.series.total, symbol="o" if single else None)
-        self.comb.setData(self.times, self.series.comb, symbol="d" if single else None)
-        self.refresh_paths()
-        self.curve.setVisible(which != "comb")
-        self.comb.setVisible(which != "total")
-        self.cursor.show()
-        self.mark_sample(index)
+        self.slow.draw(project,traces,normalized,index)
 
-    def mark_sample(self, index):
-        if self.series is None:
-            return
-        self.cursor.setValue(self.times[index])
-        readings = []
-        if self.curve.isVisible():
-            name = tr("总功率") if self.unit else tr("总量")
-            readings.append(f'<span style="color:#a25612">━━ {name} '
-                            f'{self.series.total[index]:.6g} {self.unit}</span>')
-        if self.comb.isVisible():
-            name = tr("梳齿 · 去泵浦")
-            readings.append(f'<span style="color:#00776c">┄┄ {name} '
-                            f'{self.series.comb[index]:.6g} {self.unit}</span>')
-        if self.unit == "mW":
-            readings.append(tr("参考频率近似"))
-        self.info.setText(" &nbsp; ".join(readings))
+    def mark_sample(self,index):
+        self.slow.mark(index)
 
 
 def scrollable_plots(widget):
@@ -698,54 +664,3 @@ def scrollable_plots(widget):
     scroll.setMinimumHeight(175)
     scroll.setWidget(widget)
     return scroll
-
-
-class FieldPlots(W.QWidget):
-    """The paired spectrum and waveform in a scan or literature study."""
-
-    def __init__(self):
-        super().__init__()
-        layout = W.QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
-        self.current = None
-        self.spectrum = PlotPanel("spectrum", fixed=True)
-        self.wave = PlotPanel("wave", fixed=True)
-        for panel in (self.spectrum, self.wave):
-            layout.addWidget(panel, 1)
-            panel.changed.connect(self.refresh)
-
-    def clear(self):
-        self.current = None
-        self.spectrum.spectral_data = None
-        self.spectrum.phase_curve.clear()
-        self.spectrum.stems.clear()
-        for panel in (self.spectrum, self.wave):
-            panel.curve.clear()
-            panel.info.clear()
-            panel.units = None
-
-    def draw(self, project, state, time, normalized, *, detuning=None):
-        model = project.model if time is None else project.model_at(time)
-        if detuning is None:
-            detuning = project.detuning_at(time)
-        spec = spectrum(model, state, detuning=detuning)
-        pulse = pulse_metrics(model, state)
-        self.current = project, model, time, normalized, spec, pulse
-        self.refresh(self.spectrum)
-        self.refresh(self.wave)
-        return pulse
-
-    def refresh(self, panel):
-        if self.current is None:
-            return
-        project, model, time, normalized, spec, pulse = self.current
-        panel.update_titles(project, normalized)
-        if panel is self.spectrum:
-            panel.draw_spectrum(model, spec, normalized)
-        else:
-            panel.draw_wave(project, pulse, normalized, time=time)
-
-    def present(self):
-        self.spectrum.plot.viewport().repaint()
-        self.wave.plot.viewport().repaint()

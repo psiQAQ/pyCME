@@ -46,8 +46,8 @@ DARK_GROUPS = {"E06": "暗脉冲的维持与呼吸", "E07": "分段频移辅助�
 DYNAMICS_GROUPS = case_readings.GROUPS
 DYNAMICS_PRESETS = case_readings.PRESETS
 EXAMPLE_GROUPS = {
-    "E01": "增益与起振", "E02": "扫频功率台阶", "E03": "多种子统计",
-    "E04": "工作区间与复核", "E05": "单脉冲标度", **DARK_GROUPS, **DYNAMICS_GROUPS,
+    "E01": "增益与起振", "E02": "扫频功率台阶", "E03": "固定功率扫频与选态",
+    "E04": "跳变前的制备", "E05": "单脉冲标度", **DARK_GROUPS, **DYNAMICS_GROUPS,
 }
 
 TITLES = {
@@ -173,14 +173,14 @@ def references(preset):
     if preset in HERR_PRESETS:
         benchmark = (tr("RK4，种子 42，第 913 至 961 帧\nCPU 半高峰区 2 → 1，GPU 2 → 2。第 1001 帧均为 1。")
                      if preset == "E02-rk4-v1" else
-                     tr("DOP853，种子 42，第 769 至 817 帧\n平均强度 2.795 → 2.496，半高峰区 6 → 5。"))
+                     tr("DOP853，种子 42，第 721 至 769 帧\n平均强度 3.016 → 1.908，半高峰区 7 → 4。"))
         return (tr("Herr 等，图 3(a–c) 蓝线\n定性核对功率台阶与同帧脉冲变化。"),
                 tr("归一化平均强度 = (2g₀/κ) Σ|aμ|²。台阶高度还受背景和脉冲形状影响。"),
                 benchmark)
     if preset == "E03-ramp-v1":
         return (tr("Jaramillo-Villegas 等，图 1(b)\n估读 1000 次，众数 5，单峰约 1.2%。"),
                 tr("180 mW 扫至 Δ = 12.42。没有逐条峰数解析预测，单条轨迹不能给出成功率。"),
-                tr("种子 42，513 模，2 µs 计数。步长从 2.5 ps 减半，CPU 峰区 4 → 5，GPU 6 → 7。逐条未收敛。"))
+                tr("种子 42，513 模，2 µs 计数。步长从 2.5 ps 减半，CPU 峰区 3 → 4，GPU 5 → 4。逐条未收敛。"))
     if preset == "E04-prep-v1":
         return (tr("Jaramillo-Villegas 等，图 2(c)\n核对跳变前的 13 峰制备态。"),
                 tr("Δ = 0 时 ρ(1+ρ²) = 6.3。ρ ≈ 1.667。13 与 14 模线性增益接近，需看末帧。"),

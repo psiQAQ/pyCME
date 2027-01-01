@@ -1,13 +1,13 @@
-"""Review measured device data and create a fixed-power project from the exact CSV."""
+"""Review measured device data and create a pump-path project from the exact CSV."""
 
-import numpy as np
 from PySide6 import QtCore as Qt, QtWidgets as W
 
 from .editor import FIELDS
 from .hints import bind
-from .messages import tr, translate_error
-from .model import CME, Scan
-from .project import MAX_JSON_BYTES, Perturbation, Project, check_budget
+from .messages import diagnostic, tr, translate_error
+from .model import CME
+from .scan_editor import ScanDialog, sampling_text
+from .project import MAX_JSON_BYTES, Perturbation, Project
 from .solve import DEFAULT_ATOL, DEFAULT_RTOL
 from .units import engineering_input, engineering_text
 
@@ -73,22 +73,22 @@ class ModeImport(W.QDialog):
 
         source = self.defaults = Project.load(EXAMPLES / "fixed_power.json")
         self.fields = {}
-        for key in ("omega0", "d1", "g0", "power", "phase", "detuning"):
+        self.pumps = source.pumps
+        self.reference_mu = source.model.reference_mu
+        for key in ("omega0", "d1", "g0"):
             self.field(key, FIELDS[key], getattr(source.model, key))
-        self.sweep = W.QCheckBox(tr("线性扫频与停扫"))
-        self.sweep.setChecked(True)
-        self.form.addRow(self.sweep)
-        self.field("end_rad_s", "终点 Δ₁/2π · MHz", source.scan.end_rad_s)
-        self.field("start_s", "起扫时刻 · μs", source.scan.start_s)
-        self.field("stop_s", "停扫时刻 · μs", source.scan.stop_s)
-        self.field("finish_s", "结束时刻 · μs", source.time_s[-1])
+        self.scan = W.QPushButton(tr("输入光与扫频路径"))
+        bind(self.scan, "pumps")
+        self.scan.clicked.connect(self.edit_scan)
+        self.form.addRow(self.scan)
         self.field("seed", "PCG64 种子", source.perturbation.seed)
         self.field("rms", "振幅 RMS   ·   √光子", source.perturbation.rms)
-        self.field("samples", "输出点数", len(source.time_s))
         self.method = W.QComboBox()
         self.method.addItems(["RK4", "DOP853"])
         self.form.addRow(tr("求解器"), self.method)
         self.field("step", "固定步长 · ps", source.solver["step"])
+        self.field("sample_every", "每 K 步采样", source.sampling.every)
+        self.field("output_interval", "输出间隔 / μs", source.sampling.interval)
         self.field("rtol", "相对容差", DEFAULT_RTOL)
         self.field("atol", "绝对容差", DEFAULT_ATOL)
         self.notice = W.QLabel()
@@ -105,7 +105,6 @@ class ModeImport(W.QDialog):
         root.addWidget(actions)
         for field in self.fields.values():
             field.textChanged.connect(self.changed)
-        self.sweep.toggled.connect(self.changed)
         self.method.currentIndexChanged.connect(self.changed)
         self.changed()
         self.validate()
@@ -121,14 +120,27 @@ class ModeImport(W.QDialog):
         self.project = None
         self.confirm.setEnabled(False)
         self.notice.setText(tr("参数已修改，请重新预览。"))
-        for key in ("start_s", "stop_s", "end_rad_s"):
-            self.fields[key].setEnabled(self.sweep.isChecked())
-        for key in ("step", "rtol", "atol"):
-            self.fields[key].setEnabled((key == "step") == (self.method.currentText() == "RK4"))
+        fixed = self.method.currentText() == "RK4"
+        for key in ("step", "sample_every", "output_interval", "rtol", "atol"):
+            self.form.setRowVisible(self.fields[key], (key in ("step", "sample_every")) == fixed)
+
+    def edit_scan(self):
+        self.validate()
+        if self.project is None:
+            return
+        dialog = ScanDialog(self, self.project)
+        if dialog.exec() == W.QDialog.Accepted:
+            updated = dialog.snapshot()
+            self.pumps = updated.pumps
+            self.reference_mu = updated.model.reference_mu
+            for key, value in updated.path_options().items():
+                self.fields[key].setText(engineering_text(key, value))
+            if updated.sampling.step:
+                self.fields["step"].setText(engineering_text("step", updated.sampling.step))
+            self.validate()
+        dialog.deleteLater()
 
     def validate(self):
-        from .desktop import diagnostic
-
         self.changed()
         try:
             project = self.make_project()
@@ -143,12 +155,13 @@ class ModeImport(W.QDialog):
         self.confirm.setEnabled(True)
         mu, noise = project.model.mu, project.perturbation
         self.notice.setText(tr("已读取 {0} 模，μ = {1}…{2}。PCG64 微扰覆盖 {3}…{4}。请确认器件、泵浦、初场与积分设置。",
-                               len(mu), mu[0], mu[-1], noise.mu_min, noise.mu_max))
+                               len(mu), mu[0], mu[-1], noise.mu_min, noise.mu_max)
+                            + "\n" + sampling_text(project.sampling, 1e6, False))
 
     def make_project(self):
         def number(key):
             edit = self.fields[key]
-            integer = key in ("seed", "samples")
+            integer = key in ("seed", "sample_every")
             try:
                 return int(edit.text()) if integer else engineering_input(key, float(edit.text()))
             except (ValueError, ArithmeticError) as error:
@@ -159,7 +172,8 @@ class ModeImport(W.QDialog):
                     raise ValueError(tr("{0} 需要整数。", caption)) from error
                 raise ValueError(tr("{0} 输入无效 · {1}", caption, translate_error(error))) from error
 
-        params = {k: number(k) for k in ("omega0", "d1", "g0", "power", "phase", "detuning")}
+        params = {k: number(k) for k in ("omega0", "d1", "g0")}
+        params["reference_mu"] = self.reference_mu
         if self.csv is None:
             if self.path.stat().st_size > MAX_JSON_BYTES:
                 raise ValueError(tr("模式表过大。请使用不超过 16 MiB 且不超过 32768 模的 CSV。"))
@@ -172,19 +186,12 @@ class ModeImport(W.QDialog):
         if previous is None:
             self.table.setModel(ModeTable(model, self.table))
             self.table.scrollTo(self.table.model().index(model.pump_index, 0))
-        seed, samples = number("seed"), number("samples")
-        if samples < 2:
-            raise ValueError(tr("输出至少需要两个采样点"))
-        check_budget(len(mu), samples)
-        noise = Perturbation(seed=seed, rms=number("rms"), mu_min=max(-32, int(mu[0])),
+        noise = Perturbation(seed=number("seed"), rms=number("rms"), mu_min=max(-32, int(mu[0])),
                              mu_max=min(32, int(mu[-1])))
-        scan = None
-        if self.sweep.isChecked():
-            scan = Scan(start_s=number("start_s"), stop_s=number("stop_s"), end_rad_s=number("end_rad_s"))
         method = self.method.currentText()
-        solver = {"step": number("step")} if method == "RK4" else {k: number(k) for k in ("rtol", "atol")}
-        project = Project(model, noise, np.linspace(0., number("finish_s"), samples),
-                          scan=scan, method=method, nonlinear="fft-split", **solver)
+        keys = ("step", "sample_every") if method == "RK4" else ("rtol", "atol", "output_interval")
+        project = Project(model, noise, pumps=self.pumps, method=method,
+                          nonlinear="fft-split", **{key: number(key) for key in keys})
         if len(project.to_json().encode("utf-8")) > MAX_JSON_BYTES:
             raise ValueError(tr("模式表过大。请使用不超过 16 MiB 且不超过 32768 模的 CSV。"))
         return project

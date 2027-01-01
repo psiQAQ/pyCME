@@ -90,7 +90,7 @@ def test_dispersion_comparison_only_shows_distinct_curves_on_identical_modes(pag
     assert not right.isVisible()
 
 
-def test_dispersion_uses_current_input_not_a_stale_result(page):
+def test_dispersion_uses_current_input_not_a_stale_result(page, edit_nodes):
     p = page.project
     page.worker.result = p.run()
     page.changed = False
@@ -101,7 +101,7 @@ def test_dispersion_uses_current_input_not_a_stale_result(page):
     choose(b.content, "dispersion")
     choose(a.frequency, "reference")
     old = a.curve.getData()[0].copy()
-    page.edits["detuning"].setText("1e-7")
+    edit_nodes(page.editor, [(0, "DELTA", "1e-7")])
     assert page.pending.isVisible()
     new = page.editor.snapshot()
     expected = (new.model.omega0-new.model.detuning+new.model.d1*new.model.mu)/(2*np.pi*1e12)
@@ -131,7 +131,7 @@ def test_normalized_waveform_explains_a_saved_physical_unit_without_back_convers
     assert page.panels[1].wave_unit.currentData() == "normalized"
 
 
-def test_manual_e02_and_preserving_file_after_selecting_builtin(page, tmp_path):
+def test_manual_e02_and_preserving_file_after_selecting_builtin(page, tmp_path, edit_nodes):
     from pycme import Dispersion, Project, dispersion_curve
 
     page.load_example("E02-rk4-v1")
@@ -149,7 +149,7 @@ def test_manual_e02_and_preserving_file_after_selecting_builtin(page, tmp_path):
         choose(editor.units["d3"], unit)
         assert editor.snapshot().same_calculation(base)
     page.edits["d3"].setText("0")
-    page.edits["power"].setText("120")
+    edit_nodes(editor, [(0, "POWER", 120)])
     np.testing.assert_allclose(panel.curve.getData()[1][[0, -1]], [12.5, 12.5])
     assert page.exploring
     src = tmp_path/"色散 文件.dispersion.json"
@@ -304,16 +304,16 @@ def test_reorder_is_non_destructive_and_each_draft_prompts_before_close(page, qt
     page.set_language("en")
     assert e.edits["d4"].text() == "3e-" and not e.units["d4"].isEnabled()
     e.edits["d4"].setText("0")
-    e.edits["phase"].setText(".1")
+    e.edits["sample_every"].setText("3")
     page.switch_system(True)
-    e.edits["phase"].setText(".2")
+    e.edits["sample_every"].setText("5")
     page.switch_system(False)
     answers = iter([W.QMessageBox.Discard, W.QMessageBox.Cancel])
     monkeypatch.setattr(W.QMessageBox, "question", lambda *a: next(answers))
     assert not page.confirm_changes()
-    assert e.edits["phase"].text() == ".1"
+    assert e.edits["sample_every"].text() == "3"
     page.switch_system(True, choice="keep")
-    assert e.edits["phase"].text() == ".2"
+    assert e.edits["sample_every"].text() == "5"
     monkeypatch.setattr(W.QMessageBox, "question", lambda *a: W.QMessageBox.Discard)
 
 
@@ -348,7 +348,7 @@ def test_legacy_default_converts_on_new_but_never_on_open(page, tmp_path):
     p = Project.load("examples/fixed_power.json")
     old = Project(p.model, replace(p.perturbation, algorithm=LEGACY_NOISE), p.time_s, scan=p.scan,
                   **p.solver)
-    old = configure_modes(old, modes=33)
+    old = configure_modes(old, modes=33).as_path()
     settings = QtCore.QSettings(str(tmp_path/"prefer.ini"), QtCore.QSettings.IniFormat)
     settings.setValue(preferences.template_key(False), old.to_json())
     template = preferences.load_template(settings, False)
@@ -416,9 +416,9 @@ def test_undo_restores_eta_and_a_disabled_field_cannot_steal_the_error(page):
     page.editor.source.select("polynomial")
     page.edits["d3"].setText("1e-")
     page.editor.source.select("builtin")
-    page.edits["phase"].setText("1e-")
+    page.edits["sample_every"].setText("1e-")
     page.start()
-    assert page.status == "failed" and "phase" in page.message.text() and "d3" not in page.message.text()
+    assert page.status == "failed" and "sample_every" in page.message.text() and "d3" not in page.message.text()
 
 
 def test_both_textbooks_exchange_the_five_mode_curve_in_the_correct_units(page, tmp_path):
@@ -500,7 +500,7 @@ def test_curve_preview_offers_each_window_once(page, monkeypatch):
                        [(-48, 48), (-32, 32), (-50, 50)]]
 
 
-def test_real_draft_and_export_prompts_keep_cancel_and_replace(page, monkeypatch, tmp_path):
+def test_real_draft_and_export_prompts_keep_cancel_and_replace(page, monkeypatch, tmp_path, edit_nodes):
     from PySide6 import QtCore
     from pycme import Project, Dispersion, configure_modes, dispersion_curve
 
@@ -519,7 +519,7 @@ def test_real_draft_and_export_prompts_keep_cancel_and_replace(page, monkeypatch
 
     monkeypatch.setattr(W.QMessageBox, "exec", pick)
     assert page.switch_system(True)
-    page.edits["power"].setText("2.8")
+    edit_nodes(page.editor, [(0, "POWER", 2.8)])
     edited = page.editor.snapshot()
     assert page.switch_system(False) and page.switch_system(True)
     assert page.editor.snapshot().same_calculation(edited)

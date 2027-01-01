@@ -21,21 +21,21 @@ def test_knot_editor_roundtrip_rejects_duplicate_time_and_preserves_a_draft(qt_a
     assert editor.snapshot().same_calculation(project)
 
     def edit(dialog):
-        assert dialog.scan() == project.scan
+        assert dialog.snapshot().same_calculation(project)
         table = dialog.table
         table.item(2, 0).setText(table.item(1, 0).text())
-        assert not dialog.apply_button.isEnabled()
+        assert dialog.error.text() and table.item(2, 0).text() == "29"
         table.item(2, 0).setText("28")
-        assert dialog.apply_button.isEnabled()
+        assert dialog.ok.isEnabled() and not dialog.error.text()
         table.selectRow(2)
         dialog.insert()
-        assert table.rowCount() == len(project.scan.knots)+3
+        assert table.rowCount() == len(project.pumps[0].nodes)+1
         dialog.remove()
-        assert table.rowCount() == len(project.scan.knots)+2
+        assert table.rowCount() == len(project.pumps[0].nodes)
         return W.QDialog.Accepted
 
     monkeypatch.setattr(ScanDialog, "exec", edit)
-    editor.scan_button.click()
+    editor.edit_scan()
     rate, _ = scales(project.model)
     expected = editor.snapshot()
     assert expected.scan.knots[1][0]*rate == pytest.approx(28.)

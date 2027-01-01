@@ -119,16 +119,14 @@ def edit_menu(menu, window):
     ButtonAction(menu, "恢复载入的参数与初态", window.editor.reset_button)
 
 
-def examples_menu(menu, open_file, open_case, open_study, workspace=None):
-    """Documents and research tabs offer the same presets and study entry points."""
+def examples_menu(menu, open_file, open_case, workspace=None):
+    """Only trusted single projects are launched from the desktop."""
     from .literature import EXAMPLE_GROUPS, TITLES, preset_title
-    from .lesson_ui import BASIC, RESEARCH_PAGES, SWEEP_STUDIES
+    from .lesson_ui import BASIC
     documents = {}
     for name, title in BASIC.items():
         documents[command(menu, title, lambda path=name: open_file(path + ".json"))] = title
     if workspace:
-        for key, title in SWEEP_STUDIES.items():
-            command(menu, title, lambda name=key: workspace.open_lesson(name))
         command(menu, "查找教材示例…", workspace.find_lesson)
     menu.addSeparator()
     groups = {}
@@ -140,8 +138,6 @@ def examples_menu(menu, open_file, open_case, open_study, workspace=None):
         case = key[:3]
         actions[key] = command(groups[case], preset_title(key), lambda preset=key: open_case(preset), topic=case)
         documents[actions[key]] = case
-    command(groups["E03"], RESEARCH_PAGES["E03-study"], lambda: open_study(0), topic="E03")
-    command(groups["E04"], RESEARCH_PAGES["E04-study"], lambda: open_study(2), topic="E04")
     return actions, documents
 
 
@@ -189,12 +185,8 @@ def main_menu(window, examples):
     ButtonAction(simulation, "取消", window.cancel_button, "Shift+F5")
     if window.backend.count() > 1:
         window.backend_menu = choices(simulation, "计算后端", window.backend)
-    window.grid_action = command(simulation, "二维扫描", window.open_grid)
-    if window.workspace:
-        window.refresh_grid_action = command(simulation, "用本页参数更新二维扫描…",
-                                             lambda: host.open_grid(window, refresh=True))
     window.hold_action = command(simulation, "固定失谐续算…", window.open_hold)
-    analysis_menu(window, bar, "project")
+    analysis_menu(window, bar)
     examples.setTitle("示例")
     examples.addSeparator()
     window.compare_action = command(examples, "读数对照", window.compare_example)
@@ -209,6 +201,7 @@ def main_menu(window, examples):
     command(settings, "恢复默认设置…", lambda: window.reset_preferences())
     help_menu = bar.addMenu("帮助")
     window.help_action = command(help_menu, "离线教程", window.open_guide, "F1")
+    command(help_menu, "文献对照脚本与数据", lambda: window.open_guide(section="script-index"))
     if not getattr(sys, "frozen", False):
         command(help_menu, "构建并打开离线教程", lambda: window.open_guide(rebuild=True))
     window.gpu_guide_action = command(
@@ -228,54 +221,3 @@ def hover_action(host):
     action.setChecked(str(saved).lower() != "false")
     action.toggled.connect(host.hints.toggle)
     return action
-
-
-def research_menu(dialog, *, scan):
-    """Keep the archive operations in the window that owns their data."""
-    host = dialog.parentWidget()
-    workspace = dialog.workspace
-    dialog.bar = bar = W.QMenuBar(dialog)
-    dialog.layout().setMenuBar(bar)
-    file = bar.addMenu("文件")
-    if workspace:
-        new = command(file, "新建工程", workspace.create_dialog, "Ctrl+N")
-        open_project = command(file, "打开项目", workspace.open_dialog)
-    ButtonAction(file, "打开结果" if scan else "重开批次", dialog.open_button, "Ctrl+O")
-    if scan:
-        ButtonAction(file, "另存结果", dialog.save_button, "Ctrl+Shift+S")
-    else:
-        ButtonAction(file, "导出", dialog.export_button)
-    file.addSeparator()
-    if workspace:
-        command(file, "关闭标签页", workspace.close_current, "Ctrl+W")
-        command(file, "退出", workspace.close, "Ctrl+Q")
-    else:
-        command(file, "关闭窗口", dialog.close, "Ctrl+W")
-    run = bar.addMenu("仿真")
-    ButtonAction(run, "运行扫描" if scan else "新建批次并运行", dialog.run_button, "F5")
-    ButtonAction(run, "取消", dialog.stop_button, "Shift+F5")
-    if scan:
-        ButtonAction(run, "停扫续算", dialog.hold_button)
-        ButtonAction(run, "按存档复算", dialog.replay_button)
-        ButtonAction(run, "记录人工复核", dialog.review_button)
-    else:
-        ButtonAction(run, "复算选中", dialog.replay_one)
-        ButtonAction(run, "整批复算", dialog.replay_all)
-        ButtonAction(run, "保存人工复核", dialog.review_button)
-    analysis_menu(dialog, bar, "grid" if scan else "batch")
-    if hasattr(host, "set_language"):
-        if workspace:
-            workspace.add_research_menu(dialog, run)
-            dialog.document_actions.update({new: "新建工程", open_project: "打开项目"})
-        settings = bar.addMenu("设置")
-        language_menu(settings if workspace else bar, host)
-        settings.addAction(host.hover_action)
-        if workspace:
-            command(settings, "全局偏好…", workspace.show_preferences, "Ctrl+,")
-        help_menu = bar.addMenu("帮助")
-        if scan:
-            command(help_menu, "离线教程", lambda: host.open_guide(section="grid"), "F1")
-        else:
-            command(help_menu, "离线教程", dialog.open_guide, "F1")
-        if workspace and not getattr(sys, "frozen", False):
-            command(help_menu, "构建并打开离线教程", lambda: host.open_guide(rebuild=True))

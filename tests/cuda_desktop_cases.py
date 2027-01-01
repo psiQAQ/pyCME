@@ -6,12 +6,10 @@ import numpy as np
 
 from pycme import cuda
 from pycme.archive import load_result
-from pycme.cuda_replay import CudaBatch
 from pycme.desktop import Window
-from pycme.study import Study
 
 
-def test_single_and_seed_replay(qt_app, tmp_path):
+def test_single_and_preset_replay(qt_app, tmp_path):
     w = Window(Path("examples/seven_modes.json"))
     w.show()
     try:
@@ -43,25 +41,6 @@ def test_single_and_seed_replay(qt_app, tmp_path):
         assert "CUDA" in value and "实测 0.193985" in value
         panel.close()
         w.backend.setCurrentIndex(w.backend.findData("cuda"))
-        w.open_study(1)
-        dialog = w.study
-        assert dialog.backend.currentData() == "cuda"
-        assert not dialog.workers.isEnabled()
-        assert not dialog.storage.isEnabled()
-        assert "16 组" in dialog.estimate.text() and "CUDA" in dialog.estimate.text()
-        batch = CudaBatch.create(tmp_path/"批次", Study(seed=30001, count=3),
-                                 radius=3, step=5e-10)
-        dialog.reopen(batch.folder)
-        assert dialog.worker.wait(30000)
-        qt_app.processEvents()
-        assert "CUDA" in dialog.replay_info.text()
-        assert dialog.batch.last_status == "inputs_only"
-        dialog.repeat(1)
-        assert dialog.worker.wait(30000)
-        qt_app.processEvents()
-        assert dialog.batch.record(1).status == "completed"
-        assert dialog.batch.record(0) is None
-        dialog.reject()
         w.load_example("E02-ramp-v1")
         w.start()
         assert w.worker.wait(30000)
@@ -86,27 +65,12 @@ def test_single_and_seed_replay(qt_app, tmp_path):
         w.close()
         qt_app.processEvents()
 
-def test_gpu_teaching_preview_and_portable_smoke(qt_app, tmp_path, monkeypatch):
+def test_gpu_portable_smoke(qt_app, tmp_path):
     import json
-    from pycme import desktop, selftest
-    factory = desktop.backend_selector
-    def gpu_selector():
-        picker = factory()
-        picker.setCurrentIndex(picker.findData("cuda"))
-        return picker
-    monkeypatch.setattr(desktop, "backend_selector", gpu_selector)
-    window = Window(Path("examples/seven_modes.json"))
-    try:
-        for mode, spatial, count in [(0, False, 2), (2, True, 4)]:
-            window.open_study(mode)
-            assert selftest._check_preview(window.study, spatial) == count
-            assert window.study.settings().workers == 1
-            window.study.reject()
-    finally:
-        window.close()
-        qt_app.processEvents()
+    from pycme import selftest
+
     folder = tmp_path/"CUDA 快速自检"
-    status = selftest.self_test(folder)
+    status = selftest.self_test(folder, backend="cuda")
     report = json.loads((folder/"report.json").read_text(encoding="utf-8"))
     assert status == 0, report
     assert report["runtime"]["backend"] == "cuda"

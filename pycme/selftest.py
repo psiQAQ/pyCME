@@ -2,7 +2,6 @@
 
 import csv
 import json
-import multiprocessing
 import os
 from pathlib import Path
 import sys
@@ -15,10 +14,7 @@ from .archive import load_result
 from .desktop import EXAMPLES, check_output_path, guide_build_reason
 from .workspace import Workspace
 from .literature import TITLES
-from .replay import SeedBatch
-from .cuda_replay import CudaBatch, GROUP_SIZE
 from .solve import solve
-from .study import Study, grid, representatives
 from .version import host_info
 
 
@@ -104,111 +100,6 @@ def _exercise(window, app, folder, report):
         raise OSError("Cannot save the scan preview")
 
 
-def _wait_for_study(dialog, app):
-    children = set()
-    deadline = time.monotonic() + 3600
-    while dialog.worker.isRunning():
-        children.update(child.pid for child in multiprocessing.active_children())
-        dialog.worker.wait(100)
-        app.processEvents()
-        if time.monotonic() >= deadline:
-            dialog.worker.requestInterruption()
-            raise TimeoutError("Teaching batch timed out")
-    app.processEvents()
-    if dialog.worker.error or dialog.report is None:
-        raise RuntimeError(dialog.worker.error or "Missing teaching batch report")
-    if multiprocessing.active_children():
-        raise RuntimeError("Teaching batch process still running")
-    return sorted(children)
-
-
-def _check_preview(dialog, spatial):
-    if dialog.storage.currentIndex() != 0 or dialog.suggest.isChecked():
-        raise ValueError("Unexpected storage or review defaults")
-    default = representatives() if spatial else Study()
-    mode = 2 if spatial else 0
-    if dialog.mode.currentData() != mode or dialog.settings() != default:
-        raise ValueError("Teaching menu opened the wrong study")
-    dialog.mode.setCurrentIndex(dialog.mode.findData(mode+1))
-    plan = grid(0., 6.21, 3, 0., 10.5, 3) if spatial else Study(seed=10000, count=1000)
-    gpu = dialog.backend.currentData() == "cuda"
-    ram, disk = (CudaBatch if gpu else SeedBatch).estimate(plan)
-    groups = (plan.tasks+GROUP_SIZE-1)//GROUP_SIZE if gpu else plan.tasks
-    preview = dialog.estimate.text()
-    expected = (f"{plan.tasks} 条，{groups} 组", f"{ram/2**20:.0f} MiB", f"{disk/1024:.1f} KiB")
-    if (dialog.settings() != plan or not dialog.run_button.isEnabled()
-            or not all(item in preview for item in expected)):
-        raise ValueError("Wrong study preview or budget")
-    dialog.mode.setCurrentIndex(dialog.mode.findData(mode))
-    workers = 1 if gpu else default.tasks
-    dialog.workers.setCurrentText(str(workers))
-    if (dialog.settings().tasks != default.tasks or dialog.settings().workers != workers
-            or dialog.settings().seed != 42):
-        raise ValueError("Teaching batch size or seed mismatch")
-    return default.tasks
-
-
-def _check_batch(dialog, app, path, report, *, ramp=None, preparation=None):
-    case = path.name
-    spatial = case == "E04"
-    count = _check_preview(dialog, spatial)
-    gpu = dialog.backend.currentData() == "cuda"
-    dialog.start(path)
-    if not spatial:
-        connection = dialog.worker.update.connect(
-            dialog.stop_button.click, QtCore.Qt.ConnectionType.QueuedConnection)
-        report["cancel_processes"] = _wait_for_study(dialog, app)
-        QtCore.QObject.disconnect(connection)
-        if dialog.batch.last_status != "cancelled":
-            raise ValueError("Expected E03 cancellation")
-        report["batch_cancelled"] = True
-        dialog.replay_all.click()
-    children = _wait_for_study(dialog, app)
-    if (dialog.batch.last_status != "completed" or len(dialog.report.rows) != count
-            or isinstance(dialog.batch, CudaBatch) != gpu
-            or len(children) != (0 if gpu else count) or dialog.table.rowCount() != count):
-        raise ValueError(f"Incomplete {case} process batch")
-    frames = 721 if spatial else 801
-    for i, row in enumerate(dialog.report.rows):
-        dialog.table.selectRow(i)
-        app.processEvents()
-        record = dialog.record
-        if (record is None or record is not dialog.batch.record(i) or row.status != "completed"
-                or record.fields.shape != (frames, 513) or not np.isfinite(record.fields).all()
-                or row.diagnosis.peaks != record.counts[-1] or row.diagnosis.candidate is not None
-                or row.paper is not None or dialog.slider.maximum()+1 != frames):
-            raise ValueError(f"Invalid {case} teaching result {i+1}")
-        if spatial and not np.array_equal(preparation, record.fields[0]):
-            raise ValueError("E04 branches did not start from the prepared field")
-    if not spatial:
-        if (dialog.report.distribution.samples != count
-                or dialog.batch.record(0).project.to_json() != ramp.to_json()):
-            raise ValueError("Incorrect E03 denominator or ramp")
-        expected_replay_fields = dialog.record.fields.copy()
-    report[case] = dict(tasks=count, samples=frames, processes=children,
-                        backend=dialog.backend.currentData(),
-                        peaks=[int(row.diagnosis.peaks) for row in dialog.report.rows])
-    dialog.reopen(path)
-    _wait_for_study(dialog, app)
-    if (dialog.worker.changed or dialog.batch.last_status != "inputs_only" or dialog.record
-            or any(row.status != "not_run" for row in dialog.report.rows)):
-        raise ValueError("Seed manifest did not reopen in input-only mode")
-    if not spatial:
-        dialog.table.selectRow(count-1)
-        dialog.replay_one.click()
-        _wait_for_study(dialog, app)
-        if (dialog.report.rows[0].status != "not_run" or dialog.record is None
-                or not np.array_equal(expected_replay_fields, dialog.record.fields)):
-            raise ValueError("Single-task replay did not reproduce the process result")
-        report["replay_equal"] = True
-    host = dialog.workspace
-    host.close_page(dialog)
-    app.processEvents()
-    if (case in host.research or dialog.batch is not None or dialog.worker.batch is not None
-            or dialog.record is not None or [p.name for p in path.iterdir()] != ["seeds.json"]):
-        raise ValueError("Expected released fields and one seed manifest")
-
-
 class _GuideLink(QtCore.QObject):
     """Capture Qt's actual file URL without starting the user's default browser."""
 
@@ -217,6 +108,9 @@ class _GuideLink(QtCore.QObject):
         self.urls.append(url)
 
     def check(self, trigger, path, fragment):
+        # An edit during a long run could make the next click open a modal prompt.
+        if not getattr(sys, "frozen", False) and guide_build_reason(path):
+            raise ValueError("Rebuild the offline guide with node tools/guide/build.mjs")
         self.urls = []
         QtGui.QDesktopServices.setUrlHandler("file", self, "receive")
         try:
@@ -240,10 +134,8 @@ def _check_book(path):
                     "E09", "E10", "E11", "E12", *("run-" + key for key in lesson_titles())):
         if f'id="{section}"' not in guide:
             raise ValueError(f"Missing offline chapter {section}")
-    if "<math " not in guide or "data:font/woff2;base64," not in guide:
+    if 'id="script-index"' not in guide or "<math " not in guide or "data:font/woff2;base64," not in guide:
         raise ValueError("Offline mathematics or fonts missing")
-    if not getattr(sys, "frozen", False) and guide_build_reason(path):
-        raise ValueError("Rebuild the offline guide with node tools/guide/build.mjs")
 
 
 def _exercise_examples(window, app, folder, report):
@@ -311,8 +203,6 @@ def _exercise_examples(window, app, folder, report):
             raise ValueError(f"Language change modified {name}")
         window.set_language("zh-CN")
         report["guide_links"].append("run-" + name)
-        if name == "E03-ramp-v1":
-            ramp = project
         _run(window, app, "completed", timeout=1800)
         result = window.result
         if (window.changed or not np.array_equal(result.time, project.time_s)
@@ -334,109 +224,67 @@ def _exercise_examples(window, app, folder, report):
             raise ValueError(f"Failed to reopen {name}")
         report["presets"][name] = dict(samples=len(result.time), steps=result.steps, backend=backend,
                                        archive=archive.name, reopened=True)
-        if name == "E04-prep-v1":
-            preparation = result.amplitudes[-1].copy()
         host.close_page(window)
         app.processEvents()
         if host.current is not home:
             raise ValueError("Failed to restore the original document")
-    for case, title, inputs in (("E03", "E03   多种子统计…", dict(ramp=ramp)),
-                                ("E04", "E04   工作区间与复核…", dict(preparation=preparation))):
-        actions[title].trigger()
-        app.processEvents()
-        study = host.research[case]
-        if study.backend.currentData() != chosen:
-            raise ValueError(f"Wrong backend for {case} study")
-        _check_batch(study, app, folder / case, report, **inputs)
 
 
 def _exercise_panel(window, app, folder, report):
-    """Check real controls and frozen imports on a bounded two-row experiment."""
+    """Reopen paths with sparse controls, an unsampled tail and a real continuation."""
+    from .normalized import scales
+
     window.workspace.show()
     window.load_project(EXAMPLES / "fixed_power.json")
     editor = window.editor
-    if float(editor.edits["d2"].text()) != 24 or float(editor.edits["detuning"].text()) != -200:
+
+    def first_alpha():
+        p = editor.snapshot()
+        return p.pumps[0].nodes[0].detuning / scales(p.model)[0]
+
+    if float(editor.edits["d2"].text()) != 24 or not np.isclose(first_alpha(), -2):
         raise ValueError("The engineering panel does not match the example")
     window.switch_system(True)
-    if float(editor.edits["detuning"].text()) != -2 or float(editor.edits["d2"].text()) != .12:
+    if not np.isclose(first_alpha(), -2) or float(editor.edits["d2"].text()) != .12:
         raise ValueError("The initial normalized copy does not match the example")
     window.switch_system(False)
     editor.edits["kappa0"].setText("300")
     window.switch_system(True, choice="keep")
-    if float(editor.edits["detuning"].text()) != -2:
+    if not np.isclose(first_alpha(), -2):
         raise ValueError("Editing the device mutated the independent draft")
     window.switch_system(False)
     window.switch_system(True, choice="convert")
-    if float(editor.edits["detuning"].text()) != -1:
+    if not np.isclose(first_alpha(), -1):
         raise ValueError("Reconversion ignored the updated linewidth")
-    window.new_project(True, 97, True)
-    editor.edits["stop_s"].setText("0.05")
-    editor.edits["finish_s"].setText("0.1")
-    editor.edits["samples"].setText("21")
+
+    window.load_project(EXAMPLES / "multi_pump.json")
+    original = editor.snapshot()
+    if [p.mu for p in original.pumps] != [0, 2, 2] or original.sampling.every != 10:
+        raise ValueError("The three pump paths or the sampling interval were lost")
     _run(window, app, "completed")
-    runtime = dict(window.result.runtime)
-    report["runtime"] = runtime
-    path = folder / "归一化.h5"
+    result = window.result
+    if result.steps != 2407 or len(result.time) != 241 or result.final_time <= result.time[-1]:
+        raise ValueError("The integral tail was dropped or added to the sampled trajectory")
+    runtime = dict(result.runtime)
+    report.update(runtime=runtime, pumps=3, steps=result.steps, samples=len(result.time))
+    path = folder / "多泵浦.h5"
     window.save_file(path, "h5")
-    saved = window.result.amplitudes
     window.load_project(path)
-    if (window.project.physical or not np.array_equal(saved, window.result.amplitudes)
+    if (not original.same_calculation(window.project)
+            or not np.array_equal(result.amplitudes, window.result.amplitudes)
+            or not np.array_equal(result.final_field, window.result.final_field)
             or runtime["backend"] != window.backend.currentData()):
-        raise ValueError("Inconsistent normalized project or backend")
-    window.grid_action.trigger()
-    d = window.workspace.research["grid"]
-
-    def wait():
-        deadline = time.monotonic()+60
-        while d.busy:
-            app.processEvents()
-            if time.monotonic() > deadline:
-                raise TimeoutError("Grid task timed out")
-            time.sleep(.005)
-        if d.worker.error or d.result is None or d.result.status != "completed":
-            raise RuntimeError(d.status.text())
-
-    d.mode.setCurrentIndex(d.mode.findData("scan"))
-    d.columns.setValue(2)
-    d.rows.setValue(2)
-    d.duration.setText("0.1")
-    d.samples.setValue(21)
-    d.run_button.click()
-    wait()
-    report["grid_points"] = len(d.result.points)
-    if d.result.runtime["backend"] != runtime["backend"] or report["grid_points"] != 4:
-        raise ValueError("Wrong grid size or backend")
-    path = folder / "扫描.h5"
-    d.save_path(path)
-    wait()
-    original = d.result
-    d.open_path(path)
-    wait()
-    if d.result is original or any(not np.array_equal(a.field, b.field)
-                                   for a, b in zip(original.points, d.result.points, strict=True)):
-        raise ValueError("Grid archive failed to preserve fields")
-    d.hold_duration.setText("0.05")
-    d.hold_samples.setValue(11)
-    d.select_all_button.click()
-    d.hold_button.click()
-    wait()
-    report["hold_points"] = len(d.result.points)
-    if (d.result.kind != "hold" or report["hold_points"] != 4
-            or not np.array_equal(d.result.hold_inputs, np.stack([p.field for p in original.points]))):
-        raise ValueError("The held branches did not start at the saved fields")
-    holds = d.result
-    d.save_path(folder / "独立停扫.h5")
-    wait()
-    d.open_path(folder / "独立停扫.h5")
-    wait()
-    if (d.result is holds or not np.array_equal(d.result.hold_inputs, holds.hold_inputs)
-            or any(not np.array_equal(a.field, b.field)
-                   for a, b in zip(holds.points, d.result.points, strict=True))):
-        raise ValueError("Reopening the hold archive changed the input or output fields")
-    report["grid_reopened"] = True
-    if not d.grab().save(str(folder / "停扫.png")):
-        raise OSError("Cannot save the grid preview")
-    window.workspace.close_page(d)
+        raise ValueError("Inconsistent pump paths, fields or backend")
+    held = window.project.hold(window.result, duration=10*original.sampling.step)
+    if not np.array_equal(held.initial, result.final_field):
+        raise ValueError("The continuation did not use the integrated terminal field")
+    window.display_project(held)
+    _run(window, app, "completed")
+    report["hold_steps"] = window.result.steps
+    if report["hold_steps"] != 10:
+        raise ValueError("The continuation duration changed")
+    if not window.workspace.grab().save(str(folder / "停扫.png")):
+        raise OSError("Cannot save the continuation preview")
 
 
 def self_test(directory, *, examples=False, panel=False, backend=None):
@@ -453,7 +301,8 @@ def self_test(directory, *, examples=False, panel=False, backend=None):
     report["qt_platform"] = app.platformName()
     workspace = None
     try:
-        workspace = Workspace(EXAMPLES / "seven_modes.json")
+        workspace = Workspace(EXAMPLES / "seven_modes.json", config_path=folder / "profile.ini",
+                              language="zh-CN")
         window = workspace.current
         report["workspace"] = True
         if backend is not None:
@@ -485,8 +334,6 @@ def self_test(directory, *, examples=False, panel=False, backend=None):
                 for page in workspace.documents:
                     page.dirty = page.eta_changed = False
                     page.drafts.clear()
-                if "grid" in workspace.research:
-                    workspace.research["grid"].unsaved.clear()
                 workspace.close()
                 app.processEvents()
             else:

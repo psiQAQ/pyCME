@@ -74,8 +74,8 @@ def references(preset, *, refinement=True, study=None):
              "本地 F = 2.40、T = 1900–2000 的局部周期约 1.537，相差约 π。"))
     paper, theory, local = _targets(preset, en)
     if refinement and preset in REFINEMENTS:
-        local += (" The teaching grid failed the 10⁻⁶ field refinement test. See Case study."
-                  if en else " 原教学网格的复场细化差超出 10⁻⁶，可在案例研究中另建复核工程。")
+        local += (" The original grid exceeded the 10⁻⁶ field tolerance. Use the example command with --refined."
+                  if en else " 原教学网格的复场细化差超出 10⁻⁶，可用 example 命令加 --refined 创建复核工程。")
     return paper, theory, local
 
 
