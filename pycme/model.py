@@ -156,6 +156,7 @@ class CME:
     phase: float = 0.0
     mode_table_csv: str | None = None
     fixed_x: bool = False
+    reference_mu: int = 0
 
     @classmethod
     def from_csv(cls, path, **parameters):
@@ -182,6 +183,8 @@ class CME:
         mu = mode_numbers(self.mu)
         mu.flags.writeable = False
         object.__setattr__(self, "mu", mu)
+        if type(self.reference_mu) is not int or not mu[0] <= self.reference_mu <= mu[-1]:
+            raise ValueError("normalization reference outside the retained modes")
         for name in ("d2", "d3", "d4", "d5"):
             if getattr(self, name) is not None:
                 object.__setattr__(self, name, scalar(getattr(self, name), name))
@@ -219,6 +222,10 @@ class CME:
             raise ValueError("dispersion, d1 and omega0 must give finite, positive, increasing cold-cavity frequencies")
         if not np.isfinite(self.kappa).all() or not cmath.isfinite(self.drive):
             raise ValueError("loss or pump drive exceeds the numeric range")
+
+    @property
+    def reference_index(self):
+        return self.pump_index + self.reference_mu
 
     @property
     def pump_index(self):

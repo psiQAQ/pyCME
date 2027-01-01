@@ -12,7 +12,7 @@ ENGINEERING = {
     "power": 1e-3, "phase": math.tau,
     "omega0": math.tau*1e12, "d1": math.tau*1e9, "g0": math.tau,
     "d3": math.tau, "d4": math.tau, "d5": math.tau,
-    "step": 1e-12, "start_s": 1e-6, "stop_s": 1e-6, "finish_s": 1e-6,
+    "step": 1e-12, "output_interval": 1e-6, "start_s": 1e-6, "stop_s": 1e-6, "finish_s": 1e-6,
     **dict.fromkeys(("detuning", "end_rad_s", "d2", "kappa0", "kappa_ex"), math.tau*1e6),
 }
 
@@ -49,7 +49,7 @@ def normalized_factors(values, pump):
     k = pump_value(values["kappa0"], pump) + external
     if k <= 0:
         return {}
-    factors = dict.fromkeys(("start_s", "stop_s", "finish_s", "step"), k/2)
+    factors = dict.fromkeys(("start_s", "stop_s", "finish_s", "step", "output_interval"), k/2)
     factors.update(detuning=2/k, end_rad_s=2/k, d2=1/k, d3=1/k, d4=1/k, d5=1/k,
                    kappa0=1/k, kappa_ex=1/k)
     omega = values["omega0"] - values["detuning"]

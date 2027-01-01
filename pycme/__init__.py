@@ -10,6 +10,8 @@ from .model import CME, Scan
 from .observables import spectrum, through_port
 from .parameters import load_parameters, save_parameters
 from .project import Perturbation, Project
+from .pumps import Node, Pump, Program
+from .sampling import Sampling
 from .solve import Trajectory, solve
 
 def run_project(project, *, backend="cpu", cancelled=None, progress=None):
