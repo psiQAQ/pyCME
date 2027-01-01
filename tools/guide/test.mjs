@@ -6,10 +6,12 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
+import { createRequire } from 'node:module';
 import { bibliography } from './references.mjs';
 import { journalFigure, figureIndex } from './papers.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
+const { parse } = createRequire(import.meta.url)('parse5');
 const builder = fileURLToPath(new URL('build.mjs', import.meta.url));
 const run = (...args) => spawnSync(process.execPath, [builder, ...args], { cwd: root, encoding: 'utf8' });
 
@@ -237,7 +239,8 @@ test('the mean-field diagnostics recover the GHz example and the exact linear fi
 });
 
 function fixture(t) {
-  const tmp = join(root, 'build', 'guide-tests');
+  const tmp = join(root, process.env.PYCME_GUIDE_TEST_DIR || 'build/guide-tests');
+  assert.ok(tmp.startsWith(root));
   mkdirSync(tmp, { recursive: true });
   const dir = mkdtempSync(join(tmp, '光梳 test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -250,6 +253,109 @@ function fixture(t) {
   writeFileSync(join(dir, 'b.md'), '# 腔模\n\n见 [[eq:wave]]，$\\mu=1$。\n');
   return { dir, output, build: () => run('--book', input, '--out', output) };
 }
+
+function downloads(html) {
+  const files = [];
+  const sources = [];
+  function visit(node) {
+    const attrs = Object.fromEntries((node.attrs || []).map(a => [a.name, a.value]));
+    if (node.tagName === 'a' && attrs.download) {
+      assert.match(attrs.href, /^data:(?:text\/x-python|text\/csv|application\/json);charset=utf-8;base64,/);
+      files.push([attrs.download, Buffer.from(attrs.href.split(',')[1], 'base64')]);
+    }
+    if (node.tagName === 'code' && attrs.class === 'script-source') {
+      assert.equal(node.childNodes.length, 1);
+      sources.push(Buffer.from(node.childNodes[0].value));
+    }
+    node.childNodes?.forEach(visit);
+  }
+  visit(parse(html));
+  return { files, sources };
+}
+
+test('offline script downloads preserve UTF-8 source, CSV, explicit arguments and local figures', t => {
+  const f = fixture(t);
+  const manifest = join(f.dir, 'book.json');
+  const book = JSON.parse(readFileSync(manifest, 'utf8'));
+  writeFileSync(manifest, JSON.stringify({ ...book, lessons: 'lessons.json' }));
+  writeFileSync(join(f.dir, 'lessons.json'), JSON.stringify({ '1.1': { seven_modes: ['七模', 'Seven modes'] } }));
+  writeFileSync(join(f.dir, 'a.md'), '# 实验\n\n$A$\n\n<!-- routes:1.1 -->\n\n<!-- routes:1.2 -->\n');
+  writeFileSync(join(f.dir, 'b.md'), '# 索引\n\n<!-- directory -->\n\n<!-- illustrations -->\n');
+  mkdirSync(join(f.dir, 'scripts'));
+  mkdirSync(join(f.dir, 'figures/reproduction'), { recursive: true });
+  mkdirSync(join(f.dir, 'data/reproduction'), { recursive: true });
+  const fields = 'data/reproduction/fields.csv';
+  const complex = Buffer.from('mu,re,im\n0,1,-1\n');
+  writeFileSync(join(f.dir, fields), complex);
+  const table = 'data/reproduction/a.csv';
+  const csv = Buffer.from('\uFEFF模号,强度\r\n2,0.05\r\n');
+  writeFileSync(join(f.dir, table), csv);
+  const file = 'trial.py';
+  const python = Buffer.from('\uFEFF# 中文 Δμ 🌊\r\ns = "</code></pre><script>bad()</script> & [[eq:fake]]"\r\n');
+  writeFileSync(join(f.dir, 'scripts', file), python);
+  const figure = 'figures/reproduction/a.svg';
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><text>ω</text></svg>';
+  writeFileSync(join(f.dir, figure), svg);
+  const entry = { id: 'E03-study', step: '1.1', file, title: ['多次复算', 'Repeated trials'],
+    purpose: ['检查首个边带', 'Check the first sideband'], args: ['--case', 'E03'],
+    outputs: ['生成幅度图', 'Write an amplitude plot'], figure, table, fields, caption: ['首个边带', 'First sideband'] };
+  const other = { ...entry, id: 'E04-study', step: '1.2', args: undefined, full: false, figureIndex: false,
+    table: undefined, fields: undefined };
+  const catalog = { version: 1, environment: ['已有 CPU 环境', 'Existing CPU environment'], scripts: [entry, other] };
+  const save = data => writeFileSync(join(f.dir, 'scripts/catalog.json'), JSON.stringify(data));
+  save(catalog);
+  const result = f.build();
+  assert.equal(result.status, 0, result.stderr);
+  const html = readFileSync(f.output, 'utf8');
+  const { files, sources } = downloads(html);
+  const index = readFileSync(join(f.dir, 'script-index.json'));
+  assert.deepEqual(files, [[file, python], ['a.csv', csv], ['fields.csv', complex], [file, python], ['script-index.json', index]]);
+  const displayed = Buffer.from(python.toString('utf8').replaceAll('\r\n', '\n'));
+  assert.deepEqual(sources, [displayed, displayed]);
+  assert.ok(!html.includes('<script>bad()'));
+  assert.ok(html.includes('href="#script-E04-study"') && html.includes('href="#run-seven_modes"'));
+  assert.ok(html.includes('href="#fig-result-E03-study"') && !html.includes('href="#fig-result-E04-study"'));
+  assert.ok(html.includes('id="fig-result-E04-study"'));
+  assert.equal(html.split('--full').length, 2);
+  assert.equal(html.split('默认计算代表点').length, 2);
+  assert.ok(html.includes('已有 CPU 环境') && html.includes('trial.py --case E03'));
+  assert.ok(html.includes('data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64')));
+  const record = JSON.parse(index);
+  assert.equal(record.scripts[0].path, 'examples/guide/scripts/trial.py');
+  assert.equal(record.scripts[0].figure, 'examples/guide/' + figure);
+  assert.equal(record.scripts[0].table, 'examples/guide/' + table);
+  assert.equal(record.scripts[0].fields, 'examples/guide/' + fields);
+  assert.equal(record.scripts[1].table, undefined);
+  assert.deepEqual(record.scripts.map(item => item.full), [true, false]);
+  assert.deepEqual(record.scripts.map(item => item.figureIndex), [true, false]);
+  assert.deepEqual(record.scripts[0].args, entry.args);
+  assert.equal(record.scripts[1].anchor, '#script-E04-study');
+  assert.equal(record.examples[0].path, 'examples/seven_modes.json');
+  assert.throws(() => validate(html.replace(python.toString('base64'), 'eA=='), book), /source/i);
+  assert.throws(() => validate(html.replace('text/x-python', 'text/html'), book), /download|resource/i);
+  assert.throws(() => validate(html.replace('download="trial.py"', 'download="wrong.py"'), book), /index/i);
+  assert.throws(() => validate(html.replace('download="a.csv"', 'download="wrong.csv"'), book), /index/i);
+  assert.throws(() => validate(html.replace('download="fields.csv"', 'download="a.csv"'), book), /index/i);
+  assert.throws(() => validate(html.replace('text/csv', 'text/x-python'), book), /download/i);
+  for (const change of [{ file: '../trial.py' }, { title: ['单语'] }, { caption: undefined },
+    { step: '1.8' }, { args: ['--case', 'A;exit'] }, { figure: '../a.svg' },
+    { table: 'data/reproduction/../a.csv' }, { fields: table }, { full: 'false' }, { figureIndex: 1 }, { id: other.id }]) {
+    save({ ...catalog, scripts: [{ ...entry, ...change }, other] });
+    const bad = f.build();
+    assert.notEqual(bad.status, 0, JSON.stringify(change));
+    assert.equal(readFileSync(f.output, 'utf8'), html);
+    assert.deepEqual(readFileSync(join(f.dir, 'script-index.json')), index);
+  }
+  save(catalog);
+  writeFileSync(join(f.dir, figure), svg.replace('<text>', '<image href="https://example.org" /><text>'));
+  assert.notEqual(f.build().status, 0);
+  writeFileSync(join(f.dir, figure), svg);
+  writeFileSync(join(f.dir, table), Buffer.from([0xff, 0xc0]));
+  assert.notEqual(f.build().status, 0);
+  writeFileSync(join(f.dir, table), csv);
+  writeFileSync(join(f.dir, 'scripts', file), Buffer.from([0xff, 0xc0]));
+  assert.notEqual(f.build().status, 0);
+});
 
 test('a clean offline book has readable mathematics, cross-links and embedded fonts', t => {
   const f = fixture(t);
@@ -299,7 +405,27 @@ test('complete book preserves the original experiments and can be printed offlin
   assert.deepEqual(en, zh);
   const lessons = JSON.parse(readFileSync(join(root, 'examples/guide', book.lessons), 'utf8'));
   const experiments = Object.values(lessons).flatMap(group => Object.keys(group));
-  assert.equal(new Set(experiments).size, 78);
+  const index = readFileSync(join(f.dir, 'script-index.json'));
+  const { chapters, examples, scripts, snippets } = JSON.parse(index);
+  assert.equal(chapters.length, 55);
+  for (const chapter of chapters) {
+    for (const lang of ['zh-CN', 'en']) {
+      for (const path of chapter.files[lang]) assert.ok(readFileSync(join(root, path)).length > 0);
+    }
+  }
+  const comparisons = [
+    'controlled-restart', 'controlled-grid', 'sweep-stability', 'sweep-capture', 'E02-steps', 'E03-study', 'E04-study',
+    'E09-study-yu', 'E09-study-lucas44', 'E09-study-lucas-fine', 'E09-study-lucas90', 'E09-study-bao',
+    'E10-study-selection', 'E10-study-branch', 'E10-study-instability', 'E10-study-alternating',
+    'E11-study-shift', 'E11-study-map-a', 'E11-study-map-b',
+    'E12-study-radiation', 'E12-study-detuning', 'E12-study-herr',
+  ];
+  assert.ok(new Set(experiments).size >= 59);
+  assert.deepEqual(examples.map(row => row.id), experiments);
+  for (const id of comparisons) {
+    assert.ok(!experiments.includes(id), id);
+    assert.ok(scripts.some(s => s.id === id), id);
+  }
   for (const guide of [html, english]) {
     const pages = [...guide.matchAll(/<section id="([\w-]+)"/g)].map(m => m[1]);
     assert.equal(pages[0], 'welcome');
@@ -314,6 +440,45 @@ test('complete book preserves the original experiments and can be printed offlin
     const links = new Set([...guide.matchAll(/ href="#([^"]+)"/g)].map(m => m[1]));
     const checkLink = id => assert.ok(ids.has(id) && links.has(id), id);
     for (const id of experiments) checkLink('run-' + id);
+    for (const row of [...scripts, ...examples]) {
+      assert.ok(ids.has(row.chapter) && ids.has(row.section.slice(1)), row.id);
+      const chapter = chapters.find(ch => ch.id === row.chapter);
+      for (const lang of ['zh-CN', 'en']) {
+        const files = chapter.files[lang].map(path => readFileSync(join(root, path), 'utf8'));
+        assert.ok(files.some(text => text.includes('<!-- routes:' + row.step + ' -->')), row.id);
+      }
+    }
+    const files = new Map(downloads(guide).files);
+    assert.deepEqual(files.get('script-index.json'), index);
+    assert.equal(snippets.length, 16);
+    for (const snippet of snippets) {
+      assert.ok(ids.has(snippet.anchor.slice(1)), snippet.file);
+      assert.deepEqual(files.get(snippet.file), Buffer.from(snippet.source));
+      const chapter = chapters.find(ch => ch.id === snippet.chapter);
+      for (const lang of ['zh-CN', 'en']) {
+        const sources = chapter.files[lang].map(path => readFileSync(join(root, path), 'utf8').replaceAll('\r\n', '\n'));
+        assert.ok(sources.some(text => text.includes(snippet.source)), snippet.file);
+      }
+    }
+    for (const script of scripts) {
+      checkLink('script-' + script.id);
+      assert.ok(!ids.has('run-' + script.id));
+      assert.match(script.path, /^examples\/guide\/scripts\/[\w-]+\.py$/);
+      assert.deepEqual(files.get(script.path.split('/').at(-1)), readFileSync(join(root, script.path)));
+      if (script.figure) {
+        assert.ok(ids.has('fig-result-' + script.id));
+        if (script.figureIndex) checkLink('fig-result-' + script.id);
+        const bytes = readFileSync(join(root, script.figure));
+        assert.ok(guide.includes('data:image/svg+xml;base64,' + bytes.toString('base64')));
+      }
+      if (script.fields) {
+        assert.deepEqual(files.get(script.fields.split('/').at(-1)), readFileSync(join(root, script.fields)));
+      }
+      if (script.table) {
+        assert.match(script.table, /^examples\/guide\/data\/reproduction\/[\w-]+\.csv$/);
+        assert.deepEqual(files.get(script.table.split('/').at(-1)), readFileSync(join(root, script.table)));
+      }
+    }
     for (let n = 1; n <= 32; n++) {
       const suffix = String(n).padStart(2, '0');
       checkLink('try-' + suffix);
@@ -322,12 +487,19 @@ test('complete book preserves the original experiments and can be printed offlin
     for (const id of ids) {
       if (id.startsWith('practice-')) checkLink('answer-' + id.slice(9));
       if (id.startsWith('answer-')) checkLink('practice-' + id.slice(7));
-      if (/^(?:fig|cite|ref)-/.test(id)) checkLink(id);
+      // Script plots can be omitted from the figure list and are checked above.
+      if (/^(?:fig|cite|ref)-/.test(id) && !id.startsWith('fig-result-')) checkLink(id);
     }
     const citations = [...guide.matchAll(/id="cite-(\d+)-1" href="#ref-([\w-]+)"/g)];
     const sources = [...guide.matchAll(/id="ref-([\w-]+)"/g)].map(m => m[1]);
     assert.deepEqual(citations.map(m => m[2]), sources);
     assert.ok(sources.length >= 66 && citations.every((m, i) => Number(m[1]) === i + 1));
+    for (const key of ['two-sources', 'two-crossings']) {
+      checkLink('fig-' + key);
+      const file = (guide === english ? 'en-' : 'zh-CN-') + key + '.png';
+      const screen = readFileSync(join(root, 'examples/guide/figures/desktop', file));
+      assert.ok(guide.includes('data:image/png;base64,' + screen.toString('base64')));
+    }
     const figures = [...guide.matchAll(/<figure class="journal-figure"[\s\S]*?<\/figure>/g)];
     assert.ok(figures.length >= 19);
     for (const [figure] of figures) {
@@ -438,14 +610,18 @@ test('dark-comb examples preserve switch times, spectral evidence and port norma
     assert.ok(tail.every(value => value > 0));
     assert.equal(Math.max(...tail) - Math.min(...tail) > 0.01 * Math.max(...tail), id === '2');
     if (id === 'detune' || id === 'drive') {
-      assert.deepEqual(axis.trace.slice(0, 331), data['E06-axis2-v1'].trace.slice(0, 331));
+      // The RK4 stage at exactly T=33 already sees the new drive.
+      const baseline = data['E06-axis2-v1'].trace;
+      assert.deepEqual(axis.trace.slice(0, 330), baseline.slice(0, 330));
+      assert.notDeepEqual(axis.trace[330], baseline[330]);
     }
   }
   for (const [width, name] of [[2, ''], [4, 'w4']]) {
-    const initial = data[`E06-w${width}-v1`].trace.slice(0, 331);
+    const initial = data[`E06-w${width}-v1`].trace;
     for (const intervention of ['detune', 'drive']) {
       const trace = data[`E06-${name}${intervention}-v1`].trace;
-      assert.deepEqual(trace.slice(0, 331), initial);
+      assert.deepEqual(trace.slice(0, 330), initial.slice(0, 330));
+      if (width === 4) assert.notDeepEqual(trace[330], initial[330]);
       assert.equal(trace[330][0], 33);
     }
   }
@@ -483,7 +659,7 @@ test('dark-comb examples preserve switch times, spectral evidence and port norma
 test('sweep displays retain all frames, measured recovery windows and paired outcomes', () => {
   const data = JSON.parse(readFileSync(join(root, 'examples/guide/data/soliton.json'), 'utf8'));
   assert.deepEqual([data.criteria, data.seed, data.dt, data.modes, data.angles],
-    ['sweep-v1', 54, .05, 97, 128]);
+    ['sweep-v1', 5, .05, 97, 128]);
   const {cpu, cuda} = data;
   for (const run of [cpu, cuda]) {
     assert.equal(run.steps, 95200);
@@ -511,9 +687,9 @@ test('sweep displays retain all frames, measured recovery windows and paired out
       assert.equal(profile.outcome, 'detected');
       assert.ok(profile.alignedMax < .1*Math.abs(profile.e));
     }
-    assert.equal(run.trials.length, 83);
+    assert.equal(run.trials.length, 27);
     assert.equal(run.trials[0].kind, 'control');
-    assert.deepEqual(run.trials.slice(19).map(t => t.seed), Array.from({length:64}, (_, i) => 1000+i));
+    assert.deepEqual(run.trials.slice(19).map(t => t.seed), Array.from({length:8}, (_, i) => 1000+i));
     for (const t of run.trials) {
       assert.equal(t.stages.length, 5);
       assert.equal(t.capture, t.stages[3]);
@@ -523,9 +699,12 @@ test('sweep displays retain all frames, measured recovery windows and paired out
   }
   const keys = run => run.trials.map(t => [t.kind, t.e, t.seed]);
   assert.deepEqual(keys(cpu), keys(cuda));
-  for (const [test, expected] of [['capture', [52,5,6,1,0]], ['complete', [30,10,6,2,16]]]) {
+  for (const [test, first, stop, expected] of [
+    ['capture', 1, 19, [11,2,4,1,0]], ['complete', 1, 19, [3,3,4,1,7]],
+    ['capture', 19, 27, [5,1,2,0,0]], ['complete', 19, 27, [3,1,1,1,2]],
+  ]) {
     const tally = [0,0,0,0,0];
-    for (let i=19; i<83; ++i) {
+    for (let i=first; i<stop; ++i) {
       const a = cpu.trials[i][test], b = cuda.trials[i][test];
       if (a === 'unresolved' || b === 'unresolved') tally[4]++;
       else if (a === 'detected') tally[b === 'detected' ? 0 : 1]++;

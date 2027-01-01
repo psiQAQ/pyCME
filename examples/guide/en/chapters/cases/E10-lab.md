@@ -1,12 +1,14 @@
 ### Two preparations at each operating point
 
-Compare free selection against prepared rolls first. Open the two high-detuning controls in the [next section](#step-E10-3). For the pairs, choose Paired selection under Case study, check the first seed and the planned number of pairs, then start manually.
+Compare free selection against prepared rolls before trying the two high-detuning controls in the [next section](#step-E10-3). The [paired script](#script-E10-study-selection) starts at seed 42 and writes a pair of records per seed.
 
 <!-- routes:E10.2 -->
 
 Open the four presets in Examples → E10 and press `F5` for each. Double-precision RK4 saves one frame per unit of slow time, giving 161 frames at low detuning and 81 at high detuning. The eight-pulse preset uses 385 modes, a 770-point dealiased FFT and a step of 0.0025. The other three use 257 modes, 525 points and a step of 0.005. Pause on the first frame to check the preparations, then compare the final frames.
 
-<!-- open:How long does a run take? -->
+<!-- open:How long did the earlier experiments take? -->
+
+These timings came from the earlier batch implementation. The downloadable scripts run one simulation at a time. Compare their CSV files with the tables by matching the preparation and grid first.
 
 Local measurements on Windows 11 with an i5-13600KF and RTX 4070 Ti SUPER. Seconds cover the entire experiment, including double-precision RK4, all requested frames and 4096-point fast-time analysis. Inputs were ready before timing. Plotting and file output were excluded. Each backend started in a new process. After the first run and one warm-up, the table reports the median of 3 to 7 repeats. CPU libraries used one thread per process.
 
@@ -33,7 +35,7 @@ For the 64 pairs, the seven single-process CPU runs ranged from 525 to 1432 seco
 
 The table gives CPU results for seed 42. Each run starts from the lowest-intensity CW root with a single complex Gaussian perturbation. PCG64 draws modes in the order $0,+1,-1,\ldots,+64,-64$ with RMS normalized field amplitude $10^{-6}$ per mode. All other modes receive zero noise. Both low-detuning runs use the same draws. Only the extra real amplitude on ±8 differs. The preparations, noise and observation times are choices for this exercise.
 
-**Check growth first.** Under Analysis → Case study, select “Qi · Paired selection” and inspect both rows for seed 42. Define the combined amplitude for pair $k$ as $A_k=(P_k+P_{-k})^{1/2}$. If a single growing direction dominates, $\log A_k(T)=\log A_k(0)+G_k T$. Fit a straight line to the natural logarithm over $5\le T\le20$. Fitting the log of power directly would double the slope.
+**Check growth first.** In the paired CSV, compare `growth_8_per_T` with `gain_8_per_T` in both rows for seed 42. Define the combined amplitude for pair $k$ as $A_k=(P_k+P_{-k})^{1/2}$. If a single growing direction dominates, $\log A_k(T)=\log A_k(0)+G_k T$. Fit a straight line to the natural logarithm over $5\le T\le20$. Fitting the log of power directly would double the slope.
 
 The free run gives 0.14943, 0.22811 and 0.24370 in order. The seeded run gives about 0.14371, 0.21436 and 0.22726. Compare the former with the infinitesimal gains. The larger initial modulation in the latter may invalidate a linear estimate over part of the fitting window.
 
@@ -64,7 +66,7 @@ Find circular local maxima on $M=4096$ fast-time samples and keep peaks above th
 
 ### Reading the paired outcomes
 
-The “Qi · Paired selection” defaults are 3 pairs in Teaching and 64 pairs in Research. Count the same free-run frames three ways, keeping the denominator fixed. Try to account for the 45 undetermined patterns using the first two counts.
+Start with the three default pairs. Add `--full` to `--case selection` for 64 pairs. The counts below are from the earlier 64-pair study. Count the same free-run frames three ways, keeping the denominator fixed. Try to account for the 45 undetermined patterns using the first two counts.
 
 Across the 64 free runs, ±10 is strongest in 46 and ±9 in 18. The spectrum alone gives 10 FSR in 6 runs, 9 FSR in 13 and 1 FSR in 13, with 32 spacings unresolved. The 1 FSR runs have nine or ten peaks around the ring, ruling out a single peak. The combined criteria therefore leave 45 orders undetermined. With ±8 added to the same noise realizations, all 64 runs meet the eight-period criteria.
 
@@ -102,13 +104,13 @@ Insert $n=3$ and $n=64$ to recover the two lower bounds above. This shortcut app
 
 <!-- routes:E10.3 -->
 
-Choose Research in “Qi · Fig. 5 continuation” and read the fresh and continued runs separately. A fresh run adds the same real ±8 amplitudes and perturbation to the lower CW field at each point. Continuation does this only at the first point. The high-detuning eight-pulse preset has a different preparation from the fresh run at high detuning.
+The [Fig. 5 script](#script-E10-study-branch) uses five points per arm or 18 with `--full`. Read each `group` separately. The `parent` column identifies the source of each inherited field. A fresh run adds the same real ±8 amplitudes and perturbation to the lower CW field at each point. Continuation does this only at the first point. The high-detuning eight-pulse preset has a different preparation from the fresh run at high detuning.
 
 First follow a path between the two points in Fig. 5 with 257 modes and a step of 0.005. Seed ±8 at low detuning and hold for 80 units of slow time. Vary $\alpha$ and $F$ from 1 and 1.15 to 4.4 and 2.3 in 17 equal increments. Hold each intermediate point for 8 and the last for 60. Carry the entire complex field between steps without adding noise. All 18 endpoints have eight peaks and a dominant ±8 pair. At the final point $H_8$ is about 0.32401, close to the independently prepared train. The paper discusses continuous changes. This test uses discrete holds.
 
 Only 6 of 18 fresh runs pass the eight-period test, and the endpoint returns to near CW. The continued endpoint retains eight pulses with a nonpump fraction of about 71.11%. At identical final parameters, the preceding field sets the starting point. This establishes access along the chosen path. The fate of all small disturbances near the stationary solution remains open.
 
-Switch to Research in “Qi · Fig. 6B local instability” and use the original duration. Here the drive increases at fixed detuning. Figure 6(d) on p. 1225 traces eigenvalue motion and panel (e) shows stationary intensity. Imagine a vertical line at zero real part in panel (d). When a conjugate pair crosses from left to right, an oscillatory perturbation changes from decay to growth even though the stationary solution can persist. This is the signature to look for at the Hopf bifurcation on path B.
+The [Fig. 6B script](#script-E10-study-instability) starts with two preparation segments followed by three drive levels. Use `--full` for seven levels. Here the drive increases at fixed detuning. Figure 6(d) on p. 1225 traces eigenvalue motion and panel (e) shows stationary intensity. Imagine a vertical line at zero real part in panel (d). When a conjugate pair crosses from left to right, an oscillatory perturbation changes from decay to growth even though the stationary solution can persist. This is the signature to look for at the Hopf bifurcation on path B.
 
 Now consider path B in Fig. 6(d,e) of [@case-qi2019]. Prepare a fresh 257-mode train and hold for 80. Move to $(\alpha,F)=(4,2.3)$ and hold for 30. Keep detuning fixed and step the drive from 2.370 to 2.400 in increments of 0.005, holding each point for 40. Eight peaks remain at the end. Extend the final hold to 800 and the range of mean intracavity intensity over the last 200 is below $10^{-13}$. These two observations can miss an instability.
 
@@ -174,9 +176,9 @@ Use the power-trace method of E09 to fit phases of the even and odd groups at a 
 
 Start at $T=1000$, then move to 1600. The solid line averages the four even sites, the dashed line the four odd sites. Each plotted trace shows deviations from its own mean over the last 10 time units. The readings use the last 100 units, with spans divided by the corresponding mean. Magnify the ring average and count the crests over the same interval.
 
-1. From any E10 tab, open **Analysis → Case study** and choose **Qi · Alternating pulse intensities**. Quick lesson runs 6 consecutive segments at $F=2.40$, each 200 units long. The sample spacing is 0.05 and the step is 0.0025. Only the first segment receives a kick.
-2. Double-click the row ending at $T=1200$. After replay, choose **Analyze selection**. Inspect the fixed-angle curves over the last 10 time units. Each segment starts its local clock at 0. A moving pulse may leave a fixed probe.
-3. Research runs four arms over 50 segments. Compare the same kick at $F=2.38$ and 2.40, then remove it at 2.40. Finally, see why the 2.39 arm extends to $T=4000$.
+1. Run the [alternating pulse script](#script-E10-study-alternating). At $F=2.40$ it runs ten segments of 200 time units at a step of 0.0025 and samples every 0.05. Only the first segment receives a kick.
+2. Compare `local_period` and `local_phase_rad` at `elapsed_T` values of 1200 and 2000. Each segment restarts its clock at zero. A drifting pulse may leave a fixed probe. The code below shows how to extract the final segment.
+3. Add `--full` for four arms over 50 segments. Compare the same kick at $F=2.38$ and 2.40, then remove it at 2.40. Finally, see why the 2.39 arm extends to $T=4000$.
 
 **Qualitative reproduction.** With the kick at $F=2.40$, the even sites span about 37.38% of their mean over $T=1900$ to 2000. The two groups are nearly $\pi$ apart. The ring average spans just 0.63%. The local period is about 1.537. As the strongest pulse switches groups, peak and comb power can yield a half-period near 0.768. Neither the kicked 2.38 control nor the unperturbed 2.40 control passes the local oscillation threshold over the same duration. These tests connect growth to the observable. They cannot establish stability of the unperturbed branch or predict laboratory onset times.
 
@@ -202,13 +204,13 @@ The code uses 513 modes. Set `modes` to 641 on the CPU for the wider window in t
 ```python
 from pycme import analyze, run_project
 from pycme.patterns import qi
-from pycme.case_study import angular_readings
+from pycme.case_metrics import angular_readings
 
 initial = None
 for segment in range(10):
     p = qi("alternating", alpha=4., f=2.40, modes=513, step=0.00125,
            end=200., sample=0.05, initial=initial,
-           kick=1e-6 if segment == 0 else 0.)
+           kick=1e-6 if segment == 0 else 0.).as_path()
     result = run_project(p, backend="cpu")
     if result.status != "completed":
         raise RuntimeError(result.message)

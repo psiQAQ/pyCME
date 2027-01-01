@@ -4,7 +4,9 @@
 
 In **Examples → E12**, select positive third-order dispersion and press `F5`. Open the zero and negative cases from the same menu to keep the initial field identical. Hold $\alpha=10$, $X=16.81$ and $b=0.01$ fixed, varying only $r$. If entering the normalized coefficients directly, the third-order field takes $D_3/\kappa=br$, which is 0.000075 for the positive case.
 
-<!-- open:How long does a run take? -->
+<!-- open:How long did the earlier experiments take? -->
+
+These timings came from the earlier batch implementation. The downloadable scripts run one simulation at a time. Compare their CSV files with the tables by matching the preparation and grid first.
 
 Local measurements on Windows 11 with an i5-13600KF and RTX 4070 Ti SUPER. Seconds cover the entire experiment, including double-precision RK4, all requested frames and 4096-point fast-time analysis. Inputs were ready before timing. Plotting and file output were excluded. Each backend started in a new process. After the first run and one warm-up, the table reports the median of 3 to 7 repeats. CPU libraries used one thread per process.
 
@@ -72,9 +74,9 @@ The main band includes nonpump lines up to absolute mode number 80. When the str
 
 <!-- open:Extend one point to two cuts through Figs. 1 and 3 -->
 
-In Analysis → Case study, choose “Cherenkov · Reverse D₃”. Teaching mode gives three points and Research gives eleven. Hold $\alpha=10$. Use $r=0$ and both signs of $|r|=0.007,0.00725,0.0075,0.00775,0.008$. Restart each point from the same complex field. For nonzero values plot the distant peak index and its offset from the cold-cavity root separately as in Fig. 3. Leave a gap wherever no peak is resolved. Keep the search window fixed to avoid moving it to follow a line.
+The [third-order sign test](#script-E12-study-radiation) uses three points or eleven with `--full`. Hold $\alpha=10$. Use $r=0$ and both signs of $|r|=0.007,0.00725,0.0075,0.00775,0.008$. Restart each point from the same complex field. For nonzero values plot the distant peak index and its offset from the cold-cavity root separately as in Fig. 3. Leave a gap wherever no peak is resolved. Keep the search window fixed to avoid moving it to follow a line.
 
-Next fix $r=0.0075$ and take $\alpha=10,12,14,16,18,20$. Prepare a fresh pulse at each detuning and compare $v_z$ across the series. The two sequences share one point, giving 16 distinct cases. Under **Analysis → Case study**, select the Cherenkov detuning trend in Research mode. Circles show measured values and triangles the analytical approximation. In Python use `pycme.radiation.cherenkov(r, alpha=alpha, step=0.00015625)` for these six projects. Editing detuning in the panel keeps the existing initial field, giving a different preparation protocol.
+Next run the [detuning script](#script-E12-study-detuning) with $r=0.0075$ and $\alpha=10,14,18$. Add `--full` for $\alpha=10,12,14,16,18,20$. Prepare a fresh pulse at each detuning and compare $v_z$ across the series. The two full sequences share one point, giving 16 distinct cases. The figure compares `simulated` values with the analytical approximation `Eq. (30)`. In Python use `pycme.radiation.cherenkov(r, alpha=alpha, step=0.00015625)` for these six projects. Editing detuning in the panel keeps the existing initial field, giving a different preparation protocol.
 
 The sign-reversal experiment retains the step of 0.0003125. At detunings 16, 18 and 20 this step failed the halving check. For all six detunings the step is now 0.00015625. Comparing with 0.000078125 brings the maximum relative field difference below $4.60\times10^{-7}$. At the shared point keep 0.00015625 while widening the window from 1025 to 1281 modes. Compare peak position, relative intensity and velocity separately. A wider mode window retains more physical modes. A finer fast-time grid only refines the readout.
 
@@ -91,7 +93,7 @@ The sign-reversal experiment retains the step of 0.0003125. At detunings 16, 18 
 | 18 | 0.31820 | 0.33294 | 0.33329 | 0.33323 | −409 |
 | 20 | 0.35355 | 0.36666 | 0.36696 | 0.36696 | −410 |
 
-Choose the detuning trend in Analysis → Case study and use the six research points. Both estimators use $10\le T\le20$. The largest gap between the ring moment and the red curve is about 0.00124 at $\alpha=14$. The six readings support the numerical trend and magnitude. The approximation underestimates the speeds, with a narrowing gap as detuning increases. Five decimal places allow comparisons between calculations. The figure has much less precision.
+Compare `v_z` and `predicted_v_z` for all six points. Both estimators use $10\le T\le20$. The largest gap between the ring moment and the red curve is about 0.00124 at $\alpha=14$. The six readings support the numerical trend and magnitude. The approximation underestimates the speeds, with a narrowing gap as detuning increases. Five decimal places allow comparisons between calculations. The figure has much less precision.
 
 ## E12.3 Select a frame by the peak-to-average ratio in the Herr scans and check dispersion and mode windows
 
@@ -111,7 +113,7 @@ There are two maximizations. The first runs over angle to obtain the numerator i
 
 In **Examples → E12**, open the Herr scans with weak and strong second-order dispersion. The two operating points are estimates from Fig. 4(a). For this exercise set $X=30$, hold $\alpha=10$ until $T=10$, ramp linearly to $\alpha=45$ over 100 slow-time units, then hold for another 20. Save 1301 frames. Compare the frames with the highest ratios during the ramps. By the final frame the fields have already returned to CW.
 
-The ramp covers $10\le T\le110$ with slope $(45-10)/100=0.35$. Starting at index 0 with output every 0.1, index $j$ corresponds to $T_j=0.1j$. For the ramp alone take indices 100 through 1100 inclusive, as in the table below. “Analysis → Case study → Herr · Dispersion and scans” searches the entire trajectory. For each of the three tabulated runs, both intervals select the same time. Compare them again after changing the scan, especially if the default view covers only the final hold.
+The ramp covers $10\le T\le110$ with slope $(45-10)/100=0.35$. Starting at index 0 with output every 0.1, index $j$ corresponds to $T_j=0.1j$. For the ramp alone take indices 100 through 1100 inclusive, as in the table below. The [Herr scan script](#script-E12-study-herr) searches the entire trajectory for four dispersion cases. Add `--full` for a further zero-third-order control. For each of the three tabulated runs, both intervals select the same time. Compare them again after changing the scan, especially if the default view covers only the final hold.
 
 | Case | $D_2/\kappa$ | $D_3/\kappa$ | Modes | Step | $T$ at maximum | Ratio | Intensity FWHM at that frame, rad |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -134,7 +136,7 @@ For the check use a main-band radius of 30 and a far window $55\le|\mu|\le80$, t
 
 ### Which measurements need a wider spectrum?
 
-In the weak second-order case, choose the CPU and open **Analysis → Case study → Refine preset in a new tab**. The refined project uses 2049 modes and a step of 0.0003125. Its largest peak-to-average ratio is about 277.05 at $T=87.3$, with an intensity FWHM of about 0.01836 rad. The 513-mode calculation above already points to a narrower pulse. A precision measurement of its width needs the mode window as well.
+Create a refined weak second-order project with `python -m pycme example E12-weak-v1 weak.json --refined` and use the CPU. The refined project uses 2049 modes and a step of 0.0003125. Its largest peak-to-average ratio is about 277.05 at $T=87.3$, with an intensity FWHM of about 0.01836 rad. The 513-mode calculation above already points to a narrower pulse. A precision measurement of its width needs the mode window as well.
 
 At this step, the maximum relative field discrepancy over the scan is $9.73\times10^{-4}$ between 1281 and 1537 modes, although the two widths near maximum contrast are already close. The discrepancy falls to about $1.29\times10^{-8}$ between 2049 and 2305 modes. Both comparisons use common modes at matched output times and retain phase and position differences.
 
@@ -155,7 +157,7 @@ The last term is first order in the weak field and can produce ripples on the ba
 
 Fix $D_2/\kappa=0.04$, 385 modes and a step of 0.00015625. At $T=48.1$, $\alpha=23.335$, center the measurement on the brightest sample. Compute $\sigma(I)/I_{\max}$ separately on the arcs 0.30 to 1.20 rad away in either direction. The table uses 4096 samples per round trip. Increasing $\theta$ follows the reconstruction convention $e^{i\mu\theta}$.
 
-Here $\sigma(I)$ is the root-mean-square deviation from each arc’s own mean intensity and $I_{\max}$ is the maximum over the full ring in the same frame. Use equal arc lengths and wrap across the boundary. Open the refined projects from the positive and negative presets. For the zero row set the cubic term to zero on the same Herr schedule. The fixed-detuning “No third-order dispersion” preset uses a different schedule.
+Here $\sigma(I)$ is the root-mean-square deviation from each arc’s own mean intensity and $I_{\max}$ is the maximum over the full ring in the same frame. Use equal arc lengths and wrap across the boundary. Use the positive and negative preset IDs with `--refined` to create both projects. For the zero row set the cubic term to zero on the same Herr schedule. The fixed-detuning “No third-order dispersion” preset uses a different schedule.
 
 | $D_3/\kappa$ | Negative arc | Positive arc |
 |---:|---:|---:|

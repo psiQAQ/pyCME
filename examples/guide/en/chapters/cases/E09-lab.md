@@ -6,7 +6,9 @@ Under “Examples → E09”, open “Yu · Published normalized inputs” and p
 
 <!-- routes:E09.2 -->
 
-<!-- open:How long does a run take? -->
+<!-- open:How long did the earlier experiments take? -->
+
+These timings came from the earlier batch implementation. The downloadable scripts run one simulation at a time. Compare their CSV files with the tables by matching the preparation and grid first.
 
 Local measurements on Windows 11 with an i5-13600KF and RTX 4070 Ti SUPER. Seconds cover the entire experiment, including double-precision RK4, all requested frames and 4096-point fast-time analysis. Inputs were ready before timing. Plotting and file output were excluded. Each backend started in a new process. After the first run and one warm-up, the table reports the median of 3 to 7 repeats. CPU libraries used one thread per process.
 
@@ -27,7 +29,7 @@ Applying the three-point interpolation below to this short replay with spacing 0
 
 Hold $X=8.7$ and $\Delta=4.5$ fixed. Run double-precision RK4 with 257 modes and a step of 0.00125 to $T=40$, saving a frame every 0.01. The independent CPU check below uses a parabola through each slow-time maximum and its two neighbours over $20\le T\le40$. Each of the first two rows gives 15 peaks, hence 14 complete intervals.
 
-Read the nonpump signal first in the first row. Use “Yu · 321-mode check” for the second. In Analysis → Case study, select Yu and choose Research to include the finer run. The third row uses the converted device values and the fourth changes the detuning, both with 257 modes.
+Read the nonpump power in row one. Add `--full` to the [Yu script](#script-E09-study-yu) to check row two with 321 modes (`yufine`). The default includes `yu`, `yusi` and `yustable` for rows one, three and four, each with 257 modes.
 
 | Preparation and calculation | Peak intensity period | Nonpump intensity period | Nonpump range divided by mean |
 |---|---:|---:|---:|
@@ -87,7 +89,7 @@ f_b=\frac{\kappa}{2P_T}
 \qquad f_b(4.4,6.4)\simeq634.65\ \mathrm{kHz}.
 $$
 
-Both drive and detuning change between the two presets. To measure a detuning slope, compare the following scans one at a time under Analysis → Case study. Teaching mode takes just the preset point and its two neighbours. Choose Research to see the full turn.
+Both presets change drive and detuning together. To measure a detuning slope at fixed drive, run the [4.4 cut](#script-E09-study-lucas44) and the [9.0 cut](#script-E09-study-lucas90). These use six and three points respectively, comparing a fresh start with continuation. Add `--full` for the full range.
 
 | Drive amplitude | Detuning range | Spacing | Purpose |
 |---|---|---:|---|
@@ -101,7 +103,7 @@ Compare Fig. 6 of Lucas et al. Follow the $f=4.4$ cut from left to right in the 
 
 <!-- paper:lucas-2017-fig6 -->
 
-**How can you identify a turn?** Choose the fine Lucas scan in Analysis → Case study and select research mode. The table shows three of the 21 detunings. It uses the spacing of maxima in nonpump power to estimate the frequency.
+**How can you identify a turn?** The [fine Lucas cut](#script-E09-study-lucas-fine) uses 6.05, 6.10 and 6.15. Add `--full` for all 21 points. The table shows three of the 21 detunings. It uses the spacing of maxima in nonpump power to estimate the frequency.
 
 | $\Delta$ | Fresh, $15\pi$ | Continued, $15\pi$ | Fresh, $30\pi$ | Continued, $30\pi$ |
 |---:|---:|---:|---:|---:|
@@ -169,7 +171,7 @@ The product of $-i b_G$ and $i\sin s$ gives positive $b_G\sin s$, which fixes th
 
 <!-- close -->
 
-In **Analysis → Case study**, select Bao and choose Research. Use one CPU worker. Circles compare mirror bands and triangles give outer minus inner on the same side. Compare the periods and both phase differences at 385 and 513 modes. For the field test, refine the original Bao preset in a new tab. At 513 modes with $h=0.000625$, step halving gives a maximum relative difference of about $8.15\times10^{-8}$. Widening to 769 modes at a common $h=0.0003125$ and 3001 frames gives about $3.25\times10^{-8}$.
+The [Bao script](#script-E09-study-bao) uses 513 modes and adds 769 with `--full`. Read `mirror_rad` for mirror bands and `wing_rad` for the outer band relative to the inner band on the same side. Create a finer project with `python -m pycme example E09-bao-v1 bao.json --refined`. The following errors come from framewise field comparisons. The CSV retains metrics only. At 513 modes with $h=0.000625$, step halving gives a maximum relative difference of about $8.15\times10^{-8}$. Widening to 769 modes at a common $h=0.0003125$ and 3001 frames gives about $3.25\times10^{-8}$.
 
 **Further exploration.** Add the two band intensities and inspect their sum. Which fluctuations cancel? How might the choice of bands affect detection of weak breathing?
 

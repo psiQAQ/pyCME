@@ -78,7 +78,7 @@
   }
   function openTarget(target) {
     const section=target?.closest('section') || chapters[0];
-    if(section.id==='E04' && (target===section || target.id.startsWith('run-E04-') ||
+    if(section.id==='E04' && (target===section || target.id.startsWith('run-E04-') || target.id.startsWith('script-E04-') ||
         ['step-E04-1','step-E04-2','fig-blind'].includes(target.id))) {
       for(const key of section.querySelectorAll('details.blind-key')) key.open=false;
     }
@@ -147,7 +147,8 @@
       const number=node.matches('.equation') ? node.querySelector('.number').textContent : '';
       const prefix=number ? (en?'Equation ':'式 ')+number+' ' : '';
       const text=(node===heading ? chapter : prefix+parts.join('')).trim().replace(/\s+/g,' ');
-      const key=node.matches('.lesson-rows li') ? name.slice(4) :
+        const key=node.matches('.lesson-rows li') ? name.slice(4) :
+          node.matches('.script-heading h4') ? name.slice(7) :
         name.startsWith('step-') ? text.split(' ')[0] :
         number ? prefix.trim() : label?.querySelector('b')?.textContent || label?.textContent;
       index.push({ name, text, lower:text.toLowerCase(), chapter, key:key?.toLowerCase() });
@@ -235,7 +236,7 @@
     viewport.scrollTo(0,0);
   }
   // Snapshot the live graph, leaving the working-point picker and embedded controls interactive.
-  for (const image of document.querySelectorAll('.journal-figure img,figure svg[viewBox]')) {
+  for (const image of document.querySelectorAll('.journal-figure img,.reproduction-figure img,.desktop-figure img,figure svg[viewBox]')) {
     if (image.id === 'plot' || image.closest('button,a,.katex') || image.ownerSVGElement) continue;
     image.setAttribute('tabindex','0');
     image.setAttribute('role','button');

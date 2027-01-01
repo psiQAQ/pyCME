@@ -72,6 +72,7 @@ function guideChart(id, values, xLabel, yLabel, xRange, yRange, options = {}) {
   }
   series(values, options.color || ink, 'none', options.points);
   if (options.overlay) series(options.overlay, clay, '5 3');
+  if (options.message) label((left+right)/2, bottom-27, 'middle', options.message);
   if (options.cursor) {
     const [time, value] = options.cursor;
     line(x(time), top, x(time), bottom, clay);

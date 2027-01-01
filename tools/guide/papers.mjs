@@ -65,5 +65,9 @@ export function figureIndex(context) {
     return '<li><a href="#fig-' + key + '"><b>' + number + '</b>　' + esc(title) +
       '</a> <small>' + esc(source) + '</small></li>';
   });
+  for (const { id, figureIndex, caption } of context.catalog?.entries || []) {
+    if (figureIndex) rows.push('<li><a href="#fig-result-' + id + '"><b>' +
+      (english ? 'Reproduction' : '复算图') + ' · ' + id + '</b>　' + esc(caption[english ? 1 : 0]) + '</a></li>');
+  }
   return '<ol class="figure-index">' + rows.join('') + '</ol>';
 }

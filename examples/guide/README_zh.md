@@ -19,8 +19,22 @@
 ## 在书和程序之间往返
 
 1. 在本版 HTML 中搜 `E05.3` 到小节，搜 `式（E05.3）` 到方程。找到 `E05-x10d10-v1`，复制编号或记下名称。
-2. 在对应源码版 pyCME 选择“示例 → 查找教材示例…”。按编号或任一语言的名称打开，确认输入后再按 F5 运行普通预设。研究方案在各自面板启动。查找不会提交计算，已有的多种子统计或工作区间页会保留。
-3. 用 **F1** 或“离线教程”回到同一行。研究设置区对应当前选择，报告区对应产生报告的方案。已改过的工程应分开核对书中原条件、当前输入和已完成结果。未标来源的工程回到卷首。旧版便携包的功能以包内说明为准。
+2. 在对应源码版 pyCME 选择“示例 → 查找教材示例…”。按编号或任一语言的名称打开工程。先确认输入，再按 F5。查找本身不会启动积分。
+3. 用 **F1** 或“离线教程”回到原来的示例行。对改过的工程，区分书中原条件、当前输入和已计算结果。普通工程从卷首开始。
+
+## 导出 Python 和复算图
+
+打开本地 `zh/index.html` 或 `en/index.html`，在附录 J.2 选一个脚本，或按 `/` 搜索 `E09-study-yu`。点 **导出 .py** 后将文件存到仓库根目录，展开 **运行环境与命令**。查看和下载均不会执行代码。每幅复算图旁的 **数据 CSV** 是本机原始读数。E04 另有 513 模复场表。
+
+使用同版 pyCME 和项目的 Python 环境。仅阅读不需要 Python，计算不需要 Qt 或额外绘图库。已有源码时直接在根目录的 PowerShell 运行下面的 CPU 案例。首次配置见[项目安装说明](../../README_zh.md#从源码安装和启动)。
+
+```powershell
+.\.venv\Scripts\python.exe examples/guide/scripts/dynamics.py --case yu --out results/yu
+```
+
+若用刚下载的文件，将脚本路径改成 `.\dynamics.py`。macOS 或 Linux 使用 `./.venv/bin/python`。成功时标准输出是 JSON，`status` 为 `completed`。打开 `results/yu/dyn-yu.svg` 和 `dyn-yu.csv`，对照 [E09](chapters/cases/E09-lab.md) 中非泵模功率的振荡。加 `--full` 可复核 321 模，换一个输出目录保留上次结果。标有 `--backend cuda` 的示例需要对应内核，可改为 `--backend cpu`。
+
+**Agent 入口**　读取 [script-index.json](script-index.json)，路径相对仓库根目录。`chapters` 中用 `files["zh-CN"]` 或 `files["en"]` 读章节和实验。`examples` 含 60 个单次输入。`scripts` 列出 3 条单次调用、2 组续算与采样对照和 27 组实算图的 `path`、`args`、`figure`、`table`、`fields` 等可用字段。`snippets` 另含 16 段正文示例的源码，可在对应代码块上方直接导出。先核对参数，再单独启动脚本，保存返回码、标准错误和读数。比较历史大表前先核对协议。
 
 教材公开供学习和研究使用。附录 J 的图目与各图注标明作者、来源、原图号、许可和改动。[论文原图](references/papers.json)沿用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，不随程序改用 MIT 许可。其余比较采用独立推导、计算、示意或有出处的读数，具体条件见各实验。
 
@@ -52,7 +66,7 @@ $env:npm_config_cache = Join-Path $PWD 'build/npm-cache'
 npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
 ```
 
-依次生成预览、独立校验预览并运行构建测试。第一条命令只在通过校验后替换 `examples/guide/zh/index.html` 和 `examples/guide/en/index.html`。测试在 `build/` 中使用独立目录。
+依次生成预览、独立校验预览并运行构建测试。构建命令会先校验两本书，再写入 `examples/guide/zh/index.html`、`examples/guide/en/index.html` 和供程序读取的 `examples/guide/script-index.json`。测试在 `build/` 中使用独立目录。
 
 ```powershell
 npm.cmd --prefix tools/guide run build
@@ -68,17 +82,17 @@ npm.cmd --prefix tools/guide test
 
 ## 复算完整扫频和两项研究
 
-阅读和构建 HTML 时直接使用[书内数据](data/soliton.json)。要单独核对主例，在仓库根目录用项目环境运行 `python -m examples.soliton_sweep --run`。要从头生成双后端图表，运行 `python -m tools.guide.soliton_data measured.json --compute`。须同时具备 CPU 和 CUDA，每端各运行主例一次和研究试验 102 次。输出请用新文件名。
+阅读和构建直接使用 [soliton.json](data/soliton.json)。在项目环境中用 `python -m examples.soliton_sweep --run` 检查主例。用 `python -m tools.guide.soliton_data measured.json --compute` 复算整组，须具备 CPU 和 CUDA。每端记录 4761 帧、18 条恢复、18 条初场扰动和 8 个独立种子，另有原扫频作对照。
 
-已有记录时，把两端默认工程的结果 HDF5、两项研究的 JSON 放入 `records` 目录。文件名用 `sweep-cpu.h5`、`stability-cpu.json`、`capture-cpu.json`，另三份把 `-cpu` 换成 `-cuda`。运行 `python -m tools.guide.soliton_data measured.json --records records`。工具先核对工程、对照、逐次初场和后端，再生成数据。热图每个显示点用一个字节，阶段判定与恢复误差最大值均从原始数值记录读取。
+复用实算 CSV 时，分别把两个后端的 `sweep-stability.csv`、`sweep-initial.csv`、`sweep-capture.csv` 放在 `records/cpu` 和 `records/cuda`。前两项加 `--full`，后一项用默认八次。执行 `python -m tools.guide.soliton_data measured.json --records records`，两个后端各重算主例。结果文件须为新文件。
 
 ## 暗脉冲复算
 
-[E06](chapters/cases/E06.md)、[E07](chapters/cases/E07.md) 和 [E08](chapters/cases/E08.md) 各配一份同目录的 `-lab.md`。在已配置的 CPU 环境中，从仓库根目录运行 `python -m examples.guide.data.dark_cases`，只覆盖 [darkCases.json](data/darkCases.json)。生成程序积分 21 个预设、5 条 E06 同窗原式对照、3 条 E06 初宽拓展和 3 条 E07 对照。离线阅读不需要 Python，图中切换已保存的波形和读数。E08 的 1024 点指初始矩形的采样数，与 RK4 使用的去混叠 FFT 分开设置。
+执行 `python -m examples.guide.data.dark_cases`，在当前目录新建 `dark-cases-current.json`。CPU 重算 21 个预设、五个同窗对照、三个宽度扩展、三个起振对照。阅读时使用 [darkCases.json](data/darkCases.json)。E08 的 1024 个点用于初始矩形，和 RK4 去混叠 FFT 长度分开设置。
 
 ## 动力学案例的数据
 
-在项目根目录运行 `python -m tools.guide.dynamics_data new-dynamics.json`，把教学读数重算到一个新文件。需要项目的 Python 科学计算环境，默认使用 CPU。与本书一样用 CUDA 计算 E10 配对时加 `--selection-backend cuda`。完整运行包括 128 条选态轨迹、184 个效率工作点及必要的延长对照。普通阅读和构建只用已有的 [dynamics.json](data/dynamics.json)。确认数值、核对版本后才替换教学数据。
+[dynamics.py](scripts/dynamics.py) 的 15 个案例均生成 CSV 和 SVG。若要核对较早的交互图 [dynamics.json](data/dynamics.json)，先执行 `python -m tools.guide.dynamics_data new-dynamics.json --small`。省略 `--small` 会扩至 128 条选态轨迹、184 个效率工作点及必要的延长对照。配对使用 GPU 时加 `--selection-backend cuda`。
 
 ## 写作约定
 
@@ -90,13 +104,11 @@ npm.cmd --prefix tools/guide test
 - 用 `<!-- open:标题 -->` 和 `<!-- close -->` 包围可选推导和长操作。`<!-- experiment:E01 -->` 会插入同目录下的 `E01-lab.md`。附录 J 的 `<!-- references -->` 和 `<!-- solutions -->` 分别插入按首次引用编号的书目和选答。
 - 用 `<!-- routes:E05.3 -->` 插入[示例清单](lessons.json)里的对应行。`<!-- paper:名称 -->` 插入经核对的原图和图注。附录 J 的 `<!-- directory -->` 和 `<!-- illustrations -->` 汇总示例和图目。盲判解答用 `<!-- blind:标题 -->` 与 `<!-- close -->` 折叠，避免搜索摘要泄露答案。
 - 文献使用 `[@条目标识]`。把版次、图号、公式号、来源页和适用条件写在对应论述附近。公开资料不含个人文献库标识、附件路径或未获授权的原图。
-- 日常生成 HTML 使用已有数据。重算时在仓库根目录执行相应模块，例如 `python -m examples.guide.data.sidebands`。各生成器会替换同目录下对应的 JSON。核对仿真协议，单独保留文献估读值。
+- 在 [catalog.json](scripts/catalog.json) 中定义脚本与图表，按小节编号放入已有 `routes`。构建器收录中英正文中相同的 Python 代码块，校验两个版本的下载内容并同步生成 `script-index.json`。普通构建不会执行仿真。数据更新方式详见[附录 J.4](appendices/J.md)。
 - [边带谱](data/sidebands.py)和[功率台阶](data/staircase.py)生成 E01、E02 的同帧读数。[第 31 章的对照程序](data/controlled.py)默认打印 CPU 比较结果。`--legacy` 选旧升序抽样，`--write-traces` 用当前抽样替换 `controlled.json`，两者互斥。
 - [第 32 章](data/scanrate.py)用两对种子做数值对照，另取八对作教学比较。`python -m examples.guide.data.scanrate` 完成 28 次 CPU 积分后替换 `scanrate.json`。其余生成方式和数据边界见[附录 J.4](appendices/J.md)。
-- [E03 直方图](data/histograms.py)用种子 10000 至 10999。五个读数时刻共用这 1000 条轨迹，逐条与各自末帧比较后统计改变数。[E04 网格](data/atlas.py)计算 340 个不同坐标。两项都需要受支持的 GPU，耗时较长。生成的 JSON 只保留频数或标量，不保存逐帧复场。
-- 在仓库根目录运行 `python -m examples.guide.data.histograms --paired 2`，可用 10000、10001 号种子核对两种微扰顺序。去掉末尾的 `2` 可运行完整 1000 对。程序只打印频数、按种子配对的峰区转移和单峰率差等统计量，不改教学文件。省略整个 `--paired` 选项才会用新版的 1000 条轨迹更新 `histograms.json`。
-- 更新配对表时运行 `python -m examples.guide.data.histograms --paired 1000 --save-pairs`。这条命令只替换 `seed-transitions.json`。每行三个数依次是旧顺序的峰区数、新顺序的峰区数和该组合的种子对数。重新构建前，按新顺序汇总，与 2.00 µs 直方图逐项核对。
-- 复算时从仓库根目录运行 `python -m examples.guide.data.sidebands`、`python -m examples.guide.data.staircase`、`python -m examples.guide.data.controlled` 或 `python -m examples.guide.data.atlas`，使用已准备好的 pyCME 环境。重算可能得到不同的末态，先对照正文中的输入、频数和未定点再决定是否采用新数据。不要把新结果写回原论文的读数栏。
+- [E03](data/histograms.py) 默认八次。`python -m examples.guide.data.histograms --paired 2` 对照两种微扰顺序。结果写入新文件 `histograms-current.json`。历史 1000 条统计需单独解释。
+- [E04 四点](data/points.py)与[网格](data/atlas.py)默认另写 `points-current.json` 和 `atlas-current.json`。网格取 3 × 3 加三列，可用 `--size 17` 加密。两者与 E03 均支持 `--backend cpu`。
 - 生成器会内嵌 KaTeX 的 CSS、数学字体和许可文本。页面底部“数学排版与字体许可”保留再分发说明。
 
 E07 的[图 S10 敏感性复核](data/s10.py)用的是另一只微环。执行 `python -m examples.guide.data.s10 --seed 42`，仅在 CPU 上比较同一后端的初场微扰。已有可用 GPU 环境时加 `--compare-cuda` 核查教材的两列差异。加 `--branches` 从同一份 60 ns 复场分别保留或撤去频移、保留或增加失谐，再与全程未移频比较。用 `--modes 257 --step-ps 0.5` 做细化。脚本只打印读数，长时结果对浮点环境敏感。

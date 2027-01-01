@@ -37,6 +37,7 @@
     const stride = (rows[0].frames-1)/(trial.frames-1);
     const first = errors.findIndex(v => v>1e-6);
     const max = errors.indexOf(Math.max(...errors));
+    const equal = errors[max] === 0;
     const frame = el('apart-frame');
     frame.step = stride;
     const idx = target==='first' && first>=0 ? first : target==='max' ? max :
@@ -47,11 +48,13 @@
     const scale = errors.map(x => x>0 ? Math.log10(x) : null);
     const reference = trial.counts.map((_,i) => rows[0].counts[i*stride]);
     const axes = {half:true,ticks:[1,161,321,481,641]};
+    const message = equal ? tr('全部共同帧 ε = 0','ε = 0 at all shared frames') : '';
     guideChart('apart-error',scale,'j','log₁₀ ε',[1,641],[-20,0],
-      {...axes,level:-6,cursor:[j+1,scale[idx]]});
+      {...axes,level:-6,message,cursor:equal ? null : [j+1,scale[idx]]});
     guideChart('apart-peaks',reference,'j','K',[1,641],[0,8],
       {...axes,overlay:trial.counts,cursor:[j+1,trial.counts[idx]]});
     el('apart-first').disabled = first<0;
+    el('apart-max').disabled = equal;
     put('apart-reading','ε = '+errors[idx].toExponential(5)+'　K = '+reference[idx]+' / '+trial.counts[idx]+
       '　'+tr('峰区数不同的帧 ','Different counts ')+
       reference.filter((c,i) => c!==trial.counts[i]).length+' / '+trial.frames);

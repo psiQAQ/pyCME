@@ -6,10 +6,25 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 const { parse } = createRequire(import.meta.url)('parse5');
 
+function downloadData({ download: file, href }) {
+  const index = file === 'script-index.json';
+  const csv = /^[a-z0-9][a-z0-9_-]*\.csv$/.test(file);
+  const type = index ? 'application/json' : csv ? 'text/csv' : 'text/x-python';
+  const prefix = 'data:' + type + ';charset=utf-8;base64,';
+  if ((!index && !csv && !/^\w[\w-]*\.py$/.test(file)) || !href?.startsWith(prefix))
+    throw Error('Invalid download ' + file);
+  const encoded = href.slice(prefix.length);
+  const data = Buffer.from(encoded, 'base64');
+  if (!encoded || data.toString('base64') !== encoded) throw Error('Invalid download encoding ' + file);
+  return data;
+}
+
 export function validate(html, book, signature = null) {
   const chapters = book.parts.flatMap(part => part.chapters.map(page => page.id));
   const expectedScripts = [...(book.datasets || []).map(name => 'data-' + name), ...(book.scripts || [])];
   const scripts = [];
+  const downloads = [], sources = [], python = [], tables = [];
+  let index;
   let formulas = 0, math = 0, annotations = 0, families = 0, fonts = 0;
   const ids = new Set();
   const links = new Set();
@@ -32,6 +47,26 @@ export function validate(html, book, signature = null) {
         ids.add(a.id);
       }
       if (tag === 'section') pages.push(a.id);
+      if (tag === 'a' && 'download' in a) {
+        const bytes = downloadData(a);
+        downloads.push(a.download, a.href);
+        if (a.download === 'script-index.json') {
+          if (index) throw Error('Duplicate script index');
+          index = JSON.parse(bytes.toString('utf8'));
+        } else {
+          const files = a.download.endsWith('.csv') ? tables : python;
+          files.push({ file: a.download, anchor: '#' + a['aria-describedby'], bytes });
+        }
+      }
+      if (tag === 'code' && a.class === 'script-source') {
+        if (node.childNodes.some(child => child.nodeName !== '#text')) throw Error('Markup in Python source');
+        sources.push(node.childNodes.map(child => child.value).join(''));
+      }
+      if (tag === 'figure' && a.class === 'reproduction-figure') {
+        const src = node.childNodes.find(child => child.tagName === 'img')?.attrs.find(attr => attr.name === 'src');
+        if (!src?.value.startsWith('data:image/svg+xml;base64,')) throw Error('Missing reproduction figure ' + a.id);
+        downloads.push(a.id, src.value);
+      }
       if (a.class === 'katex') formulas++;
       if (tag === 'math') math++;
       if (tag === 'annotation' && a.encoding === 'application/x-tex') {
@@ -56,6 +91,7 @@ export function validate(html, book, signature = null) {
         if (/@import|url\(\s*(?!data:)/i.test(css)) throw Error('Non-embedded stylesheet resource');
       }
       for (const [name, url] of Object.entries(a)) {
+        if (name === 'href' && tag === 'a' && a.download) continue;
         if (name === 'href' && url.startsWith('#')) links.add(url.slice(1));
         else if (name === 'href' && tag === 'a' && a.id === 'switch-language'
                  && url === (lang === 'en' ? '../zh/index.html' : '../en/index.html')) continue;
@@ -69,6 +105,37 @@ export function validate(html, book, signature = null) {
   };
   visit(doc);
   if (errors.length) throw Error('Invalid markup ' + errors.slice(0, 5).join(', '));
+  if (book.lessons || downloads.length || sources.length) {
+    if (index?.format !== 'pycme-guide-scripts' || index.version !== 1 ||
+        index.scripts.length + index.snippets.length !== python.length || sources.length !== python.length)
+      throw Error('Missing script index, download or source');
+    const files = new Map(index.scripts.map(entry => [entry.anchor, entry.path]));
+    const snippets = new Map(index.snippets.map(entry => [entry.anchor, entry]));
+    const data = new Set(index.scripts.flatMap(entry => [entry.table, entry.fields]
+      .filter(Boolean).map(path => entry.anchor + '/' + path)));
+    for (const { file, anchor } of tables) {
+      if (!data.delete(anchor + '/examples/guide/data/reproduction/' + file))
+        throw Error('CSV does not match script index ' + file);
+    }
+    if (data.size) throw Error('Missing CSV download listed in script index');
+    for (const [i, { file, anchor, bytes }] of python.entries()) {
+      const snippet = snippets.get(anchor);
+      if (snippet) {
+        if (snippet.file !== file || snippet.source !== sources[i])
+          throw Error('Python example differs from script index ' + file);
+        snippets.delete(anchor);
+      } else {
+        if (files.get(anchor) !== 'examples/guide/scripts/' + file)
+          throw Error('Download does not match script index ' + file);
+        files.delete(anchor);
+      }
+      if (bytes.toString('utf8').replace(/\r\n?/g, '\n') !== sources[i])
+        throw Error('Displayed Python source differs from download ' + file);
+    }
+    for (const entry of [...index.examples, ...index.scripts, ...index.snippets]) {
+      if (!ids.has(entry.anchor.slice(1))) throw Error('Missing index target ' + entry.anchor);
+    }
+  }
   for (const id of [...(book.required || []), ...links]) if (!ids.has(id)) throw Error('Missing target #' + id);
   if (!pages.length || !pages.every((id, i) => id && id === chapters[i]) || pages.length !== chapters.length) {
     throw Error('Chapter list does not match book.json');
@@ -81,6 +148,7 @@ export function validate(html, book, signature = null) {
   if (signature) {
     signature.ids = [...ids];
     signature.links = [...links].sort();
+    signature.downloads = downloads;
   }
   if (!formulas || math !== formulas || annotations !== formulas) throw Error('Incomplete KaTeX or MathML');
   if (/[\uE000\uE001]|class="katex-error"|(?:file:\/\/\/|[A-Za-z]:[\\/](?:Users|workspace)[\\/])|zotero:\/\/|\.scratch[\\/]/i.test(html)) {
@@ -93,7 +161,7 @@ export function validatePair(zh, en, book) {
   const left = { lang: 'zh-CN', formulas: [], scripts: [] };
   const right = { lang: 'en', formulas: [], scripts: [] };
   const results = [validate(zh, book, left), validate(en, book, right)];
-  for (const field of ['ids', 'links', 'formulas', 'scripts']) {
+  for (const field of ['ids', 'links', 'formulas', 'scripts', 'downloads']) {
     const a = left[field], b = right[field];
     const i = a.findIndex((item, i) => item !== b[i]);
     if (i !== -1 || a.length !== b.length) {

@@ -44,13 +44,13 @@ Use `seven_modes.json` from the [seven-mode example](#firstRun). The project fie
 
 | Quantity | Input field | Readback and check |
 |---|---|---|
-| Mode numbers and pump | `mu` | Ascending mode order. `pump_index` locates mode zero at zero-based index 3 in the seven-mode example |
+| Modes and injection | `model_si.mu`, `pumps[j].mu` | Modes in ascending order. Mode zero has index 3 (zero based) in the seven-mode case. Pump j may drive another retained mode. Its desktop number is j + 1 |
 | Cold-cavity center and reference spacing | `omega0`, `d1` | Respectively $\omega_0,D_1$ in $\mathrm{rad/s}$. `omega` contains cold-cavity angular frequencies |
-| Dispersion | `d2` to `d5` or `dint_rad_s` | `d2` stores dimensional $D_2$. `dint` returns $D_{\rm int}$ for each mode, with zero at the pump |
-| Intrinsic loss and external coupling | `kappa0`, `kappa_ex` | Scalars or per-mode arrays in $\mathrm{s^{-1}}$. Read `kappa[pump_index]` for the loaded value $\kappa_r$ |
-| Detuning and single-photon shift | `detuning`, `g0` | The first is $\Delta_0$ in $\mathrm{rad/s}$. The second is the angular frequency shift per photon. `pump_omega()` returns the initial pump frequency |
-| Drive | `power`, `phase`, `fixed_x` | Initial watts, relative phase in rad and the scan constraint. `incident` gives the incident photon-flux amplitude. `drive` includes the square root of the external coupling rate |
-| Initial field and outputs | `initial.real`, `initial.imag`, `time_s` | The seven-mode project lists real and imaginary parts in ascending mode order and output times in seconds. The first axis of trajectory `amplitudes` is sample, the second is mode |
+| Dispersion | `d2` through `d5` or `dint_rad_s` | `d2` stores dimensional $D_2$. `dint` gives $D_{\rm int}$ for each mode and vanishes at the central mode |
+| Intrinsic loss, coupling | `kappa0`, `kappa_ex` | Scalars or arrays in $\mathrm{s^{-1}}$. `kappa[reference_index]` gives the loaded rate $\kappa_r$ |
+| Detuning, shift per photon | `pumps[j].nodes[i].detuning`, `model_si.g0` | In this example the first node of pump one gives $\Delta_0$ in $\mathrm{rad/s}$. The latter field is the angular shift per photon |
+| Drive | `nodes[i].power`, `phase`, `phase_mode` | Read power nodes and initial phase (rad) per pump. `units` distinguishes W from X and physical from common normalized detuning. The columns interpolate independently across blanks |
+| Initial state and output | `initial.real`, `initial.imag`, `solver.step`, `sample_every` | Seven modes in ascending order, real and imaginary parts, step 0.0125 s, sampling at every step. The first axis of `amplitudes` is sample, the second is mode |
 
 In this project `kappa0` and `kappa_ex` each equal $0.2\,\mathrm{s^{-1}}$, `detuning` is $0.6\,\mathrm{rad/s}$, and `d2` is $0.2\,\mathrm{rad/s}$. Thus $\kappa_r=0.4\,\mathrm{s^{-1}}$, $\alpha=3$ and $d_2=0.5$. The value of `d2` differs from the equation's $d_2$. The seven-mode parameters are chosen for arithmetic practice.
 

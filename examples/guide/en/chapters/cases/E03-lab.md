@@ -27,7 +27,7 @@ Here σ is the RMS complex amplitude. Each real component has standard deviation
 ### Two experiments, each changing one input
 
 1. Open “Examples → E03 → Fixed-power sweep · Single trajectory”. Note seed 42 and the final detuning of about 719.24366051 MHz. The detuning stays at zero for 1 µs, ramps linearly for 0.3 µs and is held for 0.7 µs. Counting at 2 µs is a choice made here. The output contains 801 frames at intervals of 2.5 ns. Compare the end of the sweep and the final frame on the same time axis.
-1. Keep the initial state fixed and change the final detuning to 694.921411121 MHz, or $\Delta=12$. When comparing the counts, mention that the sweep rate changed too. This addresses the question in Fig. 1(a). Restore the preset, then change the PCG64 seed while retaining the endpoint for comparison with Fig. 1(b).
+1. Keep the initial field and change detuning in both the 1.30 and 2.00 µs rows to 694.921411121 MHz, i.e. $\Delta=12$. Changing only the earlier row would introduce a second ramp. The first ramp also changes speed. This tests Fig. 1(a). Restore the preset and vary just the noise seed at the original endpoint for Fig. 1(b).
 
 <!-- open:CPU reference readings for the first exercise, seed 42 -->
 
@@ -35,21 +35,21 @@ The initial states, time grids and all 401 frames through 1 µs, just before the
 
 | Final Δ | Sweep stops at 1.30 µs | 1.475 µs | 2.00 µs | Final energy |
 | --- | --- | --- | --- | --- |
-| 12.42 | 4 peak regions | 4 | 4 | 13.8203 pJ |
-| 12 | 5 peak regions | 5 | 5 | 16.7557 pJ |
+| 12.42 | 7 regions | 3 | 3 | 10.6892 pJ |
+| 12 | 8 regions | 4 | 4 | 13.6819 pJ |
 
-For each of these two CPU trajectories, the count agrees at the sweep stop, during the hold and at the final frame. Increasing the reconstruction grid from 4104 points to 16384 and 32768 leaves each count unchanged. The extra peak region at the lower endpoint is a result for this input. To compare single-peak probabilities, test both endpoints on the same ensemble of initial fields.
+Both CPU trajectories use 800000 steps and lose four regions after the ramp. Increasing reconstruction from 4104 to 16384 and 32768 samples per round trip leaves counts at all five observation times unchanged. Comparing the likelihood of one pulse at different endpoints requires paired trials across initial fields.
 
 <!-- close -->
 
 ## E03.3 One trajectory, a distribution and two assignments of the same draws
 
-Use the two tutorial trials to learn the controls. The full batch below comes from previously completed GPU runs. The tutorial seeds are outside the formal thousand. Both draw orders use the same identifiers and cannot be pooled as two thousand independent trials.
+Start with seeds 42–49. The thousand-run archive below uses a separate GPU experiment with seeds 10000–10999. Its two sampling orders share seed numbers. They cannot be pooled as 2000 independent trials.
 
 <!-- routes:E03.3 -->
 
-1. Choose “Examples → E03 → Multi-seed statistics”. The quick teaching run defaults to two trajectories starting at 42. Try two starting at 43 instead. Check the resource estimate and enter a new directory name. A single CPU trajectory may take several minutes. Switch between relative frequency and cumulative proportion. Select a row and play the retained frames on the right. When switching rows, check the seed and time range. If you saved only the input manifest, recompute the selected row after reopening.
-1. The full research run defaults to seeds 10000 through 10999, separate from the teaching trials. Preview the time and storage estimates first. After completion or cancellation, check each task’s status and the effective denominator in the current session and export what you need. Reopening the default manifest requires recalculation. Repeated seeds and runs with different protocols cannot be pooled as one set of independent samples.
+1. Download `sweeps.py` here and append `--count 1` to the command. Verify `seed`, `steps` and `K` in the CSV. Use another output directory and omit `--count 1` for eight runs. The script calls the solver once for each initial field.
+2. Compare `peaks_1300ns` through `peaks_2000ns` in the CUDA results. Seed 42 changes from 7 to 5 and 47 from 6 to 4 in different intervals. A constant count can still hide a position drift. Count each final outcome once.
 
 ### From one count to a probability distribution
 
@@ -73,9 +73,9 @@ The difference through three peaks is 8. Add the four-peak difference $230-277=-
 
 We count connected regions of the ring strictly above half of the global maximum intensity. The boundary wraps around and we do not subtract the background. Include zero peaks and every observed value above eight. Let n be the number of independent tasks that completed with a measurable count. The cumulative proportion is F(k) = $\sum_{j\le k}$ $n_{j}$/n, and D = max |F(k) − $F_{\rm fig}$(k)|. The application also reports a two-sided 95% exact binomial interval for the single-peak fraction. It quantifies uncertainty from independent repeated sampling alone. Incomplete batches may be subject to selection bias.
 
-On the CPU, seeds 42 and 43 yielded four and five peak regions, respectively. Neither run had a single peak, yet the exact 95% binomial interval spans 0 to 84.2%. Two runs cannot rule out the fraction of about 1.2% read from the paper. Assessing soliton stability also requires evidence about holding time, energy and shape.
+The current CUDA runs for 42 and 43 each give five regions. With zero single pulses in two trials the exact 95% binomial interval still spans 0 to 84.2%. Two trials cannot rule out the plot estimate of about 1.2%. Check duration, energy and shape before inferring stability.
 
-### What can we conclude from 1000 calculations?
+### What can the archived 1000 runs establish?
 
 On an RTX 4070 Ti SUPER with CuPy 14.3.0 and the double-precision kernel, seeds 10000–10999 used center-out draws. All 1000 runs completed with 800002 steps and 801 frames each. At 2 µs the most common count was five. A total of 749 runs had four to six peak regions. There were 10 single-region runs (1.0%). The exact 95% binomial interval of 0.481% to 1.831% accounts only for sampling uncertainty under this protocol.
 
@@ -93,7 +93,7 @@ We ran the same seed numbers again in the same environment, assigning the comple
 
 Select one peak region. None of the 11 seeds in the old group occurs among the 10 in the new group. With so few single-region outcomes, a lack of overlap does not imply mutual exclusion. The difference in rates (new minus old) was −0.1 percentage points. Resampling 1000 seed pairs with replacement 20000 times gave a 95% percentile interval of −1.0 to 0.8 percentage points. Including zero does not establish equivalence within a tolerance. This interval also excludes discretization and experimental uncertainty. [Appendix H](#H) derives the symmetry of the ideal input distribution and explains its limits.
 
-With the GPU source environment ready, run `python -m examples.guide.data.histograms --paired 2` at the repository root to check the workflow. Use `--paired 1000` for the full comparison. Two pairs cannot estimate the capture rate.
+From the configured CUDA checkout run `python -m examples.guide.data.histograms --paired 2` for `histograms-current.json`. Add `--backend cpu` for the CPU. Select a new filename with `--out` and use `--paired 1000` for all pairs. Each current run takes 800000 whole steps. The archive used two extra steps to hit output times. Compare distributions and unresolved cases. Individual seeds need not recover their historical counts.
 
 <!-- open:Why can the upper limit for 0/2 be as high as 84.2%? -->
 
@@ -127,7 +127,11 @@ With n = m = 1000, each sample contributes about 0.04681. Adding 0.009 gives R �
 
 <!-- close -->
 
-### After a failed numerical check, what changed first?
+### Diagnosing differences with archived step and window comparisons
+
+**Current whole-step check.** Restore the preset with seed 42 and endpoint 12.42. Halve the step from 2.5 to 1.25 ps and double the output stride from 1000 to 2000 steps. Both runs return 801 frames while the step count grows from 800,000 to 1,600,000. At 2 µs the CPU count changes from three to four and the GPU count from five to four. The finer runs end at 13.820412 and 13.820338 pJ respectively. Matching counts of four do not establish convergence of either trajectory.
+
+The tables below and the interactive position plot preserve earlier controls. The earlier solver shortened steps at nodes or outputs. Current runs use an independent whole-step grid. Use the step and window changes below to compare how differences grow.
 
 The table below uses CPU runs. In each row the initial complex amplitudes are fixed, and counts are taken at 2 µs. Compare the first two result columns, which differ only by a factor of two in step size. Then compare the last two at 1.25 ps, widening the mode window from $\mu=\pm256$ to $\pm384$ with zero initial amplitudes in the added modes. After counting peaks, compare the spacings for the same input. They are excluded from the formal statistics.
 
@@ -145,7 +149,15 @@ Restrict the final complex vectors a and b for these rows to the common 513 mode
 
 <!-- open:How can I independently recalculate the peak positions from source? -->
 
-Run the example below in the repository’s Python environment. The three full calculations may take several minutes to tens of minutes. We count connected regions above half maximum, then locate the local maxima within them to obtain peak positions. In these three frames each region has exactly one maximum. If your trajectories diverge from these, keep a record of your software version, initial state and actual results.
+Run this example in the project's Python environment. Three complete runs may take several to tens of minutes. Count connected half-height regions and locate the local maxima within them. If the outcomes diverge, retain your versions, initial state and results.
+
+The following final frames use the current step grid. Positions are measured from the start of one turn. The third run keeps 1.25 ps and widens the window from 513 to 769 modes. Four regions become five. Agreement between the two backends in row two still leaves the window check unresolved.
+
+| Modes | Step / ps | Regions | Local maxima / fs |
+|---|---:|---:|---|
+| 513 | 2.5 | 3 | 1701.02, 2022.80, 2524.99 |
+| 513 | 1.25 | 4 | 334.75, 1145.22, 1541.00, 3151.82 |
+| 769 | 1.25 | 5 | 38.89, 838.29, 2655.43, 3415.40, 4056.95 |
 
 ```python
 import numpy as np
@@ -153,7 +165,7 @@ from pycme.jaramillo import fixed_power
 from pycme.observables import pulse_metrics
 
 for radius, step in [(256, 2.5e-12), (256, 1.25e-12), (384, 1.25e-12)]:
-    p = fixed_power(42, radius=radius, step=step)
+    p = fixed_power(42, radius=radius, step=step).as_path()
     result = p.run()
     assert result.status == "completed", result.message
     pulse = pulse_metrics(p.model, result.amplitudes[-1], 32768)
@@ -195,34 +207,44 @@ To perturb the initial field, move every nonzero real and imaginary component to
 
 All three pairs exceeded the difference threshold before the sweep began at 1 µs. The final counts differed for two of the three pairs. For seed 43, both final frames contained four regions, yet their relative field difference reached 1.400. A region count retains only one feature of the intensity profile. This test isolates a change to the last bit of the initial input on a single GPU. It does not locate the first rounding difference between CPU and GPU or rule out effects of step size and mode truncation. Use a direct sum and short-time references to check the implementation. Check how the distribution changes with numerical settings before drawing conclusions about capture probabilities.
 
-<!-- open:Recalculate the three trajectories and six controls from source -->
+<!-- open:Repeat the order and initial-field tests on the current step grid -->
 
-Set up the GPU environment in the repository root according to `docs/cuda.md` and first check `python -m pycme cuda-info`. The following code combines the original inputs, reversed copies and perturbed inputs in a single batch. It takes several minutes and performs the comparison in memory. The output gives the seed, initial relative difference, first crossing time (ns), relative difference at 1 µs and final peak-region counts in the two GPU runs, in that order. A value of `None` means no crossing was observed in this time interval. See the table above for the CPU controls with the original inputs.
+Check the GPU environment using `docs/cuda.md` at the source root. Run three seeds in order, in reverse and with a last-bit perturbation. For a shorter check set `seeds = [42]`. Each line gives seed, initial relative error, first crossing in ns, error at 1 µs and the two terminal counts. `None` marks no observed crossing.
+
+Each run below used the current grid. All three reverse-order repeats matched elementwise. A one-spacing perturbation of the initial components led all three trajectories to cross the threshold before the sweep, and all three final counts changed. Compare the script with this table separately from the earlier experiment.
+
+| Seed | Initial relative difference | First crossing / ns | Relative difference at 1 µs | Regions at 2 µs, original → perturbed |
+|---|---:|---:|---:|---|
+| 42 | 1.617 × 10⁻¹⁶ | 285 | 1.053 | 5 → 4 |
+| 43 | 1.678 × 10⁻¹⁶ | 295 | 1.173 | 5 → 3 |
+| 44 | 1.590 × 10⁻¹⁶ | 300 | 0.898 | 4 → 5 |
 
 <!-- anchor:controlRuns -->
 
 ```python
 import numpy as np
-from pycme import Project, cuda
+from pycme import Project, run_project
 from pycme.jaramillo import fixed_power
 from pycme.observables import pulse_metrics
 
-original = [fixed_power(seed) for seed in (42, 43, 44)]
-perturbed = []
-for p in original:
+seeds = [42, 43, 44]
+original = [fixed_power(seed).as_path() for seed in seeds]
+
+def solve(p):
+    r = run_project(p, backend="cuda")
+    assert r.status == "completed" and r.steps == 800000
+    np.testing.assert_array_equal(r.time, p.time_s)
+    return r
+
+runs = [solve(p) for p in original]
+for p, base in reversed(list(zip(original, runs))):
+    np.testing.assert_array_equal(base.amplitudes, solve(p).amplitudes)
     field = p.initial.copy()
     for part in (field.real, field.imag):
         np.nextafter(part, np.inf, out=part, where=part != 0)
-    perturbed.append(Project(p.model, field, p.time_s, scan=p.scan, **p.solver))
-
-runs = cuda.run_group(original + original[::-1] + perturbed)
-for i, p in enumerate(original):
-    base, repeat, trial = runs[i], runs[5-i], runs[6+i]
-    for r in (base, repeat, trial):
-        assert r.status == "completed" and r.steps == 800002
-        np.testing.assert_array_equal(r.time, p.time_s)
+    trial = solve(Project(p.model, field, pumps=p.pumps,
+                          sample_every=p.sampling.every, **p.solver))
     a, b = base.amplitudes, trial.amplitudes
-    np.testing.assert_array_equal(a, repeat.amplitudes)
     error = np.linalg.norm(b-a, axis=1) / np.linalg.norm(a, axis=1)
     above = np.flatnonzero(error > 1e-6)
     first_ns = base.time[above[0]]*1e9 if above.size else None

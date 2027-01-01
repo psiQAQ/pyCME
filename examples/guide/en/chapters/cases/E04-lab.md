@@ -14,7 +14,7 @@ These observations guide interpretation. The program proposes candidates using a
 
 **Readouts.** As in [Section 26.2](#step-26-2), $E$ is final energy, $K$ the half-height region count, $r$ the relative energy range and $R_3$ the fractional power in the strongest non-DC bin and its neighbours. $C$ is peak to mean ratio, $B_{\rm rms}$ the photon-weighted RMS bandwidth, $\eta_s$ the non-pump photon fraction and $H$ the fraction of sideband photons at multiples of the count. The last applies for at least two regions.
 
-The following four points were recomputed for this edition with seed 42 assigned centre out, 513 modes and double-precision GPU RK4 with pump splitting at a maximum step of 2.5 ps. Copy the same complex field after 80,000 preparation steps, then advance each target by 720,009 steps. Fast time is in turns. The default view shows 129 central lines. Select 65 or all 513 without changing full-spectrum measurements.
+The following four points share one 513-mode field with center-out draws and seed 42. The GPU uses double-precision split-drive RK4 with a 2.5 ps step. Copy the prepared field after 80,000 steps, then run each branch for 720,000 steps. Fast time is in turns. View 129 central lines, 65 or all 513. Calculations always use the entire spectrum.
 
 <!-- lab:blind -->
 
@@ -26,10 +26,10 @@ The following four points were recomputed for this edition with seed 42 assigned
 
 ### Observe the dynamics before and after the jump
 
-1. Open “Examples → E04 → Operating map and review”. For independent review, leave “Show candidates and paper labels” unchecked before first creating or reopening a batch. Start with the four representative points, retain seed 42, choose “Create and run batch” and enter a directory name that does not yet exist. The four points share the prepared state at 0.2 µs and evolve independently for 1.8 µs. The first point, with no jump, is a reference for uninterrupted evolution.
-1. When the run ends, switch layers and select a colored cell or table row. If a reopened manifest lacks the trajectory, choose “Replay selected”. Inspect energy, waveform and spectrum in the right pane. The bandwidth is the standard deviation of mode frequencies weighted by intracavity photon numbers, including the pump. The width of the strongest peak at half maximum uses interpolation at both crossings. A × marks a missing value. Failed points remain empty.
-1. Under “Independent assessment”, select your judgment or a question mark if the evidence is insufficient. Choose “Save review” to append a record without modifying the trajectory. Only after reviewing all the intended points, enable “Show candidates and paper labels”. Compare the original label, software candidate and latest human assessment side by side.
-1. Try “Two-dimensional scan” next. Hide suggestions, set Δ from 3.9 to 4.8 and X from 6.3 to 10.5, with 2 points on each axis. Run in a new directory and assess the points as above. Each axis is evenly spaced and includes its endpoints. X increases row by row, with Δ increasing across each row. Three corners coincide with the representative points. Compare readings at identical coordinates before refining the grid. At points without paper labels, compare the program and human assessments only.
+1. Start with the [four anonymous traces](#fig-blind) and hide the labels. Inspect one round trip, the modal spectrum and the last 350 ns of energy. Record the evidence. Can energy alone separate the two nearly flat traces?
+2. Run the E04 desktop preparation alone for 0.2 µs and check for a regular train. Run the [four-point script](#script-E04-study) for independent holds of 1.8 µs after that same preparation. The first retains its original drive.
+3. Group `e04-study.csv` by `panel` for 721 frames per point. Take the final normalized modal amplitudes from `e04-fields.csv` in mode order. Form complex numbers from real and imaginary parts. Their squared magnitudes give the spectrum. Pack modes into Fourier bins, take the inverse transform and square the magnitude for ring intensity. The script checks the ring mean against the sum of modal powers.
+4. Reveal the candidate and paper labels last. Use a question mark when evidence is insufficient. To add targets, edit `targets` in the script, preserve preparation, step and window, and choose a new output directory.
 
 <!-- open:How does the full trajectory become a point on the operating map? -->
 
@@ -62,22 +62,22 @@ Read [journal Fig. 2(c–f), page 9622](https://engineering.purdue.edu/~fsoptics
 | Point | Published evidence | GPU reading here | Interpretation |
 |---|---|---|---|
 | [A](#obs-card-0) | Periodic spacing, sparse strong lines and steady energy | 13 regions, $H\simeq1$, 14.720931 pJ | SMI, check period against line spacing |
-| [B](#obs-card-1) | Irregular waveform and spectrum, noisy energy | Final 3, late 1–12, 33.317356 pJ, $R_3=0.174301$ | UMI candidate. The other backend is unresolved |
-| [C](#obs-card-2) | Unequal local peaks and oscillating energy | 3 throughout 141 frames, 9.538736 pJ, $R_3=0.981955$ | UCS candidate, constant count with oscillating energy |
+| [B](#obs-card-1) | Irregular waveform and spectrum, noisy energy | Final 2, late 1–12, 29.949254 pJ, $R_3=0.148068$ | UMI candidate. Both backends agree on the class and differ in final count |
+| [C](#obs-card-2) | Unequal local peaks and oscillating energy | 3 throughout 141 frames, 9.538721 pJ, $R_3=0.981955$ | UCS candidate, constant count with oscillating energy |
 | [D](#obs-card-3) | Three peaks near −0.7, +1.0 and +2.0 ps and steady energy | 1 region, 4.889416 pJ, $C\simeq23.99$ | Same SCS class, different count |
 
-B and C have relative ranges 0.465043 and 0.440729. A direct discrete Fourier sum gives strongest non-DC bins 65 and 43. C is concentrated near $43/(141\times2.5\,\mathrm{ns})$, about 122 MHz. B has broad fluctuations. Its strongest bin alone does not establish breathing.
+B and C have relative ranges 0.387408 and 0.440729. A direct discrete Fourier sum gives strongest non-DC bins 62 and 43. C is concentrated near $43/(141\times2.5\,\mathrm{ns})$, about 122 MHz. B has broad fluctuations. Its strongest bin alone does not establish breathing.
 
 | Δ | X | Paper | CPU candidate | CPU regions in final window | CPU energy span r | GPU candidate | GPU regions in final frame |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0 | 6.3 | SMI | SMI | 13 | 0 | SMI | 13 |
-| 3.9 | 10.5 | UMI | ? | 2–13 | 0.437 | UMI | 3 |
+| 3.9 | 10.5 | UMI | UMI | 1–12 | 0.421 | UMI | 2 |
 | 4.8 | 10.5 | UCS | UCS | 3 | 0.441 | UCS | 3 |
 | 4.8 | 6.3 | SCS | SCS | 1 | 0 | SCS | 1 |
 
-Seed 42, center-out draws, 513 modes, a 2.5 ps RK4 step and one sample per 2.5 ns. At the second point the CPU energy trace fluctuates strongly, but the dominant band contains a fraction of 0.325. This falls between the UMI cutoff of 0.3 and the UCS cutoff of 0.6, so the candidate stays unresolved. At the third point all 141 samples have three half-height regions, yet the energy oscillates and the dominant band contains a fraction of 0.982. A constant count does not prove stability.
+The runs share seed 42, center-out draws, 513 modes, 2.5 ps RK4 steps and 2.5 ns sampling. At B the final count is five on the CPU and two on the GPU. Their strongest bands carry fractions 0.194 and 0.148, both below the UMI cutoff of 0.3. The same class can include different pulse positions and counts. At C both backends keep three regions for all 141 frames, yet the energy oscillates with about 0.982 in one band. A constant count does not prove stability.
 
-With seed 43 on GPU, all four candidate labels persist, but the final counts are 13, 9, 4 and 1. Labels alone would hide changes in shape. These four points helped develop the rules and cannot establish independent accuracy.
+In an earlier comparison that shortened steps at outputs, B had a CPU band fraction of 0.325, between 0.3 and 0.6, and remained unresolved. Earlier GPU runs with seed 43 ended with 13, 9, 4 and 1 regions. Keep these records separate. The four points helped develop the rules and cannot establish independent accuracy.
 
 <!-- open:Candidate classification rules v1 and when to leave a point undetermined -->
 
@@ -137,13 +137,32 @@ The first three rows agree in final count but the candidate changes. Comparing a
 
 ### What changes when we request more outputs instead of reading fewer frames?
 
-The default hold returns 721 frames at 2.5 ns intervals. Run again with the same field at the jump and the same nominal step, requesting 2881 frames at 0.625 ns intervals. Every fourth time on the dense grid agrees exactly with the original time array. The relative complex-field difference at 202.5 ns is only 1.16 × 10⁻¹⁵. The maximum later reaches 1.241. The two final counts are eight and five.
+Use seed 43 and the same prepared field on the CPU. Jump to Δ = 0.6, X = 9.6. During the hold use RK4 at 2.5 ps. Sampling every 1000 steps gives 721 frames at 2.5 ns intervals. Changing K to 250 gives 2881 frames at 0.625 ns intervals. Both runs took 720000 whole steps. All shared times and complex amplitudes were identical.
 
-This fixed-step RK4 implementation lands on every requested time by using the remaining interval for the last step. Floating-point time differences need not be exact multiples of the step. On this machine the two output grids schedule 720009 and 720018 steps during the hold, including some very short final steps. Both runs take 8000 steps over the first 20 ns, but the last step in each output interval already differs. Equal totals do not imply identical operations.
+Read every first, second or fourth frame over the last 350 ns of the dense trajectory. Each sequence ends at ten regions and reaches a maximum of 17. The minima are two, two and three. Sparse sampling misses a brief change. Changing K improves temporal resolution. To check integration error, reduce the step separately. See the [historical controls](#sampling) for the effect of shortening steps at output times in earlier versions.
 
-Now read every first, second or fourth frame from the same 2881-frame result. Each sequence retains the identical final frame, with five regions. The minimum counts in the final window are three, three and four. The sparsest sequence missed a brief change. To study observation times or detector bandwidth, first postprocess a common trajectory. To test the dependence of integration on output times, run the solver again.
+Run from the project root. Allow several minutes for both holds. The assertions check every common frame. The output gives step and frame counts, followed by three rows of peak counts.
 
-To repeat the test with the [sampling code](#compareSampling), use `prep = prepare(43)` and set the coordinates in both calls to `jump` to `0.6, 9.6`. The arrays in `a` and `f` come from separate integrations. Take slices of `f` with different strides to subsample a single run.
+~~~python
+import numpy as np
+from pycme import Simulation
+from pycme.observables import pulse_metrics
+from examples.guide.data.points import holds
+
+p, coarse, _, _ = next(holds([(0.6, 9.6)], "cpu", seed=43))
+dense = p.with_pumps(p.pumps, sample_every=250)
+run = Simulation(dense).run(outputs=["trajectory"])
+if run.status != "completed":
+    raise RuntimeError(run.message)
+fine = run.trajectory
+print(coarse.steps, fine.steps, len(coarse.time), len(fine.time))
+np.testing.assert_array_equal(coarse.time, fine.time[::4])
+np.testing.assert_array_equal(coarse.amplitudes, fine.amplitudes[::4])
+for stride in (1, 2, 4):
+    fields = fine.amplitudes[-561::stride]
+    counts = [pulse_metrics(p.model, a).count for a in fields]
+    print(stride, min(counts), max(counts), counts[-1])
+~~~
 
 An earlier CPU control used ascending mode order at the third point. Compare the baseline, halving the step during the hold alone, halving it throughout, and then widening the window to 769 modes. At 2 µs the counts are 8, 11, 9 and 9, respectively. Only the last configuration suggests UMI. In each of the three consecutive comparisons, the maximum relative complex-field difference on the common modes exceeds 1. Extending the baseline to 3.8 µs still gives 3–17 peak regions in the final window, and the program retains the question mark. These readings are sensitive to numerical settings. Keep the original conditions and the unresolved assessment when reviewing the point.
 
@@ -161,7 +180,7 @@ The 17 × 17 grid gains three exact detuning cuts with 17 points each, giving $2
 
 ### Want to check just four cuts?
 
-Under **Examples → E04 → Operating map and review**, choose the E04 two-dimensional scan, CUDA and seed 42. Take 17 X values from 0 to 10.5. Use two Δ values from 0 to 2.5 for the first batch and two from 3.9 to 4.8 for the second. Use separate new folders. Record both columns in each batch before revealing the suggestions. These 68 points sample four cuts and leave the regions between them open.
+In the offline map below choose the four exact cuts at Δ = 0, 2.5, 3.9 and 4.8. Each column has 17 values of X from 0 to 10.5 for 68 settings. Record your judgment before checking the suggestions. Most of the area between these cuts has no direct measurement.
 
 The table uses 68 GPU targets specified directly under those conditions with center-out draws for preparation. Read each column in order of increasing drive. Mark the unresolved intervals before looking for two resolved states that bracket a transition. The reading ranges from Fig. 2(b) appear separately below.
 
@@ -187,9 +206,9 @@ The table uses 68 GPU targets specified directly under those conditions with cen
 
 ### Compare two grid resolutions
 
-Stay in the E04 study and select its two-dimensional scan. Use 17 points per axis, with Δ from 0 to 6.21 and X from 0 to 10.5. Prepare at Δ = 0 and X = 6.3 for 200 ns, jump, then hold for 1.8 µs. Use 513 modes, a 1029-point pump-separated FFT and double-precision RK4 with a maximum step of 2.5 ps. Each hold takes 720009 steps and outputs 721 samples. Rows and columns 1, 3, 5, …, 17 of the fine grid give the 9 × 9 subset. A separate run at these 81 points can check batch consistency.
+The map preserves an earlier 17 × 17 grid and three extra cuts. Δ runs from 0 to 6.21 and X from 0 to 10.5. Preparation lasts 200 ns at Δ = 0 and X = 6.3. After the jump each point evolves for 1.8 µs using 513 modes, a 1029-point FFT and double-precision split-drive RK4 with a maximum step of 2.5 ps. The historical calculation used 720009 steps to meet output times. The current script records the same 721 frames over 720000 whole steps. Document the grid and integrator when comparing.
 
-The calculation used an RTX 4070 Ti SUPER and CuPy 14.3.0. A separate batch repeated six cut coordinates in reverse order. Their recorded scalars and labels matched exactly. The coarse counts below come from the fine grid and do not constitute an independent repeat. Grid spacing controls parameter sampling. It cannot establish convergence in time step or mode count.
+The archive used an RTX 4070 Ti SUPER and CuPy 14.3.0. Six coordinates repeated in reverse order retained identical scalar readings and classifications. Taking alternate rows and columns gives the 9 × 9 subset. Both counts share trajectories. Finer coordinates alone cannot test time-step or mode-window convergence.
 
 | Grid and backend | X > 0 | CW | SMI | UMI | UCS | SCS | Undetermined |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -233,22 +252,29 @@ Why can transitions be hard to locate? At $\Delta=4.8$, the present calculation 
 
 <!-- open:How do I recalculate the three supplementary columns from source? -->
 
-Set up the GPU environment in the repository root and run the following Python code. The directory `cuts-gpu` must be new. All three columns share one preparation, with Δ varying fastest, followed by X. Read out the candidates for each column when the calculation ends. Only the manifest persists, so after closing the session you will need to recalculate.
+Run from the checkout root. Start with `n = 3` for endpoints and midpoint. The three detunings share one preparation. Set n to 17 for the 51 holds at the archived coordinates. Runs proceed one at a time. Start with the four representative points for a quicker check.
 
-```python
+~~~python
 import numpy as np
-from pycme.cuda_replay import CudaBatch
-from pycme.study import Study
+from examples.guide.data.atlas import measure
 
-targets = tuple((d, float(x)) for x in np.linspace(0, 10.5, 17)
-                for d in (2.5, 3.9, 4.8))
-batch = CudaBatch.create("cuts-gpu", Study(seed=42, targets=targets))
-batch.run()
-rows = batch.report().rows
-assert len(rows) == 51 and all(r.status == "completed" for r in rows)
+n = 3
+targets = [(d, float(x)) for x in np.linspace(0, 10.5, n)
+           for d in (2.5, 3.9, 4.8)]
+rows = measure(targets, "cuda")
 for i in range(3):
-    print(rows[i].delta, [r.diagnosis.candidate for r in rows[i::3]])
-```
+    print(rows[i]["delta"], [r["candidate"] for r in rows[i::3]])
+~~~
+
+On this machine the 3 × 3 grid above required nine holds. Drive $X$ increases along each row. Question marks stay at the sampled coordinates.
+
+| $\Delta$ | $X=0$ | $X=5.25$ | $X=10.5$ |
+|---|---|---|---|
+| 2.5 | ? | ? | UMI |
+| 3.9 | ? | SCS | UMI |
+| 4.8 | ? | CW | UCS |
+
+All three zero-drive holds decayed to numerical zero. The fourth unresolved point was $(2.5,5.25)$. At $X=5.25$, increasing detuning takes the candidate from a stable soliton to a continuous wave. Locate both points on the archived 340-point map above to see how sampling only the endpoints can miss the intervening soliton region. Nine holds are too few to reconstruct phase boundaries.
 
 <!-- close -->
 
@@ -256,7 +282,7 @@ for i in range(3):
 
 <!-- anchor:sampling -->
 
-### Why can changing the output interval alone change the final state?
+### Why output density affected historical integration
 
 **Replaying the historical controls.** From here through the eight-peak exercise, the seed 42 CPU controls use ascending μ order, `PCG64-normal-pairs-v1`. Specify that algorithm explicitly to reproduce the tables. New projects use center-out draws.
 
@@ -281,7 +307,7 @@ Separate two questions here. Fixing the step sequence eliminates the difference 
 
 Cross-check the first 2.5 ns of the second row using DOP853 with the same right-hand side. Use relative tolerances of 10⁻¹⁰ and 10⁻¹², each with an absolute tolerance one hundredth as large. The relative complex-field difference between the two is 2.26 × 10⁻¹⁵. Normalizing by the finer reference, successive halvings of the RK4 step starting from 2.5 ps give errors of 7.63 × 10⁻¹¹, 4.77 × 10⁻¹², 2.97 × 10⁻¹³ and 2.22 × 10⁻¹⁴. Each of the first two halvings reduces the error by about a factor of 16, consistent with fourth order. This test covers only the first output interval.
 
-In the source root, run the code below with a Python environment in which pyCME is available. The two holds may take several minutes. The program compares fields in memory and prints both step counts, the maximum difference and the final difference, in order. To repeat the first row, set the target coordinates of both jumps to 0 and 6.3. G and H are additional diagnostics. The desktop preset uses A.
+Run this historical comparison at the source root. The low-level calls preserve the earlier step schedule. Allow several minutes for the two holds. The code prints both step counts, the maximum and final differences. For the first row set both jump targets to 0 and 6.3. G and H are additional diagnostics. Current desktop projects use a [whole-step grid](#sampleSchedule).
 
 <!-- anchor:compareSampling -->
 
@@ -414,4 +440,4 @@ for i in (720, 990, 1080, 1440):
 
 <!-- close -->
 
-To inspect the same trajectory again after reopening, follow [seeds, environments and replay](#replay). The review record is stored separately. With the default manifest you must recalculate the waveforms.
+To revisit a trajectory keep its initial field, nodes, realized pump phases and version. With only summary tables, follow [seeds, environment and recomputation](#replay) and record your judgment separately from the script’s candidate.

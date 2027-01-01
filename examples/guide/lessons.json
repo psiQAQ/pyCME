@@ -17,16 +17,10 @@
       "Soliton formation and extinction"
     ]
   },
-  "20.5": {
-    "sweep-stability": [
-      "单孤子抗扰稳定性",
-      "Single-soliton stability"
-    ]
-  },
-  "25.6": {
-    "sweep-capture": [
-      "单孤子捕获鲁棒性",
-      "Single-soliton capture"
+  "18.7": {
+    "multi_pump": [
+      "多泵浦独立路径",
+      "Independent pump paths"
     ]
   },
   "E01.3": {
@@ -59,22 +53,10 @@
       "E03 Fixed-power sweep · Single trajectory"
     ]
   },
-  "E03.3": {
-    "E03-study": [
-      "E03 多种子统计…",
-      "E03 Multi-seed statistics…"
-    ]
-  },
   "E04.1": {
     "E04-prep-v1": [
       "E04 跳变前的制备态",
       "E04 Preparation before the jump"
-    ]
-  },
-  "E04.2": {
-    "E04-study": [
-      "E04 工作区间与复核…",
-      "E04 Operating map and review…"
     ]
   },
   "E05.3": {
@@ -209,10 +191,6 @@
     "E09-yusi-v1": [
       "E09 Yu · 器件参数换算",
       "E09 Yu · Converted device parameters"
-    ],
-    "E09-study-yu": [
-      "E09 Yu · 参数与平稳对照",
-      "E09 Yu · Inputs and steady control"
     ]
   },
   "E09.2": {
@@ -233,28 +211,12 @@
     "E09-lucas90-v1": [
       "E09 Lucas · f = 9，Δ = 14.8",
       "E09 Lucas · f = 9, Δ = 14.8"
-    ],
-    "E09-study-lucas44": [
-      "E09 Lucas · f = 4.4",
-      "E09 Lucas · f = 4.4"
-    ],
-    "E09-study-lucas-fine": [
-      "E09 Lucas · f = 4.4 加密",
-      "E09 Lucas · f = 4.4, fine"
-    ],
-    "E09-study-lucas90": [
-      "E09 Lucas · f = 9",
-      "E09 Lucas · f = 9"
     ]
   },
   "E09.4": {
     "E09-bao-v1": [
       "E09 Bao · 无拉曼谱片对照",
       "E09 Bao · Spectral slices without Raman"
-    ],
-    "E09-study-bao": [
-      "E09 Bao · 镜像谱带",
-      "E09 Bao · Mirror bands"
     ]
   },
   "E10.2": {
@@ -265,10 +227,6 @@
     "E10-roll-v1": [
       "E10 图灵卷 · 预制 ±8",
       "E10 Turing rolls · seed ±8"
-    ],
-    "E10-study-selection": [
-      "E10 Qi · 配对选态",
-      "E10 Qi · Paired selection"
     ]
   },
   "E10.3": {
@@ -279,20 +237,6 @@
     "E10-cw-v1": [
       "E10 高失谐 · 连续波",
       "E10 High detuning · CW"
-    ],
-    "E10-study-branch": [
-      "E10 Qi · 图 5 继承路径",
-      "E10 Qi · Fig. 5 continuation"
-    ],
-    "E10-study-instability": [
-      "E10 Qi · 图 6B 局部失稳",
-      "E10 Qi · Fig. 6B local instability"
-    ]
-  },
-  "E10.4": {
-    "E10-study-alternating": [
-      "E10 Qi · 相邻脉冲的交替振荡",
-      "E10 Qi · Alternating pulse intensities"
     ]
   },
   "E11.2": {
@@ -317,20 +261,6 @@
     "E11-s51-v1": [
       "E11 B · s = −5.1",
       "E11 B · s = −5.1"
-    ],
-    "E11-study-shift": [
-      "E11 B · 泵模频移与关闭对照",
-      "E11 B · Pump shift and zero control"
-    ]
-  },
-  "E11.4": {
-    "E11-study-map-a": [
-      "E11 A · 局部效率图",
-      "E11 A · Local efficiency map"
-    ],
-    "E11-study-map-b": [
-      "E11 B · 局部效率图",
-      "E11 B · Local efficiency map"
     ]
   },
   "E12.1": {
@@ -345,16 +275,6 @@
     "E12-minus-v1": [
       "E12 镜像对照 · r = −0.0075",
       "E12 Mirror control · r = −0.0075"
-    ],
-    "E12-study-radiation": [
-      "E12 Cherenkov · D₃ 换号",
-      "E12 Cherenkov · Reverse D₃"
-    ]
-  },
-  "E12.2": {
-    "E12-study-detuning": [
-      "E12 Cherenkov · 失谐趋势",
-      "E12 Cherenkov · Detuning trend"
     ]
   },
   "E12.3": {
@@ -365,10 +285,6 @@
     "E12-strong-v1": [
       "E12 Herr 扫频 · 强二阶色散",
       "E12 Herr scan · strong second-order dispersion"
-    ],
-    "E12-study-herr": [
-      "E12 Herr · 色散与扫频",
-      "E12 Herr · Dispersion and scans"
     ]
   },
   "E12.4": {

@@ -25,14 +25,32 @@
 
 想看一趟扫描中脉冲的来去，先选默认的[孤子形成与消失](#run-soliton_sweep)。练习读单帧用[七模短时验证](#run-seven_modes)。对比停扫之后的演化，用[固定功率扫频](#run-fixed_power)。若只想核对量纲，可直接查[附录 I](#I)。
 
-## J.2　基础工程、预设与研究方案
+## J.2　按任务选工程或脚本
 
-共 78 个入口。按下 `/` 可用编号、中英文名称或作者搜索。选下列任一项可跳到相应参数行，那里列出两种名称。在 pyCME 选择“示例 → 查找教材示例…”，粘贴或键入编号。回到程序时按 `F1` 或点“离线教程”。
+**只想看结果。** 点击下方标题就能读正文、实算图和图注。教材离线可用，查看和下载均不会执行代码。
 
-- 三个基础工程和 56 个版本化预设打开计算输入。先确认模型、初态和时刻，再自行启动计算。
-- [单孤子抗扰稳定性](#run-sweep-stability)需要先有稳定单孤子的实算复场。[单孤子捕获鲁棒性](#run-sweep-capture)从初场开始，每次重走同一条路径。
-- `E03-study` 和 `E04-study` 分别打开统计页与判读页。再次进入时先看已有设置。做 E04 时，先写自己的判读，再展开对照。
-- 另有 15 项案例研究方案，分布在 E09、E10、E11 和 E12。查找后程序选中方案，等待你启动。已打开的报告可能来自另一方案，先读报告名称。
+**在桌面程序运行一次。** 这里有四个基础工程和 56 个文献预设。按 `/` 搜索作者或标题，复制工程编号，在“示例 → 查找教材示例…”中粘贴。按 F5 运行，F1 回到相应参数行。要对照同齿两束光，打开[多泵浦独立路径](#run-multi_pump)。
+
+**重画对照图。** [脚本目录](#script-index)列出三条单次调用、[续算误差](#script-controlled-restart)和[采样间隔](#script-controlled-grid)两组数值实验，以及 27 组附图和 CSV 的本机对照。32 个入口共用六个 Python 文件。点“导出 .py”，展开“运行环境与命令”，用该条目的参数运行。同名文件内容相同，只下载一次即可。[抗扰稳定性](#script-sweep-stability)从同一单孤子开始，[初场微扰](#script-sweep-initial)给同一初场加扰动，[捕获鲁棒性](#script-sweep-capture)则从不同噪声开始。三组的分母分开计算。正文的短程序也可就地导出。
+
+**交给 Agent。** 从仓库根目录读取 UTF-8 文件 `examples/guide/script-index.json`。按 `id` 找到 `scripts` 中的案例，用 `chapter` 匹配 `chapters` 的 `id`。`files["zh-CN"]` 和 `files["en"]` 指向两版正文及实验材料。`anchor` 定位离线 HTML。`examples` 给出单次输入的 `path` 或 `preset`，`snippets` 的 `source` 保留各段短程序。
+
+例如选择 `E04-study`。先读 `purpose` 和 `caption`，打开 `table` 看能量与分类，打开 `fields` 看复振幅，`figure` 是原样放进书里的 SVG。要重新计算，先检查 `path` 指向的脚本和 `args`。由项目解释器按参数数组运行脚本，保留退出码、标准错误、实际后端、输出记录和未定结果。每次用新的输出目录。无需解析整本 HTML 或从图中反推数值。
+
+**运行环境。** 脚本需要同版 pyCME 源码和 Python 3.12 或更高版本。下面均以仓库根目录为当前目录。已有项目环境可直接运行验证命令。若首次配置，请在允许安装依赖的环境用项目锁文件配置 CPU 环境。
+
+```text
+uv sync --frozen --no-dev
+```
+
+Windows PowerShell 在源码根目录核对环境并做一次七模短算。
+
+```powershell
+.\.venv\Scripts\python.exe -c "import pycme, numpy, scipy, h5py"
+.\.venv\Scripts\python.exe -m pycme run examples/seven_modes.json
+```
+
+macOS 或 Linux 把解释器换为 `./.venv/bin/python`。先确认状态为 `completed`、80 步、81 帧。CUDA 仅用于已配好设备和同版内核的环境，详见[后端选择](#gpuWindows)。同一脚本可去掉 `--backend cuda` 用 CPU 跑。若出现模块缺失，先核对当前目录和解释器。若输出文件已存在，改用新目录保留上一次结果。
 
 <!-- directory -->
 
@@ -70,7 +88,7 @@
 |---|---|---|
 | [3](#seven) | 7 模的 81 帧复场，教学输入 | `python -m examples.seven_modes` 打印 JSON，原表 `seven.json` |
 | [18.1](#step-18-1) | 固定功率扫频。97 模、641 帧、32 000 步，保留七个代表帧的复场 | `python -m examples.guide.data.scan` 替换 `scan.json` |
-| [18.6](#step-18-6)、[20.5](#step-20-5)、[25.6](#step-25-6) | CPU 与 CUDA 各一条 4761 帧的连续扫描、19 条恢复和 83 条捕获记录，含对照 | `python -m tools.guide.soliton_data measured.json --compute` 另写一份数据，须有两个后端。仅检查主例用 `python -m examples.soliton_sweep --run` |
+| [18.6](#step-18-6)、[20.5](#step-20-5)、[25.6](#step-25-6) | CPU 与 CUDA 各一条 4761 帧连续扫频、18 条恢复记录及 27 条捕获记录（含 1 条基准、18 条初场微扰、8 条新噪声） | `python -m tools.guide.soliton_data measured.json --compute` 另写一份数据，须有两个后端。仅检查主例用 `python -m examples.soliton_sweep --run` |
 | [24](#sensitivity) | 从停扫帧接续的 401 个时刻，局部与连续半步 | `python -m examples.guide.data.restart` 替换 `restart.json` |
 | [31](#goals) | 两个种子，各四组 CPU 计算 | `python -m examples.guide.data.controlled` 打印对照。加 `--write-traces` 替换 `controlled.json` |
 | [32](#evidence) | 两种扫速的预检与独立示例 | `python -m examples.guide.data.scanrate` 替换 `scanrate.json` |
@@ -78,19 +96,19 @@
 ### E01–E05 的来源
 
 - [E01](#E01) 受控组两帧，噪声组五帧，另有 201 个时刻的最强非泵强度。`python -m examples.guide.data.sidebands` 替换 `sidebands.json`。模强度保存十位有效数字。
-- [E02](#E02) 的扫描时序含本地补充。两种求解均保留 1001 帧的平均强度和能量。DOP853 的 42、43 号各取 8 帧复场，RK4 在 42 号用 CPU 与 GPU 各取 13 帧，含第 913 帧。按模号 −50 至 50 存实部和虚部，一圈取 1024 点。`python -m examples.guide.data.staircase` 替换 `staircase.json`，加 `--rk4` 只替换 `staircase-rk4.json`，需可用 GPU。
-- [E03](#E03) 的 `histograms.json` 和 `seed-transitions.json` 保存已有 GPU 统计与配对汇总。用[频数表](#checkCounts)重算边际和累计差。表中没有每个种子的全程复场，无法据此重做逐帧收敛检查。
-- [E04](#E04) 与 E03 共用[器件约定](#ringUnits)。用 `python -m examples.guide.data.points` 只替换四点判读 `points.json`。`python -m examples.guide.data.atlas` 替换 `atlas.json` 中的 289 个格点和 51 个补点。两项需要已配置的 CUDA 环境。
+- [E02](#E02) 在论文器件参数上补充扫描时序。`python -m examples.guide.data.staircase --out steps` 计算 CPU 的 DOP853（种子 42、43）与 RK4（42），加 `--backend cuda` 补一条 GPU RK4（42）。每条 1001 帧。CSV 和 SVG 位于 `steps`，两个 JSON 另保留所选帧的复场。
+- [E03](#E03) 的 `histograms.json` 和 `seed-transitions.json` 保留历史统计与配对汇总。`python -m examples.guide.data.histograms --paired 2` 用相同两个种子对照两种抽样顺序，省略 `--paired 2` 则按当前顺序运行八条，另写 `histograms-current.json`。汇总不能用于逐帧收敛检查。
+- [E04](#E04) 与 E03 共用[器件约定](#ringUnits)。`python -m examples.guide.data.points` 写入四点 `points-current.json`。`python -m examples.guide.data.atlas` 写入 `atlas-current.json`，默认 3 × 3 加三条截线。`--size 17` 对应历史坐标的 289 个格点和 51 个补点。这三条 E03、E04 命令默认用 CUDA，均可加 `--backend cpu` 和 `--out` 指定后端和新文件。
 - [E05](#E05) 的六个制备点用 `python -m examples.guide.data.scaling` 打印，另给未占用的输出文件名可新建表。`scaling.json` 只含所列条件的核心附近强度与读数。
-- [GPU 窗口表](#gpuWindows)的 `windows.json` 保存耗时中位数，单位为毫秒。`python -m benchmarks.mode_cost --batches 1 8 32 64` 打印各窗口的测量结果。比较时固定步数、批量和设备。
+- [GPU 窗口表](#gpuWindows)的 `windows.json` 保存早期合批耗时中位数，单位为毫秒。`python -m benchmarks.mode_cost --modes 97 --batches 1` 可测当前单次调用。增加次数会逐条运行，耗时不可直接与表中合批比较。
 
 ### E06–E12 的来源
 
-[E06](#E06)、[E07](#E07) 和 [E08](#E08) 合用 `darkCases.json`。`python -m examples.guide.data.dark_cases` 用 CPU 计算 21 个预设、五个同窗对照、三个宽度扩展和三个起振对照，替换该表。只保留实验所需的波形和读数。
+[E06](#E06)、[E07](#E07) 和 [E08](#E08) 合用 `darkCases.json`。`python -m examples.guide.data.dark_cases` 用 CPU 计算 21 个预设、五个同窗对照、三个宽度扩展和三个起振对照，另写 `dark-cases-current.json`。只保留实验所需的波形和读数。
 
 实验图使用 [E09](#E09) 的 Yu 和 Bao 末段轨迹、[E10](#E10) 的 64 对选态与一个八脉冲对照、[E11](#E11) 的 22 点频移对照和两张 9 × 9 网格，以及 [E12](#E12) 的三个固定失谐预设。频谱的 0 dB 对应各帧最强的非泵线，−120 dB 仅为绘图下限。环上波形从 4096 点中等距抽取 256 个点。频带、峰位和速度均在抽取前测量。
 
-从源码根目录执行 `python -m tools.guide.dynamics_data measurements.json`，可在新文件中用 CPU 重算。附带数据只对 E10 的 64 对使用 CUDA，复算这部分时可加 `--selection-backend cuda`。本书引述的是本地选定协议的观测量。涉及论文曲线时请核对各章的图号、参数、归一化及估读精度。
+从源码根目录执行 `python -m tools.guide.dynamics_data measurements.json --small`，可用 CPU 试算三对初场和 3 × 3 网格。省略 `--small` 可按上面的历史密度重算。附带的大表只对 E10 的 64 对使用 CUDA，复算这部分时可加 `--selection-backend cuda`。新配的 SVG 与 CSV 来自[脚本目录](#script-index)所列的精简实验，条件见各图下方。涉及论文曲线时请核对图号、参数、归一化及估读精度。
 
 `dynamics.json` 的教学输入与细化设置分别判断。23 个教学输入中，11 个未达到全程复场要求。另做的 11 个细化输入有各自的步长和窗口结果，不能倒过来替原输入通过检查。
 

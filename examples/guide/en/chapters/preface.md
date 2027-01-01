@@ -24,13 +24,15 @@ Now turn on just one laser. Send light along a waveguide next to a ring and spli
 
 To find out whether detuning narrows a pulse, first read the separation of the two dots on the [width plot](#fig-scaling). Next follow the [conversion in Chapter 19](#step-19-4). In [E05.4](#step-E05-4) separate approximation, graph reading and numerical errors. You can stop after any of these questions.
 
-**Start with the default project.** The source launcher loads only the inputs. Press F5, then use the [evolution map in Chapter 18](#fig-solitonPath) to compare frame 3941 with the last frame. How much disturbance can one pulse survive? Hold detuning fixed and perturb an established soliton in [Chapter 20](#step-20-5). Will fresh noise lead to capture again? Repeat the sweep with 64 seeds in [Chapter 25](#step-25-6). All three figures contain measured records and work offline.
+**Start with the default project.** The source application loads the inputs and waits. Press F5, open the [Chapter 18 evolution plot](#fig-solitonPath) and compare frame 3941 with the final frame. How large a disturbance can one pulse survive? In [Chapter 20](#step-20-5) perturb a formed soliton at fixed detuning. Will a new noise draw still produce one? In [Chapter 25](#step-25-6) compare eight independent sweeps. All three interactive figures use stored runs and work offline.
 
 ## Your first trip between book and program
 
 1. Open the [seven-mode readings](#fig-seven). Select the pump mode and move from frame 1 to 81. Its photon number changes from 1 to about 0.88485. Book controls inspect stored data or evaluate illustrations. You can read the entire book offline without installing pyCME.
 2. Copy `seven_modes` from the [row in 3.3](#run-seven_modes). In pyCME choose Examples → Find a textbook example… and search by ID or either language’s name. Open it, then start the simulation. Existing projects stay open. You can type the ID if the clipboard is unavailable.
-3. Check for completion, choose photon number and read the same frame. Use the guide button or F1 to return to its row. An ordinary project starts here. After edits, distinguish the original preset in the book from the current input and the last completed result. In a case study, focus on settings to return to the selected scheme or on the report to return to the scheme that produced it.
+3. Check for completion, choose photon number and read the same frame. Use the guide button or F1 to return to its row. An ordinary project starts here. After edits, distinguish the original preset from the current input and the last completed result.
+
+**To make your own plots or work with an agent**, pick a question in the [script directory](#script-index), read the caption and download the Python source and data. The environment and commands appear alongside the script. The repository file `examples/guide/script-index.json` also lists chapters, inputs, arguments and results.
 
 <!-- anchor:symptoms -->
 

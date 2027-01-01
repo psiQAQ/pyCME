@@ -8,6 +8,7 @@ import { parseArgs } from 'node:util';
 import { formula, mathAssets } from './math.mjs';
 import { layout } from './layout.mjs';
 import { experimentIndex, lessonRows } from './lessons.mjs';
+import { scriptCatalog, pythonExample } from './scripts.mjs';
 import { figureIndex, journalFigure } from './papers.mjs';
 import { validate, validatePair } from './validate.mjs';
 import { bibliography, escapeHtml as esc } from './references.mjs';
@@ -61,9 +62,9 @@ function directives(chapter, context, take) {
     if (kind === 'references') return take('<!-- bibliography -->');
     if (kind === 'routes') {
       if (!value?.startsWith(label + '.')) throw Error('Wrong chapter for ' + value);
-      return take(lessonRows(context.lessons, value, english));
+      return take(lessonRows(context.lessons, value, english, context.catalog));
     }
-    if (kind === 'directory') return take(experimentIndex(context.lessons, english));
+    if (kind === 'directory') return take(experimentIndex(context.lessons, english, context.catalog));
     if (kind === 'illustrations') return take('<!-- figures -->');
     if (!/^[\w-]+$/.test(value || '')) throw Error('Invalid directive ' + kind);
     if (kind === 'anchor') return take('<span class="anchor" id="' + value + '"></span>');
@@ -73,27 +74,40 @@ function directives(chapter, context, take) {
       context.figures.set(value, n);
       return take(journalFigure(context, value, label, n));
     }
-    if (kind === 'lab' || kind === 'figure') {
+    if (kind === 'lab' || kind === 'figure' || kind === 'screen') {
       const caption = book.captions?.[value];
       if (!caption) throw Error('Missing caption ' + value);
-      const path = kind === 'lab' ? 'templates/' + value + '.html.in' : 'figures/' + value + '.svg';
-      const body = read(join(folder, path));
+      let body, style = '';
+      if (kind === 'screen') {
+        const file = (english ? 'en-' : 'zh-CN-') + value + '.png';
+        const png = readFileSync(join(context.source, 'figures/desktop', file));
+        style = ' class="desktop-figure"';
+        body = '<img alt="' + esc(caption) + '" src="data:image/png;base64,' + png.toString('base64') + '">';
+      } else {
+        const path = kind === 'lab' ? 'templates/' + value + '.html.in' : 'figures/' + value + '.svg';
+        body = read(join(folder, path));
+      }
       const n = label + '.' + ++figure;
       context.figures.set(value, n);
-      return take('<figure id="fig-' + value + '">' + body + '<figcaption><b>' + (english ? 'Figure ' : '图 ') + n +
+      return take('<figure' + style + ' id="fig-' + value + '">' + body + '<figcaption><b>' + (english ? 'Figure ' : '图 ') + n +
         '</b>　' + esc(caption) + '</figcaption></figure>');
     }
     throw Error('Unknown or unbalanced directive ' + kind);
   }
   const lines = source.split('\n');
   const md = [];
+  const snippets = context.catalog?.snippets.filter(s => s.chapter === id);
+  let piece = 0;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (line.startsWith('~~~') || line.startsWith('\x60\x60\x60')) {
-      md.push(line);
-      while (++i < lines.length && !lines[i].startsWith(line.slice(0, 3))) md.push(lines[i]);
+      const start = i;
+      while (++i < lines.length && !lines[i].startsWith(line.slice(0, 3))) {}
       if (i === lines.length) throw Error('Unclosed code fence');
-      md.push(lines[i]);
+      if (snippets?.length && line.slice(3) === 'python') {
+        const code = lines.slice(start+1, i).join('\n') + '\n';
+        md.push('', take(pythonExample(snippets[piece++], code, english)), '');
+      } else md.push(...lines.slice(start, i+1));
       continue;
     }
     if (line.trim() === '$$') {
@@ -113,6 +127,7 @@ function directives(chapter, context, take) {
     if (/\$/.test(safe.replace(/\x60[^\x60]*\x60/g, ''))) throw Error('Unpaired math delimiter at ' + (i+2) + ': ' + line);
     md.push(safe);
   }
+  if (piece !== (snippets?.length || 0)) throw Error('Missing Python example');
   if (depth) throw Error('Unclosed details');
   if (pendingEquation) throw Error('Missing formula for ' + pendingEquation);
   return md.join('\n');
@@ -190,7 +205,7 @@ function build(source, book, english = false) {
     return { ...c, title: title.trim(), file, body, part: part.title };
   }));
   const context = { files: new Map(pages.map(c => [c.file, c.id])), equations: new Map(),
-    lessons: book.lessons ? JSON.parse(read(join(source, book.lessons))) : {},
+    lessons, catalog,
     source, papers: book.papers ? JSON.parse(read(join(source, book.papers))) : {},
     book, folder, english, figures: new Map(), examples: new Map(), tables: new Map(),
     refs: bibliography(source, book.references, english) };
@@ -222,6 +237,8 @@ const { values } = parseArgs({ options: { book: { type: 'string' }, out: { type:
 const bookPath = resolve(values.book || join(root, 'book.json'));
 const source = dirname(bookPath);
 const book = JSON.parse(read(bookPath));
+const lessons = book.lessons ? JSON.parse(read(join(source, book.lessons))) : {};
+const catalog = book.lessons ? scriptCatalog(source, lessons, values.book ? null : book) : null;
 const books = new Map();
 if (values.book) {
   // A standalone fixture has its own manifest and no translation.
@@ -230,6 +247,7 @@ if (values.book) {
   const html = build(source, book);
   console.log(validate(html, book));
   books.set(output, html);
+  if (catalog) books.set(join(dirname(output), 'script-index.json'), catalog.json);
 } else {
   const output = resolve(values.out || source);
   if (basename(output).endsWith('.html')) throw Error('Use --out with a directory for both languages');
@@ -238,6 +256,7 @@ if (values.book) {
   console.log(validatePair(zh, en, book));
   books.set(join(output, 'zh', 'index.html'), zh);
   books.set(join(output, 'en', 'index.html'), en);
+  if (catalog) books.set(join(output, 'script-index.json'), catalog.json);
 }
 const staged = new Map();
 try {

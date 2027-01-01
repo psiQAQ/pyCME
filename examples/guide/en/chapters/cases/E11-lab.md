@@ -10,7 +10,9 @@
 2. Repeat with **B · Shift removed**. The B series changes only $s$ and keeps the initial complex field fixed. Do the new lines survive? Try −4.9 and −5.1 to examine the local response to a small shift.
 3. Run **A · Unshifted** last. The drive, detuning and preparation all change between A and B. Use the control in step 2 to isolate the shift.
 
-<!-- open:How long does a run take? -->
+<!-- open:How long did the earlier experiments take? -->
+
+These timings came from the earlier batch implementation. The downloadable scripts run one simulation at a time. Compare their CSV files with the tables by matching the preparation and grid first.
 
 Local measurements on Windows 11 with an i5-13600KF and RTX 4070 Ti SUPER. Seconds cover the entire experiment, including double-precision RK4, all requested frames and 4096-point fast-time analysis. Inputs were ready before timing. Plotting and file output were excluded. Each backend started in a new process. After the first run and one warm-up, the table reports the median of 3 to 7 repeats. CPU libraries used one thread per process.
 
@@ -68,7 +70,7 @@ Substitution gives $\rho_{\rm L}\simeq0.19513$, $v_0\simeq0.11160-0.42050i$ and 
 
 ### Sweep the shift to test how far the local trend extends
 
-Open **Analysis → Case study** and select **B · Pump shift and zero control**. Choose **Research** with **Longer evolution** off. From −5.5 to −4.5 in steps of 0.05 there are 21 values including the endpoints, plus an independent zero-shift control. A total of only 4 runs indicates the **Quick lesson** setting. To calculate the sweep, choose **New and run…** and select a fresh result directory. For single-point exploration check $\Delta_p$ and both curves under **Bare and effective dispersion**, then choose **Open point in new tab**.
+Run the [B shift script](#script-E11-study-shift) and compare −5.1, −5, −4.9 and zero. With `--full` there are 21 points from −5.5 to −4.5 at intervals of 0.05, plus a separate zero-shift control. Check $\Delta_p$ in `delta_p` and compare the `external` efficiencies.
 
 The offline comparison uses the interactive figure in the next section. Start with the B shift sweep. Check −5.1, −5 and −4.9 against the table and then select the zero-shift control. Zero lies outside the plotted range and is shown separately from the curve. Clear the checkbox and try more negative $s$. Among the 22 computed points, 15 single-peak candidates lie on the sampled grid from −5.40 to −4.70. The other 7 reached CW.
 
@@ -78,7 +80,7 @@ At $s=-5.15$ the sweep reaches its highest efficiency among single-peak candidat
 
 ### Read the axes before the colours
 
-In Research mode select the local efficiency maps for A and B in turn. Each has 9 × 9 points. The horizontal axis $\Delta_c$ spans 0.2 either side of centre in steps of 0.05. The vertical axis $X$ varies by 10% each way in steps of 2.5% of the central value. Map A holds $s=0$ and map B $s=-5$. Every point starts independently from the launch at its group centre. Do not carry one cell’s final state into the next.
+The [map A script](#script-E11-study-map-a) and [map B script](#script-E11-study-map-b) each use 3 × 3 points. Add `--full` to recompute the 9 × 9 grids discussed below. The horizontal axis $\Delta_c$ spans 0.2 either side of centre in steps of 0.05. The vertical axis $X$ varies by 10% each way in steps of 2.5% of the central value. Map A holds $s=0$ and map B $s=-5$. Every point starts independently from the launch at its group centre. Do not carry one cell’s final state into the next.
 
 <!-- routes:E11.4 -->
 
@@ -96,13 +98,13 @@ $$
 
 The negative derivative means that energy stored earlier in the cavity is feeding the output. The program computes the derivative independently from each complex field and its slow derivative using $dU/dT=2\operatorname{Re}\sum_\mu u_\mu^*du_\mu/dT$. Subtracting the storage term from the input minus output gives the balance residual in the figure.
 
-Select this point in the study report. Use **View full run**, then **Double duration**. At $T=120$ the final external efficiency drops to about 99.65% and the state remains unsettled. Three cells on map A exceed 100% at the original endpoint. None qualifies for a ranking of stationary single-soliton efficiencies.
+Pass `pycme.shift.helgason('A', delta=2.14, x=2.331, modes=1025, step=0.00125, finish=120, samples=1201).as_path()` to `Simulation` and request `trajectory`. At $T=120$ the final external efficiency drops to about 99.65% and the state remains unsettled. Three cells on map A exceed 100% at the original endpoint. None qualifies for a ranking of stationary single-soliton efficiencies.
 
 ### Check the state and how it was reached
 
 Start with the tail from $T=30$ to 60 at each point. The program first separates cases with a detected persistent period. For the remaining points, a range of total intensity divided by its mean above 0.001, or a final ideal-port imbalance $|1-\eta_{\rm ext}-T_{\rm pump}|$ above $10^{-4}$, marks an unsettled run. Of the points that pass, a comb fraction at most $10^{-8}$ indicates a CW candidate. Otherwise check the peak count. One peak suggests a single pulse, without proving long-term stability.
 
-Maps A and B have 43 and 65 single-pulse candidates respectively. Map A also has 38 unsettled cells, and B has 14 CW and 2 unsettled cells. Replay individual cells and inspect pulse count, total intensity and peak-to-mean ratio over time. For example, hold $X=0.296$ on map B and move along the horizontal axis from $\Delta_c=5.17$ to 5.22. The first is CW. The next is a single-peak candidate at about 76.06% external efficiency. At 5.37 the efficiency is about 78.57%, yet the state is unsettled. Ranking cells by colour would include cases like this.
+The earlier 9 × 9 grids yielded 43 and 65 single-pulse candidates on maps A and B. Map A also had 38 unsettled cells, B had 14 CW and two unsettled cells. Rebuild individual points from `inputs` in the CSV and check pulse count, total intensity and peak-to-mean ratio over time. For example, hold $X=0.296$ on map B and move along the horizontal axis from $\Delta_c=5.17$ to 5.22. The first is CW. The next is a single-peak candidate at about 76.06% external efficiency. At 5.37 the efficiency is about 78.57%, yet the state is unsettled. Ranking cells by colour would include cases like this.
 
 Why not overlay these local maps directly on Fig. 2 of the paper? Check three differences against the published [Methods](https://research.chalmers.se/publication/537297/file/537297_Fulltext.pdf#page=11). [@case-helgason2023]
 
@@ -137,7 +139,7 @@ $$
 
 Changing both the window and step from 513 modes at 0.005 to 1025 modes at 0.00125 gives $e_{\max}$ above $10^{-6}$ at all five teaching points. That comparison combines two changes. Isolate B at a common step of 0.0025. Widening from 513 to 769 modes gives $e_{\max}\simeq4.23\times10^{-4}$ while efficiency changes by only about 0.005 percentage points.
 
-From each original E11 page, use **Analysis → Case study → Refine preset in a new tab** to check A, B and the three controls. B gives 80.68046% external efficiency. Its maximum relative field differences are about $5.09\times10^{-9}$ when halving the step at 1025 modes and $1.77\times10^{-8}$ when widening to 1281 modes at step 0.00125.
+Run `python -m pycme example E11-b-v1 b.json --refined` to create a finer B project. Use the other preset IDs and fresh file names for A and the three controls. B gives 80.68046% external efficiency. Its maximum relative field differences are about $5.09\times10^{-9}$ when halving the step at 1025 modes and $1.77\times10^{-8}$ when widening to 1281 modes at step 0.00125.
 
 Here the half-step check goes from 0.00125 to 0.000625. The other four representative points also stay below $10^{-6}$ in both independent refinements. The result supports the refined settings at those five points only. Some extended runs on map A still fail the field-history test, so the centre cannot certify every cell.
 

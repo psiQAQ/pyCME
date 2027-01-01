@@ -28,8 +28,8 @@ figure svg[aria-haspopup=dialog]{cursor:zoom-in}
   .first-lab .twin{grid-template-columns:1fr;gap:0}
   .first-lab .stack{grid-template-columns:1fr}
 }
-.journal-figure img{display:block;max-width:100%;max-height:78vh;margin:auto;cursor:zoom-in;background:white}
-.journal-figure img:focus-visible{outline:3px solid var(--orange)}
+:is(.journal-figure,.reproduction-figure,.desktop-figure) img{display:block;max-width:100%;max-height:78vh;margin:auto;cursor:zoom-in;background:white}
+:is(.journal-figure,.reproduction-figure,.desktop-figure) img:focus-visible{outline:3px solid var(--orange)}
 .credit{display:block;overflow-wrap:anywhere;margin-top:.55em;font-size:.92em;line-height:1.55}
 .figure-index{font:14px/1.55 var(--ui)}
 .figure-index li{break-inside:avoid;margin:.5em 0}
@@ -56,6 +56,19 @@ figure svg[aria-haspopup=dialog]{cursor:zoom-in}
 .lesson-index li{align-items:baseline;justify-content:flex-start}
 .lesson-index li>b{min-width:4.2em}
 .lesson-index a{display:block;padding:.15em 0}
+.script-example{font:15px/1.65 var(--ui);margin:1.5em 0;border-block:1px solid var(--line);padding:1em 0}
+.script-example+.script-example{border-top:0;margin-top:-1.5em}
+.script-heading{display:flex;align-items:center;justify-content:space-between;gap:.7em 1em;flex-wrap:wrap}
+.script-heading h4{font-size:18px;flex:1 1 19em;min-width:0;margin:0}
+.script-heading h4:target,.script-heading h4:focus-visible{outline:2px solid #d6a268;outline-offset:5px}
+.script-heading small,.script-heading [lang]{display:block;font:14px/1.6 var(--ui);color:#526971;letter-spacing:0}
+.script-heading small{font-family:var(--mono);color:var(--teal)}
+.script-download{display:inline-block;font:600 14px/1.5 var(--ui);color:white;background:var(--teal);padding:.5em .9em;border-radius:5px;text-decoration:none}
+.script-download:hover{color:white;background:#00504b}
+.script-example details{margin:.5em 0;padding:.5em .8em}
+.script-example pre{font-size:14px;line-height:1.55;margin:.6em 0}
+.script-code pre{max-height:60vh;background:#fdfefd;tab-size:4;border:1px solid var(--line)}
+.script-code pre:focus-visible{outline:2px solid var(--orange)}
 #scaling-profile{display:block;width:100%;max-width:780px;margin:auto}
 #scaling-width{display:block;text-align:center;font:600 15px/1.6 var(--ui);color:var(--teal);margin-bottom:1.5em}
 #points .chosen td{background:#e4f3ee;color:#114d49;font-weight:600}
@@ -65,7 +78,10 @@ figure svg[aria-haspopup=dialog]{cursor:zoom-in}
 }
 @media print{
   #paper-view{display:none!important}
-  .journal-figure img{max-height:158mm;max-width:157mm}
+  :is(.journal-figure,.reproduction-figure,.desktop-figure) img{max-height:158mm;max-width:157mm}
+  .script-download,.script-code{display:none!important}
+  .script-example,.script-example pre{font-size:9pt}
+  .script-heading{break-after:avoid}
   .figure-index{font-size:9pt}
   .lesson-rows,.lesson-index{font-size:9pt}
   .lesson-rows li,.lesson-index li{padding:1.5mm 0}

@@ -17,8 +17,22 @@ The [preface](en/chapters/preface.md) maps eight parts, 32 chapters, 12 experime
 ## Move between the book and pyCME
 
 1. Search for `E05.3` to go to the section or `Equation (E05.3)` for the formula. Find `E05-x10d10-v1` and copy its ID or note its title.
-2. In the matching source build, choose **Examples → Find a textbook example…**. Use the ID or a title in either language. Check the input, then press F5 for a regular preset. Start a study from its own panel. Opening an example submits no jobs. Existing E03 and E04 study tabs retain their settings.
-3. Press **F1** or use the offline guide button to return to that row. In a case study, focus on the settings for the selected protocol or on a report for the protocol that produced it. After editing, compare the original conditions, current inputs and last completed result separately. Projects without a known source open the preface. For earlier releases, consult the book included with the download.
+2. In the matching source application select **Examples → Find a textbook example…**. Search by ID or name in either language. Check the inputs and press F5. Searching does not start a calculation.
+3. Use **F1** or the offline guide button to return to the example row. After edits, check the book conditions, current input and last result separately. Projects without an example start at the preface.
+
+## Download Python and regenerate a figure
+
+Open the local `en/index.html` or `zh/index.html`. Pick a script in Appendix J.2 or press `/` and search for `E09-study-yu`. Click **Download .py**, save the file at the repository root and expand **Environment and commands**. Neither reading nor downloading executes code. **Data CSV** provides the local readings for each figure. E04 also includes the 513-mode complex field.
+
+Use the matching pyCME source and project environment. Reading requires no Python. Calculations need neither Qt nor extra plotting libraries. With a checkout, run this CPU example in PowerShell at the repository root. See [installation](../../README.md#installation-from-source) for first use.
+
+```powershell
+.\.venv\Scripts\python.exe examples/guide/scripts/dynamics.py --case yu --out results/yu
+```
+
+For a downloaded script use `.\dynamics.py` as its path. On macOS or Linux use `./.venv/bin/python`. Success prints JSON with `status` equal to `completed`. Open `results/yu/dyn-yu.svg` and `dyn-yu.csv` and compare nonpump power oscillations with [E09](en/chapters/cases/E09-lab.md). Add `--full` for a 321-mode check and select a fresh output directory. Examples with `--backend cuda` require a matching kernel. Switch to `--backend cpu` if needed.
+
+**For agents** read [script-index.json](script-index.json). Resolve paths from the repository root. Under `chapters`, use `files["en"]` or `files["zh-CN"]` for chapter and lab sources. `examples` has 60 single inputs. `scripts` lists three single calls, two restart and sampling experiments and 27 plotted comparisons with `path`, `args` and applicable `figure`, `table` and `fields`. The 16 short programs in `snippets` can also be downloaded above each code block. Review the arguments, run the script independently and retain the exit code, stderr and measurements. Check protocols before comparing against larger historical studies.
 
 This textbook is shared for study and research. [Journal figures](references/papers.json) retain their [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) terms. The program’s MIT licence does not cover those images. See each credit and Appendix J for authors, sources, original figure numbers, permissions and changes. Other comparisons use independent calculations, schematic illustrations or attributed readings.
 
@@ -52,21 +66,21 @@ npm --prefix tools/guide run validate
 npm --prefix tools/guide test
 ```
 
-After installation the builder works offline. The output files are `examples/guide/en/index.html` and `examples/guide/zh/index.html`. Use `node tools/guide/build.mjs --out build/guide` to generate the same directory structure elsewhere. To check an extracted copy, run `node tools/guide/validate.mjs path/to/pyCME/_internal/examples/guide`. The source GUI can rebuild the book with **Help → Build and open the offline guide**. A failed build reports the cause and leaves validated previews in place when input checks fail. Windows packaging always builds fresh copies.
+After installation the builder works offline. The builder validates both books before writing `examples/guide/en/index.html`, `examples/guide/zh/index.html` and the machine-readable `examples/guide/script-index.json`. Use `node tools/guide/build.mjs --out build/guide` to generate the same directory structure elsewhere. To check an extracted copy, run `node tools/guide/validate.mjs path/to/pyCME/_internal/examples/guide`. The source GUI can rebuild the book with **Help → Build and open the offline guide**. A failed build reports the cause and leaves validated previews in place when input checks fail. Windows packaging always builds fresh copies.
 
 ## Rebuild the sweep figures
 
-Reading and building the HTML reuse [the display data](data/soliton.json). To calculate the sweep alone from the repository root, run `python -m examples.soliton_sweep --run` in the project environment. To reproduce the display data from scratch, run `python -m tools.guide.soliton_data measured.json --compute` with CPU and CUDA available. Each backend runs the main sweep and 102 study trials. Choose a new output filename.
+Reading and building reuse [soliton.json](data/soliton.json). Use `python -m examples.soliton_sweep --run` to check the sweep. Run `python -m tools.guide.soliton_data measured.json --compute` with CPU and CUDA for all display data. Each backend contributes 4761 frames, 18 recovery trials, 18 initial perturbations and eight independent seeds, plus the original sweep as control.
 
-For a faster check, export the default sweep HDF5 and the two study JSON files from each backend. In one folder named `records`, use `sweep-cpu.h5`, `stability-cpu.json` and `capture-cpu.json` and their `-cuda` counterparts. Run `python -m tools.guide.soliton_data measured.json --records records`. The tool checks the project, control, trial inputs and backend before writing. The images use one byte per display sample. Stage decisions and recovery maxima use the original numerical data.
+To reuse measured CSV files, put `sweep-stability.csv`, `sweep-initial.csv` and `sweep-capture.csv` for each backend in `records/cpu` and `records/cuda`. Use `--full` for the first two and the default eight seeds for the third. Run `python -m tools.guide.soliton_data measured.json --records records`. This recomputes the main sweep on each backend. Choose a new output file.
 
 ## Replay the dark-pulse studies
 
-Read [E06](en/chapters/cases/E06.md), [E07](en/chapters/cases/E07.md) and [E08](en/chapters/cases/E08.md) with their adjacent `-lab.md` files. With a configured CPU environment, run `python -m examples.guide.data.dark_cases` from the repository root to replace only [darkCases.json](data/darkCases.json). It integrates all 21 presets, five matched E06 controls at the printed dispersion coefficient, three additional E06 widths and three E07 controls. The offline viewer needs no Python. It replays selected profiles and reads the precomputed measurements. The 1024 samples in E08 specify the rectangle, independently of the FFT used by RK4.
+Run `python -m examples.guide.data.dark_cases` to create `dark-cases-current.json`. CPU calculations include 21 presets, five matched controls, three width extensions and three startup controls. Reading uses [darkCases.json](data/darkCases.json). The 1024 points in E08 specify the initial rectangle independently of the dealiased FFT length.
 
 ## Data for the dynamics labs
 
-From the repository root run `python -m tools.guide.dynamics_data new-dynamics.json` to write teaching measurements to a new file. Use the project Python environment. CPU is the default. Add `--selection-backend cuda` to run the E10 pairs on the GPU as in this edition. The full run includes 128 selection trajectories, 184 conversion points and longer controls where needed. Reading or building the book uses the bundled [dynamics.json](data/dynamics.json). Review the measurements and versions before replacing it.
+The 15 cases in [dynamics.py](scripts/dynamics.py) each write CSV and SVG. To check the older interactive [dynamics.json](data/dynamics.json), start with `python -m tools.guide.dynamics_data new-dynamics.json --small`. Omitting `--small` expands to 128 selection trajectories, 184 conversion points and the longer controls. Add `--selection-backend cuda` for GPU pairs.
 
 ## Edit chapters
 
@@ -79,11 +93,11 @@ The [manifest](book.json) defines IDs, sequence, data and scripts. Edit Chinese 
 * Use `<!-- routes:E05.3 -->` for entries from the [example list](lessons.json) and `<!-- paper:name -->` for a reviewed source image and credit. Appendix J collects these with `<!-- directory -->` and `<!-- illustrations -->`. Wrap a blind comparison in `<!-- blind:Heading -->` and `<!-- close -->` to keep its answer out of search previews.
 * Use `[@id]` for records in the [shared bibliography](references/bibliography.json). Give figure or equation numbers near each claim. Check reuse rights for any added material.
 
-The stored data are sufficient for a normal build. To regenerate a dataset, run its module from the repository root, for example `python -m examples.guide.data.sidebands`. Each generator replaces the adjacent JSON file. Review changes against the protocols and keep paper readings separate from simulation results.
+* Register scripts and plots against existing section routes in [catalog.json](scripts/catalog.json). The builder includes matching Python fences in both editions, checks the downloads and regenerates `script-index.json` without running simulations. See [Appendix J.4](en/appendices/J.md) for data updates.
 
 - [Sidebands](data/sidebands.py) and [staircase](data/staircase.py) supply synchronized measurements for E01 and E02.
-- [Histograms](data/histograms.py) runs E03 for seeds 10000–10999 on a supported GPU. The five times share the same 1000 trajectories. A change count compares each trajectory to its own final frame. [Atlas](data/atlas.py) also requires a supported GPU and measures 340 distinct E04 coordinates. Both jobs can take a long time. The JSON files retain counts and scalar measurements, without the complex fields.
-- Run `python -m examples.guide.data.histograms --paired 2` from the repository root to compare the two initializers on seeds 10000 and 10001. Omit the trailing `2` for all 1000 pairs. This prints histograms, paired transitions and the change in single-region frequency without changing any teaching data. Omit the entire `--paired` option to replace `histograms.json` with the 1000 current trajectories. To refresh the paired table, run `python -m examples.guide.data.histograms --paired 1000 --save-pairs`. This replaces only `seed-transitions.json`. Its three columns give the old count, the new count and the number of seed pairs. Verify the new column totals against the 2.00 µs histogram before rebuilding.
+- [E03](data/histograms.py) defaults to eight sweeps. `python -m examples.guide.data.histograms --paired 2` compares two noise orders and writes a new `histograms-current.json`. Treat the historical 1000-run sample separately.
+- [E04 points](data/points.py) and [grid](data/atlas.py) write `points-current.json` and `atlas-current.json`. The grid uses 3 × 3 plus three cuts. Add `--size 17` to refine it. Both and E03 accept `--backend cpu`.
 - [Chapter 31](data/controlled.py) prints CPU comparisons by default. Use `--legacy` for the old ascending mode order or `--write-traces` to replace `controlled.json` with current traces. The options are mutually exclusive.
 - [Chapter 32](data/scanrate.py) reserves two pairs for numerical checks and eight more for the teaching comparison. Run `python -m examples.guide.data.scanrate` to replace `scanrate.json` after 28 CPU integrations. See [Appendix J.4](en/appendices/J.md) for the other datasets and their limits.
 

@@ -29,17 +29,17 @@ Start with CPU DOP853 and seed 42. Choose a row by its frame number or the slide
 ### Follow one downward step in slow time
 
 1. Open the DOP853 preset under “Examples → E02”. Check that the new tab uses the CPU. Run with seed 42. Number the sweep samples from j = 1, with $T=(j-1)/4$ and $\zeta_0=-10+45T/240$. Frame 721 corresponds to $T=180,\ \zeta_0=23.75$, or about 59.374 µs.
-1. Move the slow-time slider to frames 721, 769 and 817. Select “Examples → Compare readings” at each frame. The first two show six regions above half maximum as the mean intensity rises from 2.613 to 2.795. By frame 817 only five remain and the intensity has dropped to 2.496. Use the fixed dB reference and inspect the modulation of the comb lines.
+1. Move to frames 721, 769 and 817. At each frame use “Examples → Compare readings” and inspect one turn and the spectrum with a fixed dB reference. Between 721 and 769 the mean intensity drops from 3.016 to 1.908 and the count from seven to four. The mean rises to 2.026 by frame 817 with four regions still present. Which change can pulse loss explain?
 1. Change only the seed to 43. Run again and switch the table to the new seed. Compare the counts at the same detuning and record which steps persist and which change position. Finally, restore the literature preset.
 
-For frames 865, 913 and 961 the values of $T$ are 216, 228 and 240, while $\zeta_0$ is 30.5, 32.75 and 35. Circulating power is $E/T_R$, so 1 pJ times 35.2 GHz gives 0.0352 W. Frame 913 of DOP853 with seed 42 stores 1132.07863102 pJ, giving 39.849168 W for that one frame. The five-frame median ending there is 39.766153 W, used below for interval comparisons.
+For frames 865, 913 and 961 the values of $T$ are 216, 228 and 240, while $\zeta_0$ is 30.5, 32.75 and 35. Circulating power is $E/T_R$, so 1 pJ times 35.2 GHz gives 0.0352 W. Frame 913 of DOP853 with seed 42 stores 1127.92219778 pJ, giving 39.702861 W for that one frame. The five-frame median ending there is 39.702861 W, used below for interval comparisons.
 
 | Run | 865, W / regions | 913, W / regions | 961, W / regions | 1001, W / regions |
 |---|---|---|---|---|
-| CPU DOP853, 42 | 37.858662 / 2 | 39.849168 / 2 | 41.826180 / 2 | 21.542083 / 1 |
-| CPU DOP853, 43 | 55.636346 / 3 | 39.849901 / 2 | 41.828352 / 2 | 21.543187 / 1 |
-| CPU RK4, 42 | 73.232852 / 4 | 39.814788 / 2 | 21.521556 / 1 | 21.541792 / 1 |
-| GPU RK4, 42 | 55.626425 / 3 | 39.852972 / 2 | 41.828352 / 2 | 21.543191 / 1 |
+| CPU DOP853, 42 | 73.496323 / 4 | 39.702861 / 2 | 21.555528 / 1 | 21.541790 / 1 |
+| CPU DOP853, 43 | 55.806450 / 3 | 58.843644 / 3 | 21.598527 / 1 | 21.541792 / 1 |
+| CPU RK4, 42 | 73.502326 / 4 | 39.709827 / 2 | 21.527211 / 1 | 21.541791 / 1 |
+| GPU RK4, 42 | 55.525031 / 3 | 40.177200 / 2 | 41.826178 / 2 | 21.541991 / 1 |
 
 ### Do the steps persist when you change solvers at fixed initial field?
 
@@ -47,29 +47,29 @@ Open the RK4 preset under “Examples → E02”. Select the CPU and keep seed 4
 
 | Solver | Frame 865 | Frame 913 | Frame 961 | Regions above half maximum |
 | --- | ---: | ---: | ---: | --- |
-| CPU RK4 | 2.136 | 1.161 | 0.628 | 4 → 2 → 1 |
-| GPU RK4 | 1.623 | 1.163 | 1.220 | 3 → 2 → 2 |
+| CPU RK4 | 2.144 | 1.158 | 0.628 | 4 → 2 → 1 |
+| GPU RK4 | 1.620 | 1.172 | 1.220 | 3 → 2 → 2 |
 
 <!-- lab:stepZoom -->
 
-Between frames 865 and 913 the CPU trajectory loses two regions and the GPU trajectory loses one. Both now have two regions and about 39.8 W of mean circulating power. Move the slider above one frame at a time. At frame 941 the CPU count falls to one. The GPU still has two at frame 961 when the sweep stops. Both end with one at frame 1001. Comparing only the end states would hide this difference. The output interval limits the time resolution of threshold crossings.
+Between frames 865 and 913 the CPU trajectory loses two regions and the GPU trajectory loses one. Both now have two regions and about 40 W of mean circulating power. Move the slider above one frame at a time. At frame 934 the CPU count falls to one. The GPU still has two at frame 961 when the sweep stops. Both end with one at frame 1001. Comparing only the end states would hide this difference. The output interval limits the time resolution of threshold crossings.
 
 A high background can merge regions above half maximum. A tall peak can hide weaker neighbors under the threshold. Check the shape and adjacent frames before interpreting a count. Counts alone cannot establish soliton stability. The question is whether downward steps tend to accompany a loss of localized pulses under similar background and pulse shapes.
 
 ### How can through power rise during a downward step?
 
-In engineering units, keep a fast-time waveform and select instantaneous power. Set the other two panels to “Cavity power” and “Through power”, both with “Total and comb”. The readings below use double-precision RK4 on an RTX 4070 Ti SUPER with CuPy 14.3.0, 101 modes, seed 42, h = 0.005 and 1024 samples per round trip. Frames start at 1. The first four power columns come from slow-time traces. The peak comes from the fast-time waveform at that frame.
+Keep a fast-time waveform showing instantaneous circulating power. On a second chart choose cavity total on the left and cavity comb on the right. On a third choose through-port total and comb. Keep slow time on the horizontal axes. The local run used an RTX 4070 Ti SUPER, CuPy 14.3.0, double-precision RK4, 101 modes, seed 42 and h = 0.005. The first four power columns come from the time traces. The peak comes from 1024 fast-time points on the same turn. Frame numbers start at one.
 
 | Frame | Cavity total / W | Cavity comb / W | Through total / mW | Through comb / mW | Peak / W | Regions |
 |---:|---:|---:|---:|---:|---:|---:|
-| 865 | 55.626 | 52.826 | 95.201 | 4.550 | 1689.0 | 3 |
-| 913 | 39.853 | 38.054 | 96.554 | 3.277 | 1791.0 | 2 |
-| 961 | 41.828 | 39.745 | 96.384 | 3.423 | 1894.4 | 2 |
-| 1001 | 21.543 | 20.399 | 98.136 | 1.757 | 1893.4 | 1 |
+| 865 | 55.525 | 52.854 | 95.343 | 4.552 | 1689.6 | 3 |
+| 913 | 40.177 | 38.468 | 97.038 | 3.313 | 1793.9 | 2 |
+| 961 | 41.826 | 39.742 | 96.384 | 3.423 | 1896.2 | 2 |
+| 1001 | 21.542 | 20.403 | 98.149 | 1.757 | 1890.3 | 1 |
 
-From frame 865 to 913 the mean circulating power falls while the surviving pulses reach a higher peak. Through-port comb power falls by about 1.27 mW. Subtract the comb power from the total output. The residual pump increases from 90.65 to 93.28 mW, more than compensating for that loss. Total output depends on the coherent sum of the incident pump and the leaking cavity field. The through-port readings use the [reference-frequency approximation](../17.md).
+From frame 865 to 913 the mean circulating power falls while the surviving pulses reach a higher peak. Through-port comb power falls by about 1.24 mW. Subtract the comb power from the total output. The residual pump increases from 90.79 to 93.72 mW, more than compensating for that loss. Total output depends on the coherent sum of the incident pump and the leaking cavity field. The through-port readings use the [reference-frequency approximation](../17.md).
 
-From frame 913 to 961, both regions persist on the GPU, circulating power recovers and total transmission falls slightly. On CPU RK4 the count falls from two to one and total transmission rises from 96.396 to 98.165 mW. With the CPU as reference and no phase or position alignment, the framewise relative field L₂ difference reaches 1.70 at frame 948, above 10⁻⁶. Interpret the output together with detuning, pulse state and interference.
+From frame 913 to 961, both regions persist on the GPU, circulating power recovers and total transmission falls slightly. On CPU RK4 the count falls from two to one and total transmission rises from 96.600 to 98.136 mW. With the CPU as reference and no phase or position alignment, the framewise relative field L₂ difference reaches 1.704 at frame 942, above 10⁻⁶. Interpret the output together with detuning, pulse state and interference.
 
 <!-- open:Convert normalized intensity to watts -->
 
@@ -80,6 +80,12 @@ The reference round-trip time is $T_R=2\pi/D_1$. The equivalent mean circulating
 ## E02.4 Change the solver, step and physical window independently
 
 ### How can we check the association between steps and pulse loss?
+
+<!-- routes:E02.4 -->
+
+The chart and interactive table share one local rerun. Export the script and follow the run instructions. In e02-steps.csv filter by method, backend and seed, then find the desired frame. CPU alone covers both seeds and both solvers. Choose a new output folder to keep the original data intact.
+
+The following 32-seed statistics and window tests come from an earlier calculation. They illustrate how to design repeats. With the current global step index, compute fresh counts before drawing conclusions.
 
 Consider 32 sweeps with seeds 42 through 73. Before counting peaks, take five frames ending at each of T = 120, 132, …, 240. Compare two adjacent windows only if the range of mean intensity in each is at most 5% of its median. Flag a drop when the second median is at least 10% lower. Then count connected regions above half the highest intensity around the ring using 1,024 angular samples. A count is readable only when constant over all five frames within each window. The ten intervals of one trajectory are correlated.
 

@@ -44,13 +44,13 @@
 
 | 查找的量 | 输入字段 | 读回与自检 |
 |---|---|---|
-| 模号和泵模 | `mu` | 按模号升序，`pump_index` 给出零模数组位置。七模例中零模在从 0 计的索引 3 |
+| 模号与注入位置 | `model_si.mu`、`pumps[j].mu` | 模号升序。七模例的零模索引为 3（从 0 计）。光束 j 可注入其他保留模，界面编号为 j + 1 |
 | 冷腔中心与参考间隔 | `omega0`、`d1` | 分别为 $\omega_0,D_1$，单位 $\mathrm{rad/s}$。`omega` 是冷腔各模角频率 |
-| 色散 | `d2` 至 `d5` 或 `dint_rad_s` | `d2` 保存有量纲 $D_2$。`dint` 读回各模的 $D_{\rm int}$，泵模处为零 |
-| 内损耗、外耦合 | `kappa0`、`kappa_ex` | 可为标量或逐模数组，单位 $\mathrm{s^{-1}}$。取 `kappa[pump_index]` 得加载值 $\kappa_r$ |
-| 失谐、单光子频移 | `detuning`、`g0` | 前者是 $\Delta_0$，单位 $\mathrm{rad/s}$。后者为每光子的角频移，`pump_omega()` 给出起始泵频 |
-| 驱动 | `power`、`phase`、`fixed_x` | 初始瓦数、相对相位（rad）及扫频时的保持方式。`incident` 是入射光子流振幅，`drive` 还乘了外耦合率的平方根 |
-| 初态与输出 | `initial.real`、`initial.imag`、`time_s` | 七模工程按升序给出实部和虚部，按秒给出输出时刻。轨迹 `amplitudes` 第一维是样本，第二维是模式 |
+| 色散 | `d2` 至 `d5` 或 `dint_rad_s` | `d2` 保存有量纲 $D_2$。`dint` 给出各模的 $D_{\rm int}$，中心模处为零 |
+| 内损耗、外耦合 | `kappa0`、`kappa_ex` | 可为标量或逐模数组，单位 $\mathrm{s^{-1}}$。取 `kappa[reference_index]` 得加载值 $\kappa_r$ |
+| 失谐、单光子频移 | `pumps[j].nodes[i].detuning`、`model_si.g0` | 七模工程第一束光首行给出 $\Delta_0$（$\mathrm{rad/s}$）。后者为每光子的角频移 |
+| 驱动 | `nodes[i].power`、`phase`、`phase_mode` | 逐束读节点功率和初相位（rad）。按 `units` 区分 W 与 X、物理失谐与统一归一化失谐。空白节点沿各列独立插值 |
+| 初态与输出 | `initial.real`、`initial.imag`、`solver.step`、`sample_every` | 七模工程按升序给出实部和虚部，步长 0.0125 s，每步采样。轨迹 `amplitudes` 第一维是样本，第二维是模式 |
 
 取该工程的 `kappa0` 与 `kappa_ex` 各为 $0.2\,\mathrm{s^{-1}}$，`detuning` 为 $0.6\,\mathrm{rad/s}$，`d2` 为 $0.2\,\mathrm{rad/s}$。故 $\kappa_r=0.4\,\mathrm{s^{-1}}$，$\alpha=3$，$d_2=0.5$。这里的 `d2` 和公式里的 $d_2$ 数值不同。七模参数专为算术练习选取。
 
