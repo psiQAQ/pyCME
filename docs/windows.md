@@ -2,19 +2,21 @@
 
 [English](en/windows.md) · **简体中文**
 
-以下步骤适用于 v1.0.0 便携包。CPU、GPU 附件以 [GitHub 最新正式发布](https://github.com/psiQAQ/pyCME/releases/latest)页面实际列出的文件为准。两个版本均未签名。请从可信来源获取 ZIP 和校验文件，保留系统的安全检查。SHA-256 用于核对文件完整性，不能代替发布者签名。
+打开 [v1.0.0 Windows 下载页](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0)。一般使用中央处理器（central processing unit，CPU）版。有[兼容的 NVIDIA 显卡](cuda.md)时可选图形处理器（graphics processing unit，GPU）版。两包均未签名。请从可信来源获取文件，保留系统的安全检查。256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）用于核对文件完整性，不能代替发布者签名。
 
-使用或转发便携版前，请阅读[第三方组件条款](../tools/windows-components.txt)。微软运行库与可选 CUDA 组件的条款各自适用于相应组件。Qt 及其 Python 绑定的对应源码和动态库替换方法也列在该文件中。pyCME 自身的源码继续采用 [MIT 许可证](../LICENSE)。
+使用或转发便携版前，请阅读[第三方组件条款](../tools/windows-components.txt)。微软运行库与可选的 NVIDIA 统一计算设备架构（Compute Unified Device Architecture，CUDA）组件的条款各自适用于相应组件。Qt 及其 Python 绑定的对应源码和动态库替换方法也列在该文件中。pyCME 自身的源码继续采用 [麻省理工学院（Massachusetts Institute of Technology，MIT）许可证](../LICENSE)。
 
 ## 在哪里找便携包
 
-使用正式版时，从发布页下载对应的 ZIP 和校验文件。自行打包时，打开仓库根目录下的 `dist\`。CPU 和 GPU 便携包都放在这里，每个 ZIP 旁边都有同名的 `.zip.sha256` 校验文件。按文件名末尾选择版本，手动解压到独立目录。重新打包不会更新已解压的程序。
+运行程序只需下载**一个 Windows ZIP 和同名的 `.zip.sha256` 校验文件**。Qt、PySide/Shiboken 的源码包和校验清单、GitHub 自动提供的项目源码供核对或重新构建使用。便携包已包含所需的运行库。下载完成后可[直接解压试算](#解压与试算)。
+
+自行打包时，打开仓库根目录下的 `dist\`。CPU 和 GPU 便携包都放在这里，每个 ZIP 旁边都有同名的 `.zip.sha256` 校验文件。按文件名末尾选择版本，手动解压到独立目录。重新打包不会更新已解压的程序。
 
 自行构建时，先按[教材构建说明](../examples/guide/README_zh.md)准备 Node.js 和排版工具。`tools/build_windows.py` 默认在 `build\cpu\` 下按时间新建目录，加 `--gpu` 则使用 `build\gpu\`。要指定目录，请选择仓库 `build\` 下尚不存在的路径。每次在此目录重新生成并校验 `guide\zh\index.html` 和 `guide\en\index.html`。构建失败会停止，不会回退到源码预览。构建目录保留中间文件、教材的 `guide.log`、PyInstaller 的 `build.log` 和 GPU 版的 `nvcc.log`。将这次构建目录与审核过的许可目录传给 `tools/package_windows.py`，校验完成后才会更新根目录 `dist\` 中的成品。
 
 ### 自行构建便携包
 
-在 Windows x64 上准备 Git、uv、Python 3.12.13 和 Node.js 24。在干净的 Git 仓库根目录打开 PowerShell。构建器会核对组件的确切版本，从已装的微软 x64 运行库 14.44.35211 的安装包缓存读取原件。也可以将 `PYCME_CRT_DIR` 指向包含 [windows_runtime.py](../tools/windows_runtime.py) 所列五个 DLL 原件的目录。对外分发前请核对相应的再分发权限。
+在 Windows x64 上准备 Git、uv、Python 3.12.13 和 Node.js 24。在干净的 Git 仓库根目录打开 PowerShell。构建器会核对组件的确切版本，从已装的微软 x64 运行库 14.44.35211 的安装包缓存读取原件。也可以将 `PYCME_CRT_DIR` 指向包含 [windows_runtime.py](../tools/windows_runtime.py) 所列五个动态链接库（dynamic-link library，DLL）原件的目录。对外分发前请核对相应的再分发权限。
 
 以下命令为两个目标准备独立的构建环境。只构建 CPU 版可去掉 `--extra gpu`。首条命令保留额外的包，构建时会核对环境是否与锁文件一致。若提示存在额外包，可换用新检出的仓库。npm 会替换 `tools/guide/node_modules`。最后两条命令下载缺失的源码和许可材料，保留已有文件。
 
@@ -32,7 +34,7 @@ npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-f
 .\.venv\Scripts\python.exe -B tools/package_windows.py build/cpu/v1.0.0 build/notice-inputs
 ```
 
-打包 GPU 版时，在 x64 Visual Studio 2022 开发者 PowerShell 中启用 MSVC 14.39，将 `CUDA_PATH` 指向 CUDA Toolkit 12.3.2。详见 [GPU 运行条件](cuda.md)。
+打包 GPU 版时，在 x64 Visual Studio 2022 开发者 PowerShell 中启用 Microsoft Visual C++（MSVC）14.39，将 `CUDA_PATH` 指向 CUDA Toolkit 12.3.2。详见 [GPU 运行条件](cuda.md)。
 
 ```powershell
 .\.venv\Scripts\python.exe -B tools/build_windows.py --gpu build/gpu/v1.0.0
@@ -43,10 +45,12 @@ npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-f
 
 ## 选择一个包
 
+定步长四阶龙格–库塔法（fourth-order Runge–Kutta method，RK4）可以用快速傅里叶变换（fast Fourier transform，FFT）计算 Kerr 混频。需要自适应 Dormand–Prince 8(5,3) 方法（DOP853）或直接求和时选 CPU。
+
 | 文件名结尾 | 使用条件 | 启动后 |
 |---|---|---|
 | `-cpu.zip` | Windows x64，无需另装 Python 或 CUDA | 使用 CPU，可选直接求和、FFT、分泵 FFT 和 DOP853 |
-| `-gpu.zip` | Windows x64、NVIDIA 设备 0 计算能力 8.9、能加载所附内核的驱动。本机验收目标为 RTX 4070 Ti SUPER | 默认 GPU，支持双精度 RK4 和两种 FFT。E02 的 RK4 预设可用 GPU，DOP853 预设需手动切换 CPU |
+| `-gpu.zip` | Windows x64、NVIDIA 设备 0 计算能力恰好为 8.9、能加载所附内核的驱动。已在 GeForce RTX 4070 Ti SUPER 上实测 | 默认 GPU，支持双精度 RK4 和两种 FFT。E02 的 RK4 预设可用 GPU，DOP853 预设需手动切换 CPU |
 
 GPU 包含 CPU 路径和预编译的设备核。CPU 包不带 CuPy 运行库。两个包的目录名都是 `pyCME`，同时试用请分别解压到两个新目录。GPU 的可用模式数、算法限制和排错步骤见 [GPU 计算](cuda.md)。
 
@@ -64,8 +68,8 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
 ```
 
 1. 右键 ZIP，选“全部解压”，目标选择一个新目录。保留 `pyCME.exe` 旁边的 `_internal` 子目录和其中的运行库。
-2. 双击 `pyCME.exe`，选择“示例 → 七模短时验证”，再点“运行仿真”或按 F5。完成后应显示 81 个样本、80 步。选择“示例 → 固定功率扫频”可运行[完整案例](fixed-power.md)。
-3. 用“文件 → 另存项目”保存当前参数。在当前源码版，点“文件 → 导出”，选“结果 HDF5”保存轨迹，或选“当前帧频谱 CSV”保存选中时刻。较早的便携包直接列出“导出 HDF5”和“导出频谱”。在程序目录外另选新文件名。中止后可以导出已经计算的样本。
+2. 双击 `pyCME.exe`，按 **F5** 运行默认单孤子扫频，完成后应显示 95,200 步、4,761 帧。快速验证可选“示例 → 七模短时验证”，按 F5 运行 80 步，得到 81 帧。选择“示例 → 固定功率扫频”可打开[另一组固定功率实验](fixed-power.md)。
+3. 用“文件 → 另存项目”保存输入参数。在“文件 → 导出”中，选择“结果 HDF5”，用分层数据格式第 5 版（Hierarchical Data Format version 5，HDF5）保存整条轨迹。选择“当前帧频谱 CSV”，用逗号分隔值（comma-separated values，CSV）保存选中时刻的频谱。在程序目录外选择新文件名。中止后可以导出已计算的样本。
 4. 关闭程序后可移除解压出的 `pyCME` 文件夹。保留另存的项目和结果。
 
 ## 语言、设置与更新
@@ -95,7 +99,7 @@ $p.ExitCode
 
 ## 使用文献示例与教材脚本
 
-从“帮助 → 离线教程”或 F1 开始，先看模振幅、归一化、数值计算和观测量，再选 E01 至 E12。在案例页按 F1 或点右下角的“离线教程”，可直达对应章节。如果浏览器关联不可用，可在解压出的 `pyCME` 文件夹中打开 `_internal\examples\guide\zh\index.html` 或 `_internal\examples\guide\en\index.html`。两份 HTML 可各自离线阅读，公式、练习和数据无需网络，论文原文链接需另行访问。按斜杠搜索术语、公式和作者。打印整书时可按 A4 排版，纸版会展开推导和书末选答。在线入口为[中文版](https://notes.psiqaq.cn/pyCME/guide/zh/)和[英文版](https://notes.psiqaq.cn/pyCME/guide/en/)。
+从“帮助 → 离线教程”或 F1 开始，先看模振幅、归一化、数值计算和观测量，再选 E01 至 E12。在案例页按 F1 或点右下角的“离线教程”，可直达对应章节。如果浏览器关联不可用，可在解压出的 `pyCME` 文件夹中打开 `_internal\examples\guide\zh\index.html` 或 `_internal\examples\guide\en\index.html`。两份超文本标记语言（HyperText Markup Language，HTML）文件可各自离线阅读，公式、练习和数据无需网络，论文原文链接需另行访问。按斜杠搜索术语、公式和作者。打印整书时可按 A4 排版，纸版会展开推导和书末选答。在线入口为[中文版](https://notes.psiqaq.cn/pyCME/guide/zh/)和[英文版](https://notes.psiqaq.cn/pyCME/guide/en/)。在线版中可悬停、用键盘聚焦或轻触带点线的词查看解释。v1.0.0 随包教材早于这次更新，未包含该功能。
 
 只想读图时，可以在手册 E03 选择观察时刻，点“载入 1000 条频数”。再切换到“累计比例”，观察实测分布与论文估读的最大差。E04 在判读练习后提供四条截线，标注程序未定的区域。这两项都使用手册内已有的数据，打开页面不会启动仿真。
 

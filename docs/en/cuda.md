@@ -1,14 +1,32 @@
-# Computing and replaying simulations on the GPU
+# Computing on a graphics processing unit (GPU)
 
 [简体中文](../cuda.md) · **English**
 
-Start with the short seven-mode run to check the CUDA kernel and device. Compare time and error for one trajectory. Each step in a sweep depends on the preceding field. Earlier parallel timings below document those experiments. Today's guide executes each solver call separately.
-
 ## Getting started
 
-Follow [the source instructions](#running-from-source) to compile the v3 kernel. Select a language and NVIDIA GPU by number. From Examples open the seven-mode check and press F5. Expect 81 frames. Startup loads the full single-soliton sweep and waits for you to run it. Follow the corresponding version's notes for older [Windows packages](windows.md) and device images.
+For [Windows v1.0.0](windows.md), use the central processing unit (CPU) package if you are unsure. The optional GPU package uses NVIDIA Compute Unified Device Architecture (CUDA). It includes CuPy and a precompiled kernel. The driver comes from your computer.
 
-The current kernels target NVIDIA device 0 with compute capability 8.9. Earlier measurements used Windows 11 x64, an RTX 4070 Ti SUPER and driver 572.83. Other devices and the minimum driver version remain unverified. The optional package includes CuPy and the device kernels. The host supplies the graphics driver. The test host had the CUDA Toolkit installed. The isolation test removed the Toolkit from the search path. A separate test on a GPU machine without the Toolkit is still needed. The measurements below apply to the stated environment. Check the [release notes](../../CHANGELOG.md) for the scope of the Windows packages.
+**Check the device first.** The [loader](../../pycme/cuda.py) accepts only the first GPU visible to CUDA (device 0) with compute capability **exactly 8.9** (`sm_89`). Compute capability describes the instruction set of the device. A higher number can require different machine code. The solver reports an incompatible device instead of switching backends during a run.
+
+| GeForce model | Compute capability | What to do in v1.0.0 |
+|---|---|---|
+| RTX 4070 Ti SUPER | 8.9 | Tested on Windows 11 x64 with driver 572.83. Try the GPU package. |
+| RTX 4050, 4060 / 4060 Ti, 4070 / 4070 Ti, 4080, 4090 | 8.9 | Match the architecture check. These models have not been tested individually. Run the short check below. |
+| RTX 20 series and GTX 1650 Ti, RTX 30 series, RTX 50 series | 7.5, 8.6, 12.0 respectively | Use the CPU package. Updating the driver alone cannot change the device architecture. |
+
+Look up the exact model in [NVIDIA’s device table](https://developer.nvidia.com/cuda/gpus). With the NVIDIA driver installed, run this in PowerShell to list the hardware. CUDA can number visible devices differently on a multi-card system. For a source build, `python -m pycme cuda-info` below checks the actual device and kernel.
+
+```powershell
+nvidia-smi --query-gpu=index,name,compute_cap,driver_version --format=csv
+```
+
+Open **Examples → Seven-mode check** and press **F5**. Expect 81 frames after 80 steps. The default project is the 97-mode single-soliton sweep. It waits for F5 and produces 4,761 frames. For [source builds](#running-from-source), compile the v3 kernel first and choose the language and NVIDIA GPU by number.
+
+The [release tests](../../CHANGELOG.md) ran on a machine with the CUDA Toolkit installed. Removing it from the search path tested isolation. A machine without the Toolkit and the minimum supported driver version remain unverified.
+
+### Which solver can run on the device?
+
+Use the fixed-step fourth-order Runge–Kutta method (RK4) with a fast Fourier transform (FFT) and one of the [15 centered mode windows](#mode-windows-and-algorithms). Select CPU for direct summation or the adaptive Dormand–Prince 8(5,3) method (DOP853). Compare the same trajectory with the same initial field. The historical batch timings below measure aggregate throughput. Each guide script calls the solver once per trajectory.
 
 | Workload | Backend |
 |---|---|
@@ -17,13 +35,17 @@ The current kernels target NVIDIA device 0 with compute capability 8.9. Earlier 
 | Original E02 reference, direct summation, DOP853, off-center windows | CPU |
 | Built-in E06–E12 RK4 presets | CPU or GPU. See [15 script comparisons and their numerical limits](dynamics.md). |
 | Lucas with 1537 modes and the 2049-mode weak radiation check in E12 | CPU. Keep the specified window and step sequence. |
-| Reading existing HDF5 files and analyzing observables | A CPU environment suffices |
+| Reading existing Hierarchical Data Format version 5 (HDF5) files and analyzing observables | A CPU environment suffices |
+
+### Comparing the default sweep
+
+The [v1.0.0 comparison](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) used 97 modes, seed 5 and 95,200 RK4 steps. Both backends reproduced all five stages. For each stage, restart from the **same complex field** and hold the detuning fixed. Across these short windows the largest relative L₂ error in the field was 1.77 × 10⁻⁸. Across the uninterrupted sweep, the CPU and GPU fields first differed by more than 10⁻⁶ at normalized time T = 51.15. The maximum relative difference was 1.5971. Compare the stage sequence and observables such as the breathing period separately from pointwise agreement over all 4,761 frames.
 
 ### Dark pulses in the source edition
 
 In [E06–E08](projects.md#rebuild-a-frame-at-a-jump), E07 applies prescribed shifts to the same mode family while keeping a continuous field on the GPU. It does not evolve a second family. An earlier comparison of 21 presets on CPU and RTX 4070 Ti SUPER found a maximum framewise relative field L² difference within 1.36×10⁻¹², without alignment. The table also refers to that earlier version.
 
-Wall times on an i5-13600KF and RTX 4070 Ti SUPER include all segments and result readback from prepared inputs. They exclude plotting and file I/O. Each run used double-precision RK4 with a separate pump term in the FFT calculation. After the first run and one more warm-up, we recorded the median of three runs with one numerical library thread per CPU process. Speedup divides serial CPU time by GPU time for the same row.
+Wall times on an i5-13600KF and RTX 4070 Ti SUPER include all segments and result readback from prepared inputs. They exclude plotting and file input/output. Each run used double-precision RK4 with a separate pump term in the FFT calculation. After the first run and one more warm-up, we recorded the median of three runs with one numerical library thread per CPU process. Speedup divides serial CPU time by GPU time for the same row.
 
 | Source preset | N / M | Steps per trajectory | Trajectories | Serial CPU s | GPU s | Speedup |
 |---|---|---:|---:|---:|---:|---:|
@@ -32,7 +54,7 @@ Wall times on an i5-13600KF and RTX 4070 Ti SUPER include all segments and resul
 | E08-dark-v1 | 257 / 525 | 32000 | 1 | 4.363 | 2.707 | 1.61 |
 | E07-one-v1, seeds 42–49 | 129 / 264 | 90000 | 8 | 78.454 | 4.229 | 18.55 |
 
-The last row uses the batch API. A reused pool of eight CPU processes took 12.756 s, giving the GPU a 3.02× advantage. Desktop tabs still share a single queue. The [supplementary Fig. S10 experiment](../../examples/guide/en/chapters/cases/E07-lab.md) uses a different resonator. Its long trajectories failed the 10⁻⁶ field check. An initial change of one floating-point interval also grew on a single GPU. Check step size, mode window and physical observables separately from backend agreement.
+The last row measured eight trajectories together in an earlier implementation. A reused pool of eight CPU processes took 12.756 s, giving the GPU a 3.02× advantage. Desktop tabs still share a single queue. The [supplementary Fig. S10 experiment](../../examples/guide/en/chapters/cases/E07-lab.md) uses a different resonator. Its long trajectories failed the 10⁻⁶ field check. An initial change of one floating-point interval also grew on a single GPU. Check step size, mode window and physical observables separately from backend agreement.
 
 ### Mode windows and algorithms
 
@@ -46,7 +68,7 @@ Rebuild after changing `native/cme.cu`. Earlier images lack the v3 entry points.
 
 The host evaluates detuning, complex drives and mode shifts at RK4 stages on the global step grid. Nodes never split steps. The solver samples every K steps and continues to the last complete step. CuPy manages arrays, streams, pools and synchronization. Each launch advances up to 16 steps. Synchronization covers at most 4096 steps, subject to buffer size. A separate FFT benchmark uses cuFFT.
 
-The device buffer budget is at most 1 GiB and is bounded by free device memory. Allow separate space for Python, Qt, the driver and runtime. Keep the default `Simulation.run()` outputs when only the final state is needed.
+The device buffer budget is at most one gibibyte (1 GiB) and is bounded by free device memory. Allow separate space for Python, Qt, the driver and runtime. Keep the default `Simulation.run()` outputs when only the final state is needed.
 
 ## Choosing a mode count
 
@@ -66,9 +88,9 @@ Those parallel measurements used an earlier kernel. Current costs depend on step
 
 ### End-to-end timing at equal step counts
 
-These timings used ascending μ order for the initial perturbation (`PCG64-normal-pairs-v1`). Source benchmarks now draw from the pump outward (`PCG64-center-out-v2`). Append `--legacy` to a window, batch or sweep command to recover the earlier inputs. The distributions agree, but a particular seed generally gives different initial fields.
+These timings used a 64-bit permuted congruential generator (PCG64) and ascending μ order for the initial perturbation (`PCG64-normal-pairs-v1`). Source benchmarks now draw from the pump outward (`PCG64-center-out-v2`). Append `--legacy` to a window, batch or sweep command to recover the earlier inputs. The distributions agree, but a particular seed generally gives different initial fields.
 
-Windows 11, one thread on an i5-13600KF, RTX 4070 Ti SUPER. Medians of three timed runs after warm-up. With X = 3 and D₂/κ = 0.12, α swept from −2 to 3.1 by T = 0.375 and held until 0.5. Pump-separated FFT and double-precision RK4 with h = 1/16384 gave 8,192 steps and returned 33 frames. Seeds started at 42, with RMS 10⁻⁶ noise on modes −3 to 3. All times are in ms. The last column is total time for 32 trajectories. Single-trajectory speedup is CPU time divided by GPU time.
+Windows 11, one thread on an i5-13600KF, RTX 4070 Ti SUPER. Medians of three timed runs after warm-up. With X = 3 and D₂/κ = 0.12, α swept from −2 to 3.1 by T = 0.375 and held until 0.5. Pump-separated FFT and double-precision RK4 with h = 1/16384 gave 8,192 steps and returned 33 frames. Seeds started at 42, with root mean square (RMS) noise amplitude 10⁻⁶ on modes −3 to 3. All times are in ms. The last column is total time for 32 trajectories. Single-trajectory speedup is CPU time divided by GPU time.
 
 | N | M | CPU 1 | GPU 1 | Speedup for 1 | GPU 32 |
 |---:|---:|---:|---:|---:|---:|
@@ -99,7 +121,7 @@ A general implementation needs to select padding and thread layouts, then check 
 
 ## Running from source
 
-On Windows x64, open a Visual Studio x64 Developer PowerShell and go to the repository root. The tested build environment used CUDA Toolkit 12.3, MSVC 14.39 and Python 3.12. The following commands install the GPU and desktop dependencies in the project environment. Only source users need this step. The first command leaves existing optional groups installed.
+On Windows x64, open a Visual Studio x64 Developer PowerShell and go to the repository root. The tested build environment used CUDA Toolkit 12.3, Microsoft Visual C++ (MSVC) 14.39 and Python 3.12. The following commands install the GPU and desktop dependencies in the project environment. Only source users need this step. The first command leaves existing optional groups installed.
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
@@ -116,7 +138,7 @@ $env:PYCME_CUDA_IMAGE = (Resolve-Path .venv\cme-device\pycme_sm89.cubin).Path
 .\.venv\Scripts\python.exe -m pycme cuda-info
 ```
 
-The device name, `sm_89`, CuPy version and kernel identifier indicate that the device has loaded the image. Set `PYCME_CUDA_IMAGE` again in each new terminal. Use only device code you compiled or verified. Run a small case first, then start the GUI if needed.
+The device name, `sm_89`, CuPy version and kernel identifier indicate that the device has loaded the image. Set `PYCME_CUDA_IMAGE` again in each new terminal. Use only device code you compiled or verified. Run a small case first, then start the graphical user interface (GUI) if needed.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pycme run examples/seven_modes.json --backend cuda --output seven-gpu.h5
@@ -165,7 +187,7 @@ This timing table uses the earlier ascending order. The table reports measuremen
 - **Short batches.** The 513-mode test covers only the first 2.5 ns of the zero-detuning preparation in E03, with 180 mW, M=1029, a separate pump mode, a 2.5 ps step and 1000 steps. The comparison uses the initial and final frames. Seeds again start at 42. At 4 runs, the warm timing ranges overlap. Batches of 16 and 64 favor the GPU. These speedups cannot be extrapolated to a complete E03 sweep.
 - **Small, independent FFTs.** For individual complex forward transforms at 33, 66, 257, 525, 1025 and 2058 points, the warm medians ranged from 2.84 to 13.65 µs in SciPy and 110.34 to 192.24 µs in CuPy with round-trip transfers. Each size had 10 batches, with 256 transforms per CPU batch and 128 round trips per GPU batch. Prefer the CPU when inputs and outputs both reside on the host. The full solver reuses device data within one thread block, avoiding uploads and downloads for each transform.
 
-Run these benchmarks individually as needed in the source environment described above. Each command prints JSON with raw timings and errors. The `--modes` option uses a synthetic 32-step input and separately measures the FFT, Kerr term and right-hand side. It does not run the sweep example. The standalone FFT benchmark also needs cuFFT from the Toolkit.
+Run these benchmarks individually as needed in the source environment described above. Each command prints JavaScript Object Notation (JSON) with raw timings and errors. The `--modes` option uses a synthetic 32-step input and separately measures the FFT, Kerr term and right-hand side. It does not run the sweep example. The standalone FFT benchmark also needs cuFFT from the Toolkit.
 
 ```powershell
 $env:PATH = "$env:CUDA_PATH\bin;$env:PATH"
@@ -220,7 +242,7 @@ Seeds 42 to 73, four single-threaded CPU workers or one batch of 32 on the GPU. 
 
 Batch speedup at matched RK4 settings was 20.92×. All seeds for each method had at least one flagged drop with fewer regions. These intervals share trajectories and are dependent. Final region counts matched for 30/32 CPU–GPU pairs. Full-trajectory agreement passed for 0/32 pairs. Extending the window to 129 modes with zero initial amplitudes in the added modes changed the GPU drop count to 51. These data support a qualitative mechanism. Step height alone cannot determine soliton number or long-term stability.
 
-To compare the size of a step, group the readable drops by the same sweep interval and the net decrease in half-height regions. The values below are median drops in circulating power in watts, with event counts in parentheses. Circulating power equals the cavity energy times the FSR. The through-port signal is a separate observable.
+To compare the size of a step, group the readable drops by the same sweep interval and the net decrease in half-height regions. The values below are median drops in circulating power in watts, with event counts in parentheses. Circulating power equals the cavity energy times the free spectral range (FSR). The through-port signal is a separate observable.
 
 | Method | T = 192–204, one fewer | Two fewer | T = 228–240, one fewer | Two fewer |
 |---|---:|---:|---:|---:|
@@ -272,3 +294,9 @@ After switching to center-out draws, [repeating this comparison](../../examples/
 - To study occurrence rates, use the same seed set, sweep history, observation window and counting rule. Check the step size, mode window and sample size before interpreting two distributions. A peak count from one seed carries no guarantee across devices. See [peak-region statistics](../../examples/guide/en/chapters/cases/E03.md) and [the operating map](../../examples/guide/en/chapters/cases/E04.md).
 
 If a device is unavailable, a kernel is missing or the algorithm is incompatible, check the conditions above after the failure message. Source users can rerun `cuda-info`. For a portable build, first verify the ZIP and the full extracted directory. To use the CPU, select it explicitly and confirm the backend. The application preserves the integration algorithm and precision when rejecting unsupported inputs.
+
+## Could the same download cover more cards?
+
+One way to limit download size is to keep one set of CuPy and CUDA libraries and select a small, architecture-specific kernel at startup. For scale, the v1.0.0 GPU archive is 231,171,373 bytes and the uncompressed `pycme_sm89.cubin` kernel is 457,248 bytes. The size of a future archive must be measured after packaging.
+
+A candidate for GeForce RTX 30 is a native `sm_86` kernel. GeForce RTX 50 would need a suitable toolchain such as [CUDA Toolkit 12.8 with `sm_120`](https://docs.nvidia.com/cuda/archive/12.8.0/cuda-compiler-driver-nvcc/index.html). Evaluate [driver compilation from Parallel Thread Execution (PTX) code](https://docs.nvidia.com/cuda/blackwell-compatibility-guide/index.html) separately for startup cost and reproducibility. None of these paths ships in v1.0.0. For each target, verify loading, double-precision agreement with the CPU on short runs, all mode counts and the five sweep stages on real hardware before claiming support.

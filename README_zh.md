@@ -36,12 +36,14 @@ pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程�
 
 ## 下载
 
-使用或转发便携版前，请阅读 [Windows 第三方组件条款](tools/windows-components.txt)。从 [GitHub 最新正式版](https://github.com/psiQAQ/pyCME/releases/latest)选择实际列出的附件，同时下载 ZIP 和对应的 `.zip.sha256`。便携程序未签名。
+使用或转发便携版前，请阅读 [Windows 第三方组件条款](tools/windows-components.txt)。从 [GitHub 最新正式版](https://github.com/psiQAQ/pyCME/releases/latest)下载**一个 Windows ZIP 和同名的 `.zip.sha256` 校验文件**。两包均未签名。桌面程序已包含 Qt 运行库，使用时可跳过源码包和对应的源码校验清单。
 
-| Windows x64 压缩包 | 适用场景 |
+| Windows x64 · v1.0.0 | 适用场景 |
 |---|---|
-| `-cpu.zip` | 建议首次使用时选择。包含桌面程序、双语教材和 E01–E12 文献实验，不需要系统 Python 或 CUDA。 |
-| `-gpu.zip` | 同时包含 CPU 和可选的图形处理器（graphics processing unit，GPU）后端。实测目标为第 0 号 NVIDIA RTX 4070 Ti SUPER，计算能力 8.9。E02 提供 CPU DOP853 和 [CPU 或 GPU RK4](docs/cuda.md#e02)。 |
+| [`-cpu.zip`](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-cpu.zip) · [校验文件](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-cpu.zip.sha256) | 建议首次使用时选择。包含桌面程序、双语教材和 E01–E12 文献实验，不需要系统 Python 或 CUDA。 |
+| [`-gpu.zip`](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-gpu.zip) · [校验文件](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-gpu.zip.sha256) | 含 CPU 和可选的图形处理器（graphics processing unit，GPU）后端。已实测 GeForce RTX 4070 Ti SUPER。CUDA 可见的第 0 号 NVIDIA 设备[计算能力](docs/cuda.md "程序内核所要求的显卡指令集版本。")必须恰好为 8.9。 |
+
+RTX 4060、4070、4080、4090 等计算能力为 8.9 的显卡符合架构条件，尚未逐卡实测。RTX 20、30、50 系请用 CPU 版。[核对显卡和 15 档模式窗](docs/cuda.md)。E02 提供 CPU DOP853 和 [CPU 或 GPU RK4](docs/cuda.md#e02)。
 
 在下载目录打开 PowerShell，按实际文件名修改第一行。若校验不一致，请停止使用这份文件。256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）用于检查文件完整性，无法证明发布者身份。
 
@@ -61,7 +63,7 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { thr
 4. 选择 **示例 → 固定功率扫频**。在 CPU 上保留预设运行，对比第 241 帧和第 641 帧的脉冲形态与频谱，观察停扫后腔场如何继续演化。
 5. 选 **文件 → 导出 → 当前帧频谱 CSV** 或 **结果 HDF5**，前者用逗号分隔值（comma-separated values，CSV）保存当前帧读数，后者用分层数据格式第 5 版（Hierarchical Data Format version 5，HDF5）保存整段复场。按 **Ctrl+Shift+S** 另存当前工程输入。在程序目录外选择新文件名。
 
-按 **F1** 打开相应语言的离线教材。启动问题见 [Windows 使用说明](docs/windows.md)。准备导入自己的数据时，参阅[工程、扫频与采样](docs/projects.md)。
+按 **F1** 打开相应语言的离线教材。新加的术语提示可在[在线版](https://notes.psiqaq.cn/pyCME/guide/zh/)或[从当前源码构建的离线版](examples/guide/README_zh.md)中使用。启动问题见 [Windows 使用说明](docs/windows.md)。准备导入自己的数据时，参阅[工程、扫频与采样](docs/projects.md)。
 
 ## 从源码安装和启动
 

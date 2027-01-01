@@ -13,6 +13,7 @@ const read = file => readFileSync(join(root,file),'utf8').replaceAll('\r\n','\n'
 const json = file => JSON.parse(read(file));
 const dataset = name => json('examples/guide/data/' + name + '.json');
 const stairs = dataset('staircase')['42'];
+const modeCounts = dataset('windows').map(row => row.n);
 const data = {
   sweep:json('build/sweep.json'), ...json('build/comparisons.json'), bands:dataset('sidebands').noise,
   histograms:dataset('histograms'), map:dataset('atlas').grid,
@@ -208,7 +209,14 @@ ${read('examples/guide/styles/terms.css')}</style></head>
 <section id="download"><div class="section pair">
   <div><h2>${t.start}</h2><p>${t.get}</p><div class="cta">${mainLink} ${link}</div>
     <small>${t.book}</small></div>
-  <div><p>${t.gpu}</p><p>${t.verify} <a href="${repo}/blob/main/tools/windows-components.txt">${english?'Windows component terms':'Windows 第三方组件条款'} ${arrow}</a></p>
+  <div><p>${t.gpu}</p>
+    <details id="gpu-requirements">
+      <summary>${t.gpuTitle}</summary>
+      <p>${t.gpuModels}</p><p>${t.gpuMethods}</p>
+      <p>${t.gpuModes}<br>${modeCounts.join(english?', ':'、')}</p>
+      <p><a href="${repo}/blob/main/${english?'docs/en/cuda.md':'docs/cuda.md'}">${t.gpuGuide} ${arrow}</a></p>
+    </details>
+    <p>${t.verify} <a href="${repo}/blob/main/tools/windows-components.txt">${english?'Windows component terms':'Windows 第三方组件条款'} ${arrow}</a></p>
     <p class="downloadLinks"><a href="${repo}/blob/main/${english?'README.md':'README_zh.md'}">${t.source} ${arrow}</a>
     <a href="${repo}/releases">${t.versions} ${arrow}</a></p>
   </div>

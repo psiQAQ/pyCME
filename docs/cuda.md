@@ -1,14 +1,32 @@
-# 用 GPU 计算和复算
+# 用图形处理器（graphics processing unit，GPU）计算和复算
 
 [English](en/cuda.md) · **简体中文**
 
-先用七模短时算例确认 CUDA 内核和设备，再比较同一条轨迹的耗时和误差。长扫频的每一步都依赖上一步的复场。下文保留的早期并行计时仅用于理解当时的实验，当前教材按单次仿真依次完成文献对照。
-
 ## 从哪里开始
 
-从[源码启动](#从源码运行)时用下方步骤编译 v3 内核。按编号选择语言和 NVIDIA GPU，先在“示例”中切到七模验证再按 F5，完成后应为 81 帧。默认打开的是完整单孤子扫频，启动只加载工程。旧版本的 [Windows 便携包](windows.md) 和设备镜像使用各自版本的操作说明。
+选用 [Windows v1.0.0 便携包](windows.md)时，如果不清楚显卡型号，先用中央处理器（central processing unit，CPU）版。可选的 GPU 版通过 NVIDIA 统一计算设备架构（Compute Unified Device Architecture，CUDA）计算，已包含 CuPy 和预编译内核，显卡驱动由本机提供。
 
-当前的设备核面向计算能力 8.9 的 NVIDIA 设备 0。此前在 Windows 11 x64、RTX 4070 Ti SUPER、驱动 572.83 上做过实测。没有验证其他设备或最低驱动版本。可选包包含 CuPy 和设备核，显卡驱动由运行机器提供。宿主装有 CUDA Toolkit，移除搜索路径的隔离测试不能代替在没有 Toolkit 的另一台显卡机器上验收。下文实测记录只适用于所列环境。便携包的验证范围见[版本记录](../CHANGELOG.md)。
+**先确认设备。** [加载程序](../pycme/cuda.py)要求 CUDA 可见的第 0 号设备计算能力**恰好为 8.9**（`sm_89`）。计算能力描述硬件支持的指令集。数字更大的显卡也可能需要另一份机器码。如果条件不符，求解器会报错，计算中途不会自动切换后端。
+
+| GeForce 型号 | 计算能力 | v1.0.0 选择建议 |
+|---|---|---|
+| RTX 4070 Ti SUPER | 8.9 | 已在 Windows 11 x64、驱动 572.83 上验收，可选 GPU 版。 |
+| RTX 4050、4060 / 4060 Ti、4070 / 4070 Ti、4080、4090 | 8.9 | 符合架构条件，尚未逐卡实测。先做下方短时验证。 |
+| RTX 20 系及 GTX 1650 Ti、RTX 30 系、RTX 50 系 | 依次为 7.5、8.6、12.0 | 请用 CPU 版。仅升级驱动无法改变显卡架构。 |
+
+可查 [NVIDIA 设备对照表](https://developer.nvidia.com/cuda/gpus)。已安装 NVIDIA 驱动时，也可以在 PowerShell 中执行下面的命令。多显卡电脑上，CUDA 的可见设备顺序可能不同。源码版可用下文的 `python -m pycme cuda-info` 核对实际加载的设备和内核。
+
+```powershell
+nvidia-smi --query-gpu=index,name,compute_cap,driver_version --format=csv
+```
+
+打开“示例 → 七模短时验证”，按 **F5**，运行 80 步后应得到 81 帧。程序默认加载 97 模单孤子扫频，按 F5 才开始计算，完整运行得到 4,761 帧。[从源码运行](#从源码运行)时先按下文编译 v3 内核，再按编号选择语言和 NVIDIA GPU。
+
+[首发验收](../CHANGELOG.md)主机装有 CUDA Toolkit。隔离测试将它移出了搜索路径。尚未在完全没装 Toolkit 的另一台显卡电脑上验证，也未确定最低驱动版本。
+
+### 哪些算法能用显卡
+
+选定步长四阶龙格–库塔法（fourth-order Runge–Kutta method，RK4），搭配快速傅里叶变换（fast Fourier transform，FFT）和 [15 档居中模式窗](#窗口和算法)之一。直接求和与自适应 Dormand–Prince 8(5,3) 方法（DOP853）请用 CPU。比较后端时，用同一初场比较同一条轨迹。下文早期批量计时衡量多条轨迹的总吞吐量，当前教材脚本每条轨迹调用一次求解器。
 
 | 要运行的内容 | 选择 |
 |---|---|
@@ -17,7 +35,11 @@
 | E02 原预设、直接求和、DOP853、非居中窗口 | CPU |
 | E06–E12 的内置 RK4 预设 | CPU 或 GPU。另见 [15 组教材脚本与数值边界](dynamics.md) |
 | 1537 模 Lucas、2049 模 E12 弱辐射复核工程 | CPU。保留原模式窗和步序 |
-| 已有 HDF5 的读取和物理量分析 | CPU 环境即可 |
+| 已有分层数据格式第 5 版（Hierarchical Data Format version 5，HDF5）文件的读取和物理量分析 | CPU 环境即可 |
+
+### 如何对照默认扫频
+
+[v1.0.0 实测](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0)使用 97 模、种子 5 和 95,200 步 RK4，两种后端都复现了五个阶段。每段选取一个时刻停扫，保持失谐，从**相同的复场**重新出发，五段短窗对照的复场最大相对 L₂ 误差为 1.77 × 10⁻⁸。连续扫完整程时，CPU 和 GPU 的复场相对差在归一化时间 T = 51.15 首次超过 10⁻⁶，最大为 1.5971。复现阶段顺序、呼吸周期等观测量，与验证 4,761 帧的复场逐点一致，需要分开判断。
 
 ### 源码版的暗脉冲案例
 
@@ -32,7 +54,7 @@
 | E08-dark-v1 | 257 / 525 | 32000 | 1 | 4.363 | 2.707 | 1.61 |
 | E07-one-v1，种子 42–49 | 129 / 264 | 90000 | 8 | 78.454 | 4.229 | 18.55 |
 
-末行使用程序接口合批，8 个 CPU 进程复用进程池时为 12.756 s，GPU 约快 3.02 倍。桌面标签页仍按全局队列执行。[图 S10 的补充对照](../examples/guide/chapters/cases/E07-lab.md)用了另一器件。该对照的长程复场差未通过 10⁻⁶ 检查，同一 GPU 上的初场末位改变也可放大。后端一致性不能代替步长、模式窗与物理观测量的独立验收。
+末行是旧版同时计算 8 条轨迹的历史记录，8 个 CPU 进程复用进程池时为 12.756 s，GPU 约快 3.02 倍。桌面标签页仍按全局队列执行。[图 S10 的补充对照](../examples/guide/chapters/cases/E07-lab.md)用了另一器件。该对照的长程复场差未通过 10⁻⁶ 检查，同一 GPU 上的初场末位改变也可放大。后端一致性不能代替步长、模式窗与物理观测量的独立验收。
 
 ### 窗口和算法
 
@@ -46,7 +68,7 @@ GPU 使用 `complex128`、固定步长 RK4 和 `fft` 或 `fft-split`。模式窗
 
 主机按全局整步网格计算 RK4 各阶段的失谐、驱动复振幅和模式频移。节点不拆步。采样只读取每 K 个整步的结果，求解继续到最后一个完整步。CuPy 管理数组、流、内存池和同步。每次内核调用最多推进 16 步，按缓冲区容量分段同步，每段最多 4096 步。纯 FFT 基准另用 cuFFT。
 
-单次设备缓冲预算上限为 1 GiB，还受可用显存限制。另给 Python、Qt、驱动和运行库预留空间。仅需要末态时使用 `Simulation.run()` 的默认返回。
+单次设备缓冲预算上限为 1 吉比字节（gibibyte，GiB），还受可用显存限制。另给 Python、Qt、驱动和运行库预留空间。仅需要末态时使用 `Simulation.run()` 的默认返回。
 
 ## 怎样选模式数
 
@@ -66,9 +88,9 @@ N = 2K + 1 对应 −K 到 K 的物理模式。Kerr 项的模号为 i − j + k�
 
 ### 相同步数的端到端测量
 
-下列耗时取自按 μ 递增分配初态微扰的历史实验（`PCG64-normal-pairs-v1`）。源码基准默认从中心向外分配（`PCG64-center-out-v2`）。给模式数、批量或扫频命令加 `--legacy` 可重建旧输入。两种顺序的随机变量分布相同，同一编号的初始复场通常不同。
+下列历史计时使用 64 位置换同余生成器（64-bit permuted congruential generator，PCG64），按 μ 递增分配初态微扰（`PCG64-normal-pairs-v1`）。源码基准默认从中心向外分配（`PCG64-center-out-v2`）。给模式数、批量或扫频命令加 `--legacy` 可重建旧输入。两种顺序的随机变量分布相同，同一编号的初始复场通常不同。
 
-Windows 11，i5-13600KF 单线程，RTX 4070 Ti SUPER，每种配置取预热后三次的中位数。固定 X = 3、D₂/κ = 0.12、α 从 −2 到 3.1，T = 0.375 停扫，算到 0.5。分泵 FFT，双精度 RK4，h = 1/16384，共 8,192 步，取回 33 帧。种子从 42 连续取，RMS = 10⁻⁶，限于 −3 到 3 模。表中耗时单位均为毫秒，末列是 32 条的总时间。单条加速比为 CPU 时间除以 GPU 时间。
+Windows 11，i5-13600KF 单线程，RTX 4070 Ti SUPER，每种配置取预热后三次的中位数。固定 X = 3、D₂/κ = 0.12、α 从 −2 到 3.1，T = 0.375 停扫，算到 0.5。分泵 FFT，双精度 RK4，h = 1/16384，共 8,192 步，取回 33 帧。种子从 42 连续取，噪声均方根（root mean square，RMS）为 10⁻⁶，限于 −3 到 3 模。表中耗时单位均为毫秒，末列是 32 条的总时间。单条加速比为 CPU 时间除以 GPU 时间。
 
 | N | M | CPU 单条 | GPU 单条 | 单条加速比 | GPU 32 条 |
 |---:|---:|---:|---:|---:|---:|
@@ -99,7 +121,7 @@ Windows 11，i5-13600KF 单线程，RTX 4070 Ti SUPER，每种配置取预热后
 
 ## 从源码运行
 
-在 Windows x64 的 Visual Studio x64 Developer PowerShell 中进入仓库根目录。实测编译环境为 CUDA Toolkit 12.3、MSVC 14.39 和 Python 3.12。以下命令将 GPU 和界面依赖装入项目环境，只需源码用户执行。第一个命令不会移除已有的其他可选组。
+在 Windows x64 的 Visual Studio x64 Developer PowerShell 中进入仓库根目录。实测编译环境为 CUDA Toolkit 12.3、Microsoft Visual C++（MSVC）14.39 和 Python 3.12。以下命令将 GPU 和界面依赖装入项目环境，只需源码用户执行。第一个命令不会移除已有的其他可选组。
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
@@ -116,7 +138,7 @@ $env:PYCME_CUDA_IMAGE = (Resolve-Path .venv\cme-device\pycme_sm89.cubin).Path
 .\.venv\Scripts\python.exe -m pycme cuda-info
 ```
 
-看到设备名、`sm_89`、CuPy 版本和内核标识，表示该设备已加载镜像。新开终端请重新设置 `PYCME_CUDA_IMAGE`。只使用自己编译或已核验的设备代码。先试算，再按需启动 GUI。
+看到设备名、`sm_89`、CuPy 版本和内核标识，表示该设备已加载镜像。新开终端请重新设置 `PYCME_CUDA_IMAGE`。只使用自己编译或已核验的设备代码。先试算，再按需启动图形用户界面（graphical user interface，GUI）。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pycme run examples/seven_modes.json --backend cuda --output seven-gpu.h5
@@ -165,7 +187,7 @@ print(gpu.runtime["device"], gpu.runtime["backend"], delta.max())
 - **短时批量**　513 模只取 E03 零失谐制备前 2.5 ns，180 mW、M=1029、分离泵浦模、步长 2.5 ps、1000 步，比较起止两帧。种子同样从 42 起。4 条时两端热测范围重叠，16 和 64 条合批更适合 GPU。这些倍率不能外推到完整 E03 扫频。
 - **独立小 FFT**　在 33、66、257、525、1025、2058 点单条复数正变换中，SciPy 的热中位数为 2.84 至 13.65 µs，CuPy 含往返为 110.34 至 192.24 µs。每档 10 批，CPU 每批 256 次，GPU 往返每批 128 次。输入和输出都在主机时优先用 CPU。完整仿真会在同一线程块内多次使用设备上的数据，避免每次变换都上传和下载。
 
-在上述源码终端中，按需分别运行以下命令。每条命令输出含原始时间和误差的 JSON。`--modes` 使用 32 步合成输入，另测 FFT、Kerr 和右端函数。它不使用扫频案例。纯 FFT 测试还需要 Toolkit 提供的 cuFFT。
+在上述源码终端中，按需分别运行以下命令。原始计时和误差以 JavaScript 对象表示法（JavaScript Object Notation，JSON）输出。`--modes` 使用 32 步合成输入，另测 FFT、Kerr 和右端函数。它不使用扫频案例。纯 FFT 测试还需要 Toolkit 提供的 cuFFT。
 
 ```powershell
 $env:PATH = "$env:CUDA_PATH\bin;$env:PATH"
@@ -220,7 +242,7 @@ $env:OPENBLAS_NUM_THREADS = $env:MKL_NUM_THREADS = $env:OMP_NUM_THREADS = "1"
 
 同一 RK4 设置下整批加速 20.92 倍。三组中每个种子都至少一次观察到明显下降伴随峰区减少。区间来自同一批轨迹，不能视为独立重复。末帧峰区数有 30/32 对相同，全程复场 0/32 对通过。扩大到 129 模并将外侧初值补零，GPU 的明显下降数变成 51。这个对照支持定性机制，不能通过台阶高度唯一反推出孤子数或判定长期稳定。
 
-在同一扫频区间，把可判读的明显下降按半高峰区净减少数量分组。下表给出循环功率下降的中位数，单位为 W，括号内为事件数。循环功率等于腔内能量乘以 FSR。直通端的读数需另行计算。
+在同一扫频区间，把可判读的明显下降按半高峰区净减少数量分组。下表给出循环功率下降的中位数，单位为 W，括号内为事件数。循环功率等于腔内能量乘以自由光谱范围（free spectral range，FSR）。直通端的读数需另行计算。
 
 | 方法 | T = 192～204 少一个 | 少两个 | T = 228～240 少一个 | 少两个 |
 |---|---:|---:|---:|---:|
@@ -272,3 +294,9 @@ $py = ".\.venv\Scripts\python.exe"
 - 研究出现频率时，用相同的种子集合、扫描历史、观测窗口和计数定义。检查步长、模式窗和样本量，再解释两组分布。不能把某个种子的峰数当作跨设备保证。详见[峰区统计](../examples/guide/chapters/cases/E03.md)和[工作区间](../examples/guide/chapters/cases/E04.md)。
 
 若设备不可见、内核缺失或算法不兼容，显示失败后请检查上述条件。源码用户可重新运行 `cuda-info`。便携版请先核对 ZIP 和完整解压目录。需要改用 CPU 时请手动选择并确认后端。程序不会为运行不支持的输入而更改积分算法或精度。
+
+## 能否用同一个下载包覆盖更多显卡
+
+一种控制体积的办法是共用一套 CuPy 和 CUDA 运行库，启动时按架构选取小型内核。作为量级参考，v1.0.0 的 GPU 压缩包为 231,171,373 字节，解压后的 `pycme_sm89.cubin` 内核为 457,248 字节。新增架构后还需重新打包测量实际增量。
+
+可先评估为 GeForce RTX 30 系增加原生 `sm_86` 内核。RTX 50 系需要能生成 `sm_120` 的工具链，例如 [CUDA Toolkit 12.8](https://docs.nvidia.com/cuda/archive/12.8.0/cuda-compiler-driver-nvcc/index.html)。若改用[驱动即时编译并行线程执行代码（Parallel Thread Execution，PTX）](https://docs.nvidia.com/cuda/blackwell-compatibility-guide/index.html)，还需单独衡量首次启动开销和复现性。这些方案均未包含在 v1.0.0 中。每种新架构都应先在实卡上验证内核加载、短程双精度 CPU 对照、各档模式窗和五段扫频，再列为支持。

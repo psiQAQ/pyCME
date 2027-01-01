@@ -83,6 +83,11 @@ for (const lang of ['en', 'zh']) {
     assert.ok(sweep.includes('id="step-18-1"') && sweep.includes('id="run-fixed_power"'));
     assert.ok(html.includes(lang === 'zh' ? '12 个文献实验' : '12 experiments'));
     assert.ok(hrefs.includes('https://github.com/psiQAQ/pyCME/releases/latest'));
+    assert.ok(ids.has('gpu-requirements'));
+    assert.ok(hrefs.includes('https://github.com/psiQAQ/pyCME/blob/main/docs/'+(lang==='en'?'en/':'')+'cuda.md'));
+    assert.ok(html.includes('GeForce RTX 4070 Ti SUPER') && html.includes('8.9'));
+    const counts = JSON.parse(readFileSync(new URL('../../examples/guide/data/windows.json', import.meta.url)));
+    assert.ok(html.includes(counts.map(row=>row.n).join(lang==='en'?', ':'、')));
     const data = scripts.find(value => value.sweep);
     // The embedded JSON rounds signed zero to zero. Compare the exact wire values.
     assert.deepEqual(data.sweep, JSON.parse(JSON.stringify(solver)));

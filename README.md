@@ -36,12 +36,14 @@ Each column shows one round trip in green and its spectrum in blue. All spectra 
 
 ## Download
 
-Read the [Windows component terms](tools/windows-components.txt) before using or redistributing the binaries. Choose an asset listed under [Latest Release](https://github.com/psiQAQ/pyCME/releases/latest). The ZIP files are unsigned. Download the matching `.zip.sha256` file as well.
+Read the [Windows component terms](tools/windows-components.txt) before using or redistributing the binaries. From the [latest release](https://github.com/psiQAQ/pyCME/releases/latest), download **one Windows ZIP and its matching `.zip.sha256` file**. Both packages are unsigned. The desktop already includes the Qt libraries. You can skip the source archives and their separate checksum list.
 
-| Windows x64 ZIP | When to choose it |
+| Windows x64 · v1.0.0 | When to choose it |
 |---|---|
-| `-cpu.zip` | Start here. Includes the desktop application, both books and the E01–E12 studies. No system Python or CUDA installation required. |
-| `-gpu.zip` | Includes the CPU backend and optional graphics processing unit (GPU) acceleration. The tested target is an NVIDIA RTX 4070 Ti SUPER, device 0, compute capability 8.9. E02 offers CPU DOP853 and [CPU or GPU RK4](docs/en/cuda.md#e02). |
+| [`-cpu.zip`](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-cpu.zip) · [checksum](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-cpu.zip.sha256) | Start here. Includes the desktop application, both books and the E01–E12 studies. No system Python or CUDA installation required. |
+| [`-gpu.zip`](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-gpu.zip) · [checksum](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-gpu.zip.sha256) | Includes CPU and optional graphics processing unit (GPU) acceleration. Tested on a GeForce RTX 4070 Ti SUPER. The first NVIDIA device visible to CUDA must have [compute capability](docs/en/cuda.md "The device instruction set required by the bundled kernel.") exactly 8.9. |
+
+Other 8.9 cards such as the RTX 4060, 4070, 4080 and 4090 match the architecture check but have not been tested individually. Use CPU for RTX 20, 30 and 50 series cards. [Check your card and the 15 mode counts](docs/en/cuda.md). E02 supports CPU DOP853 and [CPU or GPU RK4](docs/en/cuda.md#e02).
 
 In PowerShell, run the following from the folder containing both files. Change the filename if needed. Stop if the checksum differs. The 256-bit Secure Hash Algorithm (SHA-256) checks file integrity. It does not establish the identity of the publisher.
 
@@ -61,7 +63,7 @@ The desktop initially loads only the project parameters.
 4. Choose **Examples → Fixed-power sweep**. Run the supplied inputs on CPU. Compare the pulse shape and spectrum at samples 241 and 641. The sweep has stopped, but the field is still evolving.
 5. Choose **File → Export → Current spectrum CSV** to save one frame or **Result HDF5** to save the trajectory in Hierarchical Data Format version 5 (HDF5). Press **Ctrl+Shift+S** to save the current inputs separately. Use new filenames outside the application folder.
 
-Press **F1** for the matching offline book. See the [Windows guide](docs/en/windows.md) for troubleshooting and [projects, sweeps and sampling](docs/en/projects.md) to use your own measurements.
+Press **F1** for the matching offline book. For the new term explanations, use the [online edition](https://notes.psiqaq.cn/pyCME/guide/en/) or [build the current book](examples/guide/README.md). See the [Windows guide](docs/en/windows.md) for troubleshooting and [projects, sweeps and sampling](docs/en/projects.md) to use your own measurements.
 
 ## Installation from source
 
