@@ -1,10 +1,38 @@
 # Changelog · 版本记录
 
-[English](#v010) · [简体中文](#v010-中文版)
+[English](#v100) · [简体中文](#v100-中文版)
 
-## v0.1.0
+## v1.0.0
 
-The first pyCME release series covers a single pumped Kerr mode family. Check [GitHub Releases](https://github.com/psiQAQ/pyCME/releases) for published files. A local build may have the same version number as a public one. Compare `BUILD.json` and the archive checksum when reproducing a run.
+First public release. [Windows downloads](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) · [Getting started](README.md) · [Textbook](https://notes.psiqaq.cn/pyCME/guide/en/)
+
+- Follow one 97-mode sweep from the primary comb through modulation instability, breathing, a stable single soliton and loss of the pulse. Press **F5** to start. The seven-mode benchmark remains under **Examples**.
+- Edit detuning and power independently for each pump. Choose its mode, initial phase and interpolation. RK4 records every K steps. The output grid and final integrated field are reported separately.
+- Compare power, individual comb lines and pump controls on linked plots. Save pump paths in project JSON v5 and trajectories in HDF5 v4. Keep the input, actual phases, environment and device with each result.
+- Run one configuration per call from Python or the CLI. The default response contains a summary and final state. The bilingual offline book covers E01–E12, includes downloadable Python scripts and provides a [machine-readable index](examples/guide/script-index.json) for reproducing studies in a source environment.
+- The unsigned Windows x64 ZIPs include the desktop and both books. Choose CPU for general use. CUDA targets device 0 with compute capability 8.9. DOP853 and direct summation require CPU. See [component licenses](tools/windows-components.txt) and [GPU limits](docs/en/cuda.md).
+
+**Numerical scope.** Short-window field agreement and convergence of selected observables do not guarantee identical long trajectories. In the development sweep, the CPU and CUDA fields first exceeded a relative L₂ difference of 10⁻⁶ at T = 51.15, reaching 1.5971. Record the actual backend and time window. Historical book datasets retain the version that produced them.
+
+## v1.0.0 中文版
+
+首次公开发布。[Windows 下载](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) · [入门说明](README_zh.md) · [在线教材](https://notes.psiqaq.cn/pyCME/guide/zh/)
+
+- 按 **F5** 启动默认的 97 模连续扫频，沿同一条轨迹观察主梳、调制不稳定、呼吸、稳定单孤子和扫出孤子范围。七模短时验证保留在“示例”菜单。
+- 各束泵浦可独立指定梳齿、初相位和插值方式，分别编辑失谐和输入功率。RK4 每隔 K 步采样，分别记录采样序列与实际积分末态。
+- 联动查看功率、单根梳齿与泵浦控制量。带泵浦路径的工程使用 JSON v5，轨迹使用 HDF5 v4。复算时保留输入、实际相位、环境及设备信息。
+- Python 和命令行每次运行一个工程，默认返回摘要和末态。双语离线教材覆盖 E01–E12，提供可导出的 Python 脚本和[机器可读索引](examples/guide/script-index.json)，可在源码环境自行组织多次计算。
+- Windows x64 双包均未签名，内含桌面程序和两种语言的教材。一般用户推荐 CPU 版。CUDA 版面向计算能力 8.9 的第 0 号设备，DOP853 和直接求和需选 CPU。详见[组件许可](tools/windows-components.txt)和 [GPU 限制](docs/cuda.md)。
+
+**数值适用范围**　短时复场一致、部分观测量收敛，仍可能伴随长轨迹分离。开发阶段默认扫频的 CPU 与 CUDA 复场相对 L₂ 差在 T = 51.15 首次超过 10⁻⁶，最大为 1.5971。请记录实际后端与观测窗口。教材历史数据保留产生这些结果时的软件版本。
+
+## 0.1.0 · Internal builds / 内部测试版
+
+Earlier development builds were never published as GitHub Releases. Their feature lists describe those builds only.
+
+以下内容仅记录当时的内部构建，未发布为 GitHub 正式版本。
+
+### English notes
 
 ### Desktop and data
 
@@ -25,9 +53,7 @@ The first pyCME release series covers a single pumped Kerr mode family. Check [G
 - Separate [Windows x64 archives](docs/en/windows.md) contain both languages and both textbooks. Verify the matching `.zip.sha256` before extracting. The application is unsigned. Update checks run only on request. The program never installs updates.
 - The [MIT license](LICENSE) covers pyCME. Review the [Windows component terms](tools/windows-components.txt) and the source archives for replaceable Qt libraries. See the [source instructions](README.md#installation-from-source) to build your own environment.
 
-## v0.1.0 中文版
-
-首版研究单模式族、单泵浦 Kerr 微腔。公开附件以 [GitHub 发布页](https://github.com/psiQAQ/pyCME/releases)为准。同一版本号可能对应多次本地构建。复现实验时请同时核对 `BUILD.json` 和压缩包校验值。
+### 中文记录
 
 ### 桌面与数据
 

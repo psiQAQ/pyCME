@@ -1,8 +1,8 @@
-# Windows x64 便携版 · v0.1.0 发布候选
+# Windows x64 便携版 · v1.0.0
 
 [English](en/windows.md) · **简体中文**
 
-以下步骤适用于 v0.1.0 本地候选包。正式版及可用的 CPU、GPU 附件以 [GitHub 最新正式发布](https://github.com/psiQAQ/pyCME/releases/latest)页面实际列出的文件为准。候选包未签名。请从可信来源获取 ZIP 和校验文件，保留系统的安全检查。SHA-256 用于核对文件完整性，不能代替发布者签名。
+以下步骤适用于 v1.0.0 便携包。CPU、GPU 附件以 [GitHub 最新正式发布](https://github.com/psiQAQ/pyCME/releases/latest)页面实际列出的文件为准。两个版本均未签名。请从可信来源获取 ZIP 和校验文件，保留系统的安全检查。SHA-256 用于核对文件完整性，不能代替发布者签名。
 
 使用或转发便携版前，请阅读[第三方组件条款](../tools/windows-components.txt)。微软运行库与可选 CUDA 组件的条款各自适用于相应组件。Qt 及其 Python 绑定的对应源码和动态库替换方法也列在该文件中。pyCME 自身的源码继续采用 [MIT 许可证](../LICENSE)。
 
@@ -28,15 +28,15 @@ npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-f
 审核许可后按顺序执行，每条命令成功后再执行下一条。每次为构建指定新目录。打包验证成功会替换 `dist` 中同版本、同类型的 ZIP 和校验文件。若旧实验依赖某次具体构建，请先保留对应的 ZIP 和校验文件。
 
 ```powershell
-.\.venv\Scripts\python.exe -B tools/build_windows.py build/cpu/v0.1.0
-.\.venv\Scripts\python.exe -B tools/package_windows.py build/cpu/v0.1.0 build/notice-inputs
+.\.venv\Scripts\python.exe -B tools/build_windows.py build/cpu/v1.0.0
+.\.venv\Scripts\python.exe -B tools/package_windows.py build/cpu/v1.0.0 build/notice-inputs
 ```
 
 打包 GPU 版时，在 x64 Visual Studio 2022 开发者 PowerShell 中启用 MSVC 14.39，将 `CUDA_PATH` 指向 CUDA Toolkit 12.3.2。详见 [GPU 运行条件](cuda.md)。
 
 ```powershell
-.\.venv\Scripts\python.exe -B tools/build_windows.py --gpu build/gpu/v0.1.0
-.\.venv\Scripts\python.exe -B tools/package_windows.py build/gpu/v0.1.0 build/notice-inputs
+.\.venv\Scripts\python.exe -B tools/build_windows.py --gpu build/gpu/v1.0.0
+.\.venv\Scripts\python.exe -B tools/package_windows.py build/gpu/v1.0.0 build/notice-inputs
 ```
 
 核对 ZIP 后，按下文步骤验收解压程序。分发时应一并提供 `build/redistribution` 中五份未修改的对应源码与校验文件。
@@ -52,10 +52,10 @@ GPU 包含 CPU 路径和预编译的设备核。CPU 包不带 CuPy 运行库。�
 
 ## 解压与试算
 
-在 ZIP 和校验文件所在目录打开 PowerShell。下面以 CPU 包为例。核对 GPU 包时，把第一行末尾的文件名改为 `pyCME-0.1.0-windows-x64-gpu.zip`。若命令报错或两份摘要不符，请停止使用这份文件。
+在 ZIP 和校验文件所在目录打开 PowerShell。下面以 CPU 包为例。核对 GPU 包时，把第一行末尾的文件名改为 `pyCME-1.0.0-windows-x64-gpu.zip`。若命令报错或两份摘要不符，请停止使用这份文件。
 
 ```powershell
-$zip = '.\pyCME-0.1.0-windows-x64-cpu.zip'
+$zip = '.\pyCME-1.0.0-windows-x64-cpu.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
     throw 'ZIP 校验失败'

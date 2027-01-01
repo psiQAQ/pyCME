@@ -1,4 +1,4 @@
-pyCME 0.1.0 · Windows x64 CPU
+pyCME 1.0.0 · Windows x64 CPU
 
 使用前请阅读 COMPONENTS.txt 和 NOTICE.txt 中的第三方组件条款。
 核对同名 .zip.sha256 后，完整解压 ZIP。保留 pyCME.exe 旁边的 _internal 目录。

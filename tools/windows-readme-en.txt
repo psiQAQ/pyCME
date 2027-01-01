@@ -1,4 +1,4 @@
-pyCME 0.1.0 · Windows x64 CPU
+pyCME 1.0.0 · Windows x64 CPU
 
 Getting started
 

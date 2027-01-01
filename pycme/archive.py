@@ -1,4 +1,4 @@
-"""HDF5 format 1 (SI), 2 (dimensionless) and 3 (segmented in either representation)."""
+"""HDF5 formats 1 (SI), 2 (dimensionless), 3 (segmented) and 4 (pump paths)."""
 
 import csv
 from types import MappingProxyType

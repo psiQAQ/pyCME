@@ -42,7 +42,7 @@ Read the [Windows component terms](tools/windows-components.txt) before using or
 In PowerShell, run the following from the folder containing both files. Change the filename if needed. Stop if the checksum differs. SHA-256 checks file integrity. It does not establish the identity of the publisher.
 
 ```powershell
-$zip = 'pyCME-0.1.0-windows-x64-cpu.zip'
+$zip = 'pyCME-1.0.0-windows-x64-cpu.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 ```

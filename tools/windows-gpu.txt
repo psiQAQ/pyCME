@@ -1,4 +1,4 @@
-pyCME 0.1.0 · Windows x64 GPU
+pyCME 1.0.0 · Windows x64 GPU
 
 本包默认选择“GPU · CUDA”。限设备 0、计算能力 8.9，本机验证目标为 RTX 4070 Ti SUPER。
 需要能加载设备核的 NVIDIA 驱动。包内含 CuPy 和预编译内核，不带显卡驱动。

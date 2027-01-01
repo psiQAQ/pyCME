@@ -42,7 +42,7 @@ pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程�
 在下载目录打开 PowerShell，按实际文件名修改第一行。若校验不一致，请停止使用这份文件。SHA-256 用于检查文件完整性，无法证明发布者身份。
 
 ```powershell
-$zip = 'pyCME-0.1.0-windows-x64-cpu.zip'
+$zip = 'pyCME-1.0.0-windows-x64-cpu.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 ```

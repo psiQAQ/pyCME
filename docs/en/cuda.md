@@ -8,7 +8,7 @@ Start with the short seven-mode run to check the CUDA kernel and device. Compare
 
 Follow [the source instructions](#running-from-source) to compile the v3 kernel. Select a language and NVIDIA GPU by number. From Examples open the seven-mode check and press F5. Expect 81 frames. Startup loads the full single-soliton sweep and waits for you to run it. Follow the corresponding version's notes for older [Windows packages](windows.md) and device images.
 
-The current kernels target NVIDIA device 0 with compute capability 8.9. Earlier measurements used Windows 11 x64, an RTX 4070 Ti SUPER and driver 572.83. Other devices and the minimum driver version remain unverified. The optional package includes CuPy and the device kernels. The host supplies the graphics driver. The test host had the CUDA Toolkit installed. The isolation test removed the Toolkit from the search path. A separate test on a GPU machine without the Toolkit is still needed. The measurements below apply to the stated environment and do not establish distribution readiness of the v0.1.0 candidate.
+The current kernels target NVIDIA device 0 with compute capability 8.9. Earlier measurements used Windows 11 x64, an RTX 4070 Ti SUPER and driver 572.83. Other devices and the minimum driver version remain unverified. The optional package includes CuPy and the device kernels. The host supplies the graphics driver. The test host had the CUDA Toolkit installed. The isolation test removed the Toolkit from the search path. A separate test on a GPU machine without the Toolkit is still needed. The measurements below apply to the stated environment. Check the [release notes](../../CHANGELOG.md) for the scope of the Windows packages.
 
 | Workload | Backend |
 |---|---|

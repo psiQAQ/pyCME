@@ -9,6 +9,8 @@ from zipfile import ZipFile
 
 import pytest
 
+from pycme.version import __version__
+
 
 def test_python_notices_cover_embedded_libraries_and_check_all_inputs():
     from tools.windows_notices import REVIEWED, TEXTS
@@ -79,7 +81,7 @@ def package(tmp_path, monkeypatch):
         (app / "_internal" / "resource.txt").write_bytes(b"resource")
         (app / "pyCME.exe").write_bytes(content)
         (app / "binaries.json").write_bytes(b"{}")
-        info = {"version": "0.1.0"}
+        info = {"version": __version__}
         if target == "gpu":
             info["cuda"] = {"compute": "sm_89"}
         (app / "BUILD.json").write_text(json.dumps(info), encoding="utf-8")
@@ -107,13 +109,13 @@ def test_packages_land_in_repository_dist_across_build_directories(tmp_path, pac
     package("cpu", b"CPU")
     package("gpu", b"GPU")
     for target in ("cpu", "gpu"):
-        path = tmp_path / "repo" / "dist" / f"pyCME-0.1.0-windows-x64-{target}.zip"
+        path = tmp_path / "repo" / "dist" / f"pyCME-{__version__}-windows-x64-{target}.zip"
         with ZipFile(path) as archive:
             assert archive.read("pyCME/pyCME.exe") == target.upper().encode()
             en = archive.read("pyCME/README.txt").decode()
             zh = archive.read("pyCME/使用说明.txt").decode()
             for readme in (en, zh):
-                assert "0.1.0" in readme and target.upper() in readme.splitlines()[0]
+                assert readme.splitlines()[0] == f"pyCME {__version__} · Windows x64 {target.upper()}"
                 assert "guide" in readme and "NOTICE.txt" in readme
             notice = archive.read("pyCME/NOTICE.txt").decode()
             assert "LGPL" in notice and "libffi 3.4.2" in notice

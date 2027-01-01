@@ -8,7 +8,7 @@ import numpy as np
 import scipy
 
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
 
 
 def machine():

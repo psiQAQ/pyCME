@@ -1,4 +1,4 @@
-pyCME 0.1.0 · Windows x64 GPU
+pyCME 1.0.0 · Windows x64 GPU
 
 The default backend is CUDA on NVIDIA device 0, compute capability 8.9.
 The test target is an RTX 4070 Ti SUPER. A compatible driver is required.

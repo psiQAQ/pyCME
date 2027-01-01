@@ -53,6 +53,8 @@ def test_update_check_accepts_only_well_formed_final_releases():
     def body(tag, **flags):
         return json.dumps({"tag_name": tag, "prerelease": False, "draft": False, **flags}).encode()
 
+    assert release_status(200, body(f"v{__version__}")) == ("current", __version__)
+    assert release_status(200, body("v1.0.0"), "0.1.0") == ("new", "1.0.0")
     assert release_status(200, body("v0.1.10"), "0.1.9") == ("new", "0.1.10")
     assert release_status(200, body("v0.1.0"), "0.1.0") == ("current", "0.1.0")
     assert release_status(200, body("v0.1.0"), "0.2.0") == ("ahead", "0.1.0")

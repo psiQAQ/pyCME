@@ -1,8 +1,8 @@
-# Windows x64 portable builds · v0.1.0 release candidate
+# Windows x64 portable builds · v1.0.0
 
 [简体中文](../windows.md) · **English**
 
-These instructions apply to the local v0.1.0 candidate builds. Check [the latest GitHub release](https://github.com/psiQAQ/pyCME/releases/latest) for the actual public version and available CPU and GPU assets. The candidates are unsigned. Obtain both the ZIP and its checksum from a trusted source and keep system security checks enabled. SHA-256 verifies file integrity. It cannot authenticate the publisher.
+These instructions apply to the v1.0.0 portable builds. Check [the latest GitHub release](https://github.com/psiQAQ/pyCME/releases/latest) for the actual public version and available CPU and GPU assets. Both packages are unsigned. Obtain both the ZIP and its checksum from a trusted source and keep system security checks enabled. SHA-256 verifies file integrity. It cannot authenticate the publisher.
 
 Before using or redistributing a portable build, read the [component terms](../../tools/windows-components.txt). The terms for Microsoft's runtime and the optional CUDA libraries apply only to their respective components. For Qt and its Python bindings, the same file explains how to get the matching source archives and replace the shared libraries. The original pyCME sources retain the [MIT license](../../LICENSE).
 
@@ -28,15 +28,15 @@ npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-f
 Review the notices, then run each command only after the previous one succeeds. Choose new build directories each time. Packaging replaces the same version and edition in `dist` after verification. Preserve the ZIP and its checksum first if older simulations depend on that exact build.
 
 ```powershell
-.\.venv\Scripts\python.exe -B tools/build_windows.py build/cpu/v0.1.0
-.\.venv\Scripts\python.exe -B tools/package_windows.py build/cpu/v0.1.0 build/notice-inputs
+.\.venv\Scripts\python.exe -B tools/build_windows.py build/cpu/v1.0.0
+.\.venv\Scripts\python.exe -B tools/package_windows.py build/cpu/v1.0.0 build/notice-inputs
 ```
 
 For the optional GPU edition, use an x64 Visual Studio 2022 developer PowerShell with MSVC 14.39 and `CUDA_PATH` set to CUDA Toolkit 12.3.2. See [GPU requirements](cuda.md).
 
 ```powershell
-.\.venv\Scripts\python.exe -B tools/build_windows.py --gpu build/gpu/v0.1.0
-.\.venv\Scripts\python.exe -B tools/package_windows.py build/gpu/v0.1.0 build/notice-inputs
+.\.venv\Scripts\python.exe -B tools/build_windows.py --gpu build/gpu/v1.0.0
+.\.venv\Scripts\python.exe -B tools/package_windows.py build/gpu/v1.0.0 build/notice-inputs
 ```
 
 Check the ZIP, verify the extracted app as described below, and keep the five unmodified source archives and checksums in `build/redistribution` with any binary distribution.
@@ -52,10 +52,10 @@ The GPU build includes the CPU implementation and precompiled device kernels. Th
 
 ## Extract and run a first check
 
-Open PowerShell in the folder containing the ZIP and its checksum file. The example below checks the CPU package. For the GPU package, replace the filename on the first line with `pyCME-0.1.0-windows-x64-gpu.zip`. If the command fails or the hashes differ, stop using the file.
+Open PowerShell in the folder containing the ZIP and its checksum file. The example below checks the CPU package. For the GPU package, replace the filename on the first line with `pyCME-1.0.0-windows-x64-gpu.zip`. If the command fails or the hashes differ, stop using the file.
 
 ```powershell
-$zip = '.\pyCME-0.1.0-windows-x64-cpu.zip'
+$zip = '.\pyCME-1.0.0-windows-x64-cpu.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
     throw 'ZIP checksum mismatch'

@@ -45,7 +45,7 @@ builds, get the matching sources alongside the Windows archives on the
 release page. Local builds use the same files in build/redistribution/.
 For the original URLs see licenses/sources.json. For sizes and checksums
 consult Qt's download indexes and licenses/Qt-6.12.1-SHA256SUMS.txt.
-https://github.com/psiQAQ/pyCME/releases/tag/v0.1.0
+https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0
 
 The five upstream tar.xz files contain source and build scripts. Use the
 64-bit MSVC 2022 shared release configuration and matching Python 3.12 ABI.
