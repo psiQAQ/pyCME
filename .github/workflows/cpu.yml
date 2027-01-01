@@ -24,6 +24,11 @@ jobs:
         with:
           version: "0.11.19"
           enable-cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.19.0"
+          package-manager-cache: false
+      - run: npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
       - run: uv sync --locked --managed-python --python 3.12.13
       - run: uv run --no-sync python -m pytest -q -W error
       - run: uv run --no-sync python -m pytest -q -W error -s tests/release_sweep.py

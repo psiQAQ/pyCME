@@ -36,6 +36,7 @@ jobs:
       - run: uv sync --locked --managed-python --python 3.12.13 --extra gui
       - run: npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-fund
       - run: npm.cmd --prefix tools/guide test
+      - run: uv run --no-sync python -c "import PySide6.QtWidgets, pyqtgraph"
       - run: uv run --no-sync python -m pytest -q -W error
       - run: uv run --no-sync python -m tools.sweep
       - run: npm.cmd --prefix tools/guide run site

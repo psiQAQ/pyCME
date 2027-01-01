@@ -8,6 +8,7 @@ import pytest
 
 @pytest.fixture(scope="session")
 def qt_app():
+    pytest.importorskip("PySide6", reason="requires the gui extra")
     from PySide6 import QtGui, QtWidgets
 
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
