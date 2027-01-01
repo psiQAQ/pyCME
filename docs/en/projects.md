@@ -1,10 +1,10 @@
 # Managing inputs, dispersion and scans
 
-[简体中文](../projects.md) · **English** · [Analyze existing results and run case studies](dynamics.md)
+[简体中文](../projects.md) · **English** · [Analyze a trajectory and reproduce figures](dynamics.md) · [Script index](../../examples/guide/script-index.json)
 
 ## Two input conventions with a common solver
 
-Choose **File → New project** (Ctrl+N) to start with a device or an independent normalized model. Set the mode count and select a sweep or a fixed operating point. During a sweep the device holds incident power P constant. The normalized model holds X = |F|² constant. Detuning still changes in both.
+Choose **File → New project** (Ctrl+N) for a device or an independent normalized project. Start with a fixed point or ramp and edit each laser under **Pumps and sweep paths**. Use power for a device and X = |F|² for normalized inputs.
 
 The new project dialog uses the default backend in global preferences. Enter a CPU mode count or choose a GPU window from the list. With saved defaults selected, the template fixes the mode count and protocol. If the GPU cannot use that window, the project keeps its input. Select CPU or explicitly choose a compatible window after opening it.
 
@@ -13,61 +13,56 @@ The new project dialog uses the default backend in global preferences. Enter a C
 | Center frequency, FSR, second-order dispersion | THz, GHz and MHz, respectively, each after division by 2π |
 | Single-photon shift, intrinsic loss, external coupling | g₀/2π in Hz/photon, κ₀/2π and κₑₓ/2π in MHz |
 | Pump power, detuning and phase | mW, MHz and fraction of a cycle. A phase of 0.25 means π/2. Red detuning is positive |
-| Slow time and RK4 step size | μs and ps. The dimensionless time is T = κt/2 |
-| Normalized input | α = 2Δ₀/κ, d₂ = D₂/κ, X = 8g₀κₑₓP/(κ³ℏωₚ), with κ the total linewidth of the pumped mode |
+| Slow time and RK4 step | μs and ps. Normalized slow time T = κᵣt/2 |
+| Normalized input | α = 2Δ/κᵣ, d₂ = D₂/κᵣ, X = 8g₀κₑₓP/(κᵣ³ℏωₚ). κᵣ is the loaded linewidth of the common reference mode and κₑₓ the coupling rate of the driven mode |
 
-The **Device** and **Normalized** buttons at the top left select independent sets of inputs, results and sample positions. The first switch from a valid device copies the inputs once and evaluates X at the starting pump frequency. Switch back to recover the original device. On later visits, keep the normalized draft (the default), convert again, use defaults or cancel. A normalized file with no device draft starts the device side from defaults. Normalized values never overwrite device parameters.
+**Device** and **Normalized** keep separate inputs, results and frame positions. Conversion maps each explicit power node to X at the laser frequency at that instant, then connects the new values according to the power column. Return to the device to recover the original inputs. Subsequent switches can reuse the copy or regenerate it. Dimensionless inputs alone cannot determine a device uniquely.
 
 For example, both versions of the fixed-power sweep go from α = −2 to 3.1. With fixed P, X changes by about 2.636 ppm as the photon energy changes. See the [fixed-power example](fixed-power.md) for the constant-X approximation and the differences between the trajectories. For a normalized intensity plot alone, change the fast-time ordinate in the current device. Switching input systems selects a separate calculation.
 
 Use **File → Save project as** (Ctrl+Shift+S) to write the active side's inputs to a new JSON file. After an edit, the dispersion preview shows the current input. Other result plots, HDF5 exports and spectrum CSV files still refer to the last run. Press F5 to run the new inputs before exporting their results. To use these parameters in new projects, choose **Settings → Use current parameters for new projects**. Open projects, literature presets and past results retain their original parameters. Save each side separately to keep both. Closing or replacing an edited draft prompts you to handle its changes.
 
-In an uncalibrated model, the internal scales serve only to reuse the same CME integrator. Run this example in an environment containing pyCME to reconstruct dimensionless time and the complex modal field.
+## Edit several pumps
 
-```python
-from pathlib import Path
-from pycme.normalized import normalized_project, scales
-from pycme.grid import GridSpec, run_grid, save_grid, load_grid, hold_points
+Open the [multi-pump project](../../examples/multi_pump.json) and click **Edit nodes**. Pump 1 drives μ = 0, pumps 2 and 3 share μ = 2. Complex drives on a shared mode add before taking intensity. Compare the cavity and port readings at half a turn of relative phase with an in-phase input.
 
-p = normalized_project(modes=97, stop=.05, finish=.1, samples=21)
-rate, factor = scales(p.model)
-r = p.run()
-T, u = r.time * rate, r.amplitudes * factor
+1. Use − and + by the total to remove the selected pump or append one. The arrows beside its number change selection. Numbering starts at one and closes gaps after removal. Each laser can target any retained mode. Curves follow surviving pumps. Reselect a source when its pump is removed.
+2. Time starts at zero with both detuning and power specified. Later rows can define either quantity or both. Grey italic values preview independent interpolation and remain blank on export. Committing a decimal time sorts the whole row. Each pump needs distinct times.
+3. Each target has its own arrival rule. The default is linear. For an abrupt switch-off set power to zero and select **Hold then jump** for power. Detuning has an independent rule. Each column holds its final value through the latest node of any pump. The preview follows the current laser by default, with solid detuning on the left and dashed power on the right. Expand the group list for several pumps or select all.
+4. Enter phase in turns. Files store radians. Fixed phases keep the input, locked random phases keep the draw until redrawn, and per-run random phases are drawn on submission. Preserve the realized initial field and all phases for replay. Viewing a result never redraws them.
 
-spec = GridSpec((-2, 0, 2), (2, 3), duration_s=.1/rate, samples=21,
-                units="normalized", mode="scan")
-scan = run_grid(p, spec)
-path = Path("six-points.h5")
-save_grid(path, scan)
-loaded = load_grid(path)
-held = hold_points(loaded, [0, 3], duration_s=.05/rate, samples=11)
-print(len(loaded.points), len(held.points), held.status)
-```
+**Display and locking.** Positive detuning places the laser below the reference. Switching the display between the driven cold resonance and the equidistant grid preserves the laser path. On a device edit, the default cold-detuning lock follows the resonance. Alternatively lock absolute laser frequency after calibration or normalized grid offset without calibration. The common reference defaults to μ = 0 and may be any retained mode with positive linewidth. Read-only local α uses each driven mode’s own linewidth.
 
-The first run should print `6 2 completed`. Change the path before saving again. This short example checks data flow. The 11 hold samples are insufficient for classification. The Python scan API measures duration in the solver’s internal seconds, so divide dimensionless time by rate. The desktop uses T directly.
+**Exchange paths.** Export all pumps to UTF-8 JSON for complete node metadata or UTF-8 CSV for editing rows. Keep headers, units, pump numbers and repeated per-pump fields consistent. Use decimal points. Import replaces the paths in the dialog. Apply to update the project. Save the entire project for replay because a path file omits the device, initial field and solver.
+
+## Integration and sampling
+
+For RK4 set the step h and positive integer K. For endpoint t the step count is n = floor(t/h) and the terminal time is nh. Save the initial frame and every Kth step, at frequency 1/(Kh), for 1 + floor(n/K) frames. Discard the substep remainder. All whole steps after the last sample still contribute to the terminal state. The derived readings are read-only.
+
+With h = 0.1, K = 4 and t = 1.05, ten steps reach 1.0 and only 0, 0.4 and 0.8 are saved. A node at 0.13 is red because it misses a step, 0.2 is blue because it hits an unsampled step, and 0.4 is green. Hover to inspect the nearest step and sample. Snap one row or all rows of the selected pump. Conflicting rows keep their times. Moving the last node can change the planned duration.
+
+Without snapping, RK4 queries the paths at its stage times and does not split a step at a node. A jump takes its new value at the target time. Short changes can be missed. Reduce h to check integration and K to check observation. With fixed realized inputs on one backend, changing K alone preserves shared RK4 frames and the terminal state. CPU DOP853 chooses steps by tolerance, segments at nodes and samples at the specified output interval. There is no fixed step to align to.
 
 ## Sweep from noise to soliton extinction
 
-The source launcher opens [Soliton formation and extinction](../../examples/soliton_sweep.json) with 97 modes and the complex initial field for seed 54. Press **F5** to integrate. Reopen the project under **Examples**. Run the defaults first.
+The source launcher loads [Soliton formation and loss](../../examples/soliton_sweep.json), 97 modes with seed 5. Press F5 to start a continuous run of 95200 steps.
 
 1. Read slow time T along the evolution map. Detuning α is marked above the observation windows. Switch between intensity and spectrum without losing the current frame. Click a time to move all three plots together. The color scale stays fixed throughout each view.
 2. Visit the primary comb, irregular MI, breather, single soliton and final continuous wave. If a stable single soliton is detected, the display opens in that window. The reference run has 4761 frames and selects frame 3941. The pump remains on after extinction. Changing the inputs may remove a stage. Use **Evidence** and the stage CSV for the measured windows, criteria and readings.
-3. Use **Edit sweep path** to inspect, insert or remove interior points. Enter T and α in the normalized panel or μs and MHz in the device panel. Set the start, end of the ramp and final simulation time on the main panel. Equal successive detunings make a hold. Other segments are linear. The same field evolves continuously. Stage classification needs four internal holds followed by a final observation window. Insufficient sampling leaves decisions unresolved.
-4. Save the inputs as a project JSON. The optional `scan.knots` array stores increasing `[time in s, detuning in rad/s]` pairs strictly between `start_s` and `stop_s`. Omitting it selects a single linear ramp. Export the result HDF5 to retain every complex field. Reopening it runs the window analysis again.
+3. Try holds and reversals in the node table. With identical initial conditions, steps and phases, compare K = 20 and K = 80 on the original path. These give 4761 and 1191 frames. The coarser output leaves several windows including breathing unresolved because there are too few observations.
+4. Save the project and export a result HDF5. The project retains nodes. The result stores the fields at saved times and the realized inputs.
 
-### Can the captured pulse recover?
+### Does a captured soliton recover?
 
-Keep the completed run open or load its result HDF5. Under **Examples → Single-soliton stability**, select a source, a frame inside the stable window and a duration. The defaults evolve a control and 18 perturbed fields at the pump and detuning of that frame. Select **Run study**, then choose a row to compare the raw and translation-aligned relative errors in the complex field. One soliton must persist throughout the final window and the maximum aligned error must be at most one tenth of the initial perturbation. See [Section 20.5](../../examples/guide/en/chapters/20.md).
+Run the [sweep script](../../examples/guide/scripts/sweeps.py) with `--case sweep-stability`. Start the control and perturbed runs from the same representative single-soliton frame. Hold detuning and power and check recovery. Add `--full` for three kick sizes.
 
-### Does a new initial field lead to capture?
+### Does another initial field lead to capture?
 
-Choose **Examples → Single-soliton capture**. Check the project input, first seed, number of trials, perturbation levels, backend and budget. Select **Run study**. The defaults repeat 83 sweeps from the beginning, with one control, 18 nearby initial fields and independent seeds 1000–1063. Read the single-soliton and all-five counts separately. A run can reach a single soliton even when breathing is unresolved. See [Section 25.6](../../examples/guide/en/chapters/25.md).
-
-Start either study separately. Stopping keeps the trials already analyzed. The study JSON stores actual initial fields, settings, runtime information and readings. Stability records include both error traces and shifts. Use **Open trial input** to inspect the conditions or **Replay selected** to recalculate a full trajectory and export its HDF5. In a capture study, **Compare runs** reads another matching JSON, checks the paired initial fields and compares decisions. The CSV keeps one row for every trial, including pending ones.
+Use `--case sweep-initial --full` to perturb a common launch and `--case sweep-capture` for independent noise, eight seeds by default. Retain unresolved outcomes. Count single-soliton capture separately from observing all five stages. See the [script directory](../../examples/guide/README.md) for commands, figures and CSV.
 
 ## Compare runs in tabs
 
-- Opening a project, example or literature preset creates a tab. These share a limit of ten. The 2D scan, seed ensemble and operating-region review each have one additional tab.
+- Open a project or example in a new tab. Up to ten tabs can be open at once.
 - Use **Duplicate** (Ctrl+Shift+D) to copy both input drafts. Edit the copy and press F5. The application runs one request at a time in submission order. Both waiting and running requests lock the source inputs. Shift+F5 withdraws the selected waiting job or requests a stop for the selected running job. Results stay with the submitting tab.
 - Ctrl+W closes the current tab. Click a section heading to collapse it or drag to reorder it. F1 and the **Offline guide** button at the lower right open the relevant chapter. Source users can also rebuild the guide from **Help**.
 
@@ -79,13 +74,14 @@ Start either study separately. Stopping keeps the trials already analyzed. The s
 4. A regular centered CPU window accepts 1 to 32767 modes. An even entry advances to the next odd count. The GPU lists only [compiled windows](cuda.md), and cases with required mode counts lock the field. Input tables, the initial field and memory can impose narrower limits. Existing asymmetric tables can keep or restore their original span.
 5. Reducing a 101-mode table to 97 modes selects −48 through 48. The full table stays available and is the default export. You can also export just the active window. A request for 129 modes would lack 14 modes on each side. Supply the missing data or reduce the window. The program never interpolates or extrapolates.
 
-### Three JSON formats
+### Four kinds of files
 
 | Operation | File | Contents |
 |---|---|---|
 | Save project as and Open project | Project JSON | Replay snapshot with the initial field, solver settings and complete tables as needed |
 | Import and export parameters | `*.parameters.json` | `pycme-parameters` v1. Device uses `physical` and `SI`. Normalized uses `dimensionless` and `1`, with T, X, α and u |
 | Import and export dispersion | `*.dispersion.json` | `pycme-dispersion` v1. Device uses `physical`, `Hz` and `dint_hz`. Normalized uses `dimensionless`, `1` and `dint_normalized` |
+| Import and export paths | JSON or CSV | All pumps, units, locks and explicit nodes. JSON uses `pycme-pumps` v1 |
 
 Dispersion files require consecutive increasing integer `mu` including 0, with one finite value per mode and zero dispersion at mode 0. The inclusive `active_window` endpoints must lie inside the table and span 0. Optional metadata include `source`, `notes`, `date`, `case` and `description`. Device files can also record `omega0_hz` and `d1_hz`. The two representations cannot be interchanged. The four-column CSV described below imports both dispersion and losses. A headerless two-column CSV is unsupported. See the [five-mode examples](../../examples/guide/en/chapters/06.md).
 
@@ -122,44 +118,84 @@ Run **Examples → Fixed-power sweep**. The slider ends on frame 641. Click **Fi
 | Question | What to do and what to look for |
 |---|---|
 | How do I read both traces? | Hover over a mode in **Spectrum**. Green intensity uses the left scale. Purple phase points use the right scale, fixed at ±0.5 turns. Switch off either **Intensity** or **Phase** to isolate one series. Horizontal zoom affects both. |
-| Which frames are comparable? | The default fixed dB reference is one photon in device units or unit modal intensity in normalized units. You can select a linear scale, or set 0 dB to the cavity pump mode or strongest line of the current frame. Both references use the whole spectrum even when zoomed in. |
+| Compare frames | The default dB reference is one photon or unit normalized modal intensity. You can switch to linear units or choose a 0 dB reference per frame. Pump-referenced dB and relative phase use the cavity mode driven by pump 1. The strongest line can also set 0 dB. Zooming preserves the reference. |
 | How do I compare phases? | Use **φ** to choose the raw field phase or phase relative to the intracavity pump. Multiply turns by 2π to get radians. Initially all nonzero modes have phase points. Enable the threshold and enter `-40` dB to hide phases more than 40 dB below the strongest line. A line exactly at the threshold stays visible. |
 | Why is a point missing? | A zero amplitude has no phase or finite dB value. A zero pump cannot serve as a reference. Choose fixed dB and raw phase to inspect the remaining modes. Rounding can affect the phases of very weak lines. |
 | How do I follow a switch? | Enter a nonzero integer speed. The default is 20 fps. Use `-20` for reverse playback. **Every frame** displays all samples in order, slowing down when rendering takes longer. **Keep pace** follows elapsed time and may skip a switch. **Loop** resumes at the opposite end. Dragging, switching tabs and exporting pause playback. |
 
-Each frame is one retained field sample. Integration steps and physical time between samples can vary. Inspect a switch with **Every frame** or use the arrow keys on the slider. **File → Export → Current spectrum CSV** freezes the selection when the dialog opens. It includes every mode, with raw phase in radians in `phase_rad` and blanks for zero amplitudes. Display thresholds, phase references and zoom leave the file unchanged. Use **Result HDF5** for the whole computed trajectory.
-
-Scan, hold and batch tabs follow the selected record. A continuous sweep opens at the chosen crossing. Moving the cursor leaves the hold input at that point. A saved tail keeps the original frame indices and times. A single field has no playback controls. For statistics alone, rerun the task or open an archive with fields. E03 uses matching scales for computed and published distributions by default. E04 review notes stay with their operating point.
+One frame is a saved complex field. To check a jump, use **Every frame** or focus the slider and step with the arrow keys. **File → Export → Current spectrum CSV** saves all modes at the selected frame. `phase_rad` is in radians and remains blank at zero amplitude. Display thresholds and references leave the file unchanged. CLI `run --csv` exports the terminal state. Use **Result HDF5** for all samples and the terminal state.
 
 ## Reading power and saving eta
 
-Compare a pulse with two measurement locations at the same frame. Set the three panels to **Fast-time waveform**, **Cavity power** and **Through power**. Select **Total and comb** on both power plots and drag the shared slider. The solid line on the left includes every mode. The dashed line on the right excludes the pump. Scroll over either vertical axis to zoom it independently. Select **Link scales** before comparing heights. A dispersion curve and its reference start with linked scales. At the through port, incident light interferes with the field leaking out of the cavity, so the two totals can move in opposite directions. Compare [two frames of a fixed-power sweep](fixed-power.md) with the [equations](theory.md#reading-the-plots).
+Open the multi-pump project with a fast-time waveform, cavity power and through power. Each evolution plot has independent selectors. The left axis is required and the right can be **None**. For cavity and port choose total, comb, pumped modes or one signed mode number. Input power and detuning use pump numbers, independently on each side. Link the scales when units match.
+
+- With time on the horizontal axis, put power on the left and detuning on the right. Switching the horizontal axis to any pump’s detuning removes detuning from both vertical lists. Waterfalls stay in time order.
+- Reversals and holds keep chronological order. Click a curve for the nearest frame, cycle through repeated crossings, or expand **Local time**. Turns and jumps use real samples. The plots share the selected frame.
+- The default pumped set counts each mode with any positive input along the path once. **Dynamic pumped modes** counts only modes with positive input at that instant. After the last laser driving a mode switches off, that mode joins the comb. Coherent cancellation does not count as switching off. The two groups sum to the total and changing classification does not reintegrate.
 
 | Plot | Device | Uncalibrated normalized project |
 |---|---|---|
 | Fast-time waveform | θ/2π in turns, with a ps option. Start with normalized intensity or switch to envelope intensity or instantaneous circulating power in W | θ/2π and normalized intensity. Only valid scales are shown |
 | Cavity | Round-trip mean power in W against time in μs. Divide by the FSR in Hz to recover energy in J | Mean normalized intensity against T |
-| Through port | Average output power in mW, using the reference frequency of each mode | Output photon flux divided by incident photon flux. Enter η first |
+| Waveguide | Mean through power in mW, using modal reference frequencies | Normalized output power `X_out` requires η. Divide by X for the relative photon flux with one active pump |
 
-The fast-time axis spans −0.5 to +0.5 turns with a fixed central zero. Its ends meet on the ring. The periodic grid has no duplicate endpoint, and a pulse crossing the boundary still counts as one region. Older calibrated normalized files retain their supplied scales and coupling. The program does not infer a device from them. Normalization is undefined if g₀ or the pump linewidth is zero.
+Fast time covers −0.5 to +0.5 turns with zero in the middle. The endpoint is included only once. A pulse wrapping across it counts as one region. Normalization requires positive g₀ and a positive reference linewidth.
 
 Keep one to three panels with **+ Add plot** and **−**. You can display the same waveform twice at different zoom levels. **Reset zoom** at the upper right affects only its own plot. The app remembers plot types, order and options separately for physical and independently normalized projects. Adding reference scales to the latter keeps its layout. **Settings → Show hover help** is on by default. Pause over an axis, field or option to read its definition. On first loading an older layout, the spectrum keeps its horizontal axis and starts in fixed-reference dB with raw phase. Reselect a linear scale once if preferred.
 
-**Vary the coupling fraction.** In an uncalibrated project, select relative output flux and change η from 0.25 to 0.5 after a run. With fixed complex drive F, X = |F|² > 0 and uniform linewidth and coupling across modes, the pump-filtered ratio quadruples. The total also contains a coherent pump term. This change uses the stored field. A physical change of coupling at fixed incident watts would generally change the drive and require another run. Calibration activates the actual device coupling.
+**Coupling fraction.** In an uncalibrated single-pump project select **Normalized output power**. At fixed complex drive and cavity field with uniform linewidths, changing η from 0.25 to 0.5 quadruples the comb reading. The total includes residual pump interference. Editing this analysis parameter only recomputes readings. `X_out` still shows leakage after switch-off. Changing device coupling at fixed watts requires a new solve.
 
-**Save the analysis.** Use 0 < η ≤ 1 or clear the field to omit it. Saving a project writes the optional JSON field `postprocess.eta`. Exporting a single result writes the optional HDF5 root attribute `postprocess_eta`. The project contains the current inputs. The result retains the inputs and field of the last run. To share a project with an older reader that rejects the new JSON field, clear η and save to a new file. Older files without η open with a blank value.
+The optional η must satisfy 0 < η ≤ 1. Project JSON uses `postprocess.eta` and HDF5 uses `postprocess_eta`. In Python create a copy with `p.with_analysis_eta(0.5)`. For programmatic output select curves such as `through_total` in `Simulation` and inspect `result.units`.
 
-In Python, `p = p.with_analysis_eta(0.5)` creates a project copy with the analysis setting. Use `p.save(path)` to save that copy. `p.to_json()` still returns the solver snapshot. Use `p.to_json(include_analysis=True)` to include the analysis setting. In `pycme.observables`, `circulating_power(p.model, r.amplitudes)` and `through_power(p, r.time, r.amplitudes)` both return `.total` and `.comb` in watts for calibrated runs. Use `relative_output(p, r.amplitudes, p.postprocess_eta)` for photon flux ratios in an uncalibrated run.
+## Run once from a configuration
 
-## General two-dimensional scans
+Activate the project environment and work at the source root. The first command validates input. The second requests stage readings. The third keeps the sampled trajectory and exports the terminal spectrum. Choose new output file names.
 
-1. Select **Simulation → Two-dimensional scan** from a project or case. The tab records its source and a snapshot of the inputs. Selecting the command again returns to the existing scan. To change its inputs, save the grid and holds, then choose **Simulation → Replace scan inputs from this tab** on the new source. Confirmation replaces the previous grid, holds and unsaved reviews.
-2. Set the range and number of points on each axis. **Independent starts** uses the same initial state at every point. **Shared preparation** evolves once before branching. For **Continuous sweep**, enter the duration per row per direction. For **Step and hold**, enter the duration per point. These last two modes allow forward, reverse or round-trip execution. Each row starts independently.
-3. Check the step size, sampling, final observation window and resource budget. The CPU can distribute independent tasks across processes. The GPU batches compatible points. A continuous sweep retains the project’s pump protocol and converts to the other coordinate system using the actual parameters at each point. The turning point can be inspected separately in both directions.
-4. Click or drag a rectangle on a continuous-sweep layer, or use **Select all** to cover both directions. **Continue at fixed detuning** starts a separate run from the actual complex field at each selected point. Save the original map and the hold results separately. Choose layers such as energy, region count, spectral width or fluctuations. Record the automatic candidate and your assessment separately. A moving sweep alone cannot establish stability.
-5. Save and reopen grid HDF5 files in the scan window. The default retains the complex field and statistics at each point. With light storage, replay after reopening to restore the fields. Full storage retains the requested trajectories. Open single-project JSON or single-run HDF5 files in the main window. The E03 and E04 literature batches use a separate seed-manifest workflow.
+```powershell
+python -m pycme validate examples/multi_pump.json
+python -m pycme run examples/soliton_sweep.json --outputs stage_metrics
+python -m pycme run examples/multi_pump.json --output multi.h5 --csv final.csv
+```
 
-Existing project versions 1 and 2 remain readable. Higher dispersion orders, extended initial fields and modal data use JSON version 3 as needed. Saved `locks` describe legacy metadata. For an uncalibrated single run, HDF5 version 2 stores time as T. Multiply the internal double-precision complex field by the root attribute `amplitude_to_u` to recover u. CSV and command-line output use dimensionless values. Older calibrated HDF5 files use SI arrays and label the fixed-drive protocol `fixed_X`.
+Run this code at the root. It edits the second laser’s power in memory. JSON arrays and Python lists use zero-based indices. Output requests number pumps from one.
+
+```python
+from pycme import Simulation
+
+sim = Simulation.load("examples/multi_pump.json")
+sim.config["pumps"][1]["nodes"][0]["power"] = 0.1
+sim.config["sample_every"] = 10
+sim.project()
+result = sim.run(outputs=[
+    "cavity_total", "cavity_pump", "cavity_comb",
+    {"quantity": "through_mode", "mode": 2, "name": "line"},
+    {"quantity": "input_power", "pump": 2, "name": "source"},
+    {"quantity": "detuning", "pump": 3, "name": "offset"},
+    "final_spectrum",
+])
+if result.status != "completed":
+    raise RuntimeError(result.message)
+print(result.summary["steps"], result.summary["samples"])
+print(result.curves["time"][-1], result.final_state.time, result.units["time"])
+print(result.curves["source"][0], result.units["source"])
+print(result.metrics["final_spectrum"])
+continued = Simulation(result.hold(duration=1.)).run()
+print(continued.status, continued.final_state.time)
+```
+
+Expect 2407 steps, 241 samples, a last sample at 12 T, a terminal state at 12.035 T and initial power 0.1 X on pump 2. The last call continues at fixed controls for 1 T. It retains accumulated phases so different lasers can still beat. To start from an intermediate sample, see [Chapter 18](../../examples/guide/en/chapters/18.md) for `result.project.hold(...)` with a full trajectory, zero-based frame and duration in internal seconds.
+
+With the lower-level `Project` API, run `r = p.run()` and retrieve the actual inputs with `actual = p.for_result(r)`. This keeps the phases drawn for that run. Use `actual.run()` to replay them or call `p.run()` again for a fresh draw. A hold, analysis or archive can use the original request and its trajectory if all other inputs still match.
+
+| What to retrieve | Request | Location |
+|---|---|---|
+| Default | `Simulation(config).run()` or `Simulation.load(path).run()` | `RunResult` fields `status`, `message`, `summary`, `initial_conditions`, `pump_phases`, `final_state` and `units`. No automatic file output |
+| Observables | `cavity_` or `through_` with `total`, `comb`, `pump` or `mode`, plus `input_power` and `detuning` | `curves` shares one `time` vector. Names must be unique. Defaults are μ = 0 and pump 1 |
+| Metrics | `final_spectrum`, `stage_metrics` | `metrics`. The former gives squared magnitudes in mode order. The latter applies to the five-stage sweep |
+| Raw sampled fields | `outputs=["trajectory"]` | `trajectory.time` and `trajectory.amplitudes` use internal solver units. `record()` or `to_json()` converts to project coordinates with real and imaginary parts. Pass `include_trajectory=False` to omit history |
+| Files | `output="run.h5"`, `csv="final.csv"` | `artifacts`. Saving a file does not require returning a second full history |
+
+The run configuration can also set `backend` (`cpu` or `cuda`), `outputs` and a boolean `dynamic_pumps`. Explicit method arguments take precedence. CLI overrides include `--backend` and `--outputs`. Check edits with `project()`. Running validates the snapshot again and resolves random phases. Python callers can request cancellation via a `cancelled` callback. Inspect status before counting a successful run. CLI `validate` and `run` emit one JSON record on stdout and diagnostics on stderr. Exit codes are 0 for success, 1 for an incomplete run and 2 for invalid input or invocation.
 
 ## Starting from measured dispersion and loss
 
@@ -187,17 +223,16 @@ The `mu` column must contain consecutive, increasing integers including 0. The s
 Put this script in the repository root and run it in the project environment. The example uses synthetic frequencies and times chosen to check the formulas. When using a measured table, also change the center frequency, reference spacing, initial state, power and timing.
 
 ```python
-from pycme import CME, Project, Scan
-from pycme.archive import save_result
+from pycme import CME, Node, Project, Pump, Simulation
 
-model = CME.from_csv("modes.csv", omega0=1000, d1=10, g0=0.8,
-                     detuning=0.4, power=1e-33)
-ramp = Scan(start_s=0, stop_s=0.5, end_rad_s=1.0)
-project = Project(model, [0, 0.2j, 1, 0.1, 0], [0, 0.25, 0.5, 0.75, 1], scan=ramp)
+model = CME.from_csv("modes.csv", omega0=1000, d1=10, g0=0.1)
+pump = Pump((Node(0., detuning=0.4, power=1e-33),
+             Node(0.5, detuning=1.), Node(1., detuning=1.)))
+project = Project(model, [0, 0.2j, 1, 0.1, 0], pumps=[pump],
+                  method="RK4", step=0.01, sample_every=25)
 project.save("five.json")
-result = project.run()
-save_result("five.h5", project, result)
-print(result.status, result.amplitudes.shape)  # completed (5, 5)
+result = Simulation(project).run(outputs=["trajectory"], output="five.h5")
+print(result.status, result.trajectory.amplitudes.shape)  # completed (5, 5)
 ```
 
 Open `five.json` to inspect the project. Both the project and HDF5 file embed the original table text, so replay is independent of the CSV path. The table supplies the mode indices, dispersion and losses together. Supplying a second source such as `d2` is invalid. For an analytic model, see [seven_modes.json](../../examples/seven_modes.json).
@@ -228,11 +263,11 @@ uv run --no-sync python -m pycme --lang zh-CN validate examples/seven_modes.json
 uv run --no-sync python -m pycme --lang en validate examples/seven_modes.json
 ```
 
-Version 1 of the project JSON contains `model_si`, the full initial state `initial.real/imag`, the sampling axis `time_s` and `solver`. The optional `scan` changes the detuning linearly from its initial value to `end_rad_s`, holding the initial value before `start_s` and the final value after `stop_s`. For random initial fields, the project also stores the seed, generator algorithm, NumPy version, mode range and root-mean-square amplitude.
+A node project uses JSON version 5. `model_si` describes the device, `initial` stores the field and applicable noise rules, `pumps` stores all paths and `units` records their coordinates. Device paths use s, rad/s and W. Normalized paths use T, α and X. Phases are radians. The RK4 step under `solver` follows the time coordinate. Top-level `sample_every` is a positive integer. DOP853 uses `output_interval`.
 
-In HDF5 version 1, `amplitudes` stores a complex128 field indexed by [slow-time sample, mode]. For a fixed pump, `reference_omega` is a one-dimensional mode axis. During a sweep the file stores a separate row for each sample time. On reading, the program checks the initial state, coordinates, shape, precision and status. Inspect `status` first. If it is `failed` or `cancelled`, use only the time range actually saved. Checkpoint restart is unavailable.
+Single-run HDF5 version 4 stores `project_json`, `initial`, `mu`, `time`, `amplitudes` (sample by mode), `pump_detuning` and `pump_power` (laser by sample), with separate `final_field`, `final_time` and `final_phase`. Read each dataset’s unit. Fields use complex128. Uncalibrated raw fields use internal scales. Multiply by the second factor from `pycme.normalized.scales` to obtain u.
 
-Export the project and results from the same run. The HDF5 root attribute `backend` distinguishes CPU from CUDA. After loading, inspect `result.runtime["backend"]`. A CPU environment can read GPU results and analyze saved fields. Replaying with `project.run()` uses the CPU. The five-mode example above runs only on the CPU. For GPU use, start with the [seven-mode example](cuda.md#running-from-source) and check supported windows, RK4 and the device environment. The program rejects mismatched trajectory inputs and existing output paths. For more than 100000 complex amplitudes, specify a file output explicitly. A CSV export alone cannot reconstruct the time history.
+The root `backend` attribute distinguishes CPU and CUDA. CPU environments can read GPU results. Check `status` first. For a failure or cancellation, analyze only the saved interval. Existing output files and mismatched inputs are rejected. CSV alone cannot reconstruct the complete field history.
 
 ## Replaying a literature preset
 
@@ -240,82 +275,17 @@ Select E01 from the desktop **Examples** menu. First run **Small-signal gain** a
 
 The optional `preset` field in a saved project identifies the original preset and its version, for example `E01-noise-v1`. It records provenance. The actual SI parameters and initial arrays in the project determine the calculation. Older projects without this identifier use the conditions at load time as the comparison reference. The project JSON in HDF5 preserves the identifier. Spectrum CSV files exported from tagged projects include a `preset` column. CUDA results also append `backend` and `device` columns. Read columns by name. **Save project as** saves edited inputs, while the spectrum and HDF5 exports refer to the completed computation. Reopening a modified preset lists the changes. Choose **Restore literature preset** to recover the original conditions.
 
-### Read a frame from a segmented project
+### Rebuild a frame at a jump
 
-The [E06](../../examples/guide/en/chapters/cases/E06-lab.md) interventions and [E07](../../examples/guide/en/chapters/cases/E07-lab.md) in the source edition use segments. Choose the E07 single-FSR example with the bare-pump reference. Press F5 and inspect 0.105 µs. There is one frame at the switch. The field carries over from the preceding segment, while frequencies and detuning already follow the third row. Duplicate the tab with Ctrl+Shift+D, change the last switch to 0.120 µs and run the copy for comparison.
+The interventions in [E06](../../examples/guide/en/chapters/cases/E06-lab.md) and [E07](../../examples/guide/en/chapters/cases/E07-lab.md) use timed nodes. Run the E07 1-FSR bare-pump preset and inspect 0.105 µs. The switch has one sample displaying the target settings. Duplicate the tab with Ctrl+Shift+D, change the switch to 0.120 µs and compare. Save a complete project to preserve frequency shifts, locks and nodes.
 
-- **File → Save project as** stores the complete version 4 JSON. The requested grid in `time_s` is merged with switch times to form the output grid. The detuning reference in `protocol.reference` is `bare` or `shifted`. Each row gives `start_s` in seconds, `detuning` in rad/s and `shifts_hz` as pairs of relative mode index and absolute shift in Hz. Normalized interventions use `drive_x` for drive strength. Convert the µs and MHz shown in the editor before writing these fields.
-- **File → Export → Result HDF5** saves the computed result. Segmented files use version 3 and a zero-based `segment_index` per frame. Device arrays `cold_omega` and `reference_omega` use one row per segment. Uncalibrated normalized results store `alpha`, `drive_x` and `dint_normalized` per segment and use T for time. After interruption check the status and the actual sample range first.
-- **File → Export → Current spectrum CSV** uses the selected result frame. Save the project to retain a schedule that a static dispersion or parameter file cannot express. For [E08](../../examples/guide/en/chapters/cases/E08-lab.md), changing the analysis value of η updates the readout only. Away from η = 1 the lossless through-port test no longer applies.
+### E03 and E04 scripts
 
-## Replaying E03 and E04 from a seed manifest
-
-To repeat a hundred sweeps, you can retain just the starting seed, sample count and conditions needed for replay. Each batch writes one `seeds.json` file. E03 uses consecutive seeds. E04 uses one preparation seed and an ordered list of target coordinates. The file also records the following information.
-
-- Preset version, cavity parameters, pump and detuning protocols, retained modes, padded length, noise modes and amplitude, output time grid, integration method, step size and precision.
-- pyCME version and computation identifier, Python, NumPy, SciPy, system, processor and thread settings. The source build derives its identifier from the sources used for computation and analysis. The portable build uses the executable.
-- CPU manifests record the process limit. [CUDA manifests](cuda.md) additionally record group size, GPU, driver API, CuPy, runtime, GPU code and actual kernel identifier. Replay uses the backend recorded in the manifest.
-
-**The seed fixes only the starting point of sampling.** To reconstruct the initial state, the program must draw two normal variates for each mode in the same order. Reconstructing a trajectory also requires the same integration steps and sampling times. RK4 shortens the final step of an interval to hit an output time. One integer cannot recover all these conditions. New random initial fields use `PCG64-center-out-v2` to assign independent complex Gaussian draws in the order 0, +1, −1, +2, −2 and so on within the specified band. Stored and integrated modes stay in increasing order. Older `PCG64-normal-pairs-v1` files assigned draws in ascending mode order. Reopening a saved project preserves the actual array. Review any environment or implementation differences before replaying a manifest.
-
-### Recomputing one trajectory from the command line
-
-Use the existing Python environment from the repository root. This example creates an E03 CPU manifest for seeds 42 and 43. Creation and inspection skip integration. Choose a new directory.
+From the project root run these commands in the project environment. The first demonstrates fixed-power counts with two seeds. The second copies the same prepared field into four independent holds. Both produce CSV and SVG. The latter also saves four final complex fields. CPU is the default. Add `--backend cuda` for a configured GPU.
 
 ```powershell
-uv run --no-sync python -c "from pycme.replay import SeedBatch; from pycme.study import Study; SeedBatch.create('two-seeds', Study(seed=42, count=2, workers=2))"
-uv run --no-sync python -m pycme replay two-seeds
+python examples/guide/scripts/sweeps.py --case E03-study --count 2 --out results/e03
+python examples/guide/scripts/sweeps.py --case E04-study --out results/e04
 ```
 
-The value `inputs_only` means that only inputs are stored. Check that `differences` is empty, then replay the second task using numbering that starts at 1. With the defaults of 513 modes, 2.5 ps and 801 frames, one trajectory can take several minutes.
-
-```powershell
-uv run --no-sync python -m pycme replay two-seeds --task 2
-```
-
-After completion, check seed 43, the actual step count `steps`, sample count `samples` and final time `end_s`. This example should have 801 frames and end at 2 µs. In the final frame, `peaks` counts connected half-height regions on a periodic domain. The value `width_s` gives the width at half maximum of the strongest peak, or `null` if crossings are missing. The program also reports intracavity energy `energy_j`, equivalent peak power `peak_w` and the photon-number-weighted standard deviation of frequency `bandwidth_hz`. In E04, `delta` and `x` are the target coordinates after the jump.
-
-E03 keeps the incident power in watts constant. The pump photon energy changes with detuning. In command-line output, `scan_end_delta` gives the planned final detuning of 12.42, and `initial_x` gives the initial normalized pump intensity of about 18.90520. The final X is about 18.90527. The per-task CSV retains the columns `delta` and `x`. In E03 they contain the planned final detuning and initial intensity, respectively. In E04 both refer to the target point.
-
-For statistics on both trajectories, use `--all` to recompute from the beginning. The following command writes no result file.
-
-```powershell
-uv run --no-sync python -m pycme replay two-seeds --all
-```
-
-First check `status`, `completed` and `failed`. With valid E03 samples, `peak_counts[k]` counts samples with exactly k regions and `peak_cdf[k]` gives the cumulative fraction with at most k regions. Both arrays start at 0 peaks. Verify that the sum of counts equals the completed total. The field `peak_mode` lists all modes of the count distribution, `single_ci_95` gives the exact 95% binomial interval for the single-peak fraction, and `figure_cdf_distance` gives the maximum absolute difference from the cumulative fractions read from Fig. 1(b). The definitions match [E03 in the offline guide](../../examples/guide/en/chapters/cases/E03.md).
-
-To check the arithmetic yourself, select **Export → Copy region counts** in the desktop window or copy the `peak_counts` array from the command above. Open the [offline guide](../../examples/guide/README.md) and paste the array into the E03 count exercise (`#checkCounts`). In the CPU environment used here, seeds 42 and 43 gave `[0, 0, 0, 0, 1, 1, 0, 0, 0]` for the teaching example. With center-out initialization, one trace has four peaks and the other has five. The 95% interval for the single-peak fraction runs from 0 to 84.19%, and the maximum absolute difference in cumulative fraction is 0.2380. A partial run copies only counts already recorded. Check the completed total against the planned total separately. This step requires no result file. In the guide, you can also choose an observation time and click **Load counts for 1000 runs** to inspect the GPU research sample. **Restore CPU example** returns to the two CPU seeds. Both actions replace the contents of the input box and leave desktop data unchanged.
-
-To save per-task statistics at the same time, add `--csv` **before starting the run**. Executing this example separately repeats the calculation. Existing files are protected. If you compute only one trajectory, the remaining rows are marked `not_run`. The E04 command-line CSV includes the program’s candidate and the comparison with the paper. For an independent assessment, use the desktop option to hide these labels.
-
-```powershell
-uv run --no-sync python -m pycme replay two-seeds --all --csv two-seeds.csv
-```
-
-### Reading the complex field in Python
-
-Python API indices start at 0. Put the following code in a Python script in the repository root. Keep the main-entry guard when a batch uses multiple processes so that child processes cannot relaunch the entire batch.
-
-```python
-from pycme.cuda_replay import open_seed_batch
-
-if __name__ == "__main__":
-    batch = open_seed_batch("two-seeds")
-    batch.run(index=1)
-    row = batch.report().rows[1]
-    if row.status != "completed":
-        raise RuntimeError(row.message or row.status)
-    record = batch.record(1)
-    print(row.seed, record.fields.shape, record.time[-1])
-```
-
-Expect seed 43, a complex-field shape of (801, 513) and a final time of 2 × 10⁻⁶ s. Read the corresponding mode indices from `record.project.model.mu`. On each E04 replay, the program prepares the field from the seed for 200 ns, then jumps separately from that same field to each requested operating point. For a CPU batch, use `from pycme.replay import SeedBatch` and `from pycme.study import representatives`, then create a four-point manifest in a new directory with `SeedBatch.create("four-points", representatives(seed=42))`.
-
-### What you can recover
-
-The current session retains each row’s status and observables and the four most recent trajectories. For older rows, `record(i)` returns `None`. Recompute one using `run(index=i)`. Repeating a row replaces it. Repeating the batch recomputes the statistics. Cancellation, interruption, failure and tasks that never started are shown separately. When you reopen a manifest, all rows return to the unrun state. The manifest cannot tell you how much of the previous run completed. Export statistics or save your independent review explicitly to keep them. Each manual assessment stays tied to the original manifest and target order.
-
-The program blocks replay under the original conditions if it detects environment differences. Run the inspection command without `--task` or `--all`. Compare `current_values` in the output with the matching entries in `seeds.json` under `environment`. If only `settings` differs, check the thread settings and NumPy CPU feature switches in the launch terminal one by one. An unset value is recorded separately from an explicit value of 1. Use the original application and environment and keep the manifest intact. To change environments deliberately, create a separate batch and compare the two independently.
-
-The manifest contains no interpreter, library files or computed results. Identical version labels cannot guarantee bitwise floating-point agreement across machines. **Replay in the same environment, convergence under step refinement and agreement with a paper are three independent checks.**
+Keep configurations, seeds, noise distributions, realized phases, device and version information. Summarize each numerical setting separately. Check peak counts, observation windows and unresolved cases before comparing labels.

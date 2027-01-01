@@ -10,13 +10,13 @@ Start with a known period. Under **Examples → E09**, choose Yu’s published n
 |---|---|---|
 | Project JSON | Inspect inputs, prepare the field, run | Inputs alone do not describe the evolution. |
 | Single-run HDF5 | Select frames, time windows and modes, measure and save | Analysis cannot increase the sampling rate of the original trajectory. |
-| Grid endpoint or study snapshot | Spectrum, spatial structure, power | Replay a full trajectory before measuring a period or drift. |
-| Retained batch frames or a stop-and-hold segment | Analyze the available contiguous record | Sparse records disable temporal analysis. Uneven samples are excluded from a uniform FFT. |
+| A run's `final_state` | Inspect the final spectrum, complex field and pump phases, or explicitly continue | Request `trajectory` or save one HDF5 run to measure periods and drift |
+| CSV and SVG from guide scripts | Compare inputs, readings and trends between runs | Summaries cannot reconstruct the fields. Do not concatenate separate runs for an FFT. |
 
 - Both ends of a time window are included. A separate frame index controls single-frame measurements. Recompute after dragging a selection, changing bands or changing the angular sample count. A denser fast-time grid improves peak sampling but cannot restore omitted physical modes.
-- Select two inclusive mode intervals. The pump at $\mu=0$ is excluded by default. The phase lag between slow power oscillations is $\arg(C_B C_A^*)$ in radians. The right axis of the instantaneous cavity spectrum shows optical field phase in turns.
+ - Select two inclusive mode bands. By default they exclude every tooth driven with positive power anywhere on the path, counted once. The slow-time phase difference is $\arg(C_B C_A^*)$ in radians. The spectral right axis shows field phase in turns at one frame. Relative phase and pump-referenced dB use the cavity mode driven by pump 1.
 - Sustained breathing requires a shared fundamental or compatible harmonics in two observables, with adequate sampling and complete cycles. Changing drive, decay or insufficient evidence yields a reason. Check the window length, leakage and adjacent peaks before interpreting a spectral maximum.
-- Normalized time is $T$, with frequency in cycles per $T$. Given the pump linewidth $\kappa$ in rad/s, the physical frequency is $f_T\kappa/2$. Lucas study tables show kHz and their CSV files include Hz. Port measurements depend on the available coupling information. Keep missing and unresolved values distinct from zero.
+- Normalized readings use $T$ and cycles per $T$. With a calibrated reference-mode linewidth $\kappa_r$ in rad/s, the physical frequency is $f_T\kappa_r/2$. Lucas plots show kHz and the CSV also gives Hz. Available powers depend on coupling information. Do not replace errors, missing values or unresolved results with zero.
 
 ## Reproduce a result from the command line
 
@@ -56,50 +56,34 @@ report.export_csv("yu-curves.csv")
 
 The coordinate in `report.traces` is `time`. For `report.spectra` it is `frequency`. Only curves supported by the data are present. For an existing run, `pycme.archive.load_result(path)` returns `(project, result)`. Reopen a saved selection with `pycme.analysis.replay_analysis(project, result, path)`.
 
-## Run a controlled comparison
+## Reproduce a literature comparison
 
-On an E09–E12 page, open **Analysis → Case study** and choose a study, mode and backend. Studies use their own protocols. Editing a single-run project leaves those inputs intact. Start in an empty directory. Click a plotted point or a row, then **View full run**. This recomputes the trajectory if only its endpoint is stored. Use **Analyze selection** to inspect the available data.
-
-The table counts tasks with default settings, including each continuation segment. Research mode increases the number or range of comparisons. Check the convergence of individual runs separately.
-
-| Case and command name | Teaching | Research | First check |
-|---|---:|---:|---|
-| E09 `yu` | 3 | 4 | Printed inputs, device conversion and steady control. Research adds 321 modes. |
-| E09 `lucas44`, `lucas-fine`, `lucas90` | 6 each | 46, 42, 34 | Read independent preparation and continuation separately. The low-detuning edge may be unresolved. |
-| E09 `bao` | 1 | 2 | Mirror bands in phase, same-side outer minus inner about 3.04 rad. Use one CPU worker. |
-| E10 `selection` | 6 | 128 | Paired fields differ only by the ±8 preparation. The denominator is 3 or 64 pairs. |
-| E10 `branch`, `instability` | 10, 5 | 36, 9 | Continuation and finite dwell time. Extending the instability study also refines its research grid. |
-| E10 `alternating` | 6 | 50 | Compare even and odd sets of eight stationary probes with the ring average. |
-| E11 `shift` | 4 | 22 | Use the same initial B field, including a control with the shift turned off. |
-| E11 `map-a`, `map-b` | 9 each | 81 each | Read candidate state, external efficiency and storage separately. Extend unsettled points. |
-| E12 `radiation`, `detuning` | 3, 3 | 11, 6 | Drift and the far peak both reverse with third-order dispersion. Compare measured and analytical speeds against detuning. |
-| E12 `herr` | 4 | 4 | Measure at the largest peak-to-mean ratio. Distinguish scan rate changes from longer holds. |
-
-These commands run a free and a seeded case for each of 42, 43 and 44. Task 2 retrieves or recomputes the seeded member of pair 42. CLI task numbers start at 1, Python indices at 0.
+The guide's `dynamics.py` calls the single-run solver once per case. For E10, export the script in the state-selection lesson or use the same source in the repository. Run this PowerShell command in the repository root with `$py` from above. The script creates the output directory and stops on an existing result file.
 
 ```powershell
-& $py -m pycme case-study selection pairs --mode teaching --seed-start 42 --pairs 3 --workers 2 --backend cpu --csv pairs.csv
-& $py -m pycme case-study selection pairs --inspect
-& $py -m pycme case-study selection pairs --task 2 --output seeded.h5
+& $py examples/guide/scripts/dynamics.py --case selection --out results/selection
 ```
 
-```python
-from pycme.case_study import load_case_study
+Open `dyn-selection.svg` and inspect `dyn-selection.csv`. Seeds 42, 43 and 44 each have a free and a prepared run, differing only by the ±8 preparation. Each arm has three trials including unresolved outcomes. Read `inputs` for preparation and controls and `parent` for continuation. Retain a trajectory in the individual solve if you need the complex fields.
 
-study = load_case_study("pairs")
-print(study.statistics)
-project, result = study.replay(1)
-```
+The table counts actual solves in the guide plots, including each continuation segment. `--full` expands selected controls or grids. Use the matching pyCME source when moving to a new machine.
 
-You can also start a separate study with `pycme.run_case_study("selection", folder="new-pairs", mode="research", backend="cpu")` in Python. Guard a Windows multiprocessing entry point with `if __name__ == "__main__":`.
-
-- `--seed-start` and `--pairs` apply to `selection` only, for 1–512 consecutive pairs. The efficiency maps alone take `--grid-size`, `--delta-span` and `--power-span`. Choose an odd side length from 3 to 31, a detuning half-width and a relative power half-width. A CLI value of `0.1` means 10% in the interface.
-- CPU runs take 1, 2 or 4 workers. CUDA uses one host process and groups runs within the working budget. Continuation requires the preceding endpoint. Reduce CPU workers if the estimate exceeds 1 GiB. Check workload and sampling before using `--extended`.
-- Paired studies keep seeds, preparation, environment, replay identifiers and readings. Other studies also keep endpoint fields. Add `--full` for a separate HDF5 per run. Retain the entire folder. After interruption, add `--resume` to the same configuration, choosing a new CSV name or omitting the export. `--inspect` and `--task` take their settings from the archive. A changed environment can still read summaries or stored full results. For a new computation in that environment, start a separate study.
+| Case and `--case` | Runs | First check |
+|---|---:|---|
+| E09 `yu` | 3 | Printed inputs, SI conversion and steady control |
+| E09 `lucas44`, `lucas-fine`, `lucas90` | 12, 6, 6 | Independent and inherited frequency curves. Low detuning can remain unresolved. |
+| E09 `bao` | 1 | Mirror bands in phase, outer minus inner band on one side near 3.04 rad |
+| E10 `selection` | 6 | Two preparations at each paired noise seed |
+| E10 `branch`, `instability` | 10, 5 | Continuation path and finite dwell time |
+| E10 `alternating` | 10 | Split eight equally spaced probes into even and odd groups. Compare neighbors and the full ring. |
+| E11 `shift` | 4 | Keep the B initial field and include the zero-shift control. |
+| E11 `map-a`, `map-b` | 9 each | Candidate states, external efficiency and storage. Extend unsettled points. |
+| E12 `radiation`, `detuning` | 3 each | Track drift and distant peaks as the cubic term changes sign. Compare measured and analytical speeds. |
+| E12 `herr` | 4 | Compare at maximum peak-to-mean ratio. Report scan speed and hold protocol. |
 
 ## When to refine
 
-For the 23 v1 projects, double-precision RK4 with matching inputs and outputs on CPU and an RTX 4070 Ti SUPER gave a maximum relative field L2 difference of about $7.6\times10^{-12}$. Eleven teaching grids exceeded $10^{-6}$ when halving the step or widening the window. For the presets below, use **Analysis → Case study → Refine preset in a new tab** or `example(preset, refined=True)`. This starts from the original preparation. Recheck any custom inputs separately.
+An earlier double-precision RK4 comparison of 23 v1 presets found a maximum relative field L2 difference of about $7.6\times10^{-12}$ between CPU and RTX 4070 Ti SUPER at identical resolution. Eleven teaching grids exceeded $10^{-6}$ on step halving or window extension. These historical values apply only to those inputs and grids. Use `example(preset, refined=True)` or the commands below to prepare refined runs. Recheck custom projects independently.
 
 | Preset | Refined N | Normalized step | Backends |
 |---|---:|---:|---|

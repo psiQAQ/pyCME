@@ -79,9 +79,12 @@ for (const lang of ['en', 'zh']) {
     assert.equal(data.sweep.time.length, 641);
     assert.equal(data.sweep.stop, 240);
     assert.deepEqual(data.stairs.frames.map(({sample, count}) => [sample, count]), [
-      [481, 15], [721, 6], [769, 6], [817, 5], [865, 2], [913, 2], [961, 2], [1001, 1],
+      [481, 12], [721, 7], [769, 4], [817, 4], [865, 4], [913, 2], [961, 1], [1001, 1],
     ]);
-    assert.ok(data.stairs.energy[816] < data.stairs.energy[768]);
+    assert.deepEqual([720, 768, 816].map(i => data.stairs.energy[i].toFixed(2)),
+                     ['2937.52', '1858.15', '1972.71']);
+    assert.ok(data.stairs.energy[768] < data.stairs.energy[720]);
+    assert.ok(data.stairs.energy[816] > data.stairs.energy[768]);
     assert.equal(data.map.length, 289);
     assert.equal(data.map.filter(p => p.x > 0 && p.candidate === '?').length, 69);
     assert.equal(data.histograms['2.00'].counts.reduce((a,b)=>a+b), 1000);

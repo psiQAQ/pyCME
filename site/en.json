@@ -79,7 +79,7 @@
       "title": "Energy steps",
       "question": "What changes at an energy step?",
       "level": "Qualitative reproduction",
-      "explain": "In this CPU DOP853 run with seed 42, the count of regions above half maximum falls from six to five between samples 769 and 817. The same step need not occur at the same time for another initial field.",
+      "explain": "From sample 721 to 769 in this CPU DOP853 run with seed 42, the energy drops from 2937.52 to 1858.15 pJ and the count of regions above half maximum falls from seven to four. By sample 817 the energy rises again with four regions still present. Changing the initial field can move the step.",
       "axis": "Stored sample",
       "y": "Energy (pJ)",
       "x": "Normalized time T"

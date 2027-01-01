@@ -4,7 +4,7 @@
 
 **Windows 源码启动** · 在仓库根目录双击 [start-pyCME.cmd](start-pyCME.cmd)，按序号选择语言和计算后端。连续按两次回车即可用英文界面和 CPU 加载[孤子形成与消失](examples/soliton_sweep.json)的工程参数。按 **F5** 才开始计算。[首次配置](#从源码安装和启动)
 
-**从第一对边带的增长，到微腔里出现局域脉冲，跟踪 Kerr 光频梳的形成过程。** 你可以在桌面程序里拖动时间轴，回到 Python 重算同一工程，也可以批量改变初始微扰，比较不同轨迹的统计结果。
+**从第一对边带的增长，到微腔里出现局域脉冲，跟踪 Kerr 光频梳的形成过程。** 拖动桌面程序的时间轴查看同一帧的脉冲和频谱。要在后台改变输入、比较轨迹或请 Agent 复算，可从[单次调用](examples/guide/scripts/single.py)、[脚本索引](examples/guide/script-index.json)和[离线教材](examples/guide/README_zh.md)开始。
 
 ## 从连续光到微腔孤子
 
@@ -14,11 +14,11 @@
 
 ## pyCME 能做什么
 
-pyCME 求解单模式族、单泵浦的经典 Kerr 耦合模方程（CME）。Python、命令行和双语 Qt 桌面程序共用工程格式与 CPU 双精度参考求解器。既可输入器件参数与实测模式表，也能仅用无量纲参数建模。改变扫频路径、模式窗口或初始微扰，观察哪些物理量随之变化。
+pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程（CME）。Python、命令行和双语 Qt 桌面程序共用工程格式与 CPU 双精度参考求解器。既可输入器件参数与实测模式表，也能用无量纲参数建模。
 
 - 在 CPU 上对照直接求和、去混叠 FFT 和分离泵浦模的 FFT，选择定步长 RK4 或自适应 DOP853。
-- 在驱动与失谐平面上做二维扫描，支持独立起算、共用制备态、连续扫频和点间继承。选择一个或多个工作点停扫，观察固定参数后的演化。
-- 改变微扰种子，研究捕获统计。批次默认保存复算清单，CPU 可选分层或完整保存。可选 GPU 版采用 NumPy、CuPy 与专用 CUDA 核。
+- 在同一张节点表中为每束光分别编辑失谐和功率，可反扫、驻留或跳变。多束光可注入同齿或异齿，初相位各自可调。
+- 每份配置运行一次。可选 CUDA 加速，按需返回曲线、原始复场或五阶段判读。多次计算由[教材脚本](examples/guide/scripts)组织，支持导出 Python 源码、读数表和本机复算图。
 
 ## 界面与演化动画
 
@@ -85,9 +85,9 @@ uv sync --locked --inexact --python 3.12 --extra gui
 
 [默认实验](examples/guide/chapters/18.md)从噪声开始，连续观察主梳、调制不稳定后的不规则起伏、呼吸孤子、稳定单孤子和孤子消失。计算完成后，点阶段名或全程演化图，频谱、快时间波形与功率图会一起切换。先看第 3941 帧的单孤子，再点 **末帧**，对照第 4761 帧。按 **F1** 可回到教材对应小节。
 
-在 **示例** 菜单中，选 **单孤子抗扰稳定性** 可在原失谐下扰动已经形成的孤子，选 **单孤子捕获鲁棒性** 可换初场从头重扫。第 3 章的 **七模短时验证** 仍可手动打开，共 81 帧。这里也保留了 **固定功率扫频** 和 E01–E12 文献案例。按 **Ctrl+O** 可打开自己的工程。
+在 **示例** 中可打开七模、固定功率、多泵浦和 E01–E12 单次案例，按 **Ctrl+O** 打开自己的工程。要区分形成后的恢复与从头捕获，按[教材复算说明](examples/guide/README_zh.md)运行 `sweep-stability`、`sweep-initial` 和 `sweep-capture`。
 
-菜单为 CPU 和 GPU 分别保存设置，放在 `build/source/` 下。选择 GPU 时优先使用 `PYCME_CUDA_IMAGE`，未设置时依次检查 `.venv/cme-device/pycme_sm89.cubin` 和 `build/gpu/dynamics-sm89/pycme_sm89.cubin`。CUDA 检查失败会显示原因并返回菜单。配置方法见 [GPU 计算指南](docs/cuda.md)。要跳过菜单并沿用常规桌面设置，可运行 `uv run --no-sync python -m pycme --lang zh-CN gui`。
+CPU 和 GPU 设置分别保存在 `build/source/`。GPU 模式优先使用 `PYCME_CUDA_IMAGE`，未设置时依次检查 `build/gpu/paths-sm89/pycme_sm89.cubin` 和 `.venv/cme-device/pycme_sm89.cubin`。更换源码版后请用对应的 [CUDA 内核](docs/cuda.md#从源码运行)。检查失败会返回菜单。跳过菜单可执行 `uv run --no-sync python -m pycme --lang en gui`。
 
 要生成离线教材或运行桌面测试，还需准备 Node.js 24。第一条命令会按锁文件重装本地教材构建依赖。详见[教材源码说明](examples/guide/README_zh.md)。
 
@@ -108,37 +108,44 @@ uv run --no-sync python -m pycme cuda-info
 uv run --no-sync python -m pycme run examples/seven_modes.json --backend cuda --output seven-gpu.h5
 ```
 
-新开终端后需要重新指定 `PYCME_CUDA_IMAGE`。执行 `uv run --no-sync python -m pycme --lang zh-CN gui`，从 **仿真 → 计算后端** 选择 **GPU · CUDA**。只修改 Python 或界面时，关闭窗口后重新执行启动命令即可。CUDA 源码和构建参数未变时可复用设备内核。支持的模式窗口、批量复算和诊断命令见 [GPU 计算指南](docs/cuda.md)。
+新开终端后需要重新指定 `PYCME_CUDA_IMAGE`。执行 `uv run --no-sync python -m pycme --lang zh-CN gui`，从 **仿真 → 计算后端** 选择 **GPU · CUDA**。只修改 Python 或界面时，关闭窗口后重新执行启动命令即可。CUDA 源码和构建参数未变时可复用设备内核。支持的模式窗口、单次复算和诊断命令见 [GPU 计算指南](docs/cuda.md)。
 
-**Python 示例**
+**在后台运行一次**
+
+在仓库根目录执行 `python -m pycme run examples/multi_pump.json` 可获得一份 JSON，默认包含摘要、实际初值和末态。也可以用对象调整参数，只取需要的曲线。
 
 ```python
-from pycme import Project
-from pycme.observables import pulse_metrics
+from pycme import Simulation
 
-project = Project.load("examples/fixed_power.json")
-result = project.run()
+simulation = Simulation.load("examples/multi_pump.json")
+simulation.config["sample_every"] = 10
+result = simulation.run(outputs=[
+    {"quantity": "input_power", "pump": 3},
+    {"quantity": "through_mode", "mode": 2},
+])
 if result.status != "completed":
     raise RuntimeError(result.message)
-pulse = pulse_metrics(project.model, result.amplitudes[-1])
-print(result.steps, len(result.time), pulse.count, pulse.fwhm_s)
+print(result.summary["steps"], result.summary["samples"])
+print(result.curves["time"][-1], result.final_state.time)
 ```
+
+这个例子走 2407 步，保存 241 帧。末帧在 12 T，积分末态在 12.035 T。见[节点与结果字段](docs/projects.md)。
 
 ## 界面操作
 
-[源码版](#从源码安装和启动)最多打开 10 个工程或案例页，另有 3 个研究页，每种研究工具只开一页。各工程分别保留输入、计算结果和时间轴位置。点击左侧模块标题可以收起或展开，拖动标题可调整顺序。
+[源码版](#从源码安装和启动)最多打开 10 个工程或案例页。每页各自保留输入、计算结果和时间轴位置。点击左侧模块标题可以折叠，拖动标题可调整顺序。
 
 | 任务 | 入口与操作 |
 |---|---|
 | 建模与读取 | **文件** 可打开工程 JSON 和单次结果 HDF5。从 **文件 → 导入** 选择四列实测模式表 CSV 新建设备，或分别交换[参数与色散 JSON](docs/projects.md)。**编辑** 可恢复载入的参数与初态。 |
-| 切换参数体系 | 从 **工程参数** 首次进入 **归一化参数** 时复制一次输入。失谐继续扫描，驱动 X 按起始泵频固定。以后可保留已有参数或重新转换。返回时工程参数保持原样，两侧分别保存。 |
+| 切换参数体系 | 首次从 **工程参数** 进入 **归一化参数** 时，按每个功率节点的泵频把 W 转为 X。之后可继续使用已有参数或重新转换，两侧分别保存。 |
 | 检查色散 | 可选 **手动多项式**（D₂～D₅）、导入 JSON，文献案例另有内置曲线。选择 **积分色散** 图即可预览修改。把 101 模表缩到 97 模时只用 μ = −48…48，表的外侧数据仍保留。 |
 | 运行与比较 | **F5** 将任务加入全程序共用的队列，**Shift+F5** 撤回排队任务或请求取消运行。提交后锁定计算输入，按 **Ctrl+Shift+D** 可复制标签页继续调参。修改后本页会标明上次结果的来源。 |
 | 自选图表 | 用 **＋ 添加图区** 和 **−** 保留 1 到 3 个图区，各自下拉选择内容。滚轮缩放，拖动平移，右上角 **复位** 只恢复这一幅图。 |
 | 读谱与回放 | **腔内频谱** 默认左轴为固定参考 dB，右轴为原始相位（圈）。**φ** 可选相对泵模相位及门限。快时间横轴用 θ/2π，已标定时可切换 ps。回放初始为 20 帧/秒，输入负整数倒放。[读图与回放](docs/projects.md#读谱与回放)解释如何逐帧查看切点。 |
-| 对比功率 | **腔内循环功率** 用 W，**波导输出功率** 用 mW。总量用左轴，去泵浦梳齿用右轴。比较大小时勾选 **同刻度**。[未标定工程](docs/projects.md#功率读数与分析用-η)填写 η 后可看相对输出光子流。 |
-| 多次计算 | **仿真 → 二维扫描** 打开自定义器件扫描，再次打开会回到原页。要替换扫描输入，可选 **用本页参数更新二维扫描…**。在 **示例 → E03** 或 **示例 → E04** 中选单次预设或研究页。 |
-| 分析结果 | **分析** 从已保存的复场测量周期、分带相位、漂移和效率。在 E09–E12 中打开 **案例研究**，运行[对照、扫描和配对统计](docs/dynamics.md)。 |
+| 设置输入光 | 点 **编辑节点**，逐束调模式、相位、功率和失谐。在 **积分设置与采样** 中改步长与 K。淡红表示没落在整步，淡蓝表示只落在整步，淡绿表示落在样本。 |
+| 对比功率 | **演化曲线** 的两轴可分别选择腔内、腔外、指定齿或输入光的量。时间轴下可叠加失谐，也可改用指定光束的失谐作横轴。[查看选帧与单位](docs/projects.md#功率读数与分析用-η)。 |
+| 分析结果 | 从已保存的复场测量周期、分带相位、漂移和效率。用 [E09–E12 脚本](docs/dynamics.md)复算对照。 |
 | 设置与帮助 | **设置** 记住语言、悬停说明、图表布局和两套新建工程默认值。按 **F1** 或点右下角按钮进入对应章节。**帮助** 提供源码版教材构建、版本和手动更新检查。不自动更新，不发送遥测。 |
 
 ## 文献实验
@@ -148,9 +155,9 @@ print(result.steps, len(result.time), pulse.count, pulse.fwhm_s)
 | 案例 | 研究问题 | 验证程度与限制 |
 |---|---|---|
 | [E01 · 边带增益](https://psiqaq.github.io/pyCME/guide/zh/#E01) | 哪一对边带最先增长？ | 小信号定量核对。预制 ±8 模对的场幅增长率约为每单位归一化时间 0.193985。 |
-| [E02 · 能量台阶](https://psiqaq.github.io/pyCME/guide/zh/#E02) | 台阶与波形变化怎样对应？ | 定性复现。101 模 CPU DOP853、种子 42，从第 769 帧到第 817 帧，半高峰区由 6 个减至 5 个。另用 RK4 预设比较 CPU 与 GPU。 |
-| [E03 · 捕获统计](https://psiqaq.github.io/pyCME/guide/zh/#E03) | 到 2 µs 时，出现单峰的频率是多少？ | 差异研究。GPU 的 1,000 条轨迹中 10 条为单峰。步长和模式窗口对照未能证明逐条轨迹收敛。 |
-| [E04 · 工作区间](https://psiqaq.github.io/pyCME/guide/zh/#E04) | 制备好的场在改变泵浦后如何演化？ | 局部复现。GPU 的 17 × 17 网格中，272 个非零驱动点有 69 个未定。 |
+| [E02 · 能量台阶](examples/guide/chapters/cases/E02.md) | 台阶与波形变化怎样对应？ | CPU DOP853、种子 42，第 721 至 769 帧的半高峰区从 7 变到 4。读数随步长和模式窗变化。 |
+| [E03 · 捕获统计](examples/guide/chapters/cases/E03.md) | 不同微扰能得到同一峰数吗？ | 当前 GPU 八条的末帧有 4、5 或 7 个峰区。小样本只演示计数，未证明捕获概率或逐条收敛。 |
+| [E04 · 工作区间](examples/guide/chapters/cases/E04.md) | 同一初场在改变泵浦后如何演化？ | 四个代表点对照末态、梳谱与能量变化。历史 17 × 17 网格另列。 |
 | [E05 · 脉宽标度](https://psiqaq.github.io/pyCME/guide/zh/#E05) | 预制单脉冲的宽度如何随失谐变化？ | 六个工作点定量对照。红失谐增大时脉宽减小。该协议无法测量从噪声起算的捕获概率。 |
 
 ### 源码版新增暗脉冲实验
@@ -176,7 +183,7 @@ print(result.steps, len(result.time), pulse.count, pulse.fwhm_s)
 
 ## 理论与教程
 
-在跟随泵浦频率和参考模式间隔旋转的坐标系中，模态振幅满足
+以单束光注入中心模为例，在跟随泵浦频率和参考模式间隔旋转的坐标系中，模态振幅满足
 
 $$
 \frac{da_\mu}{dt}=-\left(\frac{\kappa_\mu}{2}+i\Delta_\mu\right)a_\mu

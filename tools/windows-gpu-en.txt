@@ -7,11 +7,11 @@ produces a diagnostic. You can select CPU manually.
 
 Choose CPU for DOP853 or direct summation. The GPU supports double-
 precision RK4 with FFT or pump-split FFT and centered mode windows of
-7, 33, 65, 81, 97, 101, 129, 193, 257, 513, 769 or 1025 modes.
+7, 33, 65, 81, 97, 101, 129, 193, 257, 321, 385, 513, 769, 1025 or 1281 modes.
+Any retained mode can receive one or more pumps.
 
-GPU literature batches for E03 and E04 use one host process and groups of
-up to 64 trajectories. They store the inputs and environment. Use separate
-batches for cross-backend comparisons. Small discrepancies can grow in
+Preserve the initial field, phases, step size, device and driver details.
+Small discrepancies can grow in
 nonlinear evolution, even at a fixed seed. The self-tests use GPU where
 supported. E02 runs DOP853 on the CPU and RK4 on the GPU.
 For measured comparisons, see Help → GPU mode counts and FFT.

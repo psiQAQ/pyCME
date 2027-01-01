@@ -2,27 +2,26 @@
 
 [简体中文](../cuda.md) · **English**
 
-When many seeds share the same sequence of integration steps, the solver can advance their fields in parallel. A single long sweep offers less parallelism because each step depends on the preceding one. Measure wall time for the same tasks on both backends and compare single-run latency and batch throughput separately.
+Start with the short seven-mode run to check the CUDA kernel and device. Compare time and error for one trajectory. Each step in a sweep depends on the preceding field. Earlier parallel timings below document those experiments. Today's guide executes each solver call separately.
 
 ## Getting started
 
-For the [Windows portable build](windows.md), extract the `-gpu.zip` archive. On startup, check that **Simulation → Compute backend** shows **GPU · CUDA**. Choose **Examples → Seven-mode check**, then select **Run**. Expect 81 samples. Open **Examples → E03 Multi-seed statistics** and start with the two seeds of the quick lesson. Integration starts only after you choose a new directory and start the batch. You can select a backend separately in the batch window.
+Follow [the source instructions](#running-from-source) to compile the v3 kernel. Select a language and NVIDIA GPU by number. From Examples open the seven-mode check and press F5. Expect 81 frames. Startup loads the full single-soliton sweep and waits for you to run it. Follow the corresponding version's notes for older [Windows packages](windows.md) and device images.
 
 The current kernels target NVIDIA device 0 with compute capability 8.9. Earlier measurements used Windows 11 x64, an RTX 4070 Ti SUPER and driver 572.83. Other devices and the minimum driver version remain unverified. The optional package includes CuPy and the device kernels. The host supplies the graphics driver. The test host had the CUDA Toolkit installed. The isolation test removed the Toolkit from the search path. A separate test on a GPU machine without the Toolkit is still needed. The measurements below apply to the stated environment and do not establish distribution readiness of the v0.1.0 candidate.
 
 | Workload | Backend |
 |---|---|
-| [Soliton sweep, stability and capture](projects.md#sweep-from-noise-to-soliton-extinction) in the source edition | CPU or GPU. Both default to seed 54. Pair independent trials by initial field and report capture and all five stages separately |
+| [Soliton formation and extinction](projects.md#sweep-from-noise-to-soliton-extinction) | CPU or GPU, seed 5 on both. The scripts check capture and all five stages separately. |
 | Seven-mode check, fixed-power sweep, E01, E02 RK4, E03, E04, E05 | CPU or GPU. Use the same initial field, mode window, step size and output times |
 | Original E02 reference, direct summation, DOP853, off-center windows | CPU |
-| Built-in RK4 presets in E06–E12, source edition | CPU or GPU. The 15 [case studies](dynamics.md) in E09–E12 have independent backend and storage controls |
-| Refined Lucas (1537 modes) and Herr (2049 modes) projects | CPU. Keep the original window and step schedule |
-| Multiple complete trajectories or tiered archives in the earlier literature batches | CPU batch. Select the storage mode explicitly |
+| Built-in E06–E12 RK4 presets | CPU or GPU. See [15 script comparisons and their numerical limits](dynamics.md). |
+| Lucas with 1537 modes and the 2049-mode weak radiation check in E12 | CPU. Keep the specified window and step sequence. |
 | Reading existing HDF5 files and analyzing observables | A CPU environment suffices |
 
 ### Dark pulses in the source edition
 
-[The current source tree](projects.md#read-a-frame-from-a-segmented-project) includes E06, E07 and E08. Earlier portable builds retain their original presets. In E07 the host passes the complex field between segments with prescribed shifts of the same modes. There is no evolution equation for a second mode family. Across the 21 new presets (including five axis checks) the largest framewise relative L² field difference between CPU and RTX 4070 Ti SUPER was below 1.36 × 10⁻¹² without position or phase alignment.
+In [E06–E08](projects.md#rebuild-a-frame-at-a-jump), E07 applies prescribed shifts to the same mode family while keeping a continuous field on the GPU. It does not evolve a second family. An earlier comparison of 21 presets on CPU and RTX 4070 Ti SUPER found a maximum framewise relative field L² difference within 1.36×10⁻¹², without alignment. The table also refers to that earlier version.
 
 Wall times on an i5-13600KF and RTX 4070 Ti SUPER include all segments and result readback from prepared inputs. They exclude plotting and file I/O. Each run used double-precision RK4 with a separate pump term in the FFT calculation. After the first run and one more warm-up, we recorded the median of three runs with one numerical library thread per CPU process. Speedup divides serial CPU time by GPU time for the same row.
 
@@ -37,17 +36,17 @@ The last row uses the batch API. A reused pool of eight CPU processes took 12.75
 
 ### Mode windows and algorithms
 
-The GPU uses `complex128`, fixed-step RK4 and either `fft` or `fft-split`, which separates the pumped mode. The pump must be at the center of the mode window. M in the table is the grid length used to de-alias the cubic term. Increasing M leaves the number of retained physical modes unchanged. Use the CPU for windows outside the table.
+The GPU uses `complex128`, fixed-step RK4 and `fft` or `fft-split`. Center the mode window on μ = 0. Each pump can drive any retained mode. Drives on a shared tooth add coherently. M is the de-aliasing length for the cubic term. Increasing M adds no physical modes. Use CPU for other windows.
 
 | N | 7 | 33 | 65 | 81 | 97 | 101 | 129 | 193 | 257 | 321 | 385 | 513 | 769 | 1025 | 1281 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | M | 14 | 66 | 132 | 162 | 196 | 210 | 264 | 385 | 525 | 648 | 770 | 1029 | 1540 | 2058 | 2592 |
 
-Rebuild the source kernel for 321, 385 and 1281 modes. Earlier portable builds lack these entries. To repeat the historical measurements below, select the original windows and pass `--steps 8192`. That step is linearly unstable at the edges of the 1281-mode window. The benchmark now defaults to 16384 steps for every window with the same final time and output grid.
+Rebuild after changing `native/cme.cu`. Earlier images lack the v3 entry points. Edge dispersion at 1281 modes makes the original 8192-step benchmark linearly unstable. The current default is 16384 steps for every window.
 
-From the SI parameters, NumPy constructs a common sequence of step lengths and the pump and detuning at each RK4 stage. Interval endpoints, sweep breakpoints and the remaining fraction of a final step follow the CPU rules. CuPy manages device arrays, the memory pool, streams and synchronization. Precompiled CUDA kernels evaluate mixed-radix FFTs, Kerr terms and RK4 updates on the device, advancing up to 16 steps per launch. The host synchronizes, checks progress and reads new samples at least once every 256 steps. Each trajectory uses one thread block. The standalone FFT benchmark uses cuFFT separately, so its timings cannot substitute for solver timings.
+The host evaluates detuning, complex drives and mode shifts at RK4 stages on the global step grid. Nodes never split steps. The solver samples every K steps and continues to the last complete step. CuPy manages arrays, streams, pools and synchronization. Each launch advances up to 16 steps. Synchronization covers at most 4096 steps, subject to buffer size. A separate FFT benchmark uses cuFFT.
 
-The memory estimate in the window covers computational arrays and output. Python, Qt, the display driver and runtime libraries consume additional memory. On this Windows host, the 1000 research runs in E03 were split into groups. The software estimated about 530 MiB, while the source process including statistical review reached a peak working set of about 979 MiB. Allow extra memory for the runtime and check available device memory.
+The device buffer budget is at most 1 GiB and is bounded by free device memory. Allow separate space for Python, Qt, the driver and runtime. Keep the default `Simulation.run()` outputs when only the final state is needed.
 
 ## Choosing a mode count
 
@@ -57,13 +56,13 @@ Open **Help → GPU mode counts and FFT**. The [interactive table](https://psiqa
 
 N = 2K + 1 retains modes −K through K. The Kerr index i − j + k ranges from −3K to 3K. Its distance from any retained index is at most 4K. Since FFT indices wrap modulo M, choosing M ≥ 4K + 1 = 2N − 1 prevents out-of-band products from aliasing into the window. Increasing M alone changes the numerical grid and rounding. Increasing N also changes the mixing channels and the largest linear dispersion and can require a smaller time step.
 
-The [CUDA kernel](../../native/cme.cu) fixes N, M, the FFT radices and thread count at compile time. Each block holds the symmetric mode pairs of one trajectory. Before launch, the [host plan](../../pycme/cuda_plan.py) checks the compiled length against the CPU default `next_fast_len(2*N-1)`. Transforms use shared memory with a block barrier at each stage. The radices affect arithmetic and register use. Each RK4 step takes four forward/inverse pairs. A single trajectory occupies one block. Batches can run more blocks concurrently.
+The [CUDA kernel](../../native/cme.cu) fixes N, M, the FFT radices and thread count at compile time. Each block holds the symmetric mode pairs of one trajectory. Before launch, the [host plan](../../pycme/cuda_plan.py) checks the compiled length against the CPU default `next_fast_len(2*N-1)`. Transforms use shared memory with a block barrier at each stage. The radices affect arithmetic and register use. Each RK4 step takes four forward/inverse pairs. A single trajectory occupies one block.
 
 ### All 15 windows in the source build
 
-[Chapter 18](../../examples/guide/en/chapters/18.md) uses [these measurements](../../examples/guide/data/windows.json) for GPU batches of 1, 8, 32 and 64 alongside one CPU trajectory. Relative to the historical experiment below, noise draws start at the center and the step is 1/32768. Medians use three to seven timed calls after warm-up. At 1025 modes one CPU trajectory took 4.63 s, one GPU trajectory took 5.63 s, and a whole batch of 32 GPU trajectories took 5.90 s. The GPU can have higher throughput even when a single trajectory takes longer.
+[Chapter 18](../../examples/guide/en/chapters/18.md) uses [measurements of an earlier kernel](../../examples/guide/data/windows.json) for GPU batches of 1, 8, 32 and 64 alongside one CPU trajectory. Relative to the historical experiment below, noise draws start at the center and the step is 1/32768. Medians use three to seven timed calls after warm-up. At 1025 modes one CPU trajectory took 4.63 s, one GPU trajectory took 5.63 s, and a whole batch of 32 GPU trajectories took 5.90 s. The GPU can have higher throughput even when a single trajectory takes longer.
 
-Real workloads depend on step counts, frame transfers and host analysis. See the [study workflow and numerical limits](dynamics.md). Host estimates include concurrent trajectories and the shared step schedule. The VRAM estimate covers buffers and excludes the driver context. Independent points can run together. Each continuation path waits for its preceding point. No automatic switch to the CPU takes place.
+Those parallel measurements used an earlier kernel. Current costs depend on steps, transferred frames and host analysis. Guide continuations explicitly carry the parent's final field. Both the application and scripts keep the selected backend. See [analysis and numerical limits](dynamics.md).
 
 ### End-to-end timing at equal step counts
 
@@ -83,7 +82,7 @@ Windows 11, one thread on an i5-13600KF, RTX 4070 Ti SUPER. Medians of three tim
 | 769 | 1540 | 1909.92 | 2085.83 | 0.92× | 2258.25 |
 | 1025 | 2058 | 2332.83 | 2802.53 | 0.83× | 3016.18 |
 
-If 65, 81 and wider windows all agree on your target, try 81 first. The factorization 162 = 2 × 3⁴ uses small radices, while 132 = 2² × 3 × 11 includes a costlier radix-11 stage. The CPU was faster for one trajectory at 769 and 1025 modes. Stable step sizes and output density also affect the total time of a physical run. After the source setup below and the thread settings in [E02](#e02), run `python -m benchmarks.mode_cost --batches 1 8 32 64` for all current windows. To reproduce this historical table, append `--legacy --steps 8192 --modes 65 81 97 101 129 257 513 769 1025`.
+If your observable converges at 65, 81 and wider windows, try 81. The factorization 162 = 2 × 3⁴ only needs small radices. The 132 = 2² × 3 × 11 transform includes heavier 11-point operations. After configuring the environment and one thread, run `python -m benchmarks.mode_cost --batches 1`. Here the count specifies successive independent launches.
 
 ### What would general odd windows cost?
 
@@ -139,27 +138,15 @@ delta = np.linalg.norm(gpu.amplitudes - cpu.amplitudes, axis=1)
 print(gpu.runtime["device"], gpu.runtime["backend"], delta.max())
 ```
 
-### Keeping only seeds and the environment
+### Start from a guide script
 
-E03 and E04 GPU batches run up to 64 trajectories at a time in one host process. The 1000 research runs take 16 groups, with 40 runs in the last group. E04 uses the same complex field from one preparation as the starting state for every branch. In the configured GPU environment, run this Python code from the repository root to create a teaching manifest. Choose a new directory.
-
-```python
-from pycme.cuda_replay import CudaBatch
-from pycme.study import Study
-
-CudaBatch.create("two-gpu", Study(seed=42, count=2))
-```
-
-First check that `backend` is `cuda` and `differences` is empty before deciding whether to replay. The second command integrates both trajectories and may take several minutes. To compute only the second trajectory, substitute `--task 2` for `--all`.
+Run in the repository root, or export the [guide script](../../examples/guide/scripts/sweeps.py) to that root and adjust the script path. The output directory is created as needed. Existing results with matching names stop the run.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pycme replay two-gpu
-.\.venv\Scripts\python.exe -m pycme replay two-gpu --all
+.\.venv\Scripts\python.exe examples/guide/scripts/sweeps.py --case E03-study --count 2 --backend cuda --out results/e03-gpu
 ```
 
-The manifest stores the protocol, seeds or target coordinates and the runtime environment. Reopening restores neither finished statistics nor checkpoints. Before closing, [export statistics or save your review](projects.md#replaying-e03-and-e04-from-a-seed-manifest) as needed. Different builds, devices, driver interfaces or kernel identifiers can affect replay eligibility. Create separate batches for source and portable builds.
-
-In the tested environment above, the second command returned 2 for `completed`, an empty `failed` list and `peak_counts` equal to `[0, 1, 0, 1, 0, 0, 0, 0, 0]`. The two trajectories had 1 and 3 half-height regions, respectively. Open the [offline guide](../../examples/guide/README.md) and paste the array into the E03 frequency exercise (`#checkCounts`). See the [project guide](projects.md#replaying-e03-and-e04-from-a-seed-manifest) for CPU results on the same inputs.
+Check seeds, steps, backend and final peak counts in `e03-study.csv`. Open `e03-study.svg`. Two trajectories illustrate the workflow. The eight seeds in the guide illustrate variation across initial fields. See [E03 and E04 scripts](projects.md#e03-and-e04-scripts) for a shared preparation and four final fields.
 
 ## Choosing a backend on the same computer
 
@@ -184,15 +171,13 @@ Run these benchmarks individually as needed in the source environment described 
 $env:PATH = "$env:CUDA_PATH\bin;$env:PATH"
 $env:OPENBLAS_NUM_THREADS = $env:MKL_NUM_THREADS = $env:OMP_NUM_THREADS = "1"
 .\.venv\Scripts\python.exe -B -m benchmarks.cuda --modes 257
-.\.venv\Scripts\python.exe -B -m benchmarks.cuda --batch 64 --legacy
-.\.venv\Scripts\python.exe -B -m benchmarks.cuda --scan 32 --legacy
 ```
 
 ## E02
 
 Under **Examples**, choose **E02 Power steps during a sweep**. The original `E02-ramp-v1` uses CPU DOP853. The separate `E02-rk4-v1` runs RK4 on CPU or GPU with h = κΔt/2 = 0.005 (about 1,649.274 ps). Both share the [101-mode device and initial state](../../pycme/herr.py), M = 210, pump-separated FFT and a fixed input of 100 mW. Normalized detuning sweeps from −10 to 35 by T = 240, then holds until 250, with 1,001 frames. The complex Gaussian field has half a photon per mode on average in modes −50 to 50. The schedule and initial noise realization are local choices. See the [case study and waveforms](https://psiqaq.github.io/pyCME/guide/en/#E02).
 
-### Replaying the current presets
+### Historical comparison with center-out noise draws
 
 Seeds 42–73 use draws in the order 0, +1, −1, +2, −2, … . Each trajectory contributes ten consecutive comparisons under the criteria below. Clear drops include unresolved counts. Comparisons from the same trajectory are dependent.
 
@@ -258,7 +243,7 @@ In these 101-mode RK4 runs, every readable drop coincided with fewer regions. At
 
 Next fix h = 0.00125 and repeat the full sweep at 101, 129, 193, 257 and 513 modes. Over 32 GPU trajectories, the numbers of flagged intervals were 113, 57, 2, 0 and 18. At 513 modes, 17 of the 18 drops coincided with fewer regions and one count was indeterminate. At 257 modes the conditional fraction is undefined. Throughput cannot establish convergence with mode count. To repeat, vary `--radius` over 50, 64, 96, 128 and 256 with `--steps .00125 --count 32 --once`.
 
-These commands use center-out draws by default. Append `--legacy` to each `benchmarks.herr_rk4` command to reproduce the earlier input protocol. Read `options.algorithm` in the result to check the order. Use the source setup above and run the commands in order. `--once` runs without repetitions. With one seed, `--steps` or `--dop853` also runs a tighter CPU reference. With `--compare-cpu`, the GPU benchmark repeats each input on CPU RK4 and reports per-seed field errors. `--workers` sets the number of CPU workers. Reference and paired runs are outside the timer. JSON output includes raw times, per-seed intervals and comparisons at drop thresholds of 5%, 10% and 15%.
+These commands draw the initial field from the center out. Add `--legacy` to select the earlier order. `--once` omits timing repeats. For one seed, `--steps` or `--dop853` also computes a tighter CPU reference. `--compare-cpu` follows the GPU run with CPU RK4. `--count` specifies consecutive seeds, run one at a time. Results include interval readings and three drop thresholds.
 
 ```powershell
 $env:OMP_NUM_THREADS = $env:OPENBLAS_NUM_THREADS = $env:MKL_NUM_THREADS = "1"
@@ -266,11 +251,11 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m benchmarks.herr_rk4 --dop853
 & $py -m benchmarks.herr_rk4 --backend cpu --steps .01 .005 .0025 .00125 .000625
 & $py -m benchmarks.herr_rk4 --backend cuda --compare-cpu --steps .01 .005 .0025 .00125 .000625
-& $py -m benchmarks.herr_rk4 --dop853 --count 32 --workers 4
-& $py -m benchmarks.herr_rk4 --backend cpu --count 32 --workers 4
-& $py -m benchmarks.herr_rk4 --backend cuda --count 32 --compare-cpu --workers 4
+& $py -m benchmarks.herr_rk4 --dop853 --count 32
+& $py -m benchmarks.herr_rk4 --backend cpu --count 32
+& $py -m benchmarks.herr_rk4 --backend cuda --count 32 --compare-cpu
 & $py -m benchmarks.herr_rk4 --backend cuda --count 32 --radius 64 --once
-& $py -m benchmarks.herr_rk4 --backend cpu --workers 4 --count 32 --steps .01 .005 .0025 .00125 .000625 --once
+& $py -m benchmarks.herr_rk4 --backend cpu --count 32 --steps .01 .005 .0025 .00125 .000625 --once
 & $py -m benchmarks.herr_rk4 --backend cuda --count 32 --steps .01 .005 .0025 .00125 .000625 --once
 ```
 

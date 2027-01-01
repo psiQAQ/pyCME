@@ -72,7 +72,7 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
 
 On the first launch, the application uses your system language to select the interface. Use **Settings → Language** to switch between Simplified Chinese and English. **Preferences** controls the display and computation options. **Use current parameters for new projects** saves separate defaults for physical devices and independent normalized models. In the source desktop, load measured data with **File → Import → Mode table CSV** and see the [project and scan guide](projects.md).
 
-The source workspace holds ten project or example tabs, plus one each for scans, multi-seed statistics and map review. Simulations run in submission order. Press F5 to submit or Shift+F5 to withdraw or cancel the current job. Use Ctrl+Shift+D to edit a copy. Previously extracted builds keep their original interface.
+The current source version supports ten projects or examples per workspace. F5 queues one run. Shift+F5 withdraws or cancels it. Use Ctrl+Shift+D to duplicate a tab for comparison. Run the guide scripts from the source environment for repeated trials. Older extracted packages retain their original interface and file formats. Use a matching project and kernel.
 
 **Help → About pyCME** shows the version and build information. The application queries GitHub for a stable release only when you click **Help → Check for updates**. It skips automatic checks at startup and during simulations. If a newer version is available, download it manually, verify the checksum and extract it to a new directory. Simulations and the guide remain available offline.
 
@@ -89,25 +89,25 @@ Exit code 0 and a `report.json` file with `status` set to `passed` mean the chec
 
 Also check `runtime.backend`. Expect `cpu` in the CPU package and `cuda` in the GPU package. The latter also records the device, CuPy version, driver API, runtime version and kernel identifier. The GPU check needs real hardware. Without a compatible GPU, use the CPU package for the check.
 
-Replace the self-test option with `--self-test-panel` and specify a new output directory to check one-way conversion from a device to an independent normalized model, two-dimensional scans and continuation at fixed detuning. On success, `report.json` should record both `grid_points` and `hold_points` as 4. Use **File → Open project** in the main window to reread a single-run HDF5 file and **File → Open results** in the **Two-dimensional scan** tab for a scan or a hold.
+For builds from current source, use `--self-test-panel` and a new directory to check normalization, three pump paths, reopening and continuation from the final field. Expect `pumps` of 3 and `hold_steps` of 10 in `report.json`. Use File → Open project to reopen one HDF5 run.
 
 For exit code 1, inspect `error` in the report. For exit code 2, check the argument count, paths, existing directories with the same name and write permissions. If the application fails to start, first verify the ZIP checksum and the contents of the extracted directory. To investigate environment differences, consult `BUILD.json` for the source commit, Python and build environment, and `binaries.json` for the relative paths of the bundled libraries at build time. GPU dependencies may be present in the CPU build environment even though the extracted CPU package omits CuPy and device kernels.
 
-## Literature examples and replay manifests
+## Literature examples and guide scripts
 
 Open **Help → Offline guide** or press F1. Read about modal amplitudes, normalization, numerical methods and observables before choosing E01 through E05. On an example tab, F1 and the bottom-right **Offline guide** button open the matching chapter. If the browser association fails, go to the extracted `pyCME` folder and open `_internal\examples\guide\zh\index.html` or `_internal\examples\guide\en\index.html`. Each HTML file works independently offline with equations, exercises and data included. Links to the papers require separate access. Press slash to search for terms, equations and authors. Printing the full guide on A4 expands the derivations and selected answers at the back. The online guide has [Chinese](https://psiqaq.github.io/pyCME/guide/zh/) and [English](https://psiqaq.github.io/pyCME/guide/en/) editions.
 
 To inspect the plots without computing a trajectory, choose an observation time in E03 and select **Load counts for 1000 runs**. Switch to **Cumulative fraction** to see the maximum difference between the measured distribution and estimates read from the paper. After the classification exercise, E04 shows four cross sections with markers for regions the program left undecided. Both activities use data embedded in the guide. Opening the page starts no simulations.
 
-In the source desktop, try two seeds under **Examples → E03 → Multi-seed statistics** or the four points under **Examples → E04 → Operating map and review**. By default, the new folder contains only `seeds.json`. Closing the window leaves a manifest of the inputs and environment. On reopening, select **Replay selected** or **Replay all**. Export the statistics before closing if you want to inspect them later without rerunning. The manifest depends on the original environment, so keep that portable build’s ZIP and checksum together. Avoid overwriting it with a newer build of the same name.
+To calculate your own results, open E03 or E04 in the current guide and click **Download .py**. Run the file in the configured source environment, or follow the [project guide](projects.md#e03-and-e04-scripts) to run the same code from the checkout. The portable program supports reading and individual runs. The scripts require a separate Python environment.
 
-### Optional check of all five examples
+### Optional literature preset self-test
 
-Run this from the extracted `pyCME` folder. The check previews the 1000 research tasks and executes only the teaching workloads. The CPU package uses 2 workers for E03 and 4 for E04. The GPU package runs batches in a single host process and checks both E02 presets, DOP853 on the CPU and RK4 on the GPU. Both check cancellation, replay, reopening and trajectory agreement. This can take several minutes or longer. Choose a directory that does not yet exist.
+Run this command inside the extracted `pyCME` directory of a build from current source. It opens the built-in E01–E12 presets individually and checks both languages, the run and the HDF5 round trip. This may take a while. Adaptive E02 uses CPU. Other presets use the selected backend. Allow room for each archive and choose a new output directory.
 
 ```powershell
 $p = Start-Process .\pyCME.exe -ArgumentList '--self-test-examples "..\Example checks"' -WindowStyle Hidden -Wait -PassThru
 $p.ExitCode
 ```
 
-Exit codes have the same meanings as above. On completion, open `report.json` in “Example checks” and inspect the manifests under E03 and E04. The fields `batch_cancelled`, `replay_equal` and `worker_stopped` should all be `true`. They indicate that cancellation took effect, the E03 complex field replayed from the manifest matched the parallel result element by element, and the worker thread stopped. The check cannot establish statistical convergence, soliton stability or the level of agreement with a paper.
+The exit codes are the same as above. In the new directory, inspect `report.json`. Each entry in `presets` lists steps, frames, backend, archive name and `reopened`. Check `worker_stopped` is `true`. The test covers the workflow and data consistency. Convergence, soliton stability and literature comparisons require separate checks.

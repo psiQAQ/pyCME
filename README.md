@@ -4,7 +4,7 @@
 
 **Run from source on Windows** · Double-click [start-pyCME.cmd](start-pyCME.cmd) in the repository root. Choose the language and backend by number, or press Enter twice for English and CPU. The desktop loads the editable [soliton sweep](examples/soliton_sweep.json). Press **F5** to start the calculation. [First-time setup](#installation-from-source)
 
-**Simulate Kerr frequency combs in a microresonator, from the first pair of sidebands to a localized pulse.** Follow a frequency sweep in the desktop application, repeat it from Python, or compare many initial fields in a batch.
+**Follow Kerr comb formation from the first sidebands to a localized pulse in the resonator.** Scrub the desktop timeline to compare a pulse and its spectrum at the same instant. For headless calculations and comparisons by a reader or an agent, start with the [single-run example](examples/guide/scripts/single.py), [script index](examples/guide/script-index.json) and [offline book](examples/guide/README.md).
 
 ## From a continuous wave to a soliton
 
@@ -14,11 +14,11 @@ Microcombs have applications in coherent communications, optical frequency synth
 
 ## About pyCME
 
-pyCME solves the classical coupled-mode equations (CME) for one mode family and one coherent pump. The Python API, CLI and bilingual Qt desktop share the project format and the double-precision CPU reference. Use a measured mode table or a dispersion model, work in engineering or normalized units, and inspect what changes when you vary the sweep, the mode window or the initial perturbation.
+pyCME solves the classical Kerr coupled-mode equations (CME) for one mode family and one or more pumps. Python, the CLI and the bilingual Qt desktop share a project format and a double-precision CPU reference. Start from calibrated device parameters, measured mode data or dimensionless inputs.
 
 - Compare direct Kerr summation, de-aliased FFT and a pump-separated FFT. Choose fixed-step RK4 or adaptive DOP853 on CPU.
-- Map drive and detuning with independent starts, a common prepared state, continuous sweeps or point-to-point continuation. Stop the sweep at selected points and examine their subsequent evolution.
-- Study capture statistics across seeds. Save a replay manifest by default, or keep selected fields or full trajectories in a CPU batch. The optional GPU build uses NumPy, CuPy and specialized CUDA kernels.
+- Edit detuning and power independently for each laser in a shared node table. Reverse, hold or jump. Inject multiple lasers into the same or different modes with independent phases.
+- Run one configuration at a time with optional CUDA acceleration. Request curves, fields or stage diagnostics. The [book scripts](examples/guide/scripts) organize repeated runs and generate tables and plots. Download Python and CSV directly from the book.
 
 ## Gallery
 
@@ -85,9 +85,9 @@ The launcher uses the repository's `.venv`. From an active project environment, 
 
 The [default experiment](examples/guide/en/chapters/18.md) follows the same field from noise through a primary comb, irregular modulation instability, breathing, a stable single soliton and extinction. Run it once, then click the stage buttons or the evolution map to move all three plots together. Compare the single soliton at frame 3941 with **Last frame** (4761). Press **F1** for the corresponding textbook section.
 
-Under **Examples**, **Single-soliton stability** perturbs the captured pulse at fixed detuning. **Single-soliton capture** repeats the sweep with different initial fields. **Seven-mode check** remains available for the short 81-frame exercise in Chapter 3, alongside **Fixed-power sweep** and E01–E12. Use **Ctrl+O** to open your own project.
+Use **Examples** for seven modes, fixed power, multiple pumps or E01–E12. **Ctrl+O** opens your own project. To distinguish recovery after formation from fresh capture, run `sweep-stability`, `sweep-initial` and `sweep-capture` as described in the [book instructions](examples/guide/README.md).
 
-The menu uses separate CPU and GPU profiles in `build/source/`. For GPU mode it checks `PYCME_CUDA_IMAGE` first, then `.venv/cme-device/pycme_sm89.cubin` and `build/gpu/dynamics-sm89/pycme_sm89.cubin` if the variable is unset. A failed CUDA check returns to the menu. See [GPU setup](docs/en/cuda.md#running-from-source). To skip the menu and use the regular desktop preferences, run `uv run --no-sync python -m pycme --lang en gui`.
+Separate CPU and GPU profiles live in `build/source/`. GPU mode checks `PYCME_CUDA_IMAGE` first, then `build/gpu/paths-sm89/pycme_sm89.cubin` and `.venv/cme-device/pycme_sm89.cubin`. Use the [matching CUDA kernel](docs/en/cuda.md#running-from-source) after switching versions. A failed check returns to the menu. Run `uv run --no-sync python -m pycme --lang en gui` to skip it.
 
 To build the offline textbook or run the desktop tests, also prepare Node.js 24. The first command reinstalls the locked local builder dependencies. See the [book sources](examples/guide/README.md).
 
@@ -108,37 +108,44 @@ uv run --no-sync python -m pycme cuda-info
 uv run --no-sync python -m pycme run examples/seven_modes.json --backend cuda --output seven-gpu.h5
 ```
 
-Set `PYCME_CUDA_IMAGE` again in new terminals. Launch with `uv run --no-sync python -m pycme --lang en gui` and choose **Simulation → Compute backend → GPU · CUDA**. For Python or UI changes, close the window and repeat the launch command. The device image can be reused while the CUDA sources and build settings are unchanged. Check the [GPU guide](docs/en/cuda.md) for supported mode windows, batch replay and diagnostic commands.
+Set `PYCME_CUDA_IMAGE` again in new terminals. Launch with `uv run --no-sync python -m pycme --lang en gui` and choose **Simulation → Compute backend → GPU · CUDA**. For Python or UI changes, close the window and repeat the launch command. The device image can be reused while the CUDA sources and build settings are unchanged. Check the [GPU guide](docs/en/cuda.md) for supported mode windows, individual runs and diagnostic commands.
 
-**Python**
+**One headless run**
+
+Run `python -m pycme run examples/multi_pump.json` at the project root for one JSON record containing a summary, realized inputs and the terminal state. In Python, edit the configuration and request only the curves you need.
 
 ```python
-from pycme import Project
-from pycme.observables import pulse_metrics
+from pycme import Simulation
 
-project = Project.load("examples/fixed_power.json")
-result = project.run()
+simulation = Simulation.load("examples/multi_pump.json")
+simulation.config["sample_every"] = 10
+result = simulation.run(outputs=[
+    {"quantity": "input_power", "pump": 3},
+    {"quantity": "through_mode", "mode": 2},
+])
 if result.status != "completed":
     raise RuntimeError(result.message)
-pulse = pulse_metrics(project.model, result.amplitudes[-1])
-print(result.steps, len(result.time), pulse.count, pulse.fwhm_s)
+print(result.summary["steps"], result.summary["samples"])
+print(result.curves["time"][-1], result.final_state.time)
 ```
+
+This example takes 2407 steps and samples 241 frames. The final sample is at 12 T and the terminal state at 12.035 T. See [node and result fields](docs/en/projects.md).
 
 ## Interface
 
-The [source desktop](#installation-from-source) holds up to ten project or example tabs and one tab for each research tool. Each project keeps its own edits, results and time cursor. Click a section header to collapse it, or drag the header to reorder the controls.
+The [source application](#installation-from-source) opens up to ten project or example tabs. Each retains its inputs, results and playback position. Click a panel heading to collapse it or drag it to reorder.
 
 | Task | Control |
 |---|---|
 | Load or create inputs | **File** opens projects (JSON) and trajectories (HDF5). Use **File → Import** to load a four-column measured mode table (CSV) to create a device, or exchange [parameters and dispersion](docs/en/projects.md) in separate JSON files. **Edit** restores the loaded inputs. |
-| Switch models | **Device → Normalized** copies the inputs once. The detuning still sweeps, with drive X fixed at the initial pump frequency. Keep the draft or convert again on a later visit. Switching back leaves the device unchanged. Save each side separately. |
+| Change units | The first switch from **Device** to **Normalized** converts watts to X using the frequency at each power node. Later switches can reuse or regenerate that copy. Save the two sides separately. |
 | Inspect dispersion | Select **Polynomial** (D₂ to D₅), import JSON, or use the preset curve in a literature case. Plot **Integrated dispersion** to preview edits. Narrowing a 101-mode table to 97 uses μ = −48…48 and keeps the outer rows. |
 | Run and compare | **F5** submits to one application-wide queue. **Shift+F5** withdraws a queued job or requests cancellation. Calculation inputs lock on submission. Use **Ctrl+Shift+D** to edit a copy. Each tab labels results from earlier inputs. |
 | Choose plots | Use **+ Add plot** or **−** for one to three panels. Select each plot independently, scroll to zoom, drag to pan and click **Reset zoom** on just that panel. |
 | Read and replay | **Spectrum** starts with fixed-reference dB on the left and raw phase in turns on the right. **φ** selects a phase reference and threshold. Fast time uses θ/2π, with ps available for a calibrated device. Playback starts at 20 fps. Enter a negative integer to reverse. See [Spectrum and playback](docs/en/projects.md#spectrum-and-playback) for inspecting switches. |
-| Read power | Compare the total (left) and the comb excluding the pump (right) in **Cavity power** (W) or **Through power** (mW). Choose **Link scales** before comparing their heights. [Uncalibrated models](docs/en/projects.md#reading-power-and-saving-eta) give relative output flux after you supply η. |
-| Compare many runs | **Simulation → Two-dimensional scan** opens your device scan. Return to an existing scan without resetting it. To replace its inputs, use **Replace scan inputs from this tab…**. Choose a preset or study under **Examples → E03** or **Examples → E04**. |
-| Analyze results | **Analysis** measures periods, spectral bands, drift and efficiency from retained fields. In E09–E12 open **Case study** for [controls, scans and paired seeds](docs/en/dynamics.md). |
+| Set up lasers | Use **Edit nodes** for mode, phase, power and detuning per pump. Set the step and K in **Integration and sampling**. Red misses a step, blue lands on an unsampled step and green marks a sample. |
+| Compare traces | In **Evolution curves**, select cavity, output, mode or laser quantities independently. Overlay detuning against time, or plot against one laser’s detuning. See [frame selection and units](docs/en/projects.md). |
+| Analyze a run | Measure periods, band phases, drift and efficiency from saved fields. Use the [E09–E12 scripts](docs/en/dynamics.md) to reproduce comparisons. |
 | Customize and learn | **Settings** stores language, hover help, plot layouts and separate new-project defaults. Press **F1** or use the bottom-right button for the current topic. **Help** also offers a source guide build, version information and a manual update check. No automatic updates or telemetry. |
 
 ## Scientific examples
@@ -148,9 +155,9 @@ Each case links to its derivation, controls and evidence. The stated scope appli
 | Study | What the calculation tests | Evidence and limits |
 |---|---|---|
 | [E01 · Sideband gain](https://psiqaq.github.io/pyCME/guide/en/#E01) | Which pair grows first? | Quantitative small-signal check. The prepared ±8 mode pair grows at about 0.193985 per normalized time unit. |
-| [E02 · Energy steps](https://psiqaq.github.io/pyCME/guide/en/#E02) | How do steps relate to the waveform? | Qualitative association. The 101-mode CPU DOP853 trajectory (seed 42) drops from six half-height regions to five between samples 769 and 817. Use the RK4 preset for CPU/GPU comparisons. |
-| [E03 · Capture statistics](https://psiqaq.github.io/pyCME/guide/en/#E03) | How often does one peak remain at 2 µs? | Discrepancy study. In the GPU ensemble 10 of 1,000 runs had one peak. Step and window checks failed to establish trajectory convergence. |
-| [E04 · Operating map](https://psiqaq.github.io/pyCME/guide/en/#E04) | How does the prepared state evolve after the pump changes? | Partial reproduction. On the 17 × 17 GPU map, 69 of 272 driven points remained undetermined. |
+| [E02 · Steps](examples/guide/en/chapters/cases/E02.md) | How does the pattern change across a step? | CPU DOP853, seed 42, frames 721 and 769 give seven and four regions above half maximum. Check step and mode dependence. |
+| [E03 · Capture](examples/guide/en/chapters/cases/E03.md) | Do different seeds give the same count? | Eight GPU runs end with four, five or seven regions. This illustrates counting. It cannot establish capture probability or trajectory convergence. |
+| [E04 · Operating regions](examples/guide/en/chapters/cases/E04.md) | How does a prepared state respond to a pump change? | Compare final waveforms, spectra and energy at four points. The earlier 17 × 17 grid is reported separately. |
 | [E05 · Pulse scaling](https://psiqaq.github.io/pyCME/guide/en/#E05) | How does detuning affect a prepared single pulse? | Quantitative comparison at six points. Width decreases with detuning. This protocol does not measure capture probability. |
 
 ### Dark pulses in the source version
@@ -176,7 +183,7 @@ Start with **Examples → E09** and Yu’s published inputs. Press **F5**, then 
 
 ## Theory and tutorials
 
-In the frame rotating with the pump and reference mode spacing, the modal amplitudes obey
+For one laser driving the central mode, the modal amplitudes in a frame rotating with the pump frequency and reference spacing obey
 
 $$
 \frac{da_\mu}{dt}=-\left(\frac{\kappa_\mu}{2}+i\Delta_\mu\right)a_\mu
