@@ -8,7 +8,7 @@ from .version import __version__
 
 API = "https://api.github.com/repos/psiQAQ/pyCME/releases/latest"
 LATEST = "https://github.com/psiQAQ/pyCME/releases/latest"
-SITE = "https://psiqaq.github.io/pyCME/"
+SITE = "https://notes.psiqaq.cn/pyCME/"
 
 
 def release_status(status, payload, current=__version__):

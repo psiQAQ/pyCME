@@ -47,7 +47,9 @@ https://doc.qt.io/qt-6.12/licenses-used-in-qt.html
 
 Textbooks
 Each local edition embeds KaTeX CSS, font files, its license, references
-and the reading tools. The Node.js build tools are not required at runtime.
+and the reading tools. Each reproduced journal figure has its own credit,
+source and change note under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+The Node.js build tools are not required at runtime.
 
 Microsoft Visual C++
 The application-local x64 libraries are redistributable runtime components,

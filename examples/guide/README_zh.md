@@ -1,6 +1,6 @@
 # 从光学微腔到耗散孤子
 
-[English](README.md) · [在线阅读中文版](https://psiqaq.github.io/pyCME/guide/zh/)
+[English](README.md) · [在线阅读中文版](https://notes.psiqaq.cn/pyCME/guide/zh/)
 
 《耦合模方程理论与 pyCME 数值实验》的章节、插图和离线实验都在这里维护。**阅读便携版**时，在 pyCME 的“帮助”菜单点“离线教程”，或直接用浏览器打开解压目录中的 `_internal\examples\guide\zh\index.html`。中文与英文教材分别是单个文件，可独立复制。保留相邻的 zh 和 en 两个目录时，可以在同一章节或公式之间切换。打开它不需要联网、Node.js、TeX、Python 或本地服务器。主动打开论文链接才需要网络。
 

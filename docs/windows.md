@@ -8,7 +8,7 @@
 
 ## 在哪里找便携包
 
-本地打包完成后，打开仓库根目录下的 `dist\`。CPU 和 GPU 便携包都放在这里，每个 ZIP 旁边都有同名的 `.zip.sha256` 校验文件。按文件名末尾选择版本，手动解压到独立目录。重新打包不会更新已解压的程序。
+使用正式版时，从发布页下载对应的 ZIP 和校验文件。自行打包时，打开仓库根目录下的 `dist\`。CPU 和 GPU 便携包都放在这里，每个 ZIP 旁边都有同名的 `.zip.sha256` 校验文件。按文件名末尾选择版本，手动解压到独立目录。重新打包不会更新已解压的程序。
 
 自行构建时，先按[教材构建说明](../examples/guide/README_zh.md)准备 Node.js 和排版工具。`tools/build_windows.py` 默认在 `build\cpu\` 下按时间新建目录，加 `--gpu` 则使用 `build\gpu\`。要指定目录，请选择仓库 `build\` 下尚不存在的路径。每次在此目录重新生成并校验 `guide\zh\index.html` 和 `guide\en\index.html`。构建失败会停止，不会回退到源码预览。构建目录保留中间文件、教材的 `guide.log`、PyInstaller 的 `build.log` 和 GPU 版的 `nvcc.log`。将这次构建目录与审核过的许可目录传给 `tools/package_windows.py`，校验完成后才会更新根目录 `dist\` 中的成品。
 
@@ -89,13 +89,13 @@ $p.ExitCode
 
 另请核对 `runtime.backend`，CPU 包应为 `cpu`，GPU 包应为 `cuda`。后者还会记录设备、CuPy 版本、驱动接口、运行时版本和内核标识。GPU 自检需要真实设备。没有兼容显卡时请用 CPU 包自检。
 
-对当前源码构建的程序，可将自检选项换成 `--self-test-panel` 并指定新目录。它会检查归一化、三路泵浦路径、回读和末态续算。通过时 `report.json` 中 `pumps` 为 3，`hold_steps` 为 10。单次 HDF5 可通过“文件 → 打开项目”重读。
+可将自检选项换成 `--self-test-panel` 并指定新目录。它会检查归一化、三路泵浦路径、回读和末态续算。通过时 `report.json` 中 `pumps` 为 3，`hold_steps` 为 10。单次 HDF5 可通过“文件 → 打开项目”重读。
 
 退出码 1 时查看报告中的 `error`。退出码 2 时检查参数个数、路径、同名目录和写入权限。若程序未能启动，先核对 ZIP 校验值和解压目录是否完整。排查环境差异时，`BUILD.json` 记录了源码提交、Python 和构建环境，`binaries.json` 记录了本地运行库的相对来源。CPU 包的构建环境可能装有 GPU 依赖，实际解压目录不带 CuPy 和设备核。
 
 ## 使用文献示例与教材脚本
 
-从“帮助 → 离线教程”或 F1 开始，先看模振幅、归一化、数值计算和观测量，再选 E01 至 E05。在案例页按 F1 或点右下角的“离线教程”，可直达对应章节。如果浏览器关联不可用，可在解压出的 `pyCME` 文件夹中打开 `_internal\examples\guide\zh\index.html` 或 `_internal\examples\guide\en\index.html`。两份 HTML 可各自离线阅读，公式、练习和数据无需网络，论文原文链接需另行访问。按斜杠搜索术语、公式和作者。打印整书时可按 A4 排版，纸版会展开推导和书末选答。在线入口为[中文版](https://psiqaq.github.io/pyCME/guide/zh/)和[英文版](https://psiqaq.github.io/pyCME/guide/en/)。
+从“帮助 → 离线教程”或 F1 开始，先看模振幅、归一化、数值计算和观测量，再选 E01 至 E12。在案例页按 F1 或点右下角的“离线教程”，可直达对应章节。如果浏览器关联不可用，可在解压出的 `pyCME` 文件夹中打开 `_internal\examples\guide\zh\index.html` 或 `_internal\examples\guide\en\index.html`。两份 HTML 可各自离线阅读，公式、练习和数据无需网络，论文原文链接需另行访问。按斜杠搜索术语、公式和作者。打印整书时可按 A4 排版，纸版会展开推导和书末选答。在线入口为[中文版](https://notes.psiqaq.cn/pyCME/guide/zh/)和[英文版](https://notes.psiqaq.cn/pyCME/guide/en/)。
 
 只想读图时，可以在手册 E03 选择观察时刻，点“载入 1000 条频数”。再切换到“累计比例”，观察实测分布与论文估读的最大差。E04 在判读练习后提供四条截线，标注程序未定的区域。这两项都使用手册内已有的数据，打开页面不会启动仿真。
 
@@ -103,7 +103,7 @@ $p.ExitCode
 
 ### 可选的文献预设自检
 
-以下命令适用于从当前源码构建的便携版。在解压出的 `pyCME` 目录执行。程序逐一打开 E01–E12 内置预设，检查中英文教材定位、单次运行及 HDF5 保存和重开，运行时间可能较长。自适应 E02 使用 CPU，其余按所选后端。为每项存档留出空间，输出目录须为新目录。
+在解压出的 `pyCME` 目录执行。程序逐一打开 E01–E12 内置预设，检查中英文教材定位、单次运行及 HDF5 保存和重开，运行时间可能较长。自适应 E02 使用 CPU，其余按所选后端。为每项存档留出空间，输出目录须为新目录。
 
 ```powershell
 $p = Start-Process .\pyCME.exe -ArgumentList '--self-test-examples "..\示例 自检"' -WindowStyle Hidden -Wait -PassThru

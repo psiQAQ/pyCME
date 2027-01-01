@@ -1,6 +1,6 @@
 # From optical microcavities to dissipative solitons
 
-[简体中文](README_zh.md) · [Read in English](https://psiqaq.github.io/pyCME/guide/en/) · [中文教材](https://psiqaq.github.io/pyCME/guide/zh/)
+[简体中文](README_zh.md) · [Read in English](https://notes.psiqaq.cn/pyCME/guide/en/) · [中文教材](https://notes.psiqaq.cn/pyCME/guide/zh/)
 
 Press **F1** in the desktop application or open `_internal/examples/guide/en/index.html` in the extracted Windows distribution. Each edition contains the entire text, diagrams, teaching data, controls, mathematical fonts and scripts. Copy either HTML file for offline reading. Keep the adjacent `en` and `zh` directories to switch languages at the same chapter or equation. Following a DOI requires a connection.
 

@@ -8,7 +8,7 @@ Before using or redistributing a portable build, read the [component terms](../.
 
 ## Where to find the portable builds
 
-After a local build, open `dist\` at the repository root. Both CPU and GPU packages go there. Each ZIP has a matching `.zip.sha256` checksum file. Choose the package by the filename suffix and extract it manually into a separate folder. Rebuilding leaves previously extracted applications as they were.
+Download the ZIP and checksum from the release page. If you built the app yourself, open `dist\` at the repository root. Both CPU and GPU packages go there. Each ZIP has a matching `.zip.sha256` checksum file. Choose the package by the filename suffix and extract it manually into a separate folder. Rebuilding leaves previously extracted applications as they were.
 
 To build from source, first prepare Node.js and the typesetting tools using the [guide build instructions](../../examples/guide/README.md). By default, `tools/build_windows.py` creates a timestamped directory under `build\cpu\`. Adding `--gpu` selects `build\gpu\`. To specify a directory, choose a new path under `build\` in the repository. Each build regenerates and verifies `guide\zh\index.html` and `guide\en\index.html` there. A failure stops the build without falling back to a source preview. The build directory holds intermediate files, `guide.log` for the guide, `build.log` for PyInstaller and `nvcc.log` for the GPU build. Pass this build directory and the reviewed license directory to `tools/package_windows.py`. The files in `dist\` at the repository root are updated only after verification succeeds.
 
@@ -89,13 +89,13 @@ Exit code 0 and a `report.json` file with `status` set to `passed` mean the chec
 
 Also check `runtime.backend`. Expect `cpu` in the CPU package and `cuda` in the GPU package. The latter also records the device, CuPy version, driver API, runtime version and kernel identifier. The GPU check needs real hardware. Without a compatible GPU, use the CPU package for the check.
 
-For builds from current source, use `--self-test-panel` and a new directory to check normalization, three pump paths, reopening and continuation from the final field. Expect `pumps` of 3 and `hold_steps` of 10 in `report.json`. Use File → Open project to reopen one HDF5 run.
+Use `--self-test-panel` and a new directory to check normalization, three pump paths, reopening and continuation from the final field. Expect `pumps` of 3 and `hold_steps` of 10 in `report.json`. Use File → Open project to reopen one HDF5 run.
 
 For exit code 1, inspect `error` in the report. For exit code 2, check the argument count, paths, existing directories with the same name and write permissions. If the application fails to start, first verify the ZIP checksum and the contents of the extracted directory. To investigate environment differences, consult `BUILD.json` for the source commit, Python and build environment, and `binaries.json` for the relative paths of the bundled libraries at build time. GPU dependencies may be present in the CPU build environment even though the extracted CPU package omits CuPy and device kernels.
 
 ## Literature examples and guide scripts
 
-Open **Help → Offline guide** or press F1. Read about modal amplitudes, normalization, numerical methods and observables before choosing E01 through E05. On an example tab, F1 and the bottom-right **Offline guide** button open the matching chapter. If the browser association fails, go to the extracted `pyCME` folder and open `_internal\examples\guide\zh\index.html` or `_internal\examples\guide\en\index.html`. Each HTML file works independently offline with equations, exercises and data included. Links to the papers require separate access. Press slash to search for terms, equations and authors. Printing the full guide on A4 expands the derivations and selected answers at the back. The online guide has [Chinese](https://psiqaq.github.io/pyCME/guide/zh/) and [English](https://psiqaq.github.io/pyCME/guide/en/) editions.
+Open **Help → Offline guide** or press F1. Read about modal amplitudes, normalization, numerical methods and observables before choosing E01 through E12. On an example tab, F1 and the bottom-right **Offline guide** button open the matching chapter. If the browser association fails, go to the extracted `pyCME` folder and open `_internal\examples\guide\zh\index.html` or `_internal\examples\guide\en\index.html`. Each HTML file works independently offline with equations, exercises and data included. Links to the papers require separate access. Press slash to search for terms, equations and authors. Printing the full guide on A4 expands the derivations and selected answers at the back. The online guide has [Chinese](https://notes.psiqaq.cn/pyCME/guide/zh/) and [English](https://notes.psiqaq.cn/pyCME/guide/en/) editions.
 
 To inspect the plots without computing a trajectory, choose an observation time in E03 and select **Load counts for 1000 runs**. Switch to **Cumulative fraction** to see the maximum difference between the measured distribution and estimates read from the paper. After the classification exercise, E04 shows four cross sections with markers for regions the program left undecided. Both activities use data embedded in the guide. Opening the page starts no simulations.
 
@@ -103,7 +103,7 @@ To calculate your own results, open E03 or E04 in the current guide and click **
 
 ### Optional literature preset self-test
 
-Run this command inside the extracted `pyCME` directory of a build from current source. It opens the built-in E01–E12 presets individually and checks both languages, the run and the HDF5 round trip. This may take a while. Adaptive E02 uses CPU. Other presets use the selected backend. Allow room for each archive and choose a new output directory.
+Run this command inside the extracted `pyCME` directory. It opens the built-in E01–E12 presets individually and checks both languages, the run and the HDF5 round trip. This may take a while. Adaptive E02 uses CPU. Other presets use the selected backend. Allow room for each archive and choose a new output directory.
 
 ```powershell
 $p = Start-Process .\pyCME.exe -ArgumentList '--self-test-examples "..\Example checks"' -WindowStyle Hidden -Wait -PassThru

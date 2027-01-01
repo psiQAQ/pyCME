@@ -1,6 +1,6 @@
 # pyCME
 
-[简体中文](README_zh.md) · [Website](https://psiqaq.github.io/pyCME/) · [Download for Windows](https://github.com/psiQAQ/pyCME/releases/latest) · [Interactive textbook](https://psiqaq.github.io/pyCME/guide/en/) · [Release notes](CHANGELOG.md)
+[简体中文](README_zh.md) · [Website](https://notes.psiqaq.cn/pyCME/) · [Download for Windows](https://github.com/psiQAQ/pyCME/releases/latest) · [Interactive textbook](https://notes.psiqaq.cn/pyCME/guide/en/) · [Release notes](CHANGELOG.md)
 
 **Run from source on Windows** · Double-click [start-pyCME.cmd](start-pyCME.cmd) in the repository root. Choose the language and backend by number, or press Enter twice for English and CPU. The desktop loads the editable [soliton sweep](examples/soliton_sweep.json). Press **F5** to start the calculation. [First-time setup](#installation-from-source)
 
@@ -28,7 +28,7 @@ The desktop screenshot and interface guide show the current source tree. For a d
 
 ![A CPU calculation of a fixed-power sweep. Left, fast-time intensity. Right, intracavity spectrum. Below, energy versus slow time.](docs/assets/sweep.svg)
 
-The [fixed-power experiment](docs/en/fixed-power.md) uses 97 modes, seed 42 and 32,000 RK4 steps. The animation shows every tenth stored sample, with spectrum clipped below −60 dB relative to one photon. The dashed marker is the end of the sweep. The animation plots energy in pJ. The desktop multiplies that energy by the FSR (100 GHz here) to show mean circulating power in W. [Scrub all 641 frames](https://psiqaq.github.io/pyCME/#sweep) and watch the field reorganize during the hold.
+The [fixed-power experiment](docs/en/fixed-power.md) uses 97 modes, seed 42 and 32,000 RK4 steps. The animation shows every tenth stored sample, with spectrum clipped below −60 dB relative to one photon. The dashed marker is the end of the sweep. The animation plots energy in pJ. The desktop multiplies that energy by the FSR (100 GHz here) to show mean circulating power in W. [Scrub all 641 frames](https://notes.psiqaq.cn/pyCME/#sweep) and watch the field reorganize during the hold.
 
 ## Download
 
@@ -36,7 +36,7 @@ Read the [Windows component terms](tools/windows-components.txt) before using or
 
 | Windows x64 ZIP | When to choose it |
 |---|---|
-| `-cpu.zip` | Start here. Includes the desktop application, both books and the E01–E05 studies. No system Python or CUDA installation required. |
+| `-cpu.zip` | Start here. Includes the desktop application, both books and the E01–E12 studies. No system Python or CUDA installation required. |
 | `-gpu.zip` | Includes CPU plus the optional GPU backend. The tested target is an NVIDIA RTX 4070 Ti SUPER, device 0, compute capability 8.9. E02 offers CPU DOP853 and [CPU or GPU RK4](docs/en/cuda.md#e02). |
 
 In PowerShell, run the following from the folder containing both files. Change the filename if needed. Stop if the checksum differs. SHA-256 checks file integrity. It does not establish the identity of the publisher.
@@ -49,14 +49,14 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { thr
 
 ## Quick start
 
-The controls below follow the [current source version](#installation-from-source). In earlier portable builds, drag the time slider to select a frame and find **Export spectrum** and **Export HDF5** directly under **File**.
+The desktop loads the full soliton sweep. Press **F5** to compute 95,200 steps and 4,761 frames. For a quick first run, choose the seven-mode example below.
 
 1. Extract the entire ZIP into a new folder. Keep `pyCME.exe` and `_internal` together. Start `pyCME\pyCME.exe`. For English, choose **设置 → 语言 → English**.
 2. Choose **Examples → Seven-mode check** and press **F5**. Expect 81 frames. Click **First frame** to the left of the slider, then play. Watch the spectrum, waveform and slow-time cursor move together.
 3. Choose **Examples → Fixed-power sweep**. Run the supplied inputs on CPU. Compare the pulse shape and spectrum at samples 241 and 641. The sweep has stopped, but the field is still evolving.
 4. Choose **File → Export → Current spectrum CSV** to save one frame or **Result HDF5** to save the computed trajectory. Press **Ctrl+Shift+S** to save the current inputs separately. Use new filenames outside the application folder.
 
-Press **F1** for the matching offline book. See the [Windows guide](docs/en/windows.md) for troubleshooting and [projects and scans](docs/en/projects.md) to use your own measurements.
+Press **F1** for the matching offline book. See the [Windows guide](docs/en/windows.md) for troubleshooting and [projects, sweeps and sampling](docs/en/projects.md) to use your own measurements.
 
 ## Installation from source
 
@@ -133,7 +133,7 @@ This example takes 2407 steps and samples 241 frames. The final sample is at 12 
 
 ## Interface
 
-The [source application](#installation-from-source) opens up to ten project or example tabs. Each retains its inputs, results and playback position. Click a panel heading to collapse it or drag it to reorder.
+The desktop opens up to ten project or example tabs. Each retains its inputs, results and playback position. Click a panel heading to collapse it or drag it to reorder.
 
 | Task | Control |
 |---|---|
@@ -154,15 +154,15 @@ Each case links to its derivation, controls and evidence. The stated scope appli
 
 | Study | What the calculation tests | Evidence and limits |
 |---|---|---|
-| [E01 · Sideband gain](https://psiqaq.github.io/pyCME/guide/en/#E01) | Which pair grows first? | Quantitative small-signal check. The prepared ±8 mode pair grows at about 0.193985 per normalized time unit. |
+| [E01 · Sideband gain](https://notes.psiqaq.cn/pyCME/guide/en/#E01) | Which pair grows first? | Quantitative small-signal check. The prepared ±8 mode pair grows at about 0.193985 per normalized time unit. |
 | [E02 · Steps](examples/guide/en/chapters/cases/E02.md) | How does the pattern change across a step? | CPU DOP853, seed 42, frames 721 and 769 give seven and four regions above half maximum. Check step and mode dependence. |
 | [E03 · Capture](examples/guide/en/chapters/cases/E03.md) | Do different seeds give the same count? | Eight GPU runs end with four, five or seven regions. This illustrates counting. It cannot establish capture probability or trajectory convergence. |
 | [E04 · Operating regions](examples/guide/en/chapters/cases/E04.md) | How does a prepared state respond to a pump change? | Compare final waveforms, spectra and energy at four points. The earlier 17 × 17 grid is reported separately. |
-| [E05 · Pulse scaling](https://psiqaq.github.io/pyCME/guide/en/#E05) | How does detuning affect a prepared single pulse? | Quantitative comparison at six points. Width decreases with detuning. This protocol does not measure capture probability. |
+| [E05 · Pulse scaling](https://notes.psiqaq.cn/pyCME/guide/en/#E05) | How does detuning affect a prepared single pulse? | Quantitative comparison at six points. Width decreases with detuning. This protocol does not measure capture probability. |
 
-### Dark pulses in the source version
+### Dark pulses
 
-Run these examples from the current source tree and build the [offline book](examples/guide/README.md) for the interactive figures. Earlier portable builds contain E01–E05.
+Open these three experiments under **Examples** in the portable or source edition. Press **F1** for the interactive figures. For a source checkout, [build the book](examples/guide/README.md) first.
 
 | Study | Experiment | Evidence |
 |---|---|---|
@@ -170,7 +170,7 @@ Run these examples from the current source tree and build the [offline book](exa
 | [E07 · Local mode shifts](examples/guide/en/chapters/cases/E07.md) | [Edit the segment table and compare 1 and 2 FSR](examples/guide/en/chapters/cases/E07-lab.md) | Initial gain and final spacing checked. The second family enters only through prescribed frequency shifts. |
 | [E08 · Pump conversion](examples/guide/en/chapters/cases/E08.md) | [Compare cavity and through-port comb fractions](examples/guide/en/chapters/cases/E08-lab.md) | The ranking reverses. Dark-pulse efficiency is about 50.3%, compared with 48.9% in Fig. 2. |
 
-### Dynamics and efficiency in the source version
+### Dynamics and efficiency
 
 Start with **Examples → E09** and Yu’s published inputs. Press **F5**, then choose **Analysis → Time dynamics**. The [reproduction guide](docs/en/dynamics.md) covers 23 presets and 15 studies, including Python, CLI and desktop workflows.
 
@@ -219,7 +219,7 @@ For [E02 with 101 modes](docs/en/cuda.md#e02), both RK4 backends ended with one 
 
 ## License and references
 
-pyCME is released under the [MIT License](LICENSE). Bundled third-party components retain their respective licenses. See [Windows distribution](docs/en/windows.md) and [CHANGELOG](CHANGELOG.md). To cite a simulation, include the version and commit, project or preset, initial field or replay manifest, backend and device, and the observable with its time window.
+The pyCME source code is distributed under the [MIT License](LICENSE). [Journal figures](examples/guide/references/papers.json) retain their [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license. Each caption gives the authors, source and any changes. Bundled third-party components retain their respective licenses. See [Windows distribution](docs/en/windows.md) and [CHANGELOG](CHANGELOG.md). To cite a simulation, include the version and commit, project or preset, initial field or replay manifest, backend and device, and the observable with its time window.
 
 - [Chembo & Yu (2010)](https://doi.org/10.1103/PhysRevA.82.033801) · Modal expansion for Kerr comb generation.
 - [Herr et al. (2014)](https://doi.org/10.1038/nphoton.2013.343) · Temporal solitons in microresonators.

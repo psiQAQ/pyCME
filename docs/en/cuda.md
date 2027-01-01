@@ -50,7 +50,7 @@ The device buffer budget is at most 1 GiB and is bounded by free device memory. 
 
 ## Choosing a mode count
 
-Open **Help → GPU mode counts and FFT**. The [interactive table](https://psiqaq.github.io/pyCME/guide/en/#gpuWindows) shows padding, factorization and batch timings for each window. For a new device, first check convergence under window enlargement. Keep the initial complex field on common modes and set new modes to zero. Use a step stable for all windows. Compare spectral wings, pulse widths and changes in the pulse count. For capture during a sweep, compare statistics over the same set of seeds. Use the CPU if you need an exact N outside the GPU list.
+Open **Help → GPU mode counts and FFT**. The [interactive table](https://notes.psiqaq.cn/pyCME/guide/en/#gpuWindows) shows padding, factorization and batch timings for each window. For a new device, first check convergence under window enlargement. Keep the initial complex field on common modes and set new modes to zero. Use a step stable for all windows. Compare spectral wings, pulse widths and changes in the pulse count. For capture during a sweep, compare statistics over the same set of seeds. Use the CPU if you need an exact N outside the GPU list.
 
 ### Physical modes and zero padding
 
@@ -175,7 +175,7 @@ $env:OPENBLAS_NUM_THREADS = $env:MKL_NUM_THREADS = $env:OMP_NUM_THREADS = "1"
 
 ## E02
 
-Under **Examples**, choose **E02 Power steps during a sweep**. The original `E02-ramp-v1` uses CPU DOP853. The separate `E02-rk4-v1` runs RK4 on CPU or GPU with h = κΔt/2 = 0.005 (about 1,649.274 ps). Both share the [101-mode device and initial state](../../pycme/herr.py), M = 210, pump-separated FFT and a fixed input of 100 mW. Normalized detuning sweeps from −10 to 35 by T = 240, then holds until 250, with 1,001 frames. The complex Gaussian field has half a photon per mode on average in modes −50 to 50. The schedule and initial noise realization are local choices. See the [case study and waveforms](https://psiqaq.github.io/pyCME/guide/en/#E02).
+Under **Examples**, choose **E02 Power steps during a sweep**. The original `E02-ramp-v1` uses CPU DOP853. The separate `E02-rk4-v1` runs RK4 on CPU or GPU with h = κΔt/2 = 0.005 (about 1,649.274 ps). Both share the [101-mode device and initial state](../../pycme/herr.py), M = 210, pump-separated FFT and a fixed input of 100 mW. Normalized detuning sweeps from −10 to 35 by T = 240, then holds until 250, with 1,001 frames. The complex Gaussian field has half a photon per mode on average in modes −50 to 50. The schedule and initial noise realization are local choices. See the [case study and waveforms](https://notes.psiqaq.cn/pyCME/guide/en/#E02).
 
 ### Historical comparison with center-out noise draws
 

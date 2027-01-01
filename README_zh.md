@@ -1,6 +1,6 @@
 # pyCME
 
-[English](README.md) · [中文官网](https://psiqaq.github.io/pyCME/zh/) · [下载 Windows 版](https://github.com/psiQAQ/pyCME/releases/latest) · [交互教材](https://psiqaq.github.io/pyCME/guide/zh/) · [版本记录](CHANGELOG.md)
+[English](README.md) · [中文官网](https://notes.psiqaq.cn/pyCME/zh/) · [下载 Windows 版](https://github.com/psiQAQ/pyCME/releases/latest) · [交互教材](https://notes.psiqaq.cn/pyCME/guide/zh/) · [版本记录](CHANGELOG.md)
 
 **Windows 源码启动** · 在仓库根目录双击 [start-pyCME.cmd](start-pyCME.cmd)，按序号选择语言和计算后端。连续按两次回车即可用英文界面和 CPU 加载[孤子形成与消失](examples/soliton_sweep.json)的工程参数。按 **F5** 才开始计算。[首次配置](#从源码安装和启动)
 
@@ -28,7 +28,7 @@ pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程�
 
 ![固定功率扫频实算动画，左侧是快时间强度，右侧是腔内频谱，下方是随慢时间变化的腔内能量](docs/assets/sweep.svg)
 
-[固定功率扫频](docs/fixed-power.md)使用 97 个模式、种子 42，实际执行 32,000 步 RK4。动画每 10 个采样点显示一帧，频谱以一个光子为参考，显示下限为 −60 dB。虚线标出停扫时刻。动画显示腔内能量（pJ），桌面端将其乘以 FSR（本例为 100 GHz），显示平均循环功率（W）。[打开完整的 641 帧](https://psiqaq.github.io/pyCME/zh/#sweep)，观察停扫后脉冲如何继续重排。
+[固定功率扫频](docs/fixed-power.md)使用 97 个模式、种子 42，实际执行 32,000 步 RK4。动画每 10 个采样点显示一帧，频谱以一个光子为参考，显示下限为 −60 dB。虚线标出停扫时刻。动画显示腔内能量（pJ），桌面端将其乘以 FSR（本例为 100 GHz），显示平均循环功率（W）。[打开完整的 641 帧](https://notes.psiqaq.cn/pyCME/zh/#sweep)，观察停扫后脉冲如何继续重排。
 
 ## 下载
 
@@ -36,7 +36,7 @@ pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程�
 
 | Windows x64 压缩包 | 适用场景 |
 |---|---|
-| `-cpu.zip` | 建议首次使用时选择。包含桌面程序、双语教材和 E01–E05 文献实验，不需要系统 Python 或 CUDA。 |
+| `-cpu.zip` | 建议首次使用时选择。包含桌面程序、双语教材和 E01–E12 文献实验，不需要系统 Python 或 CUDA。 |
 | `-gpu.zip` | 同时包含 CPU 和可选 GPU 后端。实测目标为第 0 号 NVIDIA RTX 4070 Ti SUPER，计算能力 8.9。E02 提供 CPU DOP853 和 [CPU 或 GPU RK4](docs/cuda.md#e02)。 |
 
 在下载目录打开 PowerShell，按实际文件名修改第一行。若校验不一致，请停止使用这份文件。SHA-256 用于检查文件完整性，无法证明发布者身份。
@@ -49,14 +49,14 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { thr
 
 ## 快速开始
 
-以下操作按[当前源码版](#从源码安装和启动)说明。早期便携包可直接拖动滑块选帧，在 **文件** 菜单中选择 **导出频谱** 或 **导出 HDF5**。
+双击启动后，程序会加载完整扫频工程。按 **F5** 开始计算，预计得到 95,200 步、4,761 帧。想先做一次短算，可选择下面的七模案例。
 
 1. 将整个 ZIP 解压到新目录，保留 `pyCME.exe` 和 `_internal` 的相对位置。启动 `pyCME\pyCME.exe`。英文界面可在 **Settings → Language → 简体中文** 切换语言。
 2. 选择 **示例 → 七模短时验证**，按 **F5**。完成后应有 81 帧。点时间轴左边的 **回到起点** 再播放，观察频谱、快时间波形和慢时间游标如何一起变化。
 3. 选择 **示例 → 固定功率扫频**。在 CPU 上保留预设运行，对比第 241 帧和第 641 帧的脉冲形态与频谱，观察停扫后腔场如何继续演化。
 4. 选 **文件 → 导出 → 当前帧频谱 CSV** 或 **结果 HDF5**，分别保存选定时刻的逐模读数或已计算的整段复场。按 **Ctrl+Shift+S** 另存当前工程输入。在程序目录外选择新文件名。
 
-按 **F1** 打开相应语言的离线教材。启动问题见 [Windows 使用说明](docs/windows.md)。准备导入自己的数据时，参阅[工程与二维扫描](docs/projects.md)。
+按 **F1** 打开相应语言的离线教材。启动问题见 [Windows 使用说明](docs/windows.md)。准备导入自己的数据时，参阅[工程、扫频与采样](docs/projects.md)。
 
 ## 从源码安装和启动
 
@@ -133,7 +133,7 @@ print(result.curves["time"][-1], result.final_state.time)
 
 ## 界面操作
 
-[源码版](#从源码安装和启动)最多打开 10 个工程或案例页。每页各自保留输入、计算结果和时间轴位置。点击左侧模块标题可以折叠，拖动标题可调整顺序。
+桌面程序最多打开 10 个工程或案例页。每页各自保留输入、计算结果和时间轴位置。点击左侧模块标题可以折叠，拖动标题可调整顺序。
 
 | 任务 | 入口与操作 |
 |---|---|
@@ -154,15 +154,15 @@ print(result.curves["time"][-1], result.final_state.time)
 
 | 案例 | 研究问题 | 验证程度与限制 |
 |---|---|---|
-| [E01 · 边带增益](https://psiqaq.github.io/pyCME/guide/zh/#E01) | 哪一对边带最先增长？ | 小信号定量核对。预制 ±8 模对的场幅增长率约为每单位归一化时间 0.193985。 |
+| [E01 · 边带增益](https://notes.psiqaq.cn/pyCME/guide/zh/#E01) | 哪一对边带最先增长？ | 小信号定量核对。预制 ±8 模对的场幅增长率约为每单位归一化时间 0.193985。 |
 | [E02 · 能量台阶](examples/guide/chapters/cases/E02.md) | 台阶与波形变化怎样对应？ | CPU DOP853、种子 42，第 721 至 769 帧的半高峰区从 7 变到 4。读数随步长和模式窗变化。 |
 | [E03 · 捕获统计](examples/guide/chapters/cases/E03.md) | 不同微扰能得到同一峰数吗？ | 当前 GPU 八条的末帧有 4、5 或 7 个峰区。小样本只演示计数，未证明捕获概率或逐条收敛。 |
 | [E04 · 工作区间](examples/guide/chapters/cases/E04.md) | 同一初场在改变泵浦后如何演化？ | 四个代表点对照末态、梳谱与能量变化。历史 17 × 17 网格另列。 |
-| [E05 · 脉宽标度](https://psiqaq.github.io/pyCME/guide/zh/#E05) | 预制单脉冲的宽度如何随失谐变化？ | 六个工作点定量对照。红失谐增大时脉宽减小。该协议无法测量从噪声起算的捕获概率。 |
+| [E05 · 脉宽标度](https://notes.psiqaq.cn/pyCME/guide/zh/#E05) | 预制单脉冲的宽度如何随失谐变化？ | 六个工作点定量对照。红失谐增大时脉宽减小。该协议无法测量从噪声起算的捕获概率。 |
 
-### 源码版新增暗脉冲实验
+### 暗脉冲实验
 
-以下三例从当前源码运行。构建[离线教材](examples/guide/README_zh.md)后可查看交互图。此前的便携包包含 E01–E05。
+以下三组实验可在便携版和源码版的 **示例** 菜单打开。按 **F1** 查看配套交互图。源码版需先[构建教材](examples/guide/README_zh.md)。
 
 | 案例 | 操作 | 证据 |
 |---|---|---|
@@ -170,7 +170,7 @@ print(result.curves["time"][-1], result.final_state.time)
 | [E07 · 局域频移](examples/guide/chapters/cases/E07.md) | [编辑分段表，对比 1 和 2 FSR](examples/guide/chapters/cases/E07-lab.md) | 核查首段增益和最终间隔。仅用给定的频移表示另一模族的影响。 |
 | [E08 · 泵浦转换](examples/guide/chapters/cases/E08.md) | [比较腔内份额与直通端外效率](examples/guide/chapters/cases/E08-lab.md) | 两种指标的亮暗排序反转。暗组外效率约 50.3%，图 2 为 48.9%。 |
 
-### 源码版的动力学与效率实验
+### 动力学与效率实验
 
 从 **示例 → E09** 打开 Yu 的论文归一化预设。按 **F5** 运行，再打开 **分析 → 时间动力学**。[复算指南](docs/dynamics.md)介绍 23 个预设、15 套研究，以及桌面、Python 和命令行三种操作方式。
 
@@ -219,7 +219,7 @@ flowchart LR
 
 ## 许可证与参考文献
 
-pyCME 采用 [MIT 许可证](LICENSE)。随包第三方组件沿用各自许可。参阅 [Windows 分发说明](docs/windows.md)和[版本记录](CHANGELOG.md)。引用一次模拟时，请记录软件版本与提交、工程或预设、初始复场或复算清单、后端与设备、观测量及时间窗口。
+pyCME 源码采用 [MIT 许可证](LICENSE)。教材中的[论文原图](examples/guide/references/papers.json)沿用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，图下注明出处、作者和处理方式。随包第三方组件沿用各自许可。参阅 [Windows 分发说明](docs/windows.md)和[版本记录](CHANGELOG.md)。引用一次模拟时，请记录软件版本与提交、工程或预设、初始复场或复算清单、后端与设备、观测量及时间窗口。
 
 - [Chembo 与 Yu，2010](https://doi.org/10.1103/PhysRevA.82.033801)　Kerr 光频梳的模态展开。
 - [Herr 等，2014](https://doi.org/10.1038/nphoton.2013.343)　光学微腔中的时间孤子。

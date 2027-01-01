@@ -2,7 +2,7 @@
 
 [简体中文](../theory.md) · **English**
 
-On a first reading, start with the [reader’s guide](../../examples/guide/en/chapters/preface.md) or the [online guide](https://psiqaq.github.io/pyCME/guide/en/). Use three spectral lines to examine the waveform over one round trip, then put the equations below into dimensionless form. E01–E05 cover parameter conversion, manual reproduction and the limits of the evidence. The [source edition includes twelve experiments](../../examples/guide/en/appendices/J.md), including [dark fronts](../../examples/guide/en/chapters/cases/E06.md), [excitation with prescribed mode shifts](../../examples/guide/en/chapters/cases/E07.md) and [bright versus dark conversion](../../examples/guide/en/chapters/cases/E08.md).
+On a first reading, start with the [reader’s guide](../../examples/guide/en/chapters/preface.md) or the [online guide](https://notes.psiqaq.cn/pyCME/guide/en/). Use three spectral lines to examine the waveform over one round trip, then put the equations below into dimensionless form. E01–E05 cover parameter conversion, manual reproduction and the limits of the evidence. The [source edition includes twelve experiments](../../examples/guide/en/appendices/J.md), including [dark fronts](../../examples/guide/en/chapters/cases/E06.md), [excitation with prescribed mode shifts](../../examples/guide/en/chapters/cases/E07.md) and [bright versus dark conversion](../../examples/guide/en/chapters/cases/E08.md).
 
 ## From mode index to complex amplitude
 
