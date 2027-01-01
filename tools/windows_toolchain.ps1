@@ -35,7 +35,11 @@ foreach ($name in 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'vcruntime
     & tar.exe -xf $cabinet[0].FullName -C $crt "$($name)_amd64"
     Rename-Item -LiteralPath "$($library)_amd64" -NewName $name
     $signature = Get-AuthenticodeSignature -LiteralPath $library
-    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'CN=Microsoft Corporation,') {
+    $publisher = $signature.SignerCertificate.Subject
+    $version = (Get-Item -LiteralPath $library).VersionInfo.FileVersion
+    Write-Host "$name $version $($signature.Status) $publisher"
+    if ($signature.Status -ne 'Valid' -or $version -ne '14.44.35211.0' -or
+        $publisher -notmatch '^CN=Microsoft Windows Software Compatibility Publisher, O=Microsoft Corporation, ') {
         throw "Unverified Microsoft signature on $name"
     }
 }
