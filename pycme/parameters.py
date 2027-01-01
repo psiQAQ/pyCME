@@ -9,7 +9,8 @@ from scipy.constants import hbar
 from .dispersion import Dispersion, LossTable, ModalData, _indices, _limits
 from .jsonio import check_keys, load_json
 from .model import Scan, mode_numbers, polynomial_offsets
-from .normalized import scales
+from .normalized import scales, uncalibrated_pumps
+from . import path_io
 from .output import new_file
 from .project import Project
 from .units import numeric_array, scalar
@@ -48,7 +49,18 @@ def _dimensionless(project):
         values["curve"] = modal.curve.to_dict()
     if project.preset:
         values["preset"] = project.preset
-    if project.scan:
+    if project.program is not None:
+        for key in ("T", "alpha", "X", "phase_rad"):
+            del values[key]
+        if project.pump_background is not None:
+            bg = project.pump_background*factor
+            initial["pump_background"] = [bg.real, bg.imag]
+        values.update(reference_mu=m.reference_mu,
+                      pumps=path_io.encode(uncalibrated_pumps(project), rate),
+                      realized=project.realized, **project.path_options())
+        if "output_interval" in values:
+            values["output_interval"] *= rate
+    elif project.scan:
         scan = project.scan
         values["scan"] = dict(start_T=scan.start_s*rate, stop_T=scan.stop_s*rate,
                               end_alpha=scan.end_rad_s/rate)
@@ -59,7 +71,7 @@ def _dimensionless(project):
     return values
 
 
-def _losses(data):
+def _losses(data, reference=0):
     check_keys(data, "loss fractions", ("mu", "intrinsic", "external"), ("original_q",))
     rates = []
     for key in ("intrinsic", "external"):
@@ -68,7 +80,9 @@ def _losses(data):
             raise ValueError("expected numerical loss fractions")
         rates.append(2.*raw)
     table = LossTable.from_dict(dict(mu=data["mu"], kappa0=rates[0], kappa_ex=rates[1]))
-    pump = -table.mu[0]
+    if type(reference) is not int or not table.mu[0] <= reference <= table.mu[-1]:
+        raise ValueError("invalid reference mode")
+    pump = reference-table.mu[0]
     if abs(table.intrinsic[pump]+table.external[pump]-2.) > 4*np.finfo(float).eps:
         raise ValueError("pump loss fractions must sum to one")
     if "original_q" in data:
@@ -81,22 +95,24 @@ def _losses(data):
 
 
 def _from_dimensionless(data):
-    check_keys(data, "normalized parameters",
-               ("mu", "losses", "source", "initial", "alpha", "X", "phase_rad", "T", "solver"),
-               ("coefficients", "curve", "preset", "scan", "eta"))
+    paths = isinstance(data, dict) and "pumps" in data
+    fixed = ("pumps", "reference_mu", "realized") if paths else ("alpha", "X", "phase_rad", "T")
+    optional = ("sample_every", "output_interval") if paths else ("scan",)
+    check_keys(data, "normalized parameters", ("mu", "losses", "source", "initial", "solver", *fixed),
+               ("coefficients", "curve", "preset", "eta", *optional))
     mu = mode_numbers(data["mu"])
-    losses = _losses(data["losses"])
+    losses = _losses(data["losses"], data.get("reference_mu",0))
     sel = _indices(losses.mu, *_limits(mu), "loss table")
     k0, kex = losses.intrinsic[sel], losses.external[sel]
     scale = kex[-mu[0]]
-    x = scalar(data["X"], "X", nonnegative=True)
+    x = 0. if paths else scalar(data["X"], "X", nonnegative=True)
     if x and not scale:
         raise ValueError("positive X requires a coupled pump mode")
-    alpha = scalar(data["alpha"], "alpha")
+    alpha = 0. if paths else scalar(data["alpha"], "alpha")
     # Numerical coordinates only: κ_r=2 and g0=1 give t=T, a=u and D_int=q.
     # The positive carrier and FSR are hidden and imply no physical calibration.
     model = dict(mu=mu.tolist(), kappa0=k0.tolist(), kappa_ex=kex.tolist(),
-                 g0=1., detuning=alpha, phase=data["phase_rad"])
+                 g0=1., detuning=alpha, phase=data.get("phase_rad", 0.))
     source = data["source"]
     curve = Dispersion.from_dict(data["curve"]) if "curve" in data else None
     if curve and not curve.normalized:
@@ -126,13 +142,17 @@ def _from_dimensionless(data):
         schedule = Scan(start_s=scan["start_T"], stop_s=scan["stop_T"],
                         end_rad_s=scan["end_alpha"], knots=scan.get("knots", ()))
         end_alpha = max(abs(delta) for _, delta in schedule.points(alpha))
+    if paths:
+        controls = path_io.decode(data["pumps"])
+        end_alpha = max(abs(n.detuning) for p in controls for n in p.nodes if n.detuning is not None)
     spacing = max(1e8, 4*float(np.max(abs(offsets))), abs(alpha), abs(end_alpha))
     carrier = spacing*1e6
     model.update(omega0=carrier, d1=spacing, power=x*hbar*(carrier-alpha)/scale if scale else 0.)
     if (not losses.csv and np.array_equal(mu, losses.mu)
             and np.all(k0 == k0[0]) and np.all(kex == kex[0])):
         losses = None
-    check_keys(data["initial"], "normalized initial field", ("mu", "real", "imag"), ("perturbation",))
+    check_keys(data["initial"], "normalized initial field", ("mu", "real", "imag"),
+               ("perturbation", "pump_background") if paths else ("perturbation",))
     initial = dict(data["initial"])
     if "perturbation" in initial:
         raw = initial["perturbation"]
@@ -141,8 +161,19 @@ def _from_dimensionless(data):
         noise = dict(raw)
         noise["rms"] = noise.pop("rms_u")
         initial.update(perturbation=noise, origin="scaled-field")
-    params = dict(version=3, normalized=True, calibrated=False, locks=[], initial=initial,
-                  model_si=model, time_s=data["T"], solver=data["solver"])
+    params = dict(normalized=True, calibrated=False, locks=[], initial=initial,
+                  model_si=model, solver=data["solver"])
+    if paths:
+        for key in ("power", "detuning", "phase"):
+            del model[key]
+        model["reference_mu"] = data["reference_mu"]
+        params.update(version=5, pumps=data["pumps"], units=path_io.units(True),
+                      realized=data["realized"])
+        for key in ("sample_every", "output_interval"):
+            if key in data:
+                params[key] = data[key]
+    else:
+        params.update(version=3, time_s=data["T"])
     if losses or curve:
         params["modal_data"] = ModalData(source, losses, curve).to_dict()
     if "scan" in data:

@@ -73,6 +73,13 @@ def with_protocol(project, protocol):
 
 def no_shifts(project, *, hold="laser"):
     """Remove shifts while preserving the laser path or the effective detuning."""
+    if project.program is not None:
+        if project.normalized or len(project.pumps) != 1 or hold not in ("laser", "detuning"):
+            raise ValueError("expected one physical pump and a laser or detuning control")
+        path = project.program.relock(0, "laser" if hold == "laser" else "cold")
+        nodes = tuple(replace(n, shifts_hz=tuple((mu, 0.) for mu, _ in n.shifts_hz))
+                      if n.shifts_hz is not None else n for n in path.nodes)
+        return project.with_pumps([replace(path, nodes=nodes)])
     if project.normalized or project.protocol is None or hold not in ("laser", "detuning"):
         raise ValueError("expected a segmented physical path and a laser or detuning control")
     rows = []

@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 import numpy as np
+from scipy.constants import hbar
 
 from .dispersion import Dispersion, SOURCE_FIELDS
 from .instability import equivalent_cavity
@@ -13,31 +14,52 @@ from .units import scalar
 
 def scales(model):
     """Multipliers converting the solver time and field into T and u."""
-    rate = float(model.kappa[model.pump_index])/2
+    rate = float(model.kappa[model.reference_index])/2
     if rate <= 0 or model.g0 <= 0:
-        raise ValueError("normalization requires positive pump linewidth and g0")
+        raise ValueError("normalization requires positive reference linewidth and g0")
     factor = float(np.sqrt(model.g0/rate))
     if not 0 < factor < np.inf:
         raise ValueError("amplitude normalization exceeds the numeric range")
     return rate, factor
 
 
-def from_device(project):
-    """Make an uncalibrated, fixed-X copy using the initial pump photon energy.
+def uncalibrated_pumps(project):
+    """Preserve grid offsets when the absolute carrier reference is removed."""
+    path = project.program
+    if any(n.shifts_hz is not None for p in path.pumps for n in p.nodes):
+        raise ValueError("device resonance shifts require the calibrated project")
+    pumps = []
+    for i,p in enumerate(path.pumps):
+        if p.lock == "laser":
+            shift = path.base[i]-p.anchor
+            nodes = tuple(replace(n, detuning=n.detuning+shift) if n.detuning is not None else n
+                          for n in p.nodes)
+            p = replace(p, nodes=nodes, anchor=None, lock="grid")
+        if not project.normalized:
+            j = path.slots[i]
+            gain = project.model.g0*project.model.kappa_ex[j]/(hbar*path.rate**3)
+            nodes = tuple(replace(n, power=n.power*gain/path.omega(i,n.time))
+                          if n.power is not None else n for n in p.nodes)
+            p = replace(p, nodes=nodes)
+        pumps.append(p)
+    return tuple(pumps)
 
-    Retaining the internal SI coordinates avoids both resampling noise and a
-    normalize/denormalize round trip. Only the new drive law changes on a ramp.
-    """
+
+def from_device(project):
+    """Convert explicit power knots to X and interpolate X between them."""
     if project.protocol is not None:
         raise ValueError("save the complete segmented project instead")
     if project.normalized:
         raise ValueError("conversion requires a fixed-power device project")
     m = project.model
     rate, _ = scales(m)
-    result = Project(m, project.initial, project.time_s, normalized=True, scan=project.scan,
-                     preset=project.preset, **project.solver)
+    timing = (dict(time_s=project.time_s, scan=project.scan) if project.program is None else
+              dict(pumps=uncalibrated_pumps(project), realized=project.realized, **project.path_options()))
+    result = Project(m, project.initial, normalized=True, preset=project.preset, **timing, **project.solver)
     result.initial_mu, result.initial_full = project.initial_mu, project.initial_full
     result.perturbation = project.perturbation
+    result.pump_background = project.pump_background
+    result.scaled_noise = project.scaled_noise
     data = project.modal_data
     if data is not None:
         if data.curve is not None:

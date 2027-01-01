@@ -92,3 +92,29 @@ def test_sampling_grid_and_conflict_handling():
     times, errors = snap_times([0.,.27,.32,.76],g)
     assert times == [0., .27,.32,.8] and errors == {1,2}
     assert snap_times([0.,1.05],g)[0][-1] == pytest.approx(1.2)
+
+
+def test_calibration_exchange_and_source_conversion_keep_each_pump(tmp_path):
+    from dataclasses import replace
+    from pycme import Project, Pump, Node, save_parameters, load_parameters
+    from pycme.device import calibrate
+    from pycme.normalized import from_device
+    src = Project.load("examples/seven_modes.json")
+    p = src.with_pumps([src.pumps[0], Pump((Node(0, .1, 2.e-32), Node(.32, power=0.),
+                  Node(.66, detuning=.9)), mu=1, phase=.8, key=3)])
+    p = p.with_pumps([p.pumps[0], p.program.relock(1, "laser")]).with_reference(-1)
+    q = from_device(p)
+    assert q.pumps[1].lock == "grid" and q.pumps[1].nodes[1].detuning is None
+    file = tmp_path/"双泵.json"
+    save_parameters(q, file)
+    normalized = load_parameters(file, normalized=True)
+    assert normalized.model.reference_mu == -1 and normalized.pumps[1].key == 3
+    real = calibrate(normalized, omega0=3e14, d1=4e10, g0=10., kappa0=1e7, kappa_ex=1e7)
+    assert real.pumps[1].lock == "laser" and real.pumps[1].phase == .8
+    assert real.sampling.every == normalized.sampling.every
+    for target in (normalized,real):
+        times = np.array([.1, .32, .56, .98])
+        actual = times*q.program.rate/target.program.rate
+        np.testing.assert_allclose(q.program.grid(1,times)/q.program.rate,
+                                   target.program.grid(1,actual)/target.program.rate,rtol=2e-12)
+        np.testing.assert_allclose(q.program.power(1,times),target.program.power(1,actual))

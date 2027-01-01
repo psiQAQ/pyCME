@@ -29,7 +29,7 @@ def _direct(modes, state, check_stop=None):
     return result
 
 
-def make_rhs(model, nonlinear, check_stop=None, scan=None):
+def make_rhs(model, nonlinear, check_stop=None, scan=None, *, program=None):
     """Bind run-constant coefficients once. No time or field state is cached."""
     if nonlinear in FFT_METHODS:
         size = fft_length(None, 2 * model.mu.size - 1)
@@ -40,14 +40,22 @@ def make_rhs(model, nonlinear, check_stop=None, scan=None):
         raise ValueError(f"unknown nonlinear method: {nonlinear!r}")
     linear = model.linear
     pump, drive = model.pump_index, model.drive
-    if scan is not None:
+    if program is not None:
+        linear = -model.kappa/2 - 1j*model.dint
+        shifts = [(pump + mu, curve) for mu, curve in program.shifts.items()]
+        slots = program.slots
+    elif scan is not None:
         coupling = np.sqrt(model.kappa_ex[pump])
         linear = -model.kappa / 2 - 1j * model.dint
 
     def evaluate(t, state):
         if check_stop is not None:
             check_stop()
-        if scan is None:
+        if program is not None:
+            derivative = (linear - 1j*program.grid(0, t)) * state
+            for j, curve in shifts:
+                derivative[j] -= 1j*curve.at(t)*state[j]
+        elif scan is None:
             derivative = linear * state
             forcing = drive
         else:
@@ -62,7 +70,11 @@ def make_rhs(model, nonlinear, check_stop=None, scan=None):
             else:
                 cubic = _kerr_fft(state, bins, size)
             derivative += 1j * model.g0 * cubic
-        derivative[pump] += forcing
+        if program is not None:
+            for i, j in enumerate(slots):
+                derivative[j] += program.drive(i, t)
+        else:
+            derivative[pump] += forcing
         return derivative
 
     return evaluate

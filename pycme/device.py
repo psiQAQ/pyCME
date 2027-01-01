@@ -26,7 +26,7 @@ def calibrate(project, *, omega0, d1, g0, kappa0, kappa_ex):
     old_rate, old_amplitude = scales(old)
     ratio = rate/old_rate
     model = CME(mu=old.mu, omega0=omega0, d1=d1, g0=g0, phase=old.phase,
-                kappa0=kappa0, kappa_ex=kappa_ex, fixed_x=True,
+                kappa0=kappa0, kappa_ex=kappa_ex, fixed_x=True, reference_mu=old.reference_mu,
                 d2=old.d2*ratio, detuning=old.detuning*ratio,
                 **{name: getattr(old, name)*ratio for name in ("d3", "d4", "d5")
                    if getattr(old, name) is not None})
@@ -44,9 +44,24 @@ def calibrate(project, *, omega0, d1, g0, kappa0, kappa_ex):
                        knots=tuple((t/ratio, d*ratio) for t, d in scan.knots))
     # The two individual rates are the newly supplied device inputs.
     locks = [name for name in project.locks if name not in ("kappa0", "kappa_ex")]
-    calibrated = Project(model, project.initial*amplitude, project.time_s/ratio,
-                         normalized=True, calibrated=True, preset=project.preset,
-                         scan=scan, locks=locks, **options)
+    timing = dict(time_s=project.time_s/ratio, scan=scan)
+    if project.program is not None:
+        pumps = []
+        for p in project.pumps:
+            nodes = tuple(replace(n, time=n.time/ratio,
+                                  detuning=None if n.detuning is None else n.detuning*ratio)
+                          for n in p.nodes)
+            offsets = tuple((t/ratio,d*ratio) for t,d in p.offsets)
+            if p.lock == "grid":
+                p = replace(p, lock="laser", anchor=model.omega0 + p.mu*model.d1)
+            pumps.append(replace(p, nodes=nodes, offsets=offsets))
+        timing = dict(pumps=pumps, realized=project.realized, **project.path_options())
+        if "output_interval" in timing:
+            timing["output_interval"] /= ratio
+    calibrated = Project(model, project.initial*amplitude, normalized=True, calibrated=True,
+                         preset=project.preset, locks=locks, **timing, **options)
+    if project.pump_background is not None:
+        calibrated.pump_background = project.pump_background*amplitude
     if project.initial_mu.size != old.mu.size:
         calibrated.initial_mu = project.initial_mu
         calibrated.initial_full = project.initial_full*amplitude

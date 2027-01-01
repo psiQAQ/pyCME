@@ -108,7 +108,7 @@ class Dispersion:
 
     def offsets(self, model):
         """Full curve in the model's numerical coordinates."""
-        scale = model.kappa[model.pump_index]/2 if self.normalized else tau
+        scale = model.kappa[model.reference_index]/2 if self.normalized else tau
         return self.values*scale
 
 
@@ -256,7 +256,7 @@ class ModalData:
 def _from_model(project, source, *, table=None):
     m = project.model
     mu, values = (table.mu, table.offsets) if table else (m.mu, m.dint)
-    scale = m.kappa[m.pump_index]/2 if project.normalized else tau
+    scale = m.kappa[m.reference_index]/2 if project.normalized else tau
     meta = {"source": source}
     if not project.normalized:
         meta.update(omega0_hz=m.omega0/tau, d1_hz=m.d1/tau)
@@ -323,7 +323,7 @@ def _configure_modes(project, device, *, modes=None, bounds=None, source=None,
     elif source is not None:
         data = replace(data, source=source)
     params = dict(omega0=m.omega0, d1=m.d1, detuning=m.detuning, g0=m.g0, power=m.power,
-                  phase=m.phase, fixed_x=m.fixed_x)
+                  phase=m.phase, fixed_x=m.fixed_x, reference_mu=m.reference_mu)
     params.update((key, device[key]) for key in params if key in device)
     losses = data.losses
     if losses is None:

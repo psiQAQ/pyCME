@@ -35,6 +35,16 @@ class Trajectory:
     max_step: float = 0.0
     project_json: str | None = field(default=None, repr=False)
     runtime: Mapping[str, str] | None = None
+    final_time: float | None = None
+    final_field: np.ndarray | None = field(default=None, repr=False)
+    sample_count: int | None = None
+
+    def __post_init__(self):
+        if self.final_time is None and len(self.time):
+            object.__setattr__(self, "final_time", float(self.time[-1]))
+            object.__setattr__(self, "final_field", self.amplitudes[-1])
+        if self.sample_count is None:
+            object.__setattr__(self, "sample_count", len(self.time))
 
 
 def sample_times(times):
@@ -60,7 +70,7 @@ def _segments(times, scan):
             start = stop
 
 
-def _check_step(model, times, step, detuning):
+def _check_step(model, times, step, detuning, *, index=None, exclude=()):
     """Screen the linear test equation only. Nonlinear accuracy still needs refinement."""
     h = min(step, np.max(np.diff(times)))
     if h < np.spacing(max(abs(times[0]), abs(times[-1]))):
@@ -68,7 +78,10 @@ def _check_step(model, times, step, detuning):
     with np.errstate(over="ignore", invalid="ignore"):
         z = h * (-model.kappa / 2 - 1j * (detuning + model.dint))
         gain = np.abs(1 + z * (1 + z/2 * (1 + z/3 * (1 + z/4))))
-    index = np.argmax(gain)
+    if index is None:
+        for mu in exclude:
+            gain[model.pump_index+mu] = 0.
+        index = np.argmax(gain)
     if not np.isfinite(gain[index]) or gain[index] > 1 + 64*np.finfo(float).eps:
         raise ValueError(f"RK4 step {h:g} s is linearly unstable for mode {model.mu[index]} "
                          f"(gain {gain[index]:.6g}). Reduce the step.")
@@ -83,6 +96,14 @@ def _rk4_intervals(times, step):
         yield start, stop, max(1, math.ceil(ratio - min(rounding, 1e-10)))
 
 
+def _advance(f, state, h, t, middle, end):
+    k1 = f(t, state)
+    k2 = f(middle, state + (h/2)*k1)
+    k3 = f(middle, state + (h/2)*k2)
+    k4 = f(end, state + h*k3)
+    return state + (h/6)*(k1 + 2*k2 + 2*k3 + k4)
+
+
 def _rk4(f, state, times, step, record):
     for start, stop, n in _rk4_intervals(times, step):
         duration = stop - start
@@ -90,11 +111,7 @@ def _rk4(f, state, times, step, record):
             t = start + index * step
             # A sub-ulp remainder can vanish in stop - (start + index*step).
             h = step if index < n - 1 else duration - index * step
-            k1 = f(t, state)
-            k2 = f(t + h/2, state + (h/2)*k1)
-            k3 = f(t + h/2, state + (h/2)*k2)
-            k4 = f(t + h, state + h*k3)
-            state = state + (h/6)*(k1 + 2*k2 + 2*k3 + k4)
+            state = _advance(f, state, h, t, t + h/2, t + h)
             if not np.isfinite(state).all():
                 raise FloatingPointError(f"non-finite RK4 field at t={t+h}")
             record(h)
@@ -237,3 +254,127 @@ def solve(model, initial, times, *, method="DOP853", nonlinear="fft", scan=None,
     if count != len(t):
         return finish("failed", "missing output samples")
     return finish("completed")
+
+
+class SampleSink:
+    """Record selected frames, keeping the last accepted step separately."""
+
+    def __init__(self, project, retain, observe, progress):
+        self.project = project
+        self.observe = observe
+        self.progress = progress
+        t = project.time_s
+        if isinstance(retain, bool):
+            self.indices = np.arange(len(t)) if retain else np.empty(0, dtype=int)
+        else:
+            mask = np.asarray(retain)
+            if mask.dtype.kind != "b" or mask.shape != t.shape:
+                raise ValueError("expected a boolean selection of the output times")
+            self.indices = np.flatnonzero(mask)
+        self.field = np.empty((len(self.indices), len(project.initial)), dtype=np.complex128)
+        self.saved = 0
+        self.count = 0
+        self.initial_norm = norm(project.initial)
+        self.closed = not np.any(project.model.kappa)
+        self.drive = project.program.max_drive
+        self.sample(project.initial)
+
+    def check(self, t, state):
+        if not np.isfinite(state).all():
+            raise FloatingPointError(f"nonfinite field at {t:g}")
+        amplitude = norm(state)
+        bound = self.initial_norm + self.drive*t
+        if amplitude > 2*bound or (self.closed and amplitude < self.initial_norm/2):
+            raise FloatingPointError(f"photon balance violated at t={t:g}. Refine the step.")
+
+    def sample(self, state):
+        if self.saved < len(self.indices) and self.indices[self.saved] == self.count:
+            self.field[self.saved] = state
+            self.saved += 1
+        if self.observe is not None:
+            view = state.view()
+            view.flags.writeable = False
+            self.observe(self.count, self.project.time_s[self.count], view)
+        self.count += 1
+        if self.progress and self.count > 1:
+            self.progress(self.count, len(self.project.time_s))
+
+    def result(self, t, state, steps, low, high, status, message=""):
+        selected = self.indices[:self.saved]
+        return Trajectory(self.project.time_s[selected], self.field[:self.saved], status,
+                          message, steps, low if steps else 0., high if steps else 0.,
+                          final_time=float(t), final_field=state.copy(), sample_count=self.count)
+
+
+def solve_path(project, *, cancelled=None, progress=None, retain=True, observe=None):
+    """One state, a fixed integration lattice or piecewise adaptive dense output."""
+    model, program, grid = project.model, project.program, project.sampling
+    options = project.solver
+    recorder = SampleSink(project, retain, observe, progress)
+
+    def stop():
+        if cancelled is not None and cancelled():
+            raise _Cancelled
+
+    f = make_rhs(model, options["nonlinear"], stop if cancelled else None, program=program)
+    state = project.initial.copy()
+    t = 0.
+    steps = 0
+    low, high = math.inf, 0.
+    status, message = "completed", ""
+    try:
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
+            stop()
+            if grid.step is not None:
+                h, stride = grid.step, grid.every
+                low = high = h
+                count = grid.steps
+                for i in range(1, count+1):
+                    end = i*h
+                    value = _advance(f, state, h, t, (i-.5)*h, end)
+                    if not np.isfinite(value).all():
+                        raise FloatingPointError(f"non-finite RK4 field at step {i}")
+                    # The failure screen also follows the integration lattice.
+                    if i % 256 == 0 or i == count:
+                        recorder.check(end, value)
+                    state, t, steps = value, end, i
+                    if i % stride == 0:
+                        recorder.sample(state)
+            else:
+                times = project.time_s
+                for start, end in zip(program.times, program.times[1:]):
+                    # Dense output must use the left limit when ending a step
+                    # exactly at a discontinuity. Restart with the new controls.
+                    left = max(start, end - 16*math.ulp(end))
+
+                    def on_interval(x, y):
+                        return f(x if x < end else left, y)
+
+                    detuning = model.dint + program.grid(0, start)
+                    for mu in program.shifts:
+                        detuning[model.pump_index + mu] += program.shift(mu, start)
+                    rate = np.max(abs(model.kappa/2 + 1j*detuning))
+                    limit = 1/rate if rate else np.inf
+                    solver = DOP853(on_interval, start, state, end, rtol=options["rtol"],
+                                    atol=options["atol"], max_step=limit)
+                    while solver.status == "running":
+                        diagnostic = solver.step()
+                        solver.max_step = np.inf
+                        if solver.status == "failed":
+                            raise FloatingPointError(diagnostic)
+                        recorder.check(solver.t, solver.y)
+                        t, state = solver.t, solver.y
+                        steps += 1
+                        low, high = min(low, solver.step_size), max(high, solver.step_size)
+                        if recorder.count < len(times) and times[recorder.count] <= t:
+                            interpolate = solver.dense_output()
+                            while recorder.count < len(times) and times[recorder.count] <= t:
+                                x = times[recorder.count]
+                                recorder.sample(state if x == t else interpolate(x))
+            if recorder.count != len(project.time_s):
+                raise RuntimeError("incomplete output lattice")
+    except _Cancelled:
+        status, message = "cancelled", "Stopped at user request"
+    except (FloatingPointError, OverflowError) as exc:
+        status, message = "failed", str(exc)
+    return recorder.result(t, state, steps, low, high, status, message)

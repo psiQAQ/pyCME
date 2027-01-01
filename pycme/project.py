@@ -14,6 +14,9 @@ from .dispersion import ModalData
 from .jsonio import MAX_JSON_BYTES, check_keys as _check_keys, unique_fields as _unique_fields
 from .model import CME, Scan, complex_state, mode_numbers
 from .output import new_file
+from .pumps import Node, Program, Pump
+from .sampling import Sampling, same_tick
+from . import path_io
 from .segments import Protocol, run_segments
 from .solve import sample_times, solve, solver_options
 from .units import analysis_eta, numeric_array, scalar
@@ -80,7 +83,8 @@ def _band(mu, values, active):
 class Project:
     """A snapshot of the model, actual initial amplitudes and output grid."""
 
-    def __init__(self, model, initial, time_s, *, scan=None, preset=None, protocol=None,
+    def __init__(self, model, initial, time_s=None, *, scan=None, preset=None, protocol=None,
+                 pumps=None, sample_every=None, output_interval=None, realized=False,
                  normalized=False, calibrated=False, locks=(), pump_background=None, **solver):
         if preset is not None and (not isinstance(preset, str)
                                    or not re.fullmatch(r"E[0-9]{2}-[a-z0-9]{1,24}-v[1-9][0-9]{0,3}", preset)):
@@ -91,8 +95,8 @@ class Project:
         if (not isinstance(locks, (list, tuple)) or not all(
                 isinstance(key, str) and key for key in locks) or len(set(locks)) != len(locks)):
             raise ValueError("locks must be a sequence of unique field names")
-        if normalized and (model.kappa[model.pump_index] <= 0 or model.g0 <= 0):
-            raise ValueError("normalization requires positive pump linewidth and g0")
+        if normalized and (model.kappa[model.reference_index] <= 0 or model.g0 <= 0):
+            raise ValueError("normalization requires positive reference linewidth and g0")
         self.calibrated = calibrated
         self._postprocess_eta = None
         self.locks = tuple(sorted(locks))
@@ -100,13 +104,38 @@ class Project:
             # A mode table supplies these fields itself during construction.
             clear = dict(mu=None, d2=None, kappa0=None, kappa_ex=None) if model.mode_table_csv else {}
             model = replace(model, fixed_x=normalized, **clear)
+        self.program = self.sampling = None
+        self.realized = realized
+        if type(realized) is not bool:
+            raise ValueError("realized must be a boolean")
+        if pumps is not None:
+            if any(x is not None for x in (time_s, scan, protocol)):
+                raise ValueError("pump paths supply their own time grid and drive")
+            program = Program(model, pumps, calibrated=calibrated)
+            self.program = program
+            method = solver.get("method", "DOP853")
+            if method not in ("RK4", "DOP853"):
+                raise ValueError("method must be RK4 or DOP853")
+            if method == "RK4":
+                if solver.get("step") is None or output_interval is not None:
+                    raise ValueError("RK4 needs a fixed step and sample_every")
+                self.sampling = Sampling(program.end, step=solver["step"], every=sample_every)
+            else:
+                self.sampling = Sampling(program.end, interval=output_interval, every=sample_every)
+            time_s = self.sampling.times
+            # Keep the scalar one-pump view used by the original diagnostics.
+            model = self._source_model(model, 0.)
+            self.program.model = model
+            scan = self._single_ramp()
+        elif sample_every is not None or output_interval is not None:
+            raise ValueError("sample_every and output_interval require pump paths")
         self.model = model
         self.modal_data = None
         self.perturbation = None
         self.pump_background = None
         self.scaled_noise = False
         if pump_background is not None:
-            if (not isinstance(initial, Perturbation) or protocol is None
+            if (not isinstance(initial, Perturbation) or (protocol is None and pumps is None)
                     or isinstance(pump_background, bool) or not isinstance(pump_background, Complex)
                     or not np.isfinite(pump_background)):
                 raise ValueError("expected a finite CW pump with a segmented noise input")
@@ -121,7 +150,7 @@ class Project:
         self.initial_full = self.initial
         self.scan = scan
         self.protocol = protocol
-        self.requested_time_s = sample_times(time_s)
+        self.requested_time_s = sample_times(time_s) if self.program is None else time_s
         self.requested_time_s.flags.writeable = False
         self.estimated_bytes = check_budget(model.mu.size, self.requested_time_s.size)
         if protocol is not None:
@@ -132,9 +161,181 @@ class Project:
         else:
             self.time_s = self.requested_time_s
             self.parts = ((0, len(self.time_s)-1, model),)
-            options = solver_options(model, self.time_s, scan=scan, **solver)
+            if self.program is not None:
+                options = solver_options(model, np.array([0., self.program.end]), **solver)
+                if options["method"] == "RK4" and self.sampling.steps:
+                    self._check_paths()
+            else:
+                options = solver_options(model, self.time_s, scan=scan, **solver)
         self.initial.flags.writeable = self.time_s.flags.writeable = False
         self.solver = MappingProxyType(options)
+
+    def _check_paths(self):
+        from .solve import _check_step
+        # The extrema of each affine interval occur at its two limits.
+        m = self.model
+        _, t = self.program.preview_times()
+        delta = self.program.grid(0, t)
+        step = self.sampling.step
+
+        def check_extrema(detunings, *, index=None):
+            for i in (np.argmin(detunings), np.argmax(detunings)):
+                try:
+                    _check_step(m, [0., step], step, float(detunings[i]), index=index,
+                                exclude=self.program.shifts)
+                except ValueError as error:
+                    segment = np.searchsorted(self.program.times, t[i], side="right")
+                    raise ValueError(f"segment {segment}: {error}") from error
+
+        for mu in self.program.shifts:
+            check_extrema(delta + self.program.shift(mu, t), index=m.pump_index+mu)
+        check_extrema(delta)
+
+    def _source_model(self, model, t):
+        program = self.program
+        settings = dict(detuning=program.grid(0, t), power=program.watts(0, t),
+                        phase=program.pumps[0].phase)
+        if model.mode_table_csv:
+            settings.update(mu=None, kappa0=None, kappa_ex=None, d2=None)
+        return replace(model, **settings)
+
+    def _single_ramp(self):
+        """Expose the existing single-source, steady-power sweep diagnostic."""
+        if len(self.program.pumps) != 1 or self.program.shifts:
+            return None
+        p = self.program.pumps[0]
+        if (p.mu or len(set(self.program.powers[0].y)) > 1
+                or p.offsets or any(n.detuning_mode == "step" for n in p.nodes)):
+            return None
+        points = [(n.time, float(self.program.grid(0, n.time))) for n in p.nodes
+                  if n.detuning is not None]
+        while len(points) > 1 and points[-1][1] == points[-2][1]:
+            points.pop()
+        if len(points) == 1:
+            return None
+        return Scan(start_s=points[0][0], stop_s=points[-1][0], end_rad_s=points[-1][1],
+                    knots=tuple(points[1:-1]))
+
+    @property
+    def pumps(self):
+        if self.program is not None:
+            return self.program.pumps
+        # Existing literature constructors use the physical model and segment
+        # objects. Convert them once at the editing / simulation boundary.
+        m = self.model
+        def control(model):
+            if not self.normalized:
+                return model.power
+            from .normalized import scales
+            rate, factor = scales(model)
+            return abs(model.drive * factor/rate)**2
+
+        power = control(m)
+        end = float(self.time_s[-1])
+        if self.protocol is not None:
+            nodes = []
+            bare = self.protocol.reference == "bare" and not self.normalized
+            for row in self.protocol.rows:
+                nodes.append(Node(row.start_s, row.detuning,
+                                  power if row.drive_x is None else row.drive_x,
+                                  "step", "step", row.shifts_hz if not self.normalized else None))
+            nodes.append(Node(end, nodes[-1].detuning, detuning_mode="step"))
+            return (Pump(nodes, phase=m.phase, key=1, lock="laser" if bare else "cold",
+                         anchor=m.omega0 if bare else None, reference="grid" if bare else "cold"),)
+        nodes = [Node(0., m.detuning, power)]
+        if self.scan is not None:
+            nodes.extend(Node(t, d) for t, d in self.scan.points(m.detuning) if t > 0)
+        if nodes[-1].time < end:
+            nodes.append(Node(end, nodes[-1].detuning))
+        return (Pump(nodes, phase=m.phase, key=1),)
+
+    def path_options(self):
+        if self.sampling is not None:
+            if self.sampling.step is not None:
+                return dict(sample_every=self.sampling.every)
+            return dict(output_interval=self.sampling.interval)
+        t = self.requested_time_s
+        interval = (t[-1]-t[0])/(len(t)-1)
+        if self.solver["method"] == "RK4":
+            return dict(sample_every=max(1, round(interval/self.solver["step"])))
+        return dict(output_interval=interval)
+
+    def as_path(self):
+        if self.program is not None:
+            return self
+        if self.time_s[0] != 0:
+            raise ValueError("pump paths start at zero")
+        return self.with_pumps(self.pumps)
+
+    def _inherit(self, result):
+        result.perturbation = self.perturbation
+        result.pump_background = self.pump_background
+        result.scaled_noise = self.scaled_noise
+        result.initial_mu, result.initial_full = self.initial_mu, self.initial_full
+        result._postprocess_eta = self.postprocess_eta
+        result.modal_data = self.modal_data
+        return result
+
+    def with_pumps(self, pumps, *, realized=False, **options):
+        settings = dict(self.solver)
+        if not {"sample_every", "output_interval"}.intersection(options):
+            settings.update(self.path_options())
+        if options.get("method", settings["method"]) != settings["method"]:
+            for key in ("step", "rtol", "atol"):
+                settings.pop(key, None)
+        settings.update(options)
+        return self._inherit(Project(self.model, self.initial, pumps=pumps, realized=realized,
+                                     normalized=self.normalized, calibrated=self.calibrated,
+                                     preset=self.preset, locks=self.locks, **settings))
+
+    def resolve_phases(self):
+        if self.program is None or self.realized or not any(
+                p.phase_mode == "random" for p in self.pumps):
+            return self
+        return self.with_pumps([p.redraw() if p.phase_mode == "random" else p for p in self.pumps],
+                               realized=True)
+
+    def for_result(self, result):
+        """Match this request to a run, accepting draws only for unlocked random phases."""
+        snapshot = result.project_json
+        if snapshot == self.to_json():
+            return self
+        if (snapshot and self.program is not None and not self.realized
+                and any(p.phase_mode == "random" for p in self.pumps)):
+            recorded = Project.from_json(snapshot)
+            if recorded.realized and len(recorded.pumps) == len(self.pumps):
+                sources = [replace(p, phase=draw.phase) if p.phase_mode == "random" else p
+                           for p, draw in zip(self.pumps, recorded.pumps)]
+                actual = self.with_pumps(sources, realized=True)
+                if actual.to_json() == snapshot:
+                    return actual
+        raise ValueError("trajectory belongs to a different project")
+
+    def with_reference(self, mu):
+        """Change the shared linewidth, preserving SI dynamics and physical phases."""
+        p = self.as_path()
+        m = p.model
+        clear = dict(mu=None, d2=None, kappa0=None, kappa_ex=None) if m.mode_table_csv else {}
+        updated = replace(m, reference_mu=mu, **clear)
+        k = updated.kappa[updated.reference_index]
+        if k <= 0:
+            raise ValueError("reference linewidth must be positive")
+        ratio = (m.kappa[m.reference_index]/k)**3 if p.normalized else 1.
+        pumps = tuple(replace(source, nodes=tuple(
+            replace(n, power=n.power*ratio) if n.power is not None else n
+            for n in source.nodes)) for source in p.pumps)
+        result = p._inherit(Project(updated, p.initial, pumps=pumps, normalized=p.normalized,
+                                  calibrated=p.calibrated, locks=p.locks, preset=p.preset,
+                                  realized=p.realized, **p.path_options(), **p.solver))
+
+        data = p.modal_data
+        if p.normalized and data is not None and data.curve is not None:
+            offsets = data.offsets(m)
+            offsets.flags.writeable = False
+            curve = replace(data.curve, values=offsets/(k/2))
+            result.modal_data = replace(data, curve=curve, original_offsets=offsets)
+            result.modal_data.validate(result)
+        return result
 
     def with_model(self, model, *, modal_data=None):
         """Select the actual initial field by mode number, retaining any outer samples."""
@@ -152,8 +353,9 @@ class Project:
         if self.protocol is not None and (modal_data is not None or not np.array_equal(model.mu, self.model.mu)):
             raise ValueError("segmented projects require the original mode window")
         times = self.requested_time_s if self.protocol is not None else self.time_s
-        result = Project(model, _band(mu, values, active), times,
-                         scan=self.scan, protocol=self.protocol,
+        timing = (dict(time_s=times, scan=self.scan, protocol=self.protocol) if self.program is None
+                  else dict(pumps=self.pumps, realized=self.realized, **self.path_options()))
+        result = Project(model, _band(mu, values, active), **timing,
                          normalized=self.normalized, calibrated=self.calibrated,
                          locks=self.locks, preset=self.preset, **self.solver)
         result.perturbation = self.perturbation
@@ -195,6 +397,16 @@ class Project:
     def model_at(self, t):
         """Effective cold resonances. At a switch the new parameters apply."""
         t = scalar(t, "time")
+        if self.program is not None:
+            if t < 0. or (t > self.program.end and not same_tick(t, self.program.end)):
+                raise ValueError("time outside the project interval")
+            m = self._source_model(self.model, t)
+            shifts = self.program.shifts
+            if shifts:
+                from .segments import Segment
+                shift = tuple((mu, self.program.shift(mu, t)/np.pi/2) for mu in shifts)
+                m = Segment(t, m.detuning, shift).effective(m, "bare")
+            return m
         if not self.time_s[0] <= t <= self.time_s[-1]:
             raise ValueError("time outside the project interval")
         for start, _, model in reversed(self.parts):
@@ -208,10 +420,16 @@ class Project:
         if (times.ndim != 1 or times.dtype.kind not in "iuf" or not np.isfinite(times).all()
                 or np.any(times < self.time_s[0]) or np.any(times > self.time_s[-1])):
             raise ValueError("expected sample times within the project interval")
+        if self.program is not None:
+            # The last node closes the final interval. A grid time can round
+            # a few ulps below its matching decimal control time.
+            return np.searchsorted(self.program.times[1:-1], times+4*np.spacing(times), side="right")
         starts = [self.time_s[start] for start, _, _ in self.parts]
         return np.searchsorted(starts[1:], times, side="right").astype(np.uint8)
 
     def detuning_at(self, t):
+        if self.program is not None:
+            return self.program.detuning(0, t, "cold")
         if self.scan is None:
             return self.model_at(t).detuning
         return self.scan.at(t, self.model.detuning)
@@ -224,6 +442,8 @@ class Project:
         scalars = ("omega0", "d1", "detuning", "phase", "g0", "power", "fixed_x")
         arrays = ("mu", "kappa0", "kappa_ex", "dint")
         return (self.scan == other.scan and self.protocol == other.protocol
+                and self.sampling == other.sampling and self.pumps == other.pumps
+                and a.reference_mu == b.reference_mu
                 and self.solver == other.solver
                 and all(getattr(a, k) == getattr(b, k) for k in scalars)
                 and all(np.array_equal(getattr(a, k), getattr(b, k)) for k in arrays)
@@ -233,6 +453,8 @@ class Project:
     def power_at(self, t):
         """Input watts at this sample, on the equivalent scale if uncalibrated."""
         model = self.model_at(t)
+        if self.program is not None:
+            return self.program.watts(0, t)
         if self.normalized and self.scan is not None:
             return model.power * (model.pump_omega(self.detuning_at(t)) / model.pump_omega())
         return model.power
@@ -268,7 +490,17 @@ class Project:
                     "Use fft for large systems.")
         return ""
 
-    def run(self, *, cancelled=None, progress=None):
+    def run(self, *, cancelled=None, progress=None, retain=True, observe=None):
+        if self.program is not None:
+            from .solve import solve_path
+            actual = self.resolve_phases()
+            snapshot = actual.to_json()
+            result = solve_path(actual, cancelled=cancelled, progress=progress,
+                                retain=retain, observe=observe)
+            return replace(result, project_json=snapshot, runtime=MappingProxyType(runtime_info(result)))
+        if retain is not True or observe is not None:
+            return self.as_path().run(cancelled=cancelled, progress=progress,
+                                      retain=retain, observe=observe)
         if self.protocol is not None:
             return run_segments(self, Project.run, cancelled, progress)
         snapshot = self.to_json()
@@ -276,10 +508,40 @@ class Project:
                        progress=progress, **self.solver)
         return replace(result, project_json=snapshot, runtime=MappingProxyType(runtime_info(result)))
 
+    def hold(self, result, *, duration, frame=None):
+        """Create an editable constant-drive project from a real frame."""
+        actual = self.for_result(result)
+        if frame is None:
+            t, state = result.final_time, result.final_field
+        elif type(frame) is int and 0 <= frame < len(result.time):
+            t, state = float(result.time[frame]), result.amplitudes[frame]
+        else:
+            raise ValueError("select an available frame")
+        return actual.hold_state(t, state, duration)
+
+    def hold_state(self, t, state, duration):
+        """Freeze controls at t, keeping the beat phase of each source."""
+        duration = scalar(duration, "hold duration", positive=True)
+        path = self.as_path()
+        program = path.program
+        if t < 0 or (t > program.end and not same_tick(t, program.end)):
+            raise ValueError("hold time outside the source project")
+        shifts = tuple((mu, program.shift(mu, t)/np.pi/2) for mu in program.shifts)
+        pumps = []
+        for i, p in enumerate(path.pumps):
+            detuning = program.deltas[i].at(t) + program.corrections[i].at(t)
+            first = Node(0., detuning, program.power(i, t),
+                         shifts_hz=shifts if shifts and not i else None)
+            pumps.append(replace(p, nodes=(first, Node(duration, detuning)),
+                                 phase=program.angle(i, t), phase_mode="fixed", offsets=()))
+        held = Project(path.model, state, pumps=pumps, normalized=self.normalized,
+                       calibrated=self.calibrated, **path.path_options(), **self.solver)
+        return held.with_analysis_eta(self.postprocess_eta)
+
     def to_dict(self):
         params = {}
         for field in fields(self.model):
-            if field.name == "fixed_x":
+            if field.name == "fixed_x" or (field.name == "reference_mu" and not self.model.reference_mu):
                 continue  # The project protocol is the single source of truth.
             if self.model.mode_table_csv is not None and field.name in ("mu", "d2", "kappa0", "kappa_ex"):
                 continue
@@ -310,6 +572,21 @@ class Project:
             data["preset"] = self.preset
         if self.scan is not None:
             data["scan"] = self.scan.to_dict()
+        if self.program is not None:
+            # Source parameters live only in the nodes, never in two editable places.
+            for name in ("detuning", "power", "phase"):
+                params.pop(name, None)
+            data.pop("scan", None)
+            data.pop("time_s")
+            rate = self.program.rate if self.normalized else 1.
+            data.update(version=5, normalized=self.normalized, calibrated=self.calibrated,
+                        locks=list(self.locks), pumps=path_io.encode(self.pumps, rate),
+                        units=path_io.units(self.normalized), realized=self.realized)
+            if self.sampling.step is not None:
+                data["sample_every"] = self.sampling.every
+                data["solver"]["step"] *= rate
+            else:
+                data["output_interval"] = self.sampling.interval*rate
         if self.perturbation is not None:
             data["initial"]["perturbation"] = asdict(self.perturbation)
             if self.pump_background is not None:
@@ -343,20 +620,28 @@ class Project:
         if isinstance(data, dict) and data.get("format") == "pycme-parameters":
             raise ValueError("open this file with Import parameters")
         if (not isinstance(data, dict) or type(data.get("version")) is not int
-                or data["version"] not in (1, 2, 3, 4)):
+                or data["version"] not in (1, 2, 3, 4, 5)):
             raise ValueError("unsupported project version")
         flags = ("normalized", "calibrated", "locks") if data["version"] >= 2 else ()
         optional = ("scan", "preset", "postprocess") if flags else ("scan", "preset")
         if data["version"] == 3:
             optional += ("modal_data",)
         extra = ("protocol",) if data["version"] == 4 else ()
-        _check_keys(data, f"project version {data['version']}",
-                    ("version", "model_si", "initial", "time_s", "solver", *flags, *extra),
-                    optional)
+        paths = data["version"] == 5
+        if paths:
+            _check_keys(data, "project v5", ("version", "model_si", "initial", "solver", *flags,
+                        "pumps", "units"), ("sample_every", "output_interval", "preset",
+                                           "modal_data", "postprocess", "realized"))
+            if data["units"] != path_io.units(data["normalized"]):
+                raise ValueError("incorrect pump path units")
+        else:
+            _check_keys(data, f"project version {data['version']}",
+                        ("version", "model_si", "initial", "time_s", "solver", *flags, *extra),
+                        optional)
         if "preset" in data and data["preset"] is None:
             raise ValueError("preset cannot be null")
-        initial_keys = ("perturbation", "mu", "origin") if data["version"] == 3 else ("perturbation",)
-        if data["version"] == 4:
+        initial_keys = ("perturbation", "mu", "origin") if data["version"] in (3, 5) else ("perturbation",)
+        if data["version"] in (4, 5):
             initial_keys += ("pump_background",)
         _check_keys(data["initial"], "initial", ("real", "imag"), initial_keys)
         if "pump_background" in data["initial"] and "perturbation" not in data["initial"]:
@@ -367,7 +652,7 @@ class Project:
         params = data["model_si"]
         table = isinstance(params, dict) and "mode_table_csv" in params
         required = ("mode_table_csv",) if table else ("mu", "kappa0", "kappa_ex")
-        choices = ("g0", "power", "detuning", "phase")
+        choices = ("g0", "reference_mu") if paths else ("g0", "power", "detuning", "phase")
         if not table and data["version"] >= 3:
             choices += ("d3", "d4", "d5", "dint_rad_s")
         _check_keys(params, "model_si", ("omega0", "d1", *required),
@@ -395,9 +680,23 @@ class Project:
             scan = Scan(**data["scan"])
         state = complex_state(state, mu.size)
         state.flags.writeable = mu.flags.writeable = False
-        project = cls(model, _band(mu, state, model.mu), data["time_s"], scan=scan, preset=data.get("preset"),
-                      protocol=Protocol.from_dict(data["protocol"]) if extra else None,
-                      **{key: data[key] for key in flags}, **data["solver"])
+        solver = dict(data["solver"])
+        if paths:
+            rate = float(model.kappa[model.reference_index])/2 if data["normalized"] else 1.
+            if rate <= 0:
+                raise ValueError("normalized reference linewidth must be positive")
+            if "step" in solver:
+                solver["step"] = scalar(solver["step"], "step", positive=True)/rate
+            timing = dict(pumps=path_io.decode(data["pumps"], rate),
+                          realized=data.get("realized", False),
+                          sample_every=data.get("sample_every"))
+            if "output_interval" in data:
+                timing["output_interval"] = scalar(data["output_interval"], "interval")/rate
+        else:
+            timing = dict(time_s=data["time_s"], scan=scan,
+                          protocol=Protocol.from_dict(data["protocol"]) if extra else None)
+        project = cls(model, _band(mu, state, model.mu), preset=data.get("preset"),
+                      **timing, **{key: data[key] for key in flags}, **solver)
         if mu.size != model.mu.size:
             project.initial_mu, project.initial_full = mu, state
         if "perturbation" in data["initial"]:

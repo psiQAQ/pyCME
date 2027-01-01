@@ -145,3 +145,23 @@ def test_no_shift_controls_cannot_remove_a_drive_step_or_use_a_nonstationary_pro
     with pytest.raises(ValueError, match="stationary"):
         pair_probe(no_shifts(p, hold="detuning"), 1)
     pair_probe(no_shifts(excitation(2), hold="detuning"), 2)
+
+
+@pytest.mark.parametrize("reference", ["bare", "shifted"])
+def test_node_controls_and_active_segment_match_the_physical_protocol(reference):
+    from pycme.xue import no_shifts
+    original = excitation(1, reference=reference)
+    path = original.as_path()
+    t = np.array([0, 44.8, 45, 104.8, 105, 119.8, 179.8, 180])*1e-9
+    np.testing.assert_array_equal(path.segment_indices(path.time_s[[0,224,225,524,525,599,899,900]]),
+                                  [0,0,1,1,2,2,2,2])
+    for hold in ("laser", "detuning"):
+        control = no_shifts(path, hold=hold)
+        expected = no_shifts(original, hold=hold)
+        np.testing.assert_array_equal(control.initial, path.initial)
+        for instant in t:
+            model = control.model_at(float(instant))
+            wanted = expected.model_at(min(float(instant), original.time_s[-1]))
+            assert model.pump_omega() == pytest.approx(wanted.pump_omega(), rel=0, abs=.5)
+            assert model.detuning == pytest.approx(wanted.detuning, rel=1e-12)
+            np.testing.assert_array_equal(model.dint, path.model.dint)
