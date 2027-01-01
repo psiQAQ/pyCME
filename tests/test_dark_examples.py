@@ -34,7 +34,7 @@ def test_example_cli_creates_a_checked_snapshot_without_replacing_files(tmp_path
     path = tmp_path/"双谷 2 FSR.json"
     assert main(["example", "E07-two-v1", str(path)]) == 0
     assert json.loads(capsys.readouterr().out)["preset"] == "E07-two-v1"
-    assert Project.load(path).same_calculation(example("E07-two-v1"))
+    assert Project.load(path).same_calculation(example("E07-two-v1").as_path())
     assert main(["example", "E08-dark-v1", str(path)]) != 0
     assert Project.load(path).preset == "E07-two-v1"
 

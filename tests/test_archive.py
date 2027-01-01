@@ -31,15 +31,18 @@ def test_project_and_actual_trajectory_roundtrip_under_unicode_paths(tmp_path):
     np.testing.assert_array_equal(actual.amplitudes, result.amplitudes)
     np.testing.assert_array_equal(saved.run().amplitudes, result.amplitudes)
     with h5py.File(path, "r") as f:
-        assert f.attrs["format_version"] == 1
+        assert f.attrs["format_version"] == 4
         assert f.attrs["backend"] == "cpu" and f.attrs["dtype"] == "complex128"
         assert f.attrs["fft_length"] >= 13 and f.attrs["fft_norm"] == "backward"
         assert f.attrs["samples"] == 81 and f.attrs["pycme"]
         assert f["amplitudes"].attrs["units"] == "sqrt(photon)"
         np.testing.assert_array_equal(f["mu"], project.model.mu)
         np.testing.assert_array_equal(f["initial"], project.initial)
-        np.testing.assert_array_equal(f["cold_omega"].attrs["units"], "rad/s")
-        np.testing.assert_array_equal(f["cold_omega"], project.model.omega)
+        assert f["pump_detuning"].attrs["units"] == "rad/s"
+        assert f["pump_power"].attrs["units"] == "W"
+        np.testing.assert_array_equal(saved.model.omega, project.model.omega)
+        np.testing.assert_array_equal(f["pump_detuning"][0], project.detuning_at(result.time))
+        np.testing.assert_array_equal(f["final_field"], result.final_field)
         assert f["time"].attrs["units"] == "s"
 
 
@@ -109,7 +112,7 @@ def test_cli_hdf5_and_csv_preserve_the_last_spectrum(tmp_path):
     cli = subprocess.run(cmd, capture_output=True)
     assert cli.returncode == 0, cli.stderr
     p, r = load_result(output)
-    assert json.loads(cli.stdout)["samples"] == 81
+    assert json.loads(cli.stdout)["summary"]["samples"] == 81
     with csv_path.open(encoding="utf-8-sig", newline="") as stream:
         rows = list(csv.DictReader(stream))
     assert len(rows) == 7
@@ -129,7 +132,7 @@ def test_cannot_mislabel_a_trajectory_with_another_project(tmp_path):
 
     p = Project.load(EXAMPLE)
     changed = p.to_dict()
-    changed["model_si"]["power"] = 0
+    changed["pumps"][0]["nodes"][0]["power"] = 0
     other = Project.from_json(json.dumps(changed))
     result = p.run()
     assert np.max(np.abs(result.amplitudes - other.run().amplitudes)) > .1
@@ -169,7 +172,7 @@ def test_analysis_eta_survives_cli_and_reexport_without_changing_the_origin(tmp_
     from pycme.normalized import normalized_project
     from pycme.observables import hold_statistics
 
-    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6).as_path()
     source, output = tmp_path / "假设 η.json", tmp_path / "复场 数据.h5"
     p.with_analysis_eta(.25).save(source)
     cmd = [sys.executable, "-m", "pycme", "run", source, "--output", output]
@@ -198,7 +201,7 @@ def test_analysis_eta_survives_cli_and_reexport_without_changing_the_origin(tmp_
 def test_analysis_attributes_reject_malformed_and_conflicting_data(tmp_path):
     from pycme.normalized import normalized_project
 
-    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6).as_path()
     path = tmp_path / "missing.h5"
     save_result(path, p, p.run())
     for invalid in (0, True, -1., 1.01, np.nan, np.inf, "0.5", np.array([.5])):
@@ -227,7 +230,7 @@ def test_valid_prefix_keeps_analysis_metadata_and_status(tmp_path):
     from dataclasses import replace
     from pycme.normalized import normalized_project
 
-    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6)
+    p = normalized_project(modes=7, finish=.05, stop=.03, samples=6).as_path()
     cancelled = p.run(cancelled=lambda: True)
     assert cancelled.status == "cancelled" and len(cancelled.time) == 1
     for prefix in (cancelled, replace(cancelled, status="failed", message="test failure")):

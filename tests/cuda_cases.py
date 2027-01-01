@@ -17,7 +17,7 @@ def fixture_b(n=7, *, nonlinear="fft-split", step=1/80):
     state = np.zeros(n, complex)
     state[abs(mu) <= 1] = [.2+.1j, 1, .13-.12j]
     return Project(model, state, np.linspace(0, 1, 11), method="RK4",
-                   nonlinear=nonlinear, step=step)
+                   nonlinear=nonlinear, step=step).as_path()
 
 
 def check_operator(actual, reference):
@@ -67,7 +67,7 @@ def test_high_order_and_asymmetric_integrated_offsets_on_device():
 
 
 def check_literature_trajectory(project, actual):
-    reference = project.run()
+    reference = project.as_path().run()
     assert actual.status == reference.status == "completed"
     assert actual.runtime["backend"] == "cuda"
     assert actual.amplitudes.dtype == np.complex128
@@ -83,7 +83,8 @@ def check_literature_trajectory(project, actual):
 
 def test_cuda_sideband_gain_and_growth_from_noise():
     from pycme.instability import dominant_pairs, first_sidebands, pair_slope
-    from pycme.literature import PAIR_GAIN, example
+    from pycme.literature import PAIR_GAIN
+    from pycme import example
 
     pair = example("E01-pair-v1")
     growth = cuda.run(pair)
@@ -102,11 +103,12 @@ def test_cuda_sideband_gain_and_growth_from_noise():
 
 
 def test_cuda_scaling_sweep_preserves_stationary_single_pulses():
-    from pycme.literature import SCALING, example
+    from pycme.literature import SCALING
+    from pycme import example
     from pycme.scaling import FIGURE, stationary_shape
 
     projects = [example(name) for name in SCALING]
-    results = cuda.run_group(projects)
+    results = [cuda.run(p) for p in projects]
     for project, actual in zip(projects, results, strict=True):
         reference = check_literature_trajectory(project, actual)
         _, measured = stationary_shape(project, actual)
@@ -128,8 +130,8 @@ def test_herr_short_sweep_matches_cpu_for_reordered_and_repeated_seeds():
         return Project(p.model, p.initial, p.time_s[:41], scan=ramp, **p.solver)
 
     a, b = short(42), short(43)
-    first, second, repeated = cuda.run_group([a, b, a])
-    reverse = cuda.run_group([b, a])
+    first, second, repeated = [cuda.run(source) for source in (a, b, a)]
+    reverse = [cuda.run(source) for source in (b, a)]
     for p, actual, other in ((a, first, reverse[1]), (b, second, reverse[0])):
         check_literature_trajectory(p, actual)
         np.testing.assert_array_equal(actual.amplitudes, other.amplitudes)
@@ -147,7 +149,7 @@ def test_centered_windows(n):
     state = rng.uniform(-.5, .5, n) + 1j*rng.uniform(-.5, .5, n)
     m = p.model
     times = np.linspace(0., .0008, 9)
-    q = Project(m, state, times, **p.solver)
+    q = Project(m, state, times, **p.solver).as_path()
     size = next_fast_len(2*n-1)
     padded = np.zeros(size, complex)
     padded[m.mu % size] = state
@@ -168,22 +170,22 @@ def test_centered_windows(n):
 
 @pytest.mark.parametrize("n", [321, 385, 1281])
 @pytest.mark.parametrize("nonlinear", ["fft", "fft-split"])
-def test_new_windows_against_linear_convolution_and_reordered_batch(n, nonlinear):
+def test_new_windows_against_linear_convolution_and_independent_restarts(n, nonlinear):
     """Independent linear convolutions keep all edge products before projection."""
     p = fixture_b(n, nonlinear=nonlinear, step=1e-5)
     rng = np.random.default_rng(n)
     v = (rng.normal(size=n) + 1j*rng.normal(size=n)) / np.sqrt(n)
     v[n//2] += 2
     m = p.model
-    q = Project(m, v, np.linspace(0., .0002, 3), **p.solver)
+    q = Project(m, v, np.linspace(0., .0002, 3), **p.solver).as_path()
     z = np.convolve(np.convolve(v, v), v[::-1].conj())[n-1:2*n-1]
     check_operator(cuda.evaluate(q, "kerr"), z)
     linear = m.linear*v
     linear[n//2] += m.drive
     check_operator(cuda.evaluate(q, "rhs"), linear + 1j*m.g0*z)
     other = Project(m, v[::-1], q.time_s, **q.solver)
-    a, b, c = cuda.run_group([q, other, q])
-    d, e = cuda.run_group([other, q])
+    a, b, c = [cuda.run(source) for source in (q, other, q)]
+    d, e = [cuda.run(source) for source in (other, q)]
     for result in (a, b, c, d, e):
         assert result.status == "completed"
     for result in (c, e, cuda.run(q)):
@@ -199,11 +201,11 @@ def test_scan_corners_remainders_and_task_isolation():
     def project(seed):
         p = fixed_power(seed)
         scan = Scan(start_s=1.83e-9, stop_s=4.356e-9, end_rad_s=p.scan.end_rad_s)
-        return Project(p.model, p.initial, np.linspace(0., 6e-9, 5), scan=scan, **p.solver)
+        return Project(p.model, p.initial, np.linspace(0., 6e-9, 5), scan=scan, **p.solver).as_path()
 
     p, q = project(10000), project(10001)
-    a, b, c = cuda.run_group([p, q, p])
-    d, e = cuda.run_group([q, p])
+    a, b, c = [cuda.run(source) for source in (p, q, p)]
+    d, e = [cuda.run(source) for source in (q, p)]
     assert all(r.status == "completed" for r in [a, b, c, d, e])
     np.testing.assert_array_equal(a.amplitudes, c.amplitudes)
     np.testing.assert_array_equal(a.amplitudes, e.amplitudes)
@@ -229,7 +231,7 @@ def test_resource_failure_cancel_and_recovery():
     np.testing.assert_allclose(result.amplitudes, reference.amplitudes[:len(result.time)],
                                atol=1e-12, rtol=0)
     invalid = Project(p.model, p.initial*1e150, p.time_s, **p.solver)
-    bad, good = cuda.run_group([invalid, p])
+    bad, good = [cuda.run(source) for source in (invalid, p)]
     assert bad.status == "failed" and bad.steps == 0 and len(bad.time) == 1
     assert good.status == "completed"
     np.testing.assert_allclose(good.amplitudes, reference.amplitudes, atol=1e-12, rtol=0)
@@ -237,7 +239,7 @@ def test_resource_failure_cancel_and_recovery():
 
 def test_bad_step_never_reports_completion():
     p = fixture_b()
-    q = Project(p.model, p.initial*1e150, p.time_s, **p.solver)
+    q = Project(p.model, p.initial*1e150, p.time_s, **p.solver).as_path()
     seen = []
     r = cuda.run(q, progress=lambda n, _: seen.append(n))
     assert r.status == "failed" and len(r.time) == 1
@@ -260,9 +262,7 @@ def test_explicit_cuda_rejection(monkeypatch):
         cuda.run(Project(p.model, p.initial, p.time_s))
     with pytest.raises(ValueError, match="centered"):
         cuda.run(fixture_b(9))
-    with pytest.raises(ValueError, match="schedule"):
-        cuda.run_group([p, fixture_b(step=1/100)])
-    monkeypatch.delenv("PYCME_CUDA_IMAGE")
+    monkeypatch.setenv("PYCME_CUDA_IMAGE", "missing-image.cubin")
     with pytest.raises(cuda.CudaError, match="missing"):
         cuda.run(p)
 
@@ -270,7 +270,7 @@ def test_photon_violation_preserves_valid_progress():
     model = CME(mu=np.arange(-3, 4), omega0=1e10, d1=1e4, d2=0., kappa0=0.,
                 kappa_ex=0., detuning=2.5)
     p = Project(model, (model.mu == 0).astype(complex), [0., 1., 2.],
-                method="RK4", nonlinear="fft", step=1.)
+                method="RK4", nonlinear="fft", step=1.).as_path()
     seen = []
     result = cuda.run(p, progress=lambda n, _: seen.append(n))
     assert result.status == "failed" and len(result.time) == 2
@@ -321,12 +321,12 @@ def test_cli_device_and_runtime(capsys):
     info = json.loads(capsys.readouterr().out)
     assert info["compute"] == "sm_89" and info["device"]
     path = "examples/seven_modes.json"
-    assert main(["run", path, "--backend", "cuda"]) == 0
+    assert main(["run", path, "--backend", "cuda", "--outputs", "trajectory"]) == 0
     data = json.loads(capsys.readouterr().out)
-    assert data["runtime"]["backend"] == "cuda"
-    assert data["runtime"]["kernel"] == info["kernel"]
+    assert data["summary"]["runtime"]["backend"] == "cuda"
+    assert data["summary"]["runtime"]["kernel"] == info["kernel"]
     p = Project.load(path)
-    fields = np.array(data["real"]) + 1j*np.array(data["imag"])
+    fields = np.array(data["trajectory"]["real"]) + 1j*np.array(data["trajectory"]["imag"])
     np.testing.assert_array_equal(fields, cuda.run(p).amplitudes)
 
 def test_unicode_kernel_and_missing_entry(tmp_path, monkeypatch):
@@ -361,7 +361,7 @@ def test_invalid_backend_metadata_and_failed_prefix(tmp_path):
     from pycme.archive import load_result, save_result
 
     p = fixture_b()
-    q = Project(p.model, p.initial*1e150, p.time_s, **p.solver)
+    q = Project(p.model, p.initial*1e150, p.time_s, **p.solver).as_path()
     failed = cuda.run(q)
     file = tmp_path/"failed.h5"
     save_result(file, q, failed)

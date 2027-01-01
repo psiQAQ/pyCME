@@ -190,7 +190,7 @@ def test_eight_angular_probes_pick_up_opposite_pulsations_hidden_in_the_mean():
     np.testing.assert_allclose(a.traces["even"], (1+modulation)**2)
     np.testing.assert_allclose(a.traces["odd"], (1-modulation)**2)
     assert "even" not in analyze(p, r, order=7, size=128).traces
-    from pycme.case_study import angular_readings
+    from pycme.case_metrics import angular_readings
     m = angular_readings(a.traces)
     assert m["period"] == pytest.approx(1.)
     assert abs(m["phase_rad"]) == pytest.approx(np.pi, abs=.001)
@@ -198,3 +198,81 @@ def test_eight_angular_probes_pick_up_opposite_pulsations_hidden_in_the_mean():
     # The maximum switches between the two positions twice per local cycle.
     assert np.ptp(a.traces["total"]) < .003
     assert a.metrics["period"] == pytest.approx(.5)
+
+
+def test_lucas_frequency_and_bao_same_side_band_are_independent_of_mirror_phase():
+    from pycme import Trajectory
+    from pycme.analysis import reading_unit
+    from pycme.breathers import bao, lucas
+    from pycme.case_metrics import measure_point
+    from pycme.normalized import scales
+
+    for name, project in [("lucas44", lucas(4.4, 6.4, modes=33, finish=12., samples=1201)),
+                          ("bao", bao(modes=33, samples=3001))]:
+        rate, scale = scales(project.model)
+        mu = project.model.mu
+        time = project.time_s*rate
+        y = .2*np.cos(2*np.pi*time)
+        field = np.zeros((len(time), len(mu)), complex)
+        field[:, abs(mu) == 1] = np.sqrt(1+y[:, None])
+        field[:, abs(mu) == 10] = .1*np.sqrt(1-y[:, None])
+        result = Trajectory(project.time_s, field/scale, "completed")
+        m, _ = measure_point(name, project, result)
+        assert m["phase_rad"] == pytest.approx(0., abs=1.e-12)
+        if name == "bao":
+            assert abs(m["wing_phase_rad"]) == pytest.approx(np.pi, abs=1.e-9)
+            assert reading_unit("metrics.wing_phase_rad") == "rad"
+        else:
+            assert m["frequency_hz"] == pytest.approx(np.pi*250000)
+
+
+def test_two_beams_on_one_tooth_use_the_coherent_input_for_port_balance():
+    from examples.multi_pump import make_project
+    from pycme.analysis import analyze_frame
+    from pycme.traces import Quantity, read_curves
+
+    project = make_project()
+    t = 4/project.program.rate
+    field = np.linspace(.1, .5, len(project.initial))*np.exp(.4j)/scales(project.model)[1]
+    metrics = analyze_frame(project, field, t).metrics
+    # X1 is still ramping, auxiliary sources have a fixed quarter-turn difference.
+    x = 2.4+.6*4/4.25+.36+.09
+    assert metrics["x"] == pytest.approx(x)
+    mask = ~np.isin(project.model.mu, [0, 2])
+    assert metrics["internal"] == pytest.approx(np.sum(abs(field[mask])**2)/np.sum(abs(field)**2))
+    keys = [Quantity("through_comb"), Quantity("through_pump")]
+    curves = read_curves(project, [t], field[None, :], keys)
+    assert metrics["external"] == pytest.approx(curves[keys[0]][0]/x)
+    assert metrics["residual_pump"] == pytest.approx(curves[keys[1]][0]/x)
+    assert metrics["port_residual"] == pytest.approx(0., abs=1.e-12)
+    assert metrics["prediction"] is None
+
+
+@pytest.mark.parametrize("physical", [True, False])
+def test_zero_coherent_input_has_no_conversion_ratio(physical):
+    from pycme import Node, Project, Pump
+    from pycme.analysis import analyze_frame
+    from pycme.observables import relative_output
+
+    p = Project.load("examples/seven_modes.json" if physical else "examples/multi_pump.json")
+    nodes = (Node(0., 0., 1.e-32 if physical else 1.), Node(p.sampling.end, 0.))
+    q = p.with_pumps((Pump(nodes, mu=-1), Pump(nodes, mu=-1, phase=np.pi)))
+    m = analyze_frame(q, q.initial, 0.).metrics
+    assert m["port_reason"] == "no_pump"
+    assert m["balance"] is None and m["external"] is None
+    if not physical:
+        out = relative_output(q, q.initial[None, :], .5, times=[0.])
+        assert np.isnan(out.total[0]) and np.isnan(out.comb[0])
+
+
+def test_physical_balance_uses_the_whole_reference_grid_for_offset_drives():
+    from pycme import Node, Pump, Project
+    from pycme.analysis import analyze_frame
+
+    p = Project.load("examples/seven_modes.json")
+    a = Pump([Node(0., .2, 1.3e-32), Node(1., .5)], mu=2)
+    b = Pump([Node(0., .7, .6e-32), Node(1., .6)], mu=-1)
+    q = p.with_pumps((a,b))
+    m = analyze_frame(q, q.initial, .3).metrics
+    assert m["external"] > 0
+    assert m["port_residual"] == pytest.approx(0., abs=1.e-12)

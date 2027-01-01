@@ -108,3 +108,12 @@ def test_cancel_during_a_complete_tail_readout():
     r = p.run()
     assert r.status == "completed"
     assert observe_tail(p, r, cancelled=lambda: True) is None
+
+
+def test_node_path_tail_excludes_all_frames_before_the_last_jump():
+    from pycme.dark import observe_tail
+    p = fronts(2, change="drive", modes=33, step=.02, finish=34., samples=69).as_path()
+    result = p.run()
+    # Only two observations in the second half of the last hold. There is no
+    # complete observation window to reconstruct or cancel.
+    assert observe_tail(p, result, cancelled=lambda: True).kind == "undetermined"

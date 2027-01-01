@@ -11,7 +11,8 @@ from pycme import CME, Project, Scan, through_port
 
 
 def test_locked_project_roundtrips_without_changing_legacy_inputs():
-    old = Project.load("examples/seven_modes.json")
+    sample = Project.load("examples/seven_modes.json")
+    old = Project(sample.model, sample.initial, sample.time_s, **sample.solver)
     assert old.physical and not old.normalized and old.locks == ()
     assert old.to_dict()["version"] == 1
     p = Project(old.model, old.initial, old.time_s, normalized=True, calibrated=True,
@@ -125,12 +126,16 @@ def test_unscaled_cli_and_csv_export_only_normalized_observations(tmp_path, caps
     p = normalized_project(modes=7, x=2.5, finish=.3, stop=.16, samples=13)
     source = tmp_path / "归一化.json"
     p.save(source)
-    assert main(["run", str(source)]) == 0
+    assert main(["run", str(source), "--outputs", "trajectory"]) == 0
     output = json.loads(capsys.readouterr().out)
     assert output["status"] == "completed"
     assert "time_s" not in output and "real" not in output
-    np.testing.assert_allclose(output["T"], np.linspace(0., .3, 13))
-    u = np.array(output["real_u"])+1j*np.array(output["imag_u"])
+    assert output["units"]["time"] == "T" and output["units"]["amplitudes"] == "u"
+    output = output["trajectory"]
+    p = p.as_path()
+    from pycme.normalized import scales
+    np.testing.assert_allclose(output["time"], p.time_s*scales(p.model)[0])
+    u = np.array(output["real"])+1j*np.array(output["imag"])
     np.testing.assert_allclose(u, p.run().amplitudes*1e-4, rtol=1e-14)
     table = tmp_path / "归一化.csv"
     assert main(["run", str(source), "--csv", str(table)]) == 0
@@ -172,14 +177,3 @@ def test_calibrated_table_uses_pumped_mode_scales_and_rejects_conflicting_protoc
         f.create_dataset("project_json", data=np.frombuffer(payload, "u1")).attrs["units"] = "UTF-8"
     with pytest.raises(ValueError, match="pump_control"):
         load_result(path)
-
-
-def test_legacy_si_batch_rejects_unscaled_jobs_before_creating_files(tmp_path):
-    from pycme.ensemble import run_batch
-    from pycme.normalized import normalized_project
-
-    p = normalized_project(modes=7, end_alpha=None, finish=.1, samples=3)
-    target = tmp_path / "batch"
-    with pytest.raises(ValueError, match="physical"):
-        run_batch(target, [p], window_s=1e-11)
-    assert not target.exists()

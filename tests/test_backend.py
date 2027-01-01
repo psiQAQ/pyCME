@@ -18,11 +18,11 @@ def test_cpu_default_and_reject_unknown_or_missing_components(monkeypatch, capsy
         np.testing.assert_array_equal(r.amplitudes, expected.amplitudes)
     with pytest.raises(ValueError, match="backend"):
         run_project(p, backend="automatic")
-    monkeypatch.delenv("PYCME_CUDA_IMAGE", raising=False)
+    monkeypatch.setenv("PYCME_CUDA_IMAGE", "missing.cubin")
     assert main(["run", path, "--backend", "cuda"]) == 2
     problem = capsys.readouterr()
-    assert "CUDA" in problem.err and not problem.out
+    assert "CUDA" in problem.err and json.loads(problem.out)["status"] == "error"
     assert main(["cuda-info"]) == 2
     assert "CUDA" in capsys.readouterr().err
     assert main(["run", path]) == 0
-    assert json.loads(capsys.readouterr().out)["runtime"]["backend"] == "cpu"
+    assert json.loads(capsys.readouterr().out)["summary"]["runtime"]["backend"] == "cpu"

@@ -210,8 +210,23 @@ def observe_tail(project, result, *, part=-1, size=None, cancelled=None):
     if (result.status != "completed" or result.project_json != project.to_json()
             or project.scan is not None):
         raise ValueError("expected a complete matching constant or segmented result")
-    first, last, model = project.parts[part]
-    start = np.searchsorted(result.time, (result.time[first]+result.time[last])/2)
+    if project.program is not None:
+        if part == -1:
+            last = len(result.time)-1
+            begin = 0.
+        else:
+            bounds = project.program.times
+            begin, end = list(zip(bounds, bounds[1:]))[part]
+            last = np.searchsorted(result.time, end-4*np.spacing(end))-1
+            if last < 0 or result.time[last] < begin:
+                return Tail("undetermined")
+        finish = float(result.time[last])
+        begin = max(begin, project.program.steady_since(finish))
+        model = project.model_at(finish)
+    else:
+        first, last, model = project.parts[part]
+        begin = result.time[first]
+    start = np.searchsorted(result.time, (begin+result.time[last])/2)
     t = result.time[start:last+1]
     if len(t) < 12:
         return Tail("undetermined")
@@ -272,6 +287,11 @@ def efficiency(project, state):
     """Envelope power ratios with a common photon energy, without imposing balance."""
     if project.physical or project.protocol is not None or project.scan is not None:
         raise ValueError("expected a constant normalized project")
+    if project.program is not None:
+        path = project.program
+        if (len(project.pumps) != 1 or project.pumps[0].mu != 0 or path.shifts
+                or len(set(path.deltas[0].y)) != 1 or len(set(path.powers[0].y)) != 1):
+            raise ValueError("expected a constant normalized project")
     m = project.model
     field = complex_state(state, m.mu.size)
     inside = mean_intensity(m, field)
@@ -281,8 +301,8 @@ def efficiency(project, state):
     eta = project.postprocess_eta
     if eta is None:
         return Efficiency(internal)
-    port = relative_output(project, field, eta)
+    port = relative_output(project, field[None, :], eta, times=np.array([0.]))
     # Compute the residual independently, including the incident complex amplitude.
     rate, _ = scales(m)
     residual = abs(1-2*eta*rate*field[m.pump_index]/m.drive)**2
-    return Efficiency(internal, float(port.comb), float(residual))
+    return Efficiency(internal, float(port.comb[0]), float(residual))

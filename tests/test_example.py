@@ -6,7 +6,7 @@ import tomllib
 
 import numpy as np
 
-from pycme import CME, solve
+from pycme import CME, Project, solve
 
 
 def test_seven_mode_example_replays_from_stored_physical_inputs():
@@ -22,7 +22,7 @@ def test_seven_mode_example_replays_from_stored_physical_inputs():
     t = np.linspace(0., 1., 81)
     np.testing.assert_array_equal(data["time_s"], t)
     np.testing.assert_allclose(a[0], [0, 0, 0.2+0.1j, 1, .13-.12j, 0, 0])
-    replay = solve(m, a[0], t, **data["solver"])
+    replay = Project.from_json(json.dumps(data["project"])).run()
     np.testing.assert_array_equal(replay.amplitudes, a)
     reference = solve(m, a[0], t, nonlinear="direct", rtol=1e-12, atol=1e-13)
     assert np.max(np.linalg.norm(a-reference.amplitudes, axis=1)) <= 1e-8

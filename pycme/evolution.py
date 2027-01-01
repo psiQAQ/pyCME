@@ -21,6 +21,7 @@ class Evolution:
     spectrum: np.ndarray
     backend: str
     seed: int | None
+    scaled: bool = True
 
     def nearest(self, time):
         i = int(self.time.searchsorted(time))
@@ -40,16 +41,17 @@ def evolution(project, result, *, cancelled=None):
     report = classify_sweep(project, result, cancelled=cancelled)
     if result.status != "completed" or not np.array_equal(project.time_s, result.time):
         raise ValueError("a complete trajectory is required for the evolution map")
-    rate, scale = scales(project.model)
+    scaled = project.model.g0 > 0 and project.model.kappa[project.model.reference_index] > 0
+    rate, scale = scales(project.model) if scaled else (1e6, 1.)
     t = rate*result.time
-    alpha = np.array([project.detuning_at(s)/rate for s in result.time])
+    alpha = np.asarray([project.detuning_at(s)/rate for s in result.time])
     mu = project.model.mu
     # Limit both the display arrays and the number of modes read for a preview.
     columns = min(len(t), 6144, 4194304//len(mu))
     grid = np.linspace(t[0], t[-1], columns)
     indices = np.clip(t.searchsorted(grid), 1, len(t)-1)
     indices -= (grid-t[indices-1] <= t[indices]-grid)
-    field = result.amplitudes[indices]
+    field = result.amplitudes[indices] if len(t)>1 else result.amplitudes
     size = max(512, 1 << (2*len(mu)-1).bit_length())
     intensity = np.empty((512, columns), dtype=np.float32)
     for i, block in _intensity_blocks(mu, field, size, cancelled):
@@ -66,7 +68,7 @@ def evolution(project, result, *, cancelled=None):
         magnitude = np.maximum.reduceat(magnitude, bins, axis=1)
     spectrum = (20*np.log10(np.maximum(magnitude.T, 1e-4))).astype(np.float32)
     return Evolution(report, t, alpha, mu, intensity, spectrum,
-                     (result.runtime or {}).get("backend", ""), getattr(project.perturbation, "seed", None))
+                     (result.runtime or {}).get("backend", ""), getattr(project.perturbation, "seed", None), scaled)
 
 
 def export_stages(path, data):

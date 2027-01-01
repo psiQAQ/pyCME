@@ -9,11 +9,11 @@ import numpy as np
 from scipy.constants import hbar
 from scipy.fft import ifft
 
-from .dynamics import rhs
+from .dynamics import make_rhs, rhs
 from .fourier import fft_length
 from .jsonio import check_keys, load_json
 from .normalized import scales
-from .observables import reference_frequencies, relative_output, through_port, through_power
+from .observables import coherent_input, reference_frequencies, relative_output, through_port, through_power
 from .oscillations import (Oscillation, Rotation, band_phase, oscillation, slow_spectrum,
                            track_rotation, uniform)
 from .output import new_file
@@ -56,8 +56,13 @@ def default_range(project, time):
     last = len(time)-1
     if last < 1:
         return 0, 0
-    start = project.model_at(float(time[-1]))
-    begin = project.time_s[next(a for a, _, m in project.parts if m is start)]
+    if project.program is not None:
+        begin = project.program.steady_since(float(time[-1]))
+        if begin >= time[-1]:
+            return 0, last
+    else:
+        start = project.model_at(float(time[-1]))
+        begin = project.time_s[next(a for a, _, m in project.parts if m is start)]
     if project.scan is not None:
         if project.scan.stop_s >= time[-1]:
             return 0, last
@@ -175,8 +180,8 @@ def analyze(project, result, *, first=None, last=None, frame=None, bands=None,
     Spectral phases refer to power oscillations at a common resolved frequency.
     T = κt/2 is used whenever normalization is available, otherwise seconds.
     """
-    if result.project_json is not None and result.project_json != project.to_json():
-        raise ValueError("trajectory belongs to a different project")
+    if result.project_json is not None:
+        project = project.for_result(result)
     times = numeric_array(result.time, "time")
     states = numeric_array(result.amplitudes, "amplitudes")
     model = project.model
@@ -196,18 +201,24 @@ def analyze(project, result, *, first=None, last=None, frame=None, bands=None,
     size = max(4096, len(mu)) if size is None else fft_length(size, len(mu))
     if size > 262144:
         raise ValueError("fast-time analysis limited to 262144 samples")
-    scaled = model.g0 > 0 and model.kappa[model.pump_index] > 0
+    scaled = model.g0 > 0 and model.kappa[model.reference_index] > 0
     rate, factor = scales(model) if scaled else (1., 1.)
     power = (abs(field)*factor)**2
     peak, angles = _peak_trace(mu, field, size, cancelled)
-    traces = dict(time=t*rate, comb=power[:, mu != 0].sum(axis=1),
+    side = np.ones(len(mu), dtype=bool)
+    side[list(project.program.active) if project.program else [model.pump_index]] = False
+    traces = dict(time=t*rate, comb=power[:, side].sum(axis=1),
                   peak=peak*factor**2, total=power.sum(axis=1))
     for name, (lo, hi) in zip(("band_a", "band_b"), bands):
         keep = (mu >= lo) & (mu <= hi)
         if not include_pump:
-            keep &= mu != 0
+            keep &= side
         traces[name] = power[:, keep].sum(axis=1)
-    held = project.model_at(t[0]) is project.model_at(t[-1])
+    if project.program is not None:
+        start = project.program.steady_since(float(t[-1]))
+        held = t[0] + 4*np.spacing(t[0]) >= start
+    else:
+        held = project.model_at(t[0]) is project.model_at(t[-1])
     if project.scan is not None:
         start = project.detuning_at(t[0])
         held = (held and start == project.detuning_at(t[-1])
@@ -269,22 +280,31 @@ def _frame_metrics(project, state, time, size, order, threshold, radius, window)
             max(abs(gap-1/metric_order) for gap in shape.gaps) > max(2/size, .05/metric_order)):
         metric_order = None
     metrics["pattern_order"] = metric_order
-    if model.g0 > 0 and model.kappa[model.pump_index] > 0:
+    if model.g0 > 0 and model.kappa[model.reference_index] > 0:
         rate, factor = scales(model)
         alpha = float(project.detuning_at(time)/rate)
-        f = float(abs(model.drive)*factor/rate)
-        if project.scan is not None and not project.normalized:
-            f *= math.sqrt(model.pump_omega()/model.pump_omega(project.detuning_at(time)))
+        if project.program is not None:
+            intensity = float(coherent_input(project, time, normalized=True))
+            f = math.sqrt(intensity)
+        else:
+            f = float(abs(model.drive)*factor/rate)
+            if project.scan is not None and not project.normalized:
+                f *= math.sqrt(model.pump_omega()/model.pump_omega(project.detuning_at(time)))
         metrics.update(alpha=alpha, x=f**2)
         if model.d2 and model.d2 > 0 and not (model.d4 or model.d5):
             b, r = float(model.d2/(2*rate)), float((model.d3 or 0.)/model.d2)
             metrics.update(b=b, r=r, gvd_zero=-1/r if r else None)
             if (alpha > 0 and f and project.scan is None and project.protocol is None
+                    and (project.program is None or (len(project.pumps) == 1
+                         and project.pumps[0].mu == 0 and not project.program.shifts
+                         and project.program.steady_since(time) == 0))
                     and np.all(model.kappa == 2*rate)):
                 metrics["prediction"] = asdict(theory(alpha, b, r, f))
     metrics.update(internal=shape.comb_fraction if np.any(state) else None,
                    external=None, residual_pump=None, balance=None, port_reason="",
                    storage=None, loss=None, port_residual=None)
+    if project.program is not None:
+        return _path_balance(project, state, time, metrics)
     if project.physical:
         incident = project.power_at(time)
         if not incident:
@@ -322,6 +342,51 @@ def _frame_metrics(project, state, time, size, order, threshold, radius, window)
         loss = 4*eta*(1-eta)*energy/metrics["x"]
     metrics.update(storage=storage, loss=loss, port_residual=1-external-pump_out-storage-loss,
                    external=external, residual_pump=pump_out, balance=1-external-pump_out)
+    return metrics
+
+
+def _path_balance(project, state, time, metrics):
+    """One instantaneous moving grid for incident, output, storage and loss."""
+    from .traces import Quantity, read_curves
+
+    model, path = project.model, project.program
+    pumped = np.zeros(len(state), bool)
+    pumped[list(path.active)] = True
+    photons = np.abs(state)**2
+    if np.any(photons):
+        metrics["internal"] = float(photons[~pumped].sum()/photons.sum())
+        metrics["pattern"]["comb_fraction"] = metrics["internal"]
+    normalized = not project.physical
+    if normalized:
+        eta = project.postprocess_eta
+        if eta is None:
+            metrics["port_reason"] = "missing_eta"
+            return metrics
+        if not (np.all(model.kappa == model.kappa[0]) and np.all(model.kappa_ex == model.kappa_ex[0])):
+            metrics["port_reason"] = "nonuniform_loss"
+            return metrics
+        incident = metrics["x"]
+    else:
+        incident = float(coherent_input(project, time, normalized=False))
+    if not incident:
+        metrics["port_reason"] = "no_pump"
+        return metrics
+
+    side, pumps = Quantity("through_comb"), Quantity("through_pump")
+    out = read_curves(project, [time], state[None, :], [side, pumps], normalized=normalized)
+    external = float(out[side][0]/incident)
+    residual = float(out[pumps][0]/incident)
+    derivative = make_rhs(model, "fft-split", program=path)(time, state)
+    if normalized:
+        rate, factor = scales(model)
+        weight = 2*eta*factor**2/(rate*incident)
+        loss = float((1-eta)*2*rate*weight*photons.sum())
+    else:
+        weight = hbar*reference_frequencies(model, path.grid(0, time))/incident
+        loss = float(np.dot(weight*model.kappa0, photons))
+    storage = float(2*np.vdot(weight*state, derivative).real)
+    metrics.update(storage=storage, loss=loss, port_residual=1-external-residual-storage-loss,
+                   external=external, residual_pump=residual, balance=1-external-residual)
     return metrics
 
 

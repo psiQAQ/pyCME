@@ -16,7 +16,11 @@ def test_versioned_project_replays_an_explicit_initial_state():
     project = Project.load(EXAMPLE)
     assert project.model.mu.tolist() == list(range(-3, 4))
     a = [0, 0, .2+.1j, 1, .13-.12j, 0, 0]
-    expected = solve(project.model, a, np.linspace(0, 1, 81), method="RK4", step=.0125)
+    expected = project.run()
+    np.testing.assert_array_equal(expected.amplitudes[0], a)
+    np.testing.assert_array_equal(expected.time, np.linspace(0, 1, 81))
+    reference = solve(project.model, a, np.linspace(0, 1, 81), method="RK4", step=.0125)
+    np.testing.assert_allclose(expected.amplitudes, reference.amplitudes, rtol=1e-13)
     replay = Project.from_json(project.to_json())
     assert replay.to_json() == project.to_json()
     actual = replay.run()
@@ -31,8 +35,8 @@ def test_versioned_project_replays_an_explicit_initial_state():
     ("solver.method", "split", "method"), ("solver.nonlinear", "circular", "nonlinear"),
     ("solver.step", 0, "step"), ("solver.backend", "cuda", "backend"),
     ("initial.imag", [0], "imag"), ("initial.real", [True]+[0]*6, "real"),
-    ("initial.seed", 123, "seed"), ("time_s", [0, 0], "times"),
-    ("model_si.kappa0", -1, "kappa0"), ("model_si.detuning", 500, "unstable"),
+    ("initial.seed", 123, "seed"), ("time_s", [0, 0], "time_s"),
+    ("model_si.kappa0", -1, "kappa0"), ("model_si.detuning", 500, "detuning"),
     ("solver", None, "solver"), ("initial", {"real": [0]}, "imag"),
 ])
 def test_invalid_projects_fail_before_running(key, value, field):
@@ -43,6 +47,13 @@ def test_invalid_projects_fail_before_running(key, value, field):
     else:
         data[group] = value
     with pytest.raises(ValueError, match=field):
+        Project.from_json(json.dumps(data))
+
+
+def test_unstable_path_fails_before_running():
+    data = json.loads(EXAMPLE.read_bytes())
+    data["pumps"][0]["nodes"][-1]["detuning"] = 500
+    with pytest.raises(ValueError, match="unstable"):
         Project.from_json(json.dumps(data))
 
 
@@ -70,12 +81,12 @@ def cli(*args, **kwargs):
 def test_cli_validate_run_and_failure_use_the_same_cpu_project():
     check = json.loads(cli("validate", EXAMPLE, check=True).stdout)
     assert check["status"] == "valid" and check["samples"] == 81
-    actual = json.loads(cli("run", EXAMPLE, check=True).stdout)
+    actual = json.loads(cli("run", EXAMPLE, "--outputs", "trajectory", check=True).stdout)
     assert actual["status"] == "completed"
     expected = Project.load(EXAMPLE).run()
-    np.testing.assert_array_equal(actual["mu"], np.arange(-3, 4))
-    np.testing.assert_array_equal(actual["time_s"], expected.time)
-    np.testing.assert_array_equal(np.array(actual["real"])+1j*np.array(actual["imag"]),
+    np.testing.assert_array_equal(actual["final_state"]["mu"], np.arange(-3, 4))
+    np.testing.assert_array_equal(actual["trajectory"]["time"], expected.time)
+    np.testing.assert_array_equal(np.array(actual["trajectory"]["real"])+1j*np.array(actual["trajectory"]["imag"]),
                                   expected.amplitudes)
     error = cli("validate", "pyproject.toml")
     assert error.returncode != 0 and "error" in error.stderr

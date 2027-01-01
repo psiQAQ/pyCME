@@ -19,9 +19,14 @@ def main():
     result = project.run()
     if result.status != "completed":
         raise RuntimeError(result.message)
+    # The general project stores the drive in its pump table. Include the
+    # equivalent constant CME as a separate input for direct-sum verification.
+    model = project.model
     print(json.dumps({
         "synthetic": True,
-        "model_si": project.to_dict()["model_si"],
+        "project": project.to_dict(),
+        "model_si": dict(project.to_dict()["model_si"], detuning=model.detuning,
+                         power=model.power, phase=model.phase),
         "solver": dict(project.solver),
         "status": result.status,
         "runtime": runtime_info(result),

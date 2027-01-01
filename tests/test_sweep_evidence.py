@@ -100,7 +100,7 @@ def test_evolution_maps_preserve_global_levels_and_five_windows(tmp_path):
     assert int(rows[3]["frame"]) == data.report.stages[3].frame+1
     assert float(rows[3]["T"]) == pytest.approx(197.)
     assert float(rows[3]["alpha"]) == pytest.approx(7.5)
-    assert int(rows[0]["seed"]) == 54
+    assert int(rows[0]["seed"]) == 5
     with pytest.raises(FileExistsError):
         export_stages(path, data)
     with pytest.raises(InterruptedError):
@@ -128,7 +128,7 @@ def test_stage_navigation_follows_this_trajectory(qt_app, tmp_path, monkeypatch)
         details = []
         monkeypatch.setattr(W.QDialog, "exec", lambda d: details.append(d.findChild(W.QTextBrowser).toPlainText()))
         view.info.click()
-        assert "Seed 54\n" in details[-1]
+        assert "Seed 5\n" in details[-1]
         assert "Three-bin AC fraction" in details[-1] and "r3" in details[-1]
         assert "FWHM" in details[-1] and "fwhm_turns" in details[-1]
         for button, stage in zip(view.buttons, view.data.report.stages, strict=True):

@@ -8,6 +8,15 @@ from scipy.signal import find_peaks
 from .units import numeric_array
 
 
+def three_bin_fraction(trace):
+    """Fraction of AC power near a resolved peak on a uniform sampling grid."""
+    power = abs(np.fft.rfft((trace-trace.mean())*np.hanning(len(trace))))**2
+    peak = int(np.argmax(power[1:]))+1
+    if 4 <= peak < len(power)-2 and power[1:].sum() > 0:
+        return float(power[peak-1:peak+2].sum()/power[1:].sum())
+    return None
+
+
 def _signal(time, trace):
     t, y = numeric_array(time, "time"), numeric_array(trace, "trace")
     if (t.ndim != 1 or t.size < 2 or t.shape != y.shape or

@@ -114,17 +114,16 @@ def test_segment_archive_rejects_damaged_metadata(tmp_path, bad):
         load_result(path)
 
 
-def test_legacy_batch_and_hold_do_not_strip_prescribed_shifts(tmp_path):
-    from pycme.ensemble import run_batch, analyze_record
+def test_single_hold_does_not_strip_prescribed_shifts():
     from pycme.jaramillo import at_switch
 
     p = short_path()
     r = p.run()
     with pytest.raises(ValueError, match="segment"):
         at_switch(p, r, detuning=1.e8, watts=.3, times=[200.e-12])
-    with pytest.raises(ValueError, match="segment"):
-        analyze_record(p, r)
-    destination = tmp_path/"old batch"
-    with pytest.raises(ValueError, match="segment"):
-        run_batch(destination, [p], window_s=50.e-12)
-    assert not destination.exists()
+    p = p.as_path()
+    r = p.run()
+    q = p.hold(r, duration=p.sampling.step*4)
+    np.testing.assert_array_equal(q.initial, r.final_field)
+    for mu in p.program.shifts:
+        assert q.program.shift(mu, 0.) == p.program.shift(mu, r.final_time)

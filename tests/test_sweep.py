@@ -17,8 +17,8 @@ def test_bundled_sweep_is_a_portable_input_snapshot():
     saved = Project.load("examples/soliton_sweep.json")
     source = soliton_sweep()
     assert saved.same_calculation(source)
-    assert saved.perturbation.seed == 54
-    assert saved.time_s.size == 4761 and len(saved.scan.knots) == 8
+    assert saved.perturbation.seed == 5
+    assert saved.time_s.size == 4761 and len(saved.pumps[0].nodes) == 11
 
 
 def linear_project(**solver):
@@ -50,7 +50,8 @@ def test_integrated_phase_including_unobserved_corner_hold_and_change_of_slope(t
 
 
 def test_all_cuda_rk4_stages_use_physical_schedule_and_cover_each_sample_once():
-    project = linear_project(method="RK4", step=.03)
+    source = linear_project(method="RK4", step=.03)
+    project = source.with_pumps(source.pumps, sample_every=4)
     rows = schedule(project)
     t = np.cumsum(rows[:, 0])-rows[:, 0]
     for index, fraction in enumerate((0., .5, 1.)):

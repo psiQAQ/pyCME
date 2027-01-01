@@ -23,6 +23,12 @@ NORMALIZED_UNITS = {"mu": "1", "time": "T", "amplitudes": "internal_field",
 
 def _units(project):
     units = UNITS if project.physical else NORMALIZED_UNITS
+    if project.program is not None:
+        return dict(mu="1", time=units["time"], initial=units["initial"],
+                    amplitudes=units["amplitudes"], project_json="UTF-8",
+                    final_field=units["amplitudes"], final_time=units["time"],
+                    final_phase="rad", pump_detuning="rad/s" if project.physical else "alpha",
+                    pump_power="X" if project.normalized else "W")
     if project.protocol is not None:
         units = dict(units, segment_index="1")
         if not project.physical:
@@ -31,6 +37,13 @@ def _units(project):
 
 
 def _axes(project, times):
+    if project.program is not None:
+        rate = 1. if project.physical else scales(project.model)[0]
+        path = project.program
+        return dict(mu=project.model.mu, initial=project.initial, time=times*rate,
+                    pump_detuning=np.array([path.detuning(i, times)/rate
+                                            for i in range(len(path.pumps))]),
+                    pump_power=np.array([path.power(i, times) for i in range(len(path.pumps))]))
     if project.protocol is not None:
         models = [m for _, _, m in project.parts]
         common = dict(mu=project.model.mu, initial=project.initial,
@@ -73,17 +86,25 @@ def _metadata(project):
                         segment_count=len(project.parts))
         if project.normalized:
             metadata["pump_control"] = "piecewise_X"
+    if project.program is not None:
+        metadata.update(format_version=4, frame="first laser grid + mu*D1",
+                        sampling="fixed h; save every K" if project.sampling.step else "dense output")
+        if project.normalized:
+            metadata["pump_control"] = "paths_X"
     return metadata
 
 
-def _check_origin(project, result):
-    if result.project_json != project.to_json() or not result.runtime:
-        raise ValueError("result does not belong to this project. Use Project.run()")
+def _run_inputs(project, result):
+    if not result.runtime:
+        raise ValueError("missing runtime information. Use Project.run()")
+    return project.for_result(result)
 
 
 def save_result(path, project, result):
     """Save exactly the valid prefix. Never replace an existing file."""
-    _check_origin(project, result)
+    project = _run_inputs(project, result)
+    if not len(result.time) or len(result.time) != result.sample_count:
+        raise ValueError("saving a replayable archive requires all recorded frames")
     with new_file(path) as temp:
         with h5py.File(temp, "w") as f:
             units = _units(project)
@@ -98,6 +119,12 @@ def save_result(path, project, result):
             f.attrs["min_step"+suffix] = result.min_step
             f.attrs["max_step"+suffix] = result.max_step
             arrays = _axes(project, result.time)
+            if project.program is not None:
+                rate = 1. if project.physical else scales(project.model)[0]
+                arrays.update(final_time=np.array([result.final_time*rate]),
+                              final_field=result.final_field,
+                              final_phase=np.array([project.program.angle(i, result.final_time)
+                                                    for i in range(len(project.pumps))]))
             arrays.update(amplitudes=result.amplitudes,
                           project_json=np.frombuffer(result.project_json.encode(), dtype="u1"))
             for key, data in arrays.items():
@@ -129,7 +156,7 @@ def load_result(path):
     """Read and check state layout, axes and status before exposing the data."""
     with h5py.File(path, "r") as f:
         meta = f.attrs
-        if not isinstance(meta.get("format_version"), np.integer) or meta["format_version"] not in (1, 2, 3):
+        if not isinstance(meta.get("format_version"), np.integer) or meta["format_version"] not in (1, 2, 3, 4):
             raise ValueError("unsupported result version")
         text = _read(f, "project_json", None, "u1").tobytes().decode()
         project = Project.from_json(text)
@@ -160,7 +187,7 @@ def load_result(path):
         if (not isinstance(steps, np.integer) or steps < 0
                 or not all(isinstance(h, np.floating) and np.isfinite(h) for h in (low, high))
                 or not 0 <= low <= high or (steps and not low)
-                or (not steps and (high or status == "completed"))):
+                or (not steps and (high or (status == "completed" and project.program is None)))):
             raise ValueError("invalid step statistics")
         if project.postprocess_eta is not None:
             raise ValueError("postprocess does not belong in the solver snapshot")
@@ -193,17 +220,40 @@ def load_result(path):
         if not np.isfinite(a).all() or not np.array_equal(a[0], project.initial):
             raise ValueError("invalid amplitudes or initial state")
         runtime = MappingProxyType({k: meta[k] for k in (*versions, "backend", "dtype")})
+        end, final = float(time[-1]), a[-1]
+        if project.program is not None:
+            rate = 1. if project.physical else scales(project.model)[0]
+            stored = _read(f, "final_time", (1,), "f8", units["time"])[0]
+            grid = project.sampling
+            if grid.step is not None:
+                end = int(steps)*grid.step
+                if (steps > grid.steps or (status == "completed" and steps != grid.steps)
+                        or n != 1 + steps//grid.every or (steps and (low != grid.step or high != grid.step))):
+                    raise ValueError("inconsistent fixed-step statistics")
+            else:
+                end = grid.finish if status == "completed" else stored/rate
+            if not np.isfinite(end) or stored != end*rate or end < time[-1] or end > grid.finish:
+                raise ValueError("inconsistent final time")
+            final = _read(f, "final_field", project.model.mu.shape, "c16", units["final_field"])
+            if not np.isfinite(final).all() or (end == time[-1] and not np.array_equal(a[-1], final)):
+                raise ValueError("inconsistent terminal field")
+            phases = [project.program.angle(i, end) for i in range(len(project.pumps))]
+            saved = _read(f, "final_phase", (len(phases),), "f8", "rad")
+            if not np.allclose(phases, saved, rtol=1e-14, atol=1e-14):
+                raise ValueError("inconsistent terminal pump phases")
         return project, Trajectory(time, a, status, meta["message"], int(steps),
-                                   float(low), float(high), project.to_json(), runtime)
+                                   float(low), float(high), project.to_json(), runtime, end, final)
 
 
 def export_spectrum(path, project, result, index=-1):
     """Export one actual sample. Phase is undefined for dark modes."""
-    _check_origin(project, result)
-    state = result.amplitudes[index]
-    time = result.time[index]
+    project = _run_inputs(project, result)
+    if index is None:
+        state, time = result.final_field, result.final_time
+    else:
+        state, time = result.amplitudes[index], result.time[index]
     model = project.model_at(time)
-    detuning = project.detuning_at(time)
+    detuning = model.detuning if project.program is not None else project.detuning_at(time)
     with new_file(path) as temp:
         with temp.open("w", encoding="utf-8-sig", newline="") as stream:
             writer = csv.writer(stream)
@@ -214,7 +264,8 @@ def export_spectrum(path, project, result, index=-1):
                 origin += ("cuda", result.runtime["device"])
             if not project.physical:
                 rate, factor = scales(model)
-                x = abs(model.drive*factor/rate)**2
+                x = (project.program.power(0, time) if project.program is not None
+                     else abs(model.drive*factor/rate)**2)
                 u = state*factor
                 writer.writerow(("status", "T", "mu", "alpha", "X", "dint_normalized",
                                  "intensity_u", "phase_rad", "real_u", "imag_u", *header))

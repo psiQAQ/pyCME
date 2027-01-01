@@ -49,9 +49,10 @@ def spectrum(model, amplitudes, *, detuning=None):
         return Spectrum(magnitude**2, phase, reference, model.omega, magnitude)
 
 
-def spectrum_readout(model, spec, *, normalized=False, scale="db", relative=False, threshold=None):
-    """Intensity and phase in turns. References always use the whole input frame."""
-    pump = model.pump_index
+def spectrum_readout(model, spec, *, normalized=False, scale="db", relative=False,
+                     threshold=None, pump_index=None):
+    """Intensity and phase in turns, referenced to the first drive's cavity mode."""
+    pump = model.pump_index if pump_index is None else pump_index
     factor = scales(model)[1] if normalized else 1.
     db = spec.db
     if scale == "linear":
@@ -148,7 +149,16 @@ def circulating_trace(project, times, amplitudes):
     """Intracavity watts using each sample's effective cold-mode energies."""
     if not project.physical:
         raise ValueError("circulating watts require a calibrated device")
+    if project.program is not None:
+        return _path_totals(project, times, amplitudes, "cavity")
     return _trace(project, times, amplitudes, lambda m, t, a: circulating_power(m, a))
+
+
+def _path_totals(project, times, amplitudes, source, *, normalized=False, eta=None):
+    from .traces import Quantity, read_curves
+    names = (Quantity(source+"_total"), Quantity(source+"_comb"))
+    curves = read_curves(project, times, amplitudes, names, normalized=normalized, eta=eta)
+    return ModalTotals(*(curves[q] for q in names))
 
 
 @np.errstate(over="raise", invalid="raise")
@@ -156,6 +166,8 @@ def through_power(project, times, amplitudes):
     """Through-port watts on the reference grid ωp(t) + μ D1, not instantaneous frequencies."""
     if not project.physical:
         raise ValueError("through power requires a calibrated device")
+    if project.program is not None:
+        return _path_totals(project, times, amplitudes, "through")
     return _trace(project, times, amplitudes, lambda m, t, a: _through_watts(project, m, t, a))
 
 
@@ -186,12 +198,48 @@ def mean_intensity(model, amplitudes):
 
 
 @np.errstate(over="raise", invalid="raise", divide="raise")
+def coherent_input(project, times, *, normalized):
+    """Incident intensity for a port ratio. Sum fields on each tooth first.
+
+    For physical powers the weighting is the same moving frequency grid as the
+    through port. Destructive interference at roundoff gives no usable ratio.
+    """
+    path, model = project.program, project.model
+    t = np.asarray(times, dtype=float)
+    combined, magnitude = {}, {}
+    for i, j in enumerate(path.slots):
+        field = path.drive(i, t) if normalized else path.incident(i, t)
+        combined[j] = combined.get(j, 0.) + field
+        magnitude[j] = magnitude.get(j, 0.) + np.abs(field)
+    if normalized:
+        rate, factor = scales(model)
+    else:
+        origin = model.omega0-path.grid(0, t)
+    total = np.zeros_like(t)
+    for j, field in combined.items():
+        weight = (factor/rate)**2 if normalized else hbar*(origin+model.d1*model.mu[j])
+        resolved = np.abs(field) > 8*np.finfo(float).eps*magnitude[j]
+        total += np.where(resolved, np.abs(field)**2*weight, 0.)
+    return total
+
+
 def relative_output(project, amplitudes, eta, *, times=None):
     """Through-port photon flux / incident photon flux at fixed complex drive F."""
     eta = analysis_eta(eta)
     model = project.model
     if project.physical:
         raise ValueError("analysis eta requires an uncalibrated project")
+    if project.program is not None:
+        if times is None:
+            if len(amplitudes) != len(project.time_s):
+                raise ValueError("supply times for a subset of pump path samples")
+            times = project.time_s
+        t = np.asarray(times, dtype=float)
+        totals = _path_totals(project, t, amplitudes, "through", normalized=True, eta=eta)
+        denominator = coherent_input(project, t, normalized=True)
+        def ratio(y):
+            return np.divide(y, denominator, out=np.full_like(y, np.nan), where=denominator > 0)
+        return ModalTotals(ratio(totals.total), ratio(totals.comb))
     if project.protocol is not None:
         if times is None:
             raise ValueError("segmented output requires sample times")
@@ -301,8 +349,7 @@ class HoldStatistics:
 
 def hold_statistics(project, result, *, start_s=None, cancelled=None):
     """Peak-to-peak changes during a hold or an explicit constant-drive window."""
-    if result.project_json != project.to_json():
-        raise ValueError("result does not belong to this project")
+    project = project.for_result(result)
     if project.scan is None and start_s is None:
         return None
     hold = project.scan.stop_s if project.scan is not None else project.time_s[project.parts[-1][0]]

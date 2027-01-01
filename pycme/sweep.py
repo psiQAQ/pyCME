@@ -10,17 +10,16 @@ from .analysis import _common_period, _peak_trace
 from .fourier import fft_length
 from .normalized import normalized_project, scales
 from .observables import cavity_energy, pulse_metrics
-from .oscillations import oscillation, uniform
+from .oscillations import oscillation, three_bin_fraction, uniform
 from .patterns import pattern_metrics
 from .project import Project
-from .research import three_bin_fraction
 
 
 STAGES = ("primary", "mi", "breather", "single", "off")
 CRITERIA = "sweep-v1"
 
 
-def soliton_sweep(*, seed=54):
+def soliton_sweep(*, seed=5):
     """Dimensionless, fixed-X demonstration. Only the input noise is seeded."""
     project = normalized_project(modes=97, x=10., alpha=-2.9, d2=.48, end_alpha=13.5,
                                  stop=222., finish=238., step=.0025, samples=4761,
@@ -32,7 +31,7 @@ def soliton_sweep(*, seed=54):
     noise = replace(project.perturbation, mu_min=-12, mu_max=12)
     return Project(project.model, noise, project.time_s, scan=scan,
                    normalized=True, locks=project.locks, method="RK4",
-                   step=project.solver["step"], nonlinear="fft")
+                   step=project.solver["step"], nonlinear="fft").as_path()
 
 
 @dataclass(frozen=True)
@@ -223,30 +222,9 @@ def internal_holds(project):
     return holds
 
 
-def classify_sweep(project, result, *, size=None, cancelled=None):
-    """Inspect four prescribed holds plus the postscan tail, never the display pixels."""
-    if result.project_json is not None and result.project_json != project.to_json():
-        raise ValueError("trajectory belongs to a different project")
-    holds = internal_holds(project)
-    model = project.model
-    size = fft_length(size if size is not None else max(4096, 8*len(model.mu)), len(model.mu))
-    if size > 262144:
-        raise ValueError("fast-time analysis limited to 262144 samples")
-    if result.status != "completed" or not np.array_equal(result.time, project.time_s):
-        reason = "incomplete"
-    elif len(holds) != 4 or model.g0 <= 0 or model.kappa[model.pump_index] <= 0:
-        reason = "holds"
-    else:
-        reason = ""
-    if reason:
-        return SweepReport(tuple(_reading(key, 0, 0, None, {}, reason) for key in STAGES))
-    rate, _ = scales(model)
-    time = result.time*rate
-    field = result.amplitudes
-    if field.shape != (len(time), len(model.mu)) or not np.isfinite(field).all():
-        raise ValueError("expected a finite field for every time and mode")
-    holds.append((project.scan.stop_s, project.time_s[-1]))
-    stages = []
+def _windows(project, holds, rate):
+    time = project.time_s*rate
+    holds = [*holds, (project.scan.stop_s, project.time_s[-1])]
     for name, (begin, end) in zip(STAGES, holds, strict=True):
         start, stop = begin*rate, end*rate
         if name == "mi":
@@ -257,9 +235,54 @@ def classify_sweep(project, result, *, size=None, cancelled=None):
         tol = 16*math.ulp(max(abs(stop), abs(start)))
         first = int(time.searchsorted(start-tol))
         last = int(time.searchsorted(stop+tol, side="right"))-1
-        if last <= first or (duration and stop-start < duration-1e-9):
-            stages.append(_reading(name, max(0, last), max(0, last), None, {}, "sampling"))
+        if duration and stop-start < duration-1e-9:
+            first = last
+        yield name, first, last
+
+
+def stage_samples(project):
+    """Select just the original recorded frames needed for the five checks."""
+    mask = np.zeros(len(project.time_s), dtype=bool)
+    holds = internal_holds(project)
+    if len(holds) == 4 and project.model.g0 > 0 and project.model.kappa[project.model.reference_index] > 0:
+        for _, first, last in _windows(project, holds, scales(project.model)[0]):
+            if last > first:
+                mask[first:last+1] = True
+    return mask
+
+
+def classify_sweep(project, result, *, size=None, cancelled=None, selected=False):
+    """Inspect four prescribed holds plus the postscan tail, never the display pixels."""
+    if result.project_json is not None:
+        project = project.for_result(result)
+    holds = internal_holds(project)
+    model = project.model
+    size = fft_length(size if size is not None else max(4096, 8*len(model.mu)), len(model.mu))
+    if size > 262144:
+        raise ValueError("fast-time analysis limited to 262144 samples")
+    expected = project.time_s[stage_samples(project)] if selected else project.time_s
+    if result.status != "completed" or not np.array_equal(result.time, expected):
+        reason = "incomplete"
+    elif project.program is not None and project.scan is None:
+        reason = "not_applicable"
+    elif len(holds) != 4 or model.g0 <= 0 or model.kappa[model.reference_index] <= 0:
+        reason = "holds"
+    else:
+        reason = ""
+    if reason:
+        return SweepReport(tuple(_reading(key, 0, 0, None, {}, reason) for key in STAGES))
+    rate, _ = scales(model)
+    time = result.time*rate
+    field = result.amplitudes
+    if field.shape != (len(time), len(model.mu)) or not np.isfinite(field).all():
+        raise ValueError("expected a finite field for every time and mode")
+    stages = []
+    for name, begin, end in _windows(project, holds, rate):
+        if end <= begin:
+            stages.append(_reading(name, max(0, end), max(0, end), None, {}, "sampling"))
             continue
+        first = int(result.time.searchsorted(project.time_s[begin])) if selected else begin
+        last = first+end-begin
         if name == "primary":
             stage = _primary(model, field, first, last, size, cancelled)
         elif name == "mi":
@@ -270,5 +293,9 @@ def classify_sweep(project, result, *, size=None, cancelled=None):
             stage = single_window(model, time, field, first, last, size=size, cancelled=cancelled)
         else:
             stage = _off(model, time, field, first, last, size, cancelled)
+        if selected:
+            offset = begin - first
+            stage = replace(stage, first=stage.first+offset, last=stage.last+offset,
+                            frame=stage.frame+offset)
         stages.append(stage)
     return SweepReport(tuple(stages))
