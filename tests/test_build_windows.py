@@ -11,14 +11,12 @@ def test_embedded_python_inventory_rejects_undeclared_packages():
     from tools.windows_runtime import reviewed_imports
 
     cpu = ["os", "platform", "pycme.desktop", "_pyi_rth_utils", "numpy", "h5py", "scipy.fft"]
-    gpu = cpu + ["cupy", "cupy.testing", "cuda.bindings", "cupyx", "cupy_backends"]
-    assert reviewed_imports(cpu, gpu=False) == ["_pyi_rth_utils", "h5py", "numpy", "pycme", "scipy"]
-    assert "cuda" in reviewed_imports(gpu, gpu=True)
-    with pytest.raises(ValueError, match="cupy"):
-        reviewed_imports(gpu, gpu=False)
-    for unexpected in ("setuptools._vendor", "packaging.version", "_pytest.outcomes", "unreviewed"):
-        with pytest.raises(ValueError, match="Unreviewed Python"):
-            reviewed_imports(gpu + [unexpected], gpu=True)
+    included = cpu + ["cuda.bindings", "cuda.pathfinder"]
+    assert reviewed_imports(included) == ["_pyi_rth_utils", "cuda", "h5py", "numpy", "pycme", "scipy"]
+    for unexpected in ("setuptools._vendor", "packaging.version", "_pytest.outcomes", "unreviewed",
+                       "cupy", "cupyx", "cupy_backends", "cuda.core", "nvmath"):
+        with pytest.raises(ValueError, match="Unreviewed"):
+            reviewed_imports(included + [unexpected])
 
 
 def test_windows_icon_contains_small_and_high_dpi_images(tmp_path):
@@ -89,14 +87,12 @@ def test_each_build_keeps_its_own_target_directory(tmp_path, monkeypatch):
     root.mkdir()
     monkeypatch.setattr(build_windows, "ROOT", root)
     monkeypatch.chdir(tmp_path)
-    cpu = build_windows.create_build_directory()
-    assert cpu.parent == root / "build" / "cpu"
-    (cpu / "build.log").write_bytes(b"first")
-    gpu = build_windows.create_build_directory(gpu=True)
-    assert gpu.is_dir() and gpu.parent == root / "build" / "gpu"
+    first = build_windows.create_build_directory()
+    assert first.parent == root / "build" / "windows"
+    (first / "build.log").write_bytes(b"first")
     again = build_windows.create_build_directory()
-    assert again.is_dir() and again.parent == cpu.parent and again != cpu
-    assert (cpu / "build.log").read_bytes() == b"first"
+    assert again.is_dir() and again.parent == first.parent and again != first
+    assert (first / "build.log").read_bytes() == b"first"
 
 
 def test_custom_build_path_cannot_overwrite_or_leave_build(tmp_path, monkeypatch):
@@ -136,53 +132,46 @@ def test_untracked_interpreter_caches_are_not_package_inputs():
             check_inputs(cache + change + b"\0")
 
 
-def test_cpu_and_cuda_builds_reject_crossed_or_unverified_components(tmp_path):
-    from tools.build_windows import verify_target
+def test_universal_build_needs_all_four_images_and_only_driver_bindings(tmp_path):
+    from tools.build_windows import verify_target, image_record
+    from tools.windows_runtime import GPU_ALIAS
 
-    image = tmp_path / "pycme_sm89.cubin"
-    image.write_bytes(b"test image")
     internal = tmp_path / "_internal"
     internal.mkdir()
-    verify_target(internal, None)
-    with pytest.raises(ValueError, match="GPU"):
-        verify_target(internal, image)
-    packaged = internal / image.name
-    packaged.write_bytes(image.read_bytes())
-    with pytest.raises(ValueError, match="CPU"):
-        verify_target(internal, None)
-    with pytest.raises(ValueError, match="GPU"):
-        verify_target(internal, image)
-    for name in ("cupy/_core/core", "cupy_backends/cuda/api/runtime", "cuda/bindings/cydriver"):
-        extension = (internal / name).with_suffix(".pyd")
-        extension.parent.mkdir(parents=True)
-        extension.touch()
-    with pytest.raises(ValueError, match="GPU"):
-        verify_target(internal, image)
-    (internal / "cupy/cuda").mkdir()
-    for module in ("function", "stream", "memory", "device"):
-        (internal / "cupy/cuda" / f"{module}.pyd").touch()
-    (internal / "cupy_backends/cuda/api/driver.pyd").touch()
-    (internal / "cuda/bindings/cyruntime.pyd").touch()
-    for directory in ("cupy_cuda12x.libs", "cuda_bindings.libs"):
-        (internal / directory).mkdir()
-        (internal / directory / "msvcp140-test.dll").touch()
-    with pytest.raises(ValueError, match="GPU"):
-        verify_target(internal, image)
-    (internal / "cupy/_core/_header_cache_keys.json").write_text("{}", encoding="utf-8")
-    verify_target(internal, image)
-    packaged.write_bytes(b"other file")
-    with pytest.raises(ValueError, match="GPU"):
-        verify_target(internal, image)
+    native = tmp_path / "native"
+    native.mkdir()
+    for arch in ("75", "86", "89", "120"):
+        name = f"pycme_sm{arch}.cubin"
+        (native / name).write_bytes(arch.encode())
+        (internal / name).write_bytes(arch.encode())
+    assert set(image_record(native)["kernels"]) == {"sm_75", "sm_86", "sm_89", "sm_120"}
+    with pytest.raises(ValueError, match="CUDA"):
+        verify_target(internal, native)
+    for name in ("driver", "cydriver", "_internal/driver", "_internal/utils"):
+        path = internal / f"cuda/bindings/{name}.cp312-win_amd64.pyd"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+    alias = internal / "cuda_bindings.libs" / GPU_ALIAS
+    alias.parent.mkdir()
+    alias.touch()
+    verify_target(internal, native)
+    packaged = internal / "pycme_sm120.cubin"
     packaged.unlink()
-    with pytest.raises(ValueError, match="CPU"):
-        verify_target(internal, None)
-    packaged.write_bytes(image.read_bytes())
-    for name in ("nvcuda.dll", "cudart64_12.dll", "nvrtc64_120_0.dll", "curand64_10.dll"):
-        driver = internal / name
-        driver.touch()
-        with pytest.raises(ValueError, match="NVIDIA"):
-            verify_target(internal, image)
-        driver.unlink()
+    with pytest.raises(ValueError, match="CUDA"):
+        verify_target(internal, native)
+    packaged.write_bytes(b"wrong file")
+    with pytest.raises(ValueError, match="CUDA"):
+        verify_target(internal, native)
+    packaged.write_bytes(b"120")
+    for name in ("nvcuda.dll", "cudart64_12.dll", "nvrtc64_120_0.dll", "curand64_10.dll",
+                 "cupy/_core/core.pyd", "cuda/bindings/cyruntime.pyd", "other.cubin"):
+        extra = internal / name
+        extra.parent.mkdir(exist_ok=True, parents=True)
+        extra.touch()
+        with pytest.raises(ValueError, match="NVIDIA|CUDA|CuPy"):
+            verify_target(internal, native)
+        extra.unlink()
+    verify_target(internal, native)
 
 
 def test_build_version_matches_the_application():

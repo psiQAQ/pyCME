@@ -11,7 +11,6 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGE_NAME = "pycme_sm89.cubin"
 
 
 def check_windows(source):
@@ -40,7 +39,7 @@ def targets(release):
     raise SystemExit("Use CUDA 12.8 for all targets or 12.3 for RTX 20 through 40.")
 
 
-def compile_images(directory, *, architectures=None, log=None):
+def compile_images(directory, *, architectures=None, log=None, release_build=False):
     from pycme.cuda_plan import image_name
 
     if sys.platform != "win32" or sys.maxsize < 2**32:
@@ -53,6 +52,8 @@ def compile_images(directory, *, architectures=None, log=None):
         env.pop(name, None)
     release = subprocess.check_output([nvcc, "--version"], text=True, env=env)
     available = targets(release)
+    if release_build and "V12.8.93" not in release:
+        raise SystemExit("The Windows distribution requires CUDA Toolkit 12.8.1 (nvcc 12.8.93).")
     requested = tuple(architectures) if architectures is not None else available
     if not requested or not set(requested) <= set(available) or len(set(requested)) != len(requested):
         raise SystemExit(f"Select distinct CUDA targets from {available}. Use 12.8 for sm_120.")
@@ -75,10 +76,6 @@ def compile_images(directory, *, architectures=None, log=None):
         print(image)
         images[arch] = image
     return images
-
-
-def compile_image(directory, *, log=None):
-    return compile_images(directory, architectures=["sm_89"], log=log)["sm_89"]
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-pyCME 1.0.0 · Windows x64 CPU
+pyCME 1.0.0 · Windows x64
 
 Getting started
 
@@ -9,6 +9,9 @@ This is an unsigned portable build. Keep Windows security checks enabled.
 
 Run pyCME.exe. Settings → Language switches between English and Simplified
 Chinese. The soliton sweep opens without starting a computation.
+
+{GPU}
+
 Choose the seven-mode check under Examples and press F5. Expect 80 steps and
 81 samples. Under Examples, choose the fixed-power sweep. Press F5 again.
 It takes 32,000 steps and produces 641 samples. Drag the time slider to

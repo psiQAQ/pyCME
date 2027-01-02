@@ -1,17 +1,20 @@
-pyCME 1.0.0 · Windows x64 GPU
+Choosing a compute device
 
-The default backend is CUDA on NVIDIA device 0, compute capability 8.9.
-The test target is an RTX 4070 Ti SUPER. A compatible driver is required.
-The package includes CuPy and precompiled kernels. An unavailable GPU
-produces a diagnostic. You can select CPU manually.
+The central processing unit (CPU) is the default on first launch and needs
+no graphics driver. To use a graphics processing unit (GPU), select
+GPU · CUDA under Compute backend. Select a device by its visible index
+(starting at 0). Check the model name if the device order changes.
+The four precompiled kernels target compute capabilities 7.5, 8.6, 8.9
+and 12.0 on the corresponding GeForce RTX 20, 30, 40 and 50 series.
+CUDA (Compute Unified Device Architecture) requires a compatible NVIDIA
+driver. On failure, check the device, driver and extracted files or
+manually select CPU.
 
-Choose CPU for DOP853 or direct summation. The GPU supports double-
-precision RK4 with FFT or pump-split FFT and centered mode windows of
-7, 33, 65, 81, 97, 101, 129, 193, 257, 321, 385, 513, 769, 1025 or 1281 modes.
-Any retained mode can receive one or more pumps.
-
+Use fourth-order Runge–Kutta (RK4) in double precision with a fast Fourier
+transform (FFT) or pump-split FFT and centered windows of 7, 33, 65, 81,
+97, 101, 129, 193, 257, 321, 385, 513, 769, 1025 or 1281 modes. Any mode
+can receive one or more pumps. Use CPU for adaptive DOP853 or direct
+summation. The standard self-tests use CPU.
 Preserve the initial field, phases, step size, device and driver details.
-Small discrepancies can grow in
-nonlinear evolution, even at a fixed seed. The self-tests use GPU where
-supported. E02 runs DOP853 on the CPU and RK4 on the GPU.
+Small discrepancies can grow in nonlinear evolution, even at a fixed seed.
 For measured comparisons, see Help → GPU mode counts and FFT.

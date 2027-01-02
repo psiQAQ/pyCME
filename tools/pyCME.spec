@@ -15,37 +15,17 @@ datas.append((str(root / "pycme/icon.svg"), "pycme"))
 for language in ("en", "zh"):
     book = Path(os.environ["PYCME_BUILD_GUIDE"]) / language / "index.html"
     datas.append((str(book), "examples/guide/" + language))
-binaries = []
-hidden = []
-# CuPy looks up its own testing submodule lazily during import, but this app
-# neither runs pytest nor invokes a compiler through setuptools at runtime.
-exclude = ["pytest", "_pytest", "setuptools", "_distutils_hack", "packaging", "nvmath", "cuda.core"]
-if "PYCME_BUILD_CUDA" in os.environ:
-    site = Path(sys.prefix) / "Lib" / "site-packages"
-    datas.append((os.environ["PYCME_BUILD_CUDA"], "."))
-    datas.append((str(site / "cupy" / ".data" / "*.json"), "cupy/.data"))
-    datas.append((str(site / "cupy/_core/_header_cache_keys.json"), "cupy/_core"))
-    # Dependencies of the compiled extensions are invisible to static Python analysis.
-    # This application loads precompiled kernels without cuFFT, cuTENSOR or the JIT.
-    exclude += ["cupy.cuda.cufft", "cupy.cuda.jitify", "cupy._core.numpy_allocator",
-                "cupy_backends.cuda.libs._cutensor", "cupy_backends.cuda.libs.cublas",
-                "cupy_backends.cuda.libs.curand", "cupy_backends.cuda.libs.cusolver",
-                "cupy_backends.cuda.libs.cusparse"]
-    for package in ("cupy", "cupy_backends", "cuda/pathfinder"):
-        for path in sorted((site / package).rglob("*")):
-            if path.suffix not in {".pyd", ".py"} or path.name == "__init__.py":
-                continue
-            module = ".".join((*path.relative_to(site).parts[:-1], path.name.split(".")[0]))
-            if module not in exclude:
-                hidden.append(module)
-    hidden += ["graphlib", "cupyx", "cuda.bindings.cyruntime", "cuda.bindings.cydriver",
-               "cuda.bindings.cynvrtc", "cuda.bindings.utils._ptx_utils"]
-    hidden += ["cuda.bindings._internal." + name
-               for name in ("driver", "runtime", "runtime_ptds", "nvrtc", "utils")]
-    for folder in ("cupy_cuda12x.libs", "cuda_bindings.libs"):
-        binaries.append((str(site / folder / "msvcp140-*.dll"), folder))
-else:
-    exclude += ["cupy", "cupy_backends", "cupyx", "cuda"]
+native = Path(os.environ["PYCME_BUILD_CUDA"])
+datas += [(str(path), ".") for path in sorted(native.glob("*.cubin"))]
+site = Path(sys.prefix) / "Lib" / "site-packages"
+folder = "cuda_bindings.libs"
+binaries = [(str(site / folder / "msvcp140-*.dll"), folder)]
+# These modules are imported dynamically by the compiled driver extension.
+hidden = ["cuda.pathfinder", "cuda.bindings.driver", "cuda.bindings.cydriver",
+          "cuda.bindings._internal.driver", "cuda.bindings._internal.utils",
+          "cuda.bindings._internal._fast_enum", "cuda.bindings.utils._ptx_utils"]
+exclude = ["pytest", "_pytest", "setuptools", "_distutils_hack", "packaging", "nvmath",
+           "cuda.core", "cupy", "cupyx", "cupy_backends"]
 
 analysis = Analysis(
     [str(root / "pycme_app.py")],
@@ -86,12 +66,11 @@ if not origins:
 
 version = os.environ["PYCME_BUILD_VERSION"]
 numbers = (*map(int, version.split(".")), 0)
-edition = "GPU" if "PYCME_BUILD_CUDA" in os.environ else "CPU"
 properties = vi.VSVersionInfo(
     ffi=vi.FixedFileInfo(filevers=numbers, prodvers=numbers),
     kids=[
         vi.StringFileInfo([vi.StringTable("040904B0", [
-            vi.StringStruct("FileDescription", f"pyCME · Kerr microresonator simulator ({edition})"),
+            vi.StringStruct("FileDescription", "pyCME · Kerr microresonator simulator (CPU + CUDA)"),
             vi.StringStruct("FileVersion", version),
             vi.StringStruct("OriginalFilename", "pyCME.exe"),
             vi.StringStruct("ProductName", "pyCME"),

@@ -4,7 +4,9 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.request import urlopen
+from zipfile import ZIP_STORED, ZipFile
 
 
 VERSION = "6.12.1"
@@ -36,6 +38,37 @@ def verify_sources(folder):
         with (folder / name).open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != expected:
                 raise ValueError(f"Unexpected SHA-256 for {name}. Preserve and review the file.")
+
+
+def verify_bundle(path):
+    """Require exactly the unmodified archives and their public manifest."""
+    with ZipFile(path) as archive:
+        names = archive.namelist()
+        if (len(names) != len(ARCHIVES)+1 or set(names) != set(ARCHIVES) | {CHECKSUMS}
+                or archive.read(CHECKSUMS) != checksums().encode("ascii")):
+            raise ValueError("Unexpected Qt source bundle contents")
+        for name, digest in ARCHIVES.items():
+            with archive.open(name) as original:
+                if hashlib.file_digest(original, "sha256").hexdigest() != digest:
+                    raise ValueError(f"Qt source checksum mismatch for {name}")
+
+
+def bundle_sources(folder, destination):
+    """Keep compressed upstream files intact. Do not replace an unrelated archive."""
+    verify_sources(folder)
+    if destination.exists():
+        verify_bundle(destination)
+        return
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=folder, prefix="qt-bundle-") as work:
+        staged = Path(work) / destination.name
+        with ZipFile(staged, "x", compression=ZIP_STORED) as archive:
+            for name in sorted(ARCHIVES):
+                archive.write(folder / name, name)
+            archive.writestr(CHECKSUMS, checksums())
+        verify_bundle(staged)
+        staged.rename(destination)
+    print(destination, destination.stat().st_size, flush=True)
 
 
 def prepare(folder, fetch):

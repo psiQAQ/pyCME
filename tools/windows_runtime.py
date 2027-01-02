@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 # Byte-for-byte originals from Microsoft's signed x64 v14 runtime. Upgrading
-# this set requires rechecking provenance, signatures and both extracted apps.
+# this set requires rechecking provenance, signatures and the extracted app.
 REDIST = "14.44.35211"
 MICROSOFT = {
     "msvcp140.dll": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9",
@@ -17,31 +17,32 @@ MICROSOFT = {
     "vcruntime140.dll": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066",
     "vcruntime140_1.dll": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f",
 }
-# Compiled extensions import private aliases by filename. Keep the two newer,
-# Microsoft-signed copies supplied by the CUDA wheels (14.44.35230).
+# Compiled extensions import private aliases by filename. Keep the newer
+# Microsoft-signed copy supplied by cuda-bindings (14.44.35230).
 NUMPY_ALIAS = "msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll"
 GPU_ALIAS = "msvcp140-19e7201c25bff372ad918022fb62814a.dll"
 GPU_DIGEST = "19e7201c25bff372ad918022fb62814a428554fd1e83f13fd0a727bec1264513"
 
 
-def reviewed_imports(modules, *, gpu):
+def reviewed_imports(modules):
     """Cross-check the frozen Python archive separately from wheel and DLL inventories."""
     reviewed = {"_pyi_rth_utils", "colorama", "h5py", "numpy", "pycme", "pyqtgraph", "scipy"}
-    if gpu:
-        reviewed.update({"cuda", "cupy", "cupy_backends", "cupyx"})
+    reviewed.add("cuda")
     packages = {name.partition(".")[0] for name in modules} - sys.stdlib_module_names
     extra = packages - reviewed
+    extra.update(name for name in modules if name.startswith("cuda.")
+                 and name.split(".")[1] not in ("bindings", "pathfinder"))
     if extra:
         raise ValueError(f"Unreviewed Python packages: {sorted(extra)}")
     return sorted(packages)
 
 
-def embedded_packages(executable, *, gpu):
+def embedded_packages(executable):
     from PyInstaller.archive.readers import CArchiveReader
 
     archive = CArchiveReader(executable)
     modules = archive.open_embedded_archive("PYZ.pyz").toc
-    return reviewed_imports(modules, gpu=gpu)
+    return reviewed_imports(modules)
 
 
 def application_icon(folder):

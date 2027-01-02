@@ -47,7 +47,7 @@ foreach ($name in 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'vcruntime
 # windows_runtime.py also checks the exact bytes of every DLL during collection.
 $env:PYCME_CRT_DIR = $crt
 
-# NVCC and the runtime headers come from NVIDIA's redistrib_12.3.2.json.
+# NVCC and the runtime headers come from NVIDIA's redistrib_12.8.1.json.
 # There is no driver installation or GPU execution in this job.
 $cuda = Join-Path $root 'cuda'
 New-Item -ItemType Directory -Path $cuda | Out-Null
@@ -58,11 +58,11 @@ function Expand-CudaComponent([string]$Component, [string]$Version, [string]$Sha
     $source = Join-Path $root $folder
     Get-ChildItem -LiteralPath $source -Directory | Copy-Item -Destination $cuda -Recurse -Force
 }
-Expand-CudaComponent 'cuda_nvcc' '12.3.107' '8398faefe86092b434d6be2f0b74addae639965217b8fb8f77099c8d75eb99df'
-Expand-CudaComponent 'cuda_cudart' '12.3.101' '310a71bc9c92d6e61eeddf3489cc195519665fbfaca16c618b03da0ac5ea9f7d'
+Expand-CudaComponent 'cuda_nvcc' '12.8.93' '9fdc70b4271ed9aad4d64cd7076a7d96ec36512d074b9995fe638de669197391'
+Expand-CudaComponent 'cuda_cudart' '12.8.90' '4a39058fd8519444a81cfc7ae055d136f48d1a31ffa41ae255b35b2edd61e13b'
 $env:CUDA_PATH = $cuda
 
-# CUDA 12.3 supports MSVC 19.3x and 19.2x. Avoid silently using a newer compiler.
+# CUDA 12.8 supports MSVC 19.3x and 19.2x. Avoid silently using a newer compiler.
 $installer = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer'
 $vs = & (Join-Path $installer 'vswhere.exe') -latest -version '[17,18)' -property installationPath
 $tools = Get-ChildItem -LiteralPath (Join-Path $vs 'VC\Tools\MSVC') -Directory |
@@ -74,5 +74,5 @@ $toolset = $tools.FullName
 $env:INCLUDE = "$toolset\include;$kit\Include\$sdk\ucrt;$kit\Include\$sdk\shared;$kit\Include\$sdk\um;$kit\Include\$sdk\winrt"
 $env:LIB = "$toolset\lib\x64;$kit\Lib\$sdk\ucrt\x64;$kit\Lib\$sdk\um\x64"
 $env:PATH = "$cuda\bin;$toolset\bin\Hostx64\x64;$kit\bin\$sdk\x64;$env:PATH"
-Write-Host "CUDA 12.3.2 / MSVC $($tools.Name) / Windows SDK $sdk"
+Write-Host "CUDA 12.8.1 / MSVC $($tools.Name) / Windows SDK $sdk"
 & (Join-Path $cuda 'bin\nvcc.exe') --version

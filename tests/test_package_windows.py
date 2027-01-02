@@ -74,16 +74,14 @@ def package(tmp_path, monkeypatch):
     monkeypatch.setattr(package_windows, "qt_sources", lambda texts: {})
     monkeypatch.setattr(package_windows, "verify_qt_sources", lambda folder: None)
 
-    def run(target, content):
-        build = tmp_path / target / "work"
+    def run(content):
+        build = tmp_path / "windows" / "work"
         app = build / "dist" / "pyCME"
         (app / "_internal").mkdir(parents=True, exist_ok=True)
         (app / "_internal" / "resource.txt").write_bytes(b"resource")
         (app / "pyCME.exe").write_bytes(content)
         (app / "binaries.json").write_bytes(b"{}")
-        info = {"version": __version__}
-        if target == "gpu":
-            info["cuda"] = {"compute": "sm_89"}
+        info = {"version": __version__, "cuda": {}, "default_backend": "cpu"}
         (app / "BUILD.json").write_text(json.dumps(info), encoding="utf-8")
         package_windows.package(build, tmp_path)
 
@@ -105,40 +103,38 @@ def test_unfinished_archive_stays_in_build_until_validated(tmp_path, monkeypatch
     assert not list((tmp_path / "dist").iterdir())
 
 
-def test_packages_land_in_repository_dist_across_build_directories(tmp_path, package):
-    package("cpu", b"CPU")
-    package("gpu", b"GPU")
-    for target in ("cpu", "gpu"):
-        path = tmp_path / "repo" / "dist" / f"pyCME-{__version__}-windows-x64-{target}.zip"
-        with ZipFile(path) as archive:
-            assert archive.read("pyCME/pyCME.exe") == target.upper().encode()
-            en = archive.read("pyCME/README.txt").decode()
-            zh = archive.read("pyCME/使用说明.txt").decode()
-            for readme in (en, zh):
-                assert readme.splitlines()[0] == f"pyCME {__version__} · Windows x64 {target.upper()}"
-                assert "guide" in readme and "NOTICE.txt" in readme
-            notice = archive.read("pyCME/NOTICE.txt").decode()
-            assert "LGPL" in notice and "libffi 3.4.2" in notice
-            assert ("cudart_static" in notice) == (target == "gpu")
-            assert "Microsoft" in archive.read("pyCME/COMPONENTS.txt").decode()
-            checks = archive.read("pyCME/licenses/Qt-6.12.1-SHA256SUMS.txt").decode()
-            assert checks.count(".tar.xz") == 5
-            assert not any("mesa-" in f.lower() for f in archive.namelist())
-            sources = json.loads(archive.read("pyCME/licenses/sources.json"))
-            assert sources["libffi-3.4.2.txt"].endswith("16fad4855b3d8c03b5910e405ff3a04395b39a98/LICENSE")
-            assert "PSF-3.7.0.txt" in sources
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        assert path.with_suffix(".zip.sha256").read_text() == f"{digest}  {path.name}\n"
-        assert not (tmp_path / target / path.name).exists()
+def test_package_lands_in_repository_dist_across_build_directories(tmp_path, package):
+    package(b"universal")
+    path = tmp_path / "repo" / "dist" / f"pyCME-{__version__}-windows-x64.zip"
+    with ZipFile(path) as archive:
+        assert archive.read("pyCME/pyCME.exe") == b"universal"
+        en = archive.read("pyCME/README.txt").decode()
+        zh = archive.read("pyCME/使用说明.txt").decode()
+        for readme in (en, zh):
+            assert readme.splitlines()[0] == f"pyCME {__version__} · Windows x64"
+            assert "guide" in readme and "NOTICE.txt" in readme
+        notice = archive.read("pyCME/NOTICE.txt").decode()
+        assert "LGPL" in notice and "libffi 3.4.2" in notice
+        assert "cuda-bindings" in notice and "cudart_static" not in notice
+        assert "Microsoft" in archive.read("pyCME/COMPONENTS.txt").decode()
+        checks = archive.read("pyCME/licenses/Qt-6.12.1-SHA256SUMS.txt").decode()
+        assert checks.count(".tar.xz") == 5
+        assert not any("mesa-" in f.lower() for f in archive.namelist())
+        sources = json.loads(archive.read("pyCME/licenses/sources.json"))
+        assert sources["libffi-3.4.2.txt"].endswith("16fad4855b3d8c03b5910e405ff3a04395b39a98/LICENSE")
+        assert "PSF-3.7.0.txt" in sources
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert path.with_suffix(".zip.sha256").read_text() == f"{digest}  {path.name}\n"
+    assert not (tmp_path / "windows" / path.name).exists()
 
 
 def test_rebuild_updates_only_the_matching_package_and_checksum(tmp_path, package):
-    package("gpu", b"first")
+    package(b"first")
     folder = tmp_path / "repo" / "dist"
     output, = folder.glob("*.zip")
     personal = folder / "my-project.json"
     personal.write_bytes(b"saved input")
-    package("gpu", b"second")
+    package(b"second")
     with ZipFile(output) as archive:
         assert archive.read("pyCME/pyCME.exe") == b"second"
     assert output.with_suffix(".zip.sha256").read_text().split()[0] == hashlib.sha256(
@@ -147,14 +143,14 @@ def test_rebuild_updates_only_the_matching_package_and_checksum(tmp_path, packag
 
 
 def test_mismatched_local_package_is_left_untouched(tmp_path, package):
-    package("cpu", b"first")
+    package(b"first")
     folder = tmp_path / "repo" / "dist"
     output, = folder.glob("*.zip")
     checksum = output.with_suffix(".zip.sha256")
     original = checksum.read_bytes()
     output.write_bytes(b"local changes")
     with pytest.raises(FileExistsError):
-        package("cpu", b"second")
+        package(b"second")
     assert output.read_bytes() == b"local changes"
     assert checksum.read_bytes() == original
     assert set(folder.iterdir()) == {output, checksum}
@@ -162,10 +158,79 @@ def test_mismatched_local_package_is_left_untouched(tmp_path, package):
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows denies replacing open files")
 def test_open_zip_keeps_its_original_checksum_on_windows(tmp_path, package):
-    package("gpu", b"first")
+    package(b"first")
     folder = tmp_path / "repo" / "dist"
     output, = folder.glob("*.zip")
     original = {f.name: f.read_bytes() for f in folder.iterdir()}
     with output.open("rb"), pytest.raises(PermissionError):
-        package("gpu", b"second")
+        package(b"second")
     assert {f.name: f.read_bytes() for f in folder.iterdir()} == original
+
+
+def test_qt_bundle_has_five_unchanged_archives_and_a_manifest(tmp_path, monkeypatch):
+    from tools import windows_sources as qt
+
+    sources = tmp_path / "sources"
+    sources.mkdir()
+    fake = {name: hashlib.sha256(name.encode()).hexdigest() for name in qt.ARCHIVES}
+    monkeypatch.setattr(qt, "ARCHIVES", fake)
+    for name in fake:
+        (sources / name).write_bytes(name.encode())
+    bundle = tmp_path / "qt-sources.zip"
+    qt.bundle_sources(sources, bundle)
+    qt.verify_bundle(bundle)
+    with ZipFile(bundle) as archive:
+        assert set(archive.namelist()) == set(fake) | {qt.CHECKSUMS}
+        assert archive.read(qt.CHECKSUMS).decode() == qt.checksums()
+    with ZipFile(bundle, "a") as archive:
+        archive.writestr("unexpected.txt", "do not upload")
+    with pytest.raises(ValueError, match="source"):
+        qt.verify_bundle(bundle)
+    with pytest.raises(ValueError, match="source"):
+        qt.bundle_sources(sources, bundle)
+
+
+def test_release_requires_only_the_verified_universal_package_and_sources(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "tools"))
+    import check_windows_release as release
+    import windows_sources as qt
+
+    bundle = tmp_path / f"pyCME-{__version__}-qt-sources.zip"
+    monkeypatch.setattr(qt, "ARCHIVES", {"a.tar.xz": hashlib.sha256(b"a").hexdigest()})
+    with ZipFile(bundle, "w") as archive:
+        archive.writestr("a.tar.xz", b"a")
+        archive.writestr(qt.CHECKSUMS, qt.checksums())
+    path = tmp_path / f"pyCME-{__version__}-windows-x64.zip"
+    kernels = {f"sm_{k}": hashlib.sha256(k.encode()).hexdigest() for k in ("75", "86", "89", "120")}
+    info = dict(version=__version__, application_revision="1"*40, python="3.12.13",
+                architecture="Windows x64", default_backend="cpu", signed=False, msvc="14.44.35211",
+                cuda=dict(kernels=kernels, toolkit="12.8.1"))
+
+    def write(*, wrong=False):
+        with ZipFile(path, "w") as archive:
+            for name in ("pyCME.exe", "LICENSE", "NOTICE.txt", "COMPONENTS.txt", "README.txt",
+                         "使用说明.txt", "binaries.json", "licenses/sources.json",
+                         "licenses/Qt-6.12.1-notices.txt", "_internal/examples/guide/zh/index.html",
+                         "_internal/examples/guide/en/index.html"):
+                archive.writestr("pyCME/" + name, "content")
+            archive.writestr("pyCME/BUILD.json", json.dumps(info))
+            archive.writestr("pyCME/licenses/" + qt.CHECKSUMS, qt.checksums())
+            for arch in kernels:
+                number = arch[3:]
+                data = "89" if wrong and number == "120" else number
+                archive.writestr(f"pyCME/_internal/pycme_sm{number}.cubin", data)
+            for name in ("driver", "cydriver", "_internal/driver", "_internal/utils"):
+                archive.writestr(f"pyCME/_internal/cuda/bindings/{name}.pyd", b"driver")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        path.with_suffix(".zip.sha256").write_bytes(f"{digest}  {path.name}\n".encode())
+
+    write()
+    release.verify_assets(tmp_path, "1"*40)
+    with pytest.raises(ValueError, match="metadata"):
+        release.verify_assets(tmp_path, "2"*40)
+    write(wrong=True)
+    with pytest.raises(ValueError, match="sm_120"):
+        release.verify_assets(tmp_path, "1"*40)
+    (tmp_path / "unexpected.log").touch()
+    with pytest.raises(ValueError, match="three"):
+        release.verify_assets(tmp_path, "1"*40)

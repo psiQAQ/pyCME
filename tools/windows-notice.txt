@@ -1,4 +1,4 @@
-pyCME Windows x64 CPU | unsigned
+pyCME Windows x64 | unsigned
 
 LICENSE covers the pyCME source under the MIT license. Read COMPONENTS.txt
 for third-party terms, redistribution and library replacement instructions.
@@ -54,3 +54,8 @@ The Node.js build tools are not required at runtime.
 Microsoft Visual C++
 The application-local x64 libraries are redistributable runtime components,
 copyright Microsoft Corporation. See COMPONENTS.txt for the applicable terms.
+
+Optional NVIDIA acceleration
+The application uses cuda-bindings and cuda-pathfinder (Apache-2.0).
+See their license directories. The four pyCME kernels are compiled with
+CUDA Toolkit 12.8.1. No NVIDIA driver, compiler or Toolkit DLLs are bundled.

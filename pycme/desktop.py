@@ -189,8 +189,8 @@ def backend_selector():
     picker = W.QComboBox()
     picker.setAccessibleName("计算后端")
     picker.addItem("CPU", "cpu")
-    frozen = getattr(sys, "frozen", False)
-    if not frozen or (EXAMPLES.parent/"pycme_sm89.cubin").is_file():
+    from .about import build_type
+    if build_type() != "cpu":
         picker.addItem("GPU · CUDA", "cuda")
     else:
         picker.hide()

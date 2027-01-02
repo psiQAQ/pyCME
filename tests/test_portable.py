@@ -133,3 +133,23 @@ def test_example_self_test_checks_the_actual_local_guide_link(qt_app, monkeypatc
             links.check(window.guide_button.click, guide_file, "run-E01-pair-v1")
     finally:
         window.close()
+
+
+def test_unavailable_device_reports_failure_without_a_cpu_result(qt_app, tmp_path, monkeypatch):
+    from pycme import cuda
+    from pycme_app import main
+
+    monkeypatch.setattr(cuda, "devices", lambda: [])
+
+    def missing(*args, **kwargs):
+        raise cuda.CudaError("CUDA_ERROR_NO_DEVICE")
+
+    monkeypatch.setattr(cuda, "run", missing)
+    path = tmp_path / "device rejection"
+    assert main(["--self-test", str(path), "--device", "-1"]) == 2
+    assert not path.exists()
+    assert main(["--self-test", str(path), "--device", "2"]) == 1
+    report = json.loads((path / "report.json").read_text(encoding="utf-8"))
+    assert report["requested_device"] == 2 and report["worker_stopped"]
+    assert "CUDA_ERROR_NO_DEVICE" in report["error"]
+    assert not list(path.glob("*.h5"))

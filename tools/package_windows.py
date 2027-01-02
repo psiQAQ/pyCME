@@ -13,21 +13,19 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from build_cuda import IMAGE_NAME
 from build_windows import (INPUTS, ROOT, component_versions, image_record, project_packages,
                            project_version, verify_guide, verify_sources, verify_target)
 from windows_notices import QT_BASE, QT_INDEX, TEXTS, license_blocks, qt_sources, verify_texts
 from windows_runtime import REDIST, embedded_packages, verify_libraries
-from windows_sources import ARCHIVES, CHECKSUMS, checksums, origin, verify_sources as verify_qt_sources
+from windows_sources import ARCHIVES, CHECKSUMS, checksums, origin, bundle_sources, verify_sources as verify_qt_sources
 
 
 def verify_build(app):
     info = json.loads((app / "BUILD.json").read_text(encoding="utf-8"))
-    gpu = info["architecture"] == "Windows x64 CUDA"
-    if (not gpu and info["architecture"] != "Windows x64 CPU") or gpu != ("cuda" in info):
+    if info["architecture"] != "Windows x64" or info["default_backend"] != "cpu" or "cuda" not in info:
         raise ValueError("Inconsistent package target")
     verify_sources()
-    components = component_versions(gpu)
+    components = component_versions()
     if (info["python"] != platform.python_version() or info["version"] != project_version()
             or info["environment"] != project_packages()):
         raise ValueError("Build environment changed. Review notices and rebuild.")
@@ -37,14 +35,14 @@ def verify_build(app):
     native = json.loads((app / "binaries.json").read_text(encoding="utf-8"))
     internal = app / "_internal"
     verify_guide(internal, app.parents[1] / "guide")
-    image = app.parents[1] / "native" / IMAGE_NAME if gpu else None
-    verify_target(internal, image)
+    kernels = app.parents[1] / "native"
+    verify_target(internal, kernels)
     verify_libraries(internal)
-    if info["embedded_packages"] != embedded_packages(app / "pyCME.exe", gpu=gpu):
+    if info["embedded_packages"] != embedded_packages(app / "pyCME.exe"):
         raise ValueError("Embedded Python inventory differs from the recorded build")
     if info["msvc"] != REDIST or info["signed"] is not False:
         raise ValueError("Build metadata and redistributable inputs differ")
-    if gpu and info["cuda"] != image_record(image):
+    if info["cuda"] != image_record(kernels):
         raise ValueError("GPU image differs from the recorded build")
     found = {str(p.relative_to(internal)) for p in internal.rglob("*")
              if p.suffix.lower() in {".dll", ".pyd", ".exe"}}
@@ -129,7 +127,6 @@ def package(build, texts):
     app = build / "dist" / "pyCME"
     verify_qt_sources(ROOT / "build/redistribution")
     info, components = verify_build(app)
-    target = "gpu" if "cuda" in info else "cpu"
     entries = {p.relative_to(app).as_posix(): p for p in app.rglob("*") if p.is_file()}
     if set(p.parts[0] for p in map(Path, entries)) != {
             "BUILD.json", "binaries.json", "_internal", "pyCME.exe"}:
@@ -139,33 +136,21 @@ def package(build, texts):
     readmes = {}
     for edition, filename in (("", "使用说明.txt"), ("-en", "README.txt")):
         content = (ROOT / f"tools/windows-readme{edition}.txt").read_text(encoding="utf-8")
-        if target == "gpu":
-            gpu = (ROOT / f"tools/windows-gpu{edition}.txt").read_text(encoding="utf-8")
-            content = gpu.rstrip() + "\n" + content.split("\n", 1)[1]
+        gpu = (ROOT / f"tools/windows-gpu{edition}.txt").read_text(encoding="utf-8")
+        content = content.replace("{GPU}", gpu.rstrip())
         if info["version"] not in content.splitlines()[0]:
             raise ValueError("Update Windows documentation for this version")
         readmes[filename] = content
     for name, source in license_files(texts, components).items():
         entries[f"licenses/{name}"] = source
     notice = (ROOT / "tools/windows-notice.txt").read_text(encoding="utf-8")
-    if target == "gpu":
-        notice = notice.replace("Windows x64 CPU", "Windows x64 CUDA")
-        notice += (
-            "\nCuPy and CUDA Python (GPU edition only)\n"
-            "CuPy uses the MIT license. cuda-bindings and cuda-pathfinder are Apache-2.0.\n"
-            "See their directories under licenses/. cuda-core and nvmath-python are build\n"
-            "environment dependencies. Their notices are included for reference.\n"
-            "The bindings include CUDA 12.9 static runtime code (cudart_static).\n"
-            "pyCME's sm_89 kernel was compiled with Toolkit 12.3.2. The driver, compiler\n"
-            "and standalone CUDA Toolkit DLLs are not bundled. See COMPONENTS.txt.\n"
-        )
     notice += "\n\n" + "\n".join(f"{k} {v}" for k, v in components.items()) + "\n"
     qt = qt_sources(texts)
     sources = {**TEXTS, QT_INDEX: QT_BASE + QT_INDEX, **qt,
                **{name: origin(name) for name in ARCHIVES}}
     notices = "\n\n".join(url + "\n\n" + license_blocks(texts, name)
                             for name, url in qt.items())
-    filename = f"pyCME-{info['version']}-windows-x64-{target}.zip"
+    filename = f"pyCME-{info['version']}-windows-x64.zip"
     with staged_zip(filename) as staged, ZipFile(staged, "x", compression=ZIP_DEFLATED) as archive:
         for name, source in sorted(entries.items()):
             archive.write(source, "pyCME/" + name)
@@ -183,3 +168,4 @@ if __name__ == "__main__":
     parser.add_argument("texts", type=Path, help="Reviewed local copies of TEXTS")
     args = parser.parse_args()
     package(args.build.resolve(), args.texts.resolve())
+    bundle_sources(ROOT / "build/redistribution", ROOT / f"dist/pyCME-{project_version()}-qt-sources.zip")

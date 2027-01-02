@@ -19,8 +19,12 @@ from .version import __version__, host_info
 def build_type():
     if not getattr(sys, "frozen", False):
         return "source"
-    image = Path(__file__).resolve().parents[1] / "pycme_sm89.cubin"
-    return "gpu" if image.is_file() else "cpu"
+    from .cuda_plan import ARCHITECTURES, image_name
+
+    base = Path(__file__).resolve().parents[1]
+    if any((base / image_name(arch)).is_file() for arch in ARCHITECTURES):
+        return "universal"
+    return "cpu"
 
 
 def revision():

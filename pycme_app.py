@@ -83,12 +83,15 @@ def source_menu():
 
 def main(args):
     if args and args[0] in ("--self-test", "--self-test-examples", "--self-test-panel"):
-        if len(args) != 2:
+        options = {}
+        if len(args) == 4 and args[2] == "--device" and args[3].isascii() and args[3].isdecimal():
+            options = dict(backend="cuda", device=int(args[3]))
+        elif len(args) != 2:
             return 2
         from pycme.selftest import self_test
 
         return self_test(args[1], examples=args[0] == "--self-test-examples",
-                         panel=args[0] == "--self-test-panel")
+                         panel=args[0] == "--self-test-panel", **options)
     if getattr(sys, "frozen", False):
         from pycme.desktop import launch
 

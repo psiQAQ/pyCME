@@ -194,6 +194,8 @@ def _exercise_examples(window, app, folder, report):
         if len(host.documents) != 2 or window is home:
             raise ValueError(f"Missing independent preset tab for {name}")
         window.backend.setCurrentIndex(window.backend.findData(backend))
+        if backend == "cuda":
+            window.select_device(report["requested_device"])
         project = window.editor.snapshot()
         if project.preset != name or not window.guide_button.isVisible():
             raise ValueError(f"Missing example or guide for {name}")
@@ -209,7 +211,8 @@ def _exercise_examples(window, app, folder, report):
         if (window.changed or not np.array_equal(result.time, project.time_s)
                 or not np.isfinite(result.amplitudes).all()):
             raise ValueError(f"Incomplete preset {name}")
-        if result.runtime["backend"] != backend:
+        if (result.runtime["backend"] != backend or
+                (backend == "cuda" and result.runtime["device_index"] != report["requested_device"])):
             raise ValueError(f"Wrong backend for {name}")
         if name == "E02-rk4-v1":
             if (len(result.time), result.steps) != (1001, 50000):
@@ -238,6 +241,7 @@ def _exercise_examples(window, app, folder, report):
     if (sweep.runtime["backend"] != chosen or sweep.steps != 95_200
             or sweep.amplitudes.shape != (4761, 97) or not stages.complete):
         raise ValueError("Default soliton sweep failed its five-stage check")
+    report["runtime"] = dict(sweep.runtime)
     report["soliton_sweep"] = dict(steps=sweep.steps, samples=len(sweep.time), backend=chosen,
                                    stages=[stage.name for stage in stages.stages])
 
@@ -299,7 +303,7 @@ def _exercise_panel(window, app, folder, report):
         raise OSError("Cannot save the continuation preview")
 
 
-def self_test(directory, *, examples=False, panel=False, backend=None):
+def self_test(directory, *, examples=False, panel=False, backend=None, device=0):
     """Return a process exit code. Only create files inside a fresh directory."""
     try:
         folder = Path(directory).resolve()
@@ -322,12 +326,17 @@ def self_test(directory, *, examples=False, panel=False, backend=None):
             if index < 0:
                 raise ValueError("Requested backend unavailable")
             window.backend.setCurrentIndex(index)
+            if backend == "cuda":
+                report["requested_device"] = device
+                window.select_device(device)
         if panel:
             _exercise_panel(window, app, folder, report)
         elif examples:
             _exercise_examples(window, app, folder, report)
         else:
             _exercise(window, app, folder, report)
+        if backend == "cuda" and report["runtime"].get("device_index") != device:
+            raise ValueError("The desktop did not use the requested CUDA device")
         report["status"] = "passed"
     except Exception as error:
         report["error"] = f"{type(error).__name__}: {error}"

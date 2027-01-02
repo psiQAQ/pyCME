@@ -1,4 +1,4 @@
-"""Build a Windows x64 CPU or CUDA directory from the locked project environment."""
+"""Build a Windows x64 universal directory from the locked project environment."""
 
 import argparse
 from datetime import datetime
@@ -20,17 +20,15 @@ INPUTS = ["pycme", "pycme_app.py", "examples", "pyproject.toml", "uv.lock", "LIC
           "tools/package_windows.py", "tools/windows_notices.py", "tools/windows-readme.txt",
           "tools/windows-gpu.txt", "tools/windows-notice.txt", "tools/windows_runtime.py",
           "tools/windows_sources.py", "tools/windows-readme-en.txt", "tools/windows-gpu-en.txt",
-          "tools/windows-components.txt"]
+          "tools/windows-components.txt", "tools/windows_toolchain.ps1",
+          "tools/check_windows_release.py", ".github/workflows/windows.yml"]
 
 
 COMPONENTS = {
     "numpy": "2.5.5", "scipy": "1.18.1", "h5py": "3.16.0", "pyqtgraph": "0.14.0",
     "PySide6-Essentials": "6.12.1", "shiboken6": "6.12.1", "colorama": "0.4.6",
     "pyinstaller": "6.22.3", "pyinstaller-hooks-contrib": "2026.11",
-}
-GPU_COMPONENTS = {
-    "cupy-cuda12x": "14.3.0", "cuda-bindings": "12.9.11", "cuda-pathfinder": "1.10.2",
-    "cuda-core": "1.3.1", "nvmath-python": "1.1.0",
+    "cuda-bindings": "12.9.11", "cuda-pathfinder": "1.10.2",
 }
 
 
@@ -51,17 +49,25 @@ def project_version():
     return version
 
 
-def component_versions(gpu):
-    components = {**COMPONENTS, **GPU_COMPONENTS} if gpu else COMPONENTS
+def component_versions():
+    components = COMPONENTS
     if (platform.python_version() != "3.12.13"
             or any(metadata.version(name) != version for name, version in components.items())):
         raise ValueError("Review runtime versions and notices before packaging")
     return components
 
 
-def image_record(image):
-    return dict(compute="sm_89", toolkit="12.3",
-                kernel=hashlib.sha256(image.read_bytes()).hexdigest())
+def cuda_images(native):
+    from pycme.cuda_plan import ARCHITECTURES, image_name
+
+    return {arch: native / image_name(arch) for arch in ARCHITECTURES}
+
+
+def image_record(native):
+    return dict(toolkit="12.8.1", kernels={
+        arch: hashlib.sha256(image.read_bytes()).hexdigest()
+        for arch, image in cuda_images(native).items()
+    })
 
 
 def project_packages():
@@ -82,37 +88,35 @@ def check_inputs(status):
         raise SystemExit("Use a clean checkout for application, dependencies and build recipe")
 
 
-def verify_target(internal, image):
+def verify_target(internal, native):
     # Check the collected runtime, independently of what was in the build venv.
     nvidia = ("nvcuda", "cudart", "cufft", "cublas", "nvrtc", "nvjitlink", "curand", "cusolver",
               "cusparse", "cutensor", "cupti", "nvml", "nvfatbin", "nvjpeg", "npp", "nvvm")
     for dll in internal.rglob("*.dll"):
         if dll.name.lower().startswith(nvidia):
             raise ValueError(f"Unexpected NVIDIA driver or Toolkit DLL: {dll.name}")
-    images = list(internal.rglob("*.cubin"))
-    if image is None:
-        gpu_packages = ("cupy", "cupy_backends", "cupyx", "cuda", "nvmath",
-                        "cupy_cuda12x.libs", "cuda_bindings.libs", "cuda_core.libs", "nvidia")
-        if images or any((internal / name).exists() for name in gpu_packages):
-            raise ValueError("GPU files in CPU package")
-        return
-    required = {"cupy/_core/core", "cupy/cuda/device", "cupy/cuda/function", "cupy/cuda/stream",
-                "cupy/cuda/memory", "cupy_backends/cuda/api/runtime", "cupy_backends/cuda/api/driver",
-                "cuda/bindings/cydriver", "cuda/bindings/cyruntime"}
-    extensions = {p.relative_to(internal).as_posix().split(".")[0] for p in internal.rglob("*.pyd")}
-    wheel_dirs = ("cupy_cuda12x.libs", "cuda_bindings.libs")
-    if (images != [internal / image.name] or not filecmp.cmp(images[0], image, shallow=False)
-            or not (internal / "cupy/_core/_header_cache_keys.json").is_file()
-            or not required.issubset(extensions)
-            or not all(any((internal / d).glob("msvcp140-*.dll")) for d in wheel_dirs)):
-        raise ValueError("Missing or unverified GPU image or CuPy runtime")
+    images = list(cuda_images(native).values())
+    if (set(internal.rglob("*.cubin")) != {internal / p.name for p in images}
+            or any(not p.is_file() or p.stat().st_size == 0 or
+                   not filecmp.cmp(internal / p.name, p, shallow=False) for p in images)):
+        raise ValueError("Missing, unexpected or unverified CUDA image")
+    forbidden = ("cupy", "nvmath", "nvidia", "cuda_core.")
+    if any(p.is_file() and p.relative_to(internal).parts[0].lower().startswith(forbidden)
+           for p in internal.rglob("*")):
+        raise ValueError("CuPy or another unreviewed GPU library in the universal package")
+    bindings = internal / "cuda" / "bindings"
+    required = {"driver", "cydriver", "_internal/driver", "_internal/utils"}
+    extensions = {p.relative_to(bindings).as_posix().split(".")[0] for p in bindings.rglob("*.pyd")}
+    if (extensions != required or
+            not any((internal / "cuda_bindings.libs").glob("msvcp140-*.dll"))):
+        raise ValueError("Missing or unreviewed CUDA driver bindings")
 
 
-def create_build_directory(out=None, *, gpu=False):
+def create_build_directory(out=None):
     root = ROOT / "build"
     automatic = out is None
     if automatic:
-        out = root / ("gpu" if gpu else "cpu")
+        out = root / "windows"
     out = out.resolve()
     if root.resolve() != root or root not in out.parents:
         raise ValueError(f"Choose a new build directory inside {root}")
@@ -154,15 +158,14 @@ def verify_guide(internal, generated):
             raise ValueError(f"Missing or stale offline guide ({lang})")
 
 
-def build(out=None, *, gpu=False):
+def build(out=None):
     if (sys.platform != "win32" or platform.machine() != "AMD64"
             or sys.version_info[:2] != (3, 12) or sys.maxsize <= 2**32
             or Path(sys.prefix).resolve() != ROOT / ".venv"):
         raise SystemExit("Use 64-bit Python 3.12 from the Windows project .venv")
     command = ["uv", "sync", "--locked", "--offline", "--check", "--extra", "gui", "--group", "build"]
     packages = project_packages()
-    if gpu or "cupy-cuda12x" in packages:
-        command.extend(["--extra", "gpu"])
+    command.extend(["--extra", "gpu"])
     subprocess.run(command, check=True, cwd=ROOT,
                    env={**os.environ, "UV_PROJECT_ENVIRONMENT": sys.prefix})
     verify_sources()
@@ -170,16 +173,17 @@ def build(out=None, *, gpu=False):
     from tools.windows_runtime import (REDIST, application_icon, embedded_packages,
                                        prepare_runtime, verify_libraries)
 
-    component_versions(gpu)
+    component_versions()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    out = create_build_directory(out, gpu=gpu)
+    out = create_build_directory(out)
     print(f"Build directory: {out}", flush=True)
     guide = build_guide(out)
-    image = None
-    if gpu:
-        from tools.build_cuda import compile_image
-        with (out / "nvcc.log").open("xb") as log:
-            image = compile_image(out / "native", log=log)
+    from tools.build_cuda import compile_images
+    from pycme.cuda_plan import ARCHITECTURES
+
+    native = out / "native"
+    with (out / "nvcc.log").open("xb") as log:
+        compile_images(native, architectures=ARCHITECTURES, log=log, release_build=True)
     env = os.environ.copy()
     env["PYCME_BUILD_GUIDE"] = str(guide)
     env["PYCME_BUILD_ICON"] = str(application_icon(out))
@@ -192,15 +196,14 @@ def build(out=None, *, gpu=False):
     for name in list(env):
         if name.startswith("CUDA_PATH"):
             del env[name]
-    if image is not None:
-        env["PYCME_BUILD_CUDA"] = str(image)
+    env["PYCME_BUILD_CUDA"] = str(native)
     system = Path(os.environ["SystemRoot"])
     python = Path(sys.base_prefix)
     env["PATH"] = os.pathsep.join(map(str, [ROOT / ".venv" / "Scripts", python / "DLLs",
                                             python, system / "System32", system]))
     (out / "tmp").mkdir()
     env.update(TEMP=str(out / "tmp"), TMP=str(out / "tmp"),
-               CUDA_CACHE_PATH=str(out / "tmp"), CUPY_CACHE_DIR=str(out / "tmp"),
+               CUDA_CACHE_PATH=str(out / "tmp"),
                PYINSTALLER_CONFIG_DIR=str(out / "cache"), PYTHONDONTWRITEBYTECODE="1")
     env["PYTHONPYCACHEPREFIX"] = str(out / "bytecode")
     command = [sys.executable, "-I", "-B", "-X", "pycache_prefix=" + env["PYTHONPYCACHEPREFIX"],
@@ -213,14 +216,12 @@ def build(out=None, *, gpu=False):
                 raise SystemExit("PyInstaller failed, see build.log")
     app = out / "dist" / "pyCME"
     verify_guide(app / "_internal", guide)
-    verify_target(app / "_internal", image)
+    verify_target(app / "_internal", native)
     verify_libraries(app / "_internal")
     info = dict(version=version, application_revision=revision, python=platform.python_version(),
-                os=platform.platform(), architecture="Windows x64 CUDA" if gpu else "Windows x64 CPU",
+                os=platform.platform(), architecture="Windows x64", default_backend="cpu",
                 format="onedir", environment=packages, msvc=REDIST, signed=False,
-                embedded_packages=embedded_packages(app / "pyCME.exe", gpu=gpu))
-    if image is not None:
-        info["cuda"] = image_record(image)
+                embedded_packages=embedded_packages(app / "pyCME.exe"), cuda=image_record(native))
     (app / "BUILD.json").write_text(json.dumps(info, indent=2, sort_keys=True) + "\n",
                                     encoding="utf-8")
     print(app)
@@ -229,7 +230,6 @@ def build(out=None, *, gpu=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("out", type=Path, nargs="?",
-                        help="New directory inside build/ (default: build/cpu or build/gpu, per run)")
-    parser.add_argument("--gpu", action="store_true", help="Include CuPy and compile for sm_89")
+                        help="New directory inside build/ (default: build/windows, per run)")
     args = parser.parse_args()
-    build(args.out, gpu=args.gpu)
+    build(args.out)

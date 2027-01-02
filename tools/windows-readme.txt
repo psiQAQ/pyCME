@@ -1,10 +1,12 @@
-pyCME 1.0.0 · Windows x64 CPU
+pyCME 1.0.0 · Windows x64
 
 使用前请阅读 COMPONENTS.txt 和 NOTICE.txt 中的第三方组件条款。
 核对同名 .zip.sha256 后，完整解压 ZIP。保留 pyCME.exe 旁边的 _internal 目录。
 双击 pyCME.exe。在“设置 → 语言”选择简体中文或 English。按 F1 打开离线教材。
 “帮助 → 检查更新”仅在点击后访问 GitHub，不会自动下载或安装。
 请将项目和导出结果保存在程序目录之外。关闭窗口后可移除解压目录。
+
+{GPU}
 
 第一次运行
 默认加载“孤子形成与消失”，按 F5 才开始计算。
