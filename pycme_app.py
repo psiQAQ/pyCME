@@ -82,16 +82,29 @@ def source_menu():
 
 
 def main(args):
-    if args and args[0] in ("--self-test", "--self-test-examples", "--self-test-panel"):
-        options = {}
-        if len(args) == 4 and args[2] == "--device" and args[3].isascii() and args[3].isdecimal():
-            options = dict(backend="cuda", device=int(args[3]))
-        elif len(args) != 2:
-            return 2
+    if args and args[0] in ("--self-test", "--self-test-examples", "--self-test-panel", "--self-test-gpu"):
         from pycme.selftest import self_test
 
+        if len(args) < 2:
+            return 2
+        gpu = args[0] == "--self-test-gpu"
+        options = args[2:]
+        device = 0
+        backend = "cuda" if gpu else None
+        if len(options) >= 2 and options[0] == "--device":
+            number = options[1]
+            if not (number.isascii() and number.isdecimal() and len(number) <= 9):
+                return 2
+            backend, device = "cuda", int(number)
+            options = options[2:]
+        archive = None
+        if gpu and len(options) == 2 and options[0] == "--archive":
+            archive = options[1]
+        elif options:
+            return 2
         return self_test(args[1], examples=args[0] == "--self-test-examples",
-                         panel=args[0] == "--self-test-panel", **options)
+                         panel=args[0] == "--self-test-panel", backend=backend, device=device,
+                         gpu_check=gpu, archive=archive)
     if getattr(sys, "frozen", False):
         from pycme.desktop import launch
 

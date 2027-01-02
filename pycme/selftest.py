@@ -303,7 +303,8 @@ def _exercise_panel(window, app, folder, report):
         raise OSError("Cannot save the continuation preview")
 
 
-def self_test(directory, *, examples=False, panel=False, backend=None, device=0):
+def self_test(directory, *, examples=False, panel=False, backend=None, device=0,
+              gpu_check=False, archive=None):
     """Return a process exit code. Only create files inside a fresh directory."""
     try:
         folder = Path(directory).resolve()
@@ -335,6 +336,14 @@ def self_test(directory, *, examples=False, panel=False, backend=None, device=0)
             _exercise_examples(window, app, folder, report)
         else:
             _exercise(window, app, folder, report)
+        if gpu_check:
+            from .gpu_check import examine
+
+            report["panel"] = {}
+            _exercise_panel(window, app, folder, report["panel"])
+            if report["panel"]["runtime"] != report["runtime"]:
+                raise ValueError("Panel and seven-mode checks used different devices")
+            examine(folder, EXAMPLES / "soliton_sweep.json", report, archive)
         if backend == "cuda" and report["runtime"].get("device_index") != device:
             raise ValueError("The desktop did not use the requested CUDA device")
         report["status"] = "passed"
@@ -362,6 +371,9 @@ def self_test(directory, *, examples=False, panel=False, backend=None, device=0)
             report["worker_stopped"] = stopped and not workspace.isVisible()
             if not report["worker_stopped"]:
                 report["status"] = "failed"
+        if gpu_check:
+            from .gpu_check import write_summary
+            write_summary(folder, report)
         with (folder / "report.json").open("x", encoding="utf-8") as stream:
             json.dump(report, stream, indent=2, ensure_ascii=False, allow_nan=False)
     return 0 if report["status"] == "passed" else 1

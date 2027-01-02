@@ -21,7 +21,7 @@ INPUTS = ["pycme", "pycme_app.py", "examples", "pyproject.toml", "uv.lock", "LIC
           "tools/windows-gpu.txt", "tools/windows-notice.txt", "tools/windows_runtime.py",
           "tools/windows_sources.py", "tools/windows-readme-en.txt", "tools/windows-gpu-en.txt",
           "tools/windows-components.txt", "tools/windows_toolchain.ps1",
-          "tools/check_windows_release.py", ".github/workflows/windows.yml"]
+          "tools/check_windows_release.py", "tools/test-gpu.ps1", ".github/workflows/windows.yml"]
 
 
 COMPONENTS = {

@@ -62,7 +62,7 @@ def package(tmp_path, monkeypatch):
 
     root = tmp_path / "repo"
     (root / "tools").mkdir(parents=True)
-    for name in ("windows-readme.txt", "windows-gpu.txt", "windows-notice.txt",
+    for name in ("test-gpu.ps1", "windows-readme.txt", "windows-gpu.txt", "windows-notice.txt",
                  "windows-readme-en.txt", "windows-gpu-en.txt", "windows-components.txt"):
         shutil.copyfile(tools / name, root / "tools" / name)
     shutil.copyfile(tools.parent / "LICENSE", root / "LICENSE")
@@ -108,6 +108,7 @@ def test_package_lands_in_repository_dist_across_build_directories(tmp_path, pac
     path = tmp_path / "repo" / "dist" / f"pyCME-{__version__}-windows-x64.zip"
     with ZipFile(path) as archive:
         assert archive.read("pyCME/pyCME.exe") == b"universal"
+        assert b"--self-test-gpu" in archive.read("pyCME/test-gpu.ps1")
         en = archive.read("pyCME/README.txt").decode()
         zh = archive.read("pyCME/使用说明.txt").decode()
         for readme in (en, zh):
@@ -208,7 +209,7 @@ def test_release_requires_only_the_verified_universal_package_and_sources(tmp_pa
 
     def write(*, wrong=False):
         with ZipFile(path, "w") as archive:
-            for name in ("pyCME.exe", "LICENSE", "NOTICE.txt", "COMPONENTS.txt", "README.txt",
+            for name in ("pyCME.exe", "test-gpu.ps1", "LICENSE", "NOTICE.txt", "COMPONENTS.txt", "README.txt",
                          "使用说明.txt", "binaries.json", "licenses/sources.json",
                          "licenses/Qt-6.12.1-notices.txt", "_internal/examples/guide/zh/index.html",
                          "_internal/examples/guide/en/index.html"):

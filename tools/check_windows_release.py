@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path, PureWindowsPath
 import re
@@ -37,7 +38,7 @@ def check_package(folder, revision, extract_to=None):
                 or info["signed"] is not False
                 or info["python"] != "3.12.13" or info["msvc"] != "14.44.35211"):
             raise ValueError(f"Build metadata mismatch: {path.name}")
-        for name in ("pyCME.exe", "LICENSE", "NOTICE.txt", "COMPONENTS.txt", "README.txt",
+        for name in ("pyCME.exe", "test-gpu.ps1", "LICENSE", "NOTICE.txt", "COMPONENTS.txt", "README.txt",
                      "使用说明.txt", "binaries.json", "licenses/sources.json",
                      "licenses/Qt-6.12.1-notices.txt"):
             if archive.getinfo(f"pyCME/{name}").file_size == 0:
@@ -78,7 +79,7 @@ def check_package(folder, revision, extract_to=None):
         if extract_to is not None:
             extract_to.mkdir()
             archive.extractall(extract_to)
-    return books
+    return info, digest
 
 
 def verify_assets(folder, revision, extract_to=None):
@@ -87,7 +88,64 @@ def verify_assets(folder, revision, extract_to=None):
     if {p.name for p in folder.iterdir()} != {app, app + ".sha256", sources}:
         raise ValueError("The release folder must contain exactly the three reviewed assets")
     verify_bundle(folder / sources)
-    check_package(folder, revision, extract_to)
+    return check_package(folder, revision, extract_to)
+
+
+def verify_hardware(paths, info, digest):
+    """Check operator-supplied evidence locally. Never upload individual machine reports."""
+    families = {"sm_75": "20", "sm_86": "30", "sm_89": "40", "sm_120": "50"}
+    modes = (7, 33, 65, 81, 97, 101, 129, 193, 257, 321, 385, 513, 769, 1025, 1281)
+    expected = {(n, method) for n in modes for method in ("fft", "fft-split")}
+    stages = ["primary", "mi", "breather", "single", "off"]
+    seen = set()
+    for path in paths:
+        report = json.loads(path.read_text(encoding="utf-8"))
+        if (report.get("status") != "passed" or report.get("frozen") is not True
+                or report.get("worker_stopped") is not True or not report.get("os", "").startswith("Windows-")):
+            raise ValueError(f"Expected a successful packaged Windows check: {path}")
+        if report.get("candidate") != dict(zip_sha256=digest, revision=info["application_revision"]):
+            raise ValueError(f"Different candidate ZIP or revision: {path}")
+        runtime = report["runtime"]
+        arch = runtime["compute"]
+        if arch not in families or arch in seen:
+            raise ValueError("Expected four distinct supported GPU architectures")
+        if (runtime["pycme"] != VERSION or runtime["backend"] != "cuda" or runtime["dtype"] != "complex128"
+                or runtime["device_index"] != report["requested_device"]
+                or runtime["kernel"] != info["cuda"]["kernels"][arch]
+                or runtime["cuda_bindings"] != "12.9.11" or not runtime["cuda_driver"].isdigit()
+                or not re.search(r"\bGeForce RTX\s*" + families[arch] + r"\d\d", runtime["device"], re.I)):
+            raise ValueError(f"Unexpected GPU model, kernel or runtime: {path}")
+        panel = report["panel"]
+        if (not 0 <= report["max_reference_error"] <= 1e-8
+                or (report["steps"], report["samples"], report["scan_steps"], report["scan_samples"])
+                != (80, 81, 32000, 641) or not 1 < report["cancelled_samples"] < 641
+                or panel["runtime"] != runtime or (panel["steps"], panel["samples"], panel["hold_steps"])
+                != (2407, 241, 10)):
+            raise ValueError(f"Desktop check failed: {path}")
+        rows = report["windows"]
+        if (len(rows) != len(expected) or {(r["modes"], r["method"]) for r in rows} != expected
+                or not all(0 <= r["trajectory"] <= 1e-8 and
+                           all(0 <= r[op] <= 1e-11 for op in ("field", "kerr", "rhs")) for r in rows)):
+            raise ValueError(f"Incomplete or inaccurate CUDA results: {path}")
+        sweep = report["sweep"]
+        if ((sweep["steps"], sweep["frames"]) != (95200, 4761) or sweep["stages"] != stages
+                or set(sweep["holds"]) != set(stages)
+                or not all(0 <= sweep["holds"][stage][key] <= 1e-6 for stage in stages
+                           for key in ("half_step", "wider", "cpu"))):
+            raise ValueError(f"Short-window validation failed: {path}")
+        for label in ("half_step", "129_modes", "double_samples", "double_angular_grid"):
+            change = sweep["refinement"][label]
+            if len(change) != 4 or not all(0 <= v <= cap for v, cap in zip(change, (.02, .01, .01, .01))):
+                raise ValueError(f"Sweep refinement failed: {path}")
+        long = report["long_trajectory"]
+        maximum = long["max_relative_l2"]
+        if (not math.isfinite(maximum) or maximum < 0 or long["within_1e_6"] != (maximum <= 1e-6)
+                or (maximum > 1e-6 and not 0 <= long["first_above_1e_6_T"] <= 238.000001)):
+            raise ValueError(f"Invalid long-trajectory report: {path}")
+        print(arch, runtime["device"], "long trajectory:", long, flush=True)
+        seen.add(arch)
+    if seen != set(families):
+        raise ValueError("Expected four Windows hardware reports")
 
 
 def run_check(work, option, timeout, *, gpu=False):
@@ -138,15 +196,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--exercise", action="store_true", help="Run on a Windows runner without a GPU")
+    parser.add_argument("--reports", type=Path, nargs=4, metavar="REPORT",
+                        help="Verify the four local result JSON files against the same Windows ZIP")
     args = parser.parse_args()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip()
     if args.exercise:
         work = ROOT / "build/Windows 发行验收"
         work.mkdir()
-        verify_assets(args.folder, revision, work / "portable")
+        info, digest = verify_assets(args.folder, revision, work / "portable")
         run_check(work, "--self-test", 300)
         run_check(work, "--self-test", 180, gpu=True)
         run_check(work, "--self-test-panel", 300)
         run_check(work, "--self-test-examples", 3600)
     else:
-        verify_assets(args.folder, revision)
+        info, digest = verify_assets(args.folder, revision)
+    if args.reports:
+        verify_hardware(args.reports, info, digest)

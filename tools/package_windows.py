@@ -132,6 +132,7 @@ def package(build, texts):
             "BUILD.json", "binaries.json", "_internal", "pyCME.exe"}:
         raise ValueError("Unexpected application layout")
     entries["LICENSE"] = ROOT / "LICENSE"
+    entries["test-gpu.ps1"] = ROOT / "tools/test-gpu.ps1"
     entries["COMPONENTS.txt"] = ROOT / "tools/windows-components.txt"
     readmes = {}
     for edition, filename in (("", "使用说明.txt"), ("-en", "README.txt")):

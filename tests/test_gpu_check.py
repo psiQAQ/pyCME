@@ -1,0 +1,93 @@
+"""Offline validation of the evidence used for a Windows candidate."""
+
+import hashlib
+import json
+from zipfile import ZipFile
+
+import numpy as np
+import pytest
+
+from pycme.version import __version__
+
+
+def test_archive_identity_checks_extracted_files_and_runtime(tmp_path):
+    from pycme.gpu_check import check_installation
+
+    folder = tmp_path / "安装 路径" / "pyCME"
+    folder.mkdir(parents=True)
+    runtime = dict(pycme=__version__, compute="sm_89", kernel="b"*64)
+    info = dict(version=__version__, application_revision="a"*40,
+                architecture="Windows x64", default_backend="cpu",
+                cuda=dict(kernels={"sm_89": runtime["kernel"]}))
+    (folder / "BUILD.json").write_text(json.dumps(info), encoding="utf-8")
+    program = folder / "pyCME.exe"
+    program.write_bytes(b"first")
+    path = tmp_path / "windows.zip"
+    with ZipFile(path, "w") as archive:
+        for item in folder.iterdir():
+            archive.write(item, "pyCME/" + item.name)
+    result = check_installation(folder, path, runtime)
+    assert result["zip_sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
+    assert result["revision"] == "a"*40
+    with pytest.raises(ValueError, match="kernel"):
+        check_installation(folder, path, dict(runtime, kernel="c"*64))
+    program.write_bytes(b"other")
+    with pytest.raises(ValueError, match="pyCME.exe"):
+        check_installation(folder, path, runtime)
+
+
+def test_error_csv_and_curve_keep_unaligned_trajectory_and_first_crossing(tmp_path):
+    from pycme.gpu_check import save_errors
+
+    errors = np.array([0., 1e-10, 2e-6, 1.5, 1e-5])
+    times = np.arange(len(errors), dtype=float)
+    info = save_errors(tmp_path, times, 2., errors)
+    assert info["first_above_1e_6_T"] == 4 and info["max_relative_l2"] == 1.5
+    assert not info["within_1e_6"]
+    trace = np.loadtxt(tmp_path / "trajectory.csv", delimiter=",", skiprows=1)
+    np.testing.assert_array_equal(trace.T, [times, 2*times, errors])
+    assert "<polyline" in (tmp_path / "trajectory.svg").read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="finite"):
+        save_errors(tmp_path, times, 1., errors*np.nan)
+
+
+def test_windows_acceptance_requires_four_matching_packaged_reports(tmp_path, monkeypatch):
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "tools"))
+    import check_windows_release as release
+    from pycme.cuda_plan import RADICES
+
+    modes = [dict(modes=n, method=method, trajectory=1e-12, field=1e-13, kerr=1e-13, rhs=1e-13)
+             for n in RADICES for method in ("fft", "fft-split")]
+    stages = ["primary", "mi", "breather", "single", "off"]
+    sweep = dict(steps=95200, frames=4761, stages=stages,
+                 holds={s: dict(half_step=1e-8, wider=1e-8, cpu=1e-9) for s in stages},
+                 refinement={s: [1e-4]*4 for s in ("half_step", "129_modes", "double_samples",
+                                                    "double_angular_grid")})
+    kernels = {f"sm_{n}": hashlib.sha256(n.encode()).hexdigest() for n in ("75", "86", "89", "120")}
+    info = dict(application_revision="1"*40, cuda=dict(kernels=kernels))
+    outputs = []
+    for i, (arch, kernel) in enumerate(kernels.items(), 2):
+        runtime = dict(backend="cuda", device_index=1, compute=arch, cuda_bindings="12.9.11",
+                       pycme=__version__, device=f"NVIDIA GeForce RTX {i}080", kernel=kernel,
+                       cuda_driver="12080", dtype="complex128")
+        report = dict(status="passed", frozen=True, worker_stopped=True, os="Windows-11", runtime=runtime,
+                      requested_device=1, candidate=dict(zip_sha256="2"*64, revision="1"*40),
+                      panel=dict(runtime=runtime, steps=2407, samples=241, hold_steps=10),
+                      samples=81, steps=80, scan_steps=32000, scan_samples=641, cancelled_samples=2,
+                      max_reference_error=1e-9, windows=modes, sweep=sweep,
+                      long_trajectory=dict(max_relative_l2=1.55, within_1e_6=False, first_above_1e_6_T=50.))
+        file = tmp_path / (arch + ".json")
+        file.write_text(json.dumps(report), encoding="utf-8")
+        outputs.append(file)
+    release.verify_hardware(outputs, info, "2"*64)
+    with pytest.raises(ValueError, match="four"):
+        release.verify_hardware(outputs[:3] + outputs[:1], info, "2"*64)
+    with pytest.raises(ValueError, match="ZIP"):
+        release.verify_hardware(outputs, info, "3"*64)
+    for change in (dict(os="Linux"), dict(frozen=False), dict(requested_device=0),
+                   dict(windows=modes[:-1]), dict(status="failed"),
+                   dict(runtime=dict(runtime, device="NVIDIA GeForce RTX 4080"))):
+        file.write_text(json.dumps(dict(report, **change)), encoding="utf-8")
+        with pytest.raises(ValueError):
+            release.verify_hardware(outputs, info, "2"*64)
