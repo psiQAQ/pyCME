@@ -169,7 +169,7 @@ def load_result(path):
         device_fields = ("compute", "cuda_driver", "cuda_runtime", "cupy", "kernel")
         if meta["backend"] == "cuda":
             versions += device_fields
-        elif any(key in meta for key in device_fields):
+        elif any(key in meta for key in (*device_fields, "device_index")):
             raise ValueError("CUDA provenance conflicts with CPU backend")
         for key in (*versions, "h5py"):
             if not isinstance(meta.get(key), str) or not meta[key]:
@@ -197,8 +197,12 @@ def load_result(path):
             raise ValueError("pump_control conflicts with the physical project")
         if meta["backend"] == "cuda":
             from .cuda import validate
-            validate(project)  # Does not import CuPy or open a device.
-            if (meta["compute"] != "sm_89" or not meta["cuda_driver"].isdigit()
+            from .cuda_plan import ARCHITECTURES
+            validate(project)  # Reading a result never opens a device.
+            if "device_index" in meta:
+                if not isinstance(meta["device_index"], np.integer) or meta["device_index"] < 0:
+                    raise ValueError("Invalid CUDA device index")
+            if (meta["compute"] not in ARCHITECTURES or not meta["cuda_driver"].isdigit()
                     or not meta["cuda_runtime"].isdigit() or len(meta["kernel"]) != 64
                     or not set(meta["kernel"]) <= set("0123456789abcdef")):
                 raise ValueError("Invalid CUDA runtime metadata")
@@ -219,7 +223,10 @@ def load_result(path):
                 raise ValueError(f"inconsistent {key}")
         if not np.isfinite(a).all() or not np.array_equal(a[0], project.initial):
             raise ValueError("invalid amplitudes or initial state")
-        runtime = MappingProxyType({k: meta[k] for k in (*versions, "backend", "dtype")})
+        runtime = {k: meta[k] for k in (*versions, "backend", "dtype")}
+        if "device_index" in meta:
+            runtime["device_index"] = int(meta["device_index"])
+        runtime = MappingProxyType(runtime)
         end, final = float(time[-1]), a[-1]
         if project.program is not None:
             rate = 1. if project.physical else scales(project.model)[0]

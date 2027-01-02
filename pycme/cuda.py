@@ -98,6 +98,7 @@ def _session(index, expected=None):
             rt = cp.cuda.runtime
             image = path.read_bytes()
             details = dict(device=rt.getDeviceProperties(index)["name"].decode(), compute=arch,
+                           device_index=index,
                            cuda_driver=str(rt.driverGetVersion()), cupy=cp.__version__,
                            cuda_runtime=str(rt.runtimeGetVersion()),
                            kernel=hashlib.sha256(image).hexdigest())
@@ -126,7 +127,7 @@ def _session(index, expected=None):
 def info(device=0):
     """Probe the device and precompiled module only when explicitly requested."""
     with _session(device) as (_, _, _, details):
-        return dict(details, device_index=device)
+        return details
 
 
 def _threads(n):

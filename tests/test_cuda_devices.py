@@ -83,3 +83,30 @@ def test_list_and_select_device_cli(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out) == table[1]
     assert main(["run", "examples/seven_modes.json", "--device", "1"]) == 2
     assert "device" in json.loads(capsys.readouterr().out)["message"]
+
+
+def test_archive_reads_other_architectures_and_legacy_without_driver(tmp_path):
+    import h5py
+    from pycme import Project
+    from pycme.archive import load_result, save_result
+
+    p = Project.load("examples/seven_modes.json")
+    path = tmp_path / "archive.h5"
+    save_result(path, p, p.run())
+    with h5py.File(path, "r+") as file:
+        file.attrs.update(backend="cuda", device="Test GPU", compute="sm_89", cuda_driver="12080",
+                          cuda_runtime="12090", cupy="14.3.0", kernel="a"*64)
+    assert "device_index" not in load_result(path)[1].runtime
+    for arch in ("sm_75", "sm_86", "sm_89", "sm_120"):
+        with h5py.File(path, "r+") as file:
+            file.attrs.update(compute=arch, device_index=1)
+        saved = load_result(path)[1].runtime
+        assert saved["device_index"] == 1 and saved["compute"] == arch
+    with h5py.File(path, "r+") as file:
+        file.attrs["device_index"] = -1
+    with pytest.raises(ValueError, match="device"):
+        load_result(path)
+    with h5py.File(path, "r+") as file:
+        file.attrs.update(compute="sm_90", device_index=0)
+    with pytest.raises(ValueError, match="CUDA"):
+        load_result(path)

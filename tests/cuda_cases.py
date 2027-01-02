@@ -319,11 +319,14 @@ def test_cli_device_and_runtime(capsys):
     from pycme.__main__ import main
     assert main(["cuda-info"]) == 0
     info = json.loads(capsys.readouterr().out)
-    assert info["compute"] == "sm_89" and info["device"]
+    card = cuda.devices()[0]
+    assert info["compute"] == card["compute"] and card["supported"]
+    assert info["device"] == card["device"] and info["device_index"] == 0
     path = "examples/seven_modes.json"
     assert main(["run", path, "--backend", "cuda", "--outputs", "trajectory"]) == 0
     data = json.loads(capsys.readouterr().out)
     assert data["summary"]["runtime"]["backend"] == "cuda"
+    assert data["summary"]["runtime"]["device_index"] == 0
     assert data["summary"]["runtime"]["kernel"] == info["kernel"]
     p = Project.load(path)
     fields = np.array(data["trajectory"]["real"]) + 1j*np.array(data["trajectory"]["imag"])
