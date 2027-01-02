@@ -38,7 +38,7 @@ pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程�
 
 [GitHub 正式版](https://github.com/psiQAQ/pyCME/releases/latest)提供 Windows x64 便携程序。请先阅读[第三方组件条款](tools/windows-components.txt)。下载程序 ZIP 和同名的 `.zip.sha256`，程序包未签名。Qt 已随程序提供，只有查看或重新构建组件时才需要对应源码。
 
-**1.1.0 正在进行发布前验证。** 计划提供一个 `pyCME-1.1.0-windows-x64.zip`，首次启动默认使用中央处理器（central processing unit，CPU）。在 **仿真 → 计算后端** 手动切换到图形处理器（graphics processing unit，GPU），按可见编号选择设备，首次选中 0。CUDA 目标为 GeForce RTX 20、30、40、50 系对应的计算能力 7.5、8.6、8.9、12.0。本机已运行 RTX 4070 Ti SUPER 源码测试，四类 Windows 实卡的同包验收仍待完成。[核对设备和 15 档模式窗](docs/cuda.md)。
+**1.1.0 正在进行发布前验证。** 计划提供一个 `pyCME-1.1.0-windows-x64.zip`，首次启动默认使用中央处理器（central processing unit，CPU）。在 **仿真 → 计算后端** 手动切换到图形处理器（graphics processing unit，GPU），按可见编号选择设备，首次选中 0。CUDA 目标为 GeForce RTX 20、30、40、50 系对应的计算能力 7.5、8.6、8.9、12.0。源码自检已在 Windows 10 的 RTX 2060 和 Windows 11 的 RTX 4070 Ti SUPER 上通过。四类 Windows 实卡仍须验收同一份最终程序包。[核对设备和 15 档模式窗](docs/cuda.md)。
 
 [已发布的 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) 分为 CPU 和 GPU 两个包。该版 GPU 仅适用于计算能力为 8.9 的设备 0。其余情况请用 `-cpu.zip`。
 

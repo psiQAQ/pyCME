@@ -10,7 +10,7 @@ The [Windows 1.1.0 package](windows.md) defaults to the central processing unit 
 
 | GeForce series | Compute capability | Target | 1.1.0 development checks |
 |---|---|---|---|
-| RTX 20 | 7.5 | `sm_75` | Compiled, Windows hardware test pending |
+| RTX 20 | 7.5 | `sm_75` | Source check passed on Windows 10 with driver 531.79 and an RTX 2060 |
 | RTX 30 | 8.6 | `sm_86` | Compiled, Windows hardware test pending |
 | RTX 40 | 8.9 | `sm_89` | Source check passed on Windows 11 with driver 572.83 and an RTX 4070 Ti SUPER |
 | RTX 50 | 12.0 | `sm_120` | Compilation with Toolkit 12.8 and Windows hardware test pending |
@@ -26,6 +26,8 @@ nvidia-smi --query-gpu=index,name,compute_cap,driver_version --format=csv
 Open **Examples → Seven-mode check** and press **F5**. Expect 81 frames after 80 steps. The default project is the 97-mode single-soliton sweep. It waits for F5 and produces 4,761 frames. For [source builds](#running-from-source), compile the v3 kernel first and choose the language and NVIDIA GPU by number.
 
 In **Simulation → Compute backend**, select **GPU · CUDA** and choose a card. In the source launcher, menu entries 1, 2, … correspond to GPU 0, GPU 1, … in the visible list. Device 0 is the first device visible to this process. Queued jobs retain the device selected at submission. Saved results can be opened on a machine without a GPU.
+
+If initialization returns `CUDA_ERROR_NO_DEVICE`, pyCME remembers that result for the current process. This prevents a repeated initialization attempt from terminating the program. You can continue on the CPU or reopen saved results. Once the GPU is visible, restart the desktop application or Python interpreter to try again.
 
 ### Which solver can run on the device?
 
@@ -316,6 +318,8 @@ After compiling from source, open PowerShell at the repository root. Choose a ne
 ```
 
 Read `summary.md` and `report.json`. Full linear convolution provides an independent check of the cubic Kerr term. The script compares CPU and GPU fields for 15 mode counts using both `fft` and `fft-split`. It then checks all five stages of the 97-mode sweep, halves the step, extends the window to 129 modes and doubles both the sampling density and the angular resolution in separate trials. Each short hold evolves the same field for 0.5 normalized time units to isolate the effects of step size, mode count and backend.
+
+We ran the default 97-mode sweep from the same initial field on an RTX 2060 under Windows 10 and an RTX 4070 Ti SUPER under Windows 11. Each GPU loaded its own architecture-specific kernel. The two GPUs produced byte-identical complex amplitudes for all 97 modes at each of the 4,761 frames. This finding applies to this source run. The next section compares CPU and GPU trajectories separately.
 
 On an RTX 4070 Ti SUPER, the driver interface and the previous CuPy implementation used identical kernels and initial fields. All saved complex values matched exactly at 7, 97, 257 and 1281 modes. After one warm-up and five timed runs, the median for the default 95,200-step sweep was 2.675 seconds on both implementations. This comparison covers only the change in host interface.
 
