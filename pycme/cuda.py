@@ -6,6 +6,7 @@ import ctypes
 from copy import copy
 from dataclasses import replace
 from enum import IntEnum
+from functools import cache
 import hashlib
 import math
 import os
@@ -36,6 +37,10 @@ class Operation(IntEnum):
 
 class CudaError(RuntimeError):
     """The explicitly requested CUDA backend is unavailable."""
+
+    def __init__(self, message, *, code=None):
+        super().__init__(message)
+        self.code = code
 
 
 def image_path(arch):
@@ -72,11 +77,27 @@ def _check(call, *args):
     if status:
         if status.name == "CUDA_ERROR_OUT_OF_MEMORY":
             raise MemoryError("CUDA allocation failed. Check free device memory and the mode window.")
-        raise CudaError(f"CUDA {call.__name__}: {status.name}")
+        raise CudaError(f"CUDA {call.__name__}: {status.name}", code=status.name)
     if len(values) == 1:
         return values[0]
     if values:
         return values
+
+
+_init_lock = Lock()
+
+
+@cache
+def _initialize(driver):
+    # On Windows driver 531.79, retrying cuInit after NO_DEVICE can terminate
+    # the process. Remember that outcome without retaining exception frames.
+    try:
+        _check(driver.cuInit, 0)
+    except CudaError as error:
+        if error.code != "CUDA_ERROR_NO_DEVICE":
+            raise
+        return str(error)
+    return None
 
 
 def _driver():
@@ -86,7 +107,11 @@ def _driver():
         from cuda.bindings import driver
     except (ImportError, OSError, RuntimeError) as exc:
         raise CudaError(f"Cannot load CUDA bindings. Check the GPU installation. {exc}") from exc
-    _check(driver.cuInit, 0)
+    # The GUI and solver can request the first initialization concurrently.
+    with _init_lock:
+        error = _initialize(driver)
+    if error is not None:
+        raise CudaError(error, code="CUDA_ERROR_NO_DEVICE")
     return driver, bindings.__version__
 
 

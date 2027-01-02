@@ -122,6 +122,70 @@ def test_explicit_gpu_unavailable_never_falls_back_to_cpu(monkeypatch):
     assert job.run().summary["runtime"]["backend"] == "cpu"
 
 
+@pytest.fixture
+def cuda_driver(monkeypatch):
+    from types import ModuleType
+
+    package = ModuleType("cuda")
+    bindings = package.bindings = ModuleType("cuda.bindings")
+    bindings.__version__ = "test"
+    bindings.driver = ModuleType("cuda.bindings.driver")
+    monkeypatch.setitem(sys.modules, "cuda", package)
+    monkeypatch.setitem(sys.modules, "cuda.bindings", bindings)
+    return bindings.driver
+
+
+def test_repeated_no_device_probes_do_not_reinitialize_driver(cuda_driver):
+    from concurrent.futures import ThreadPoolExecutor
+    from types import SimpleNamespace
+
+    from pycme import Simulation, cuda
+
+    calls = []
+
+    def cuInit(flags):
+        calls.append(flags)
+        if len(calls) > 1:
+            pytest.fail("A second cuInit after CUDA_ERROR_NO_DEVICE can terminate the process")
+        return (SimpleNamespace(name="CUDA_ERROR_NO_DEVICE"),)
+
+    cuda_driver.cuInit = cuInit
+
+    def probe(action):
+        with pytest.raises(cuda.CudaError, match="cuInit: CUDA_ERROR_NO_DEVICE"):
+            action()
+
+    job = Simulation.load("examples/seven_modes.json")
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        list(pool.map(probe, (cuda.devices, cuda.info, lambda: job.run(backend="cuda"))))
+    probe(cuda.devices)
+    assert calls == [0]
+    assert job.run().summary["runtime"]["backend"] == "cpu"
+
+
+def test_cuda_init_can_retry_other_errors_and_only_caches_initialization(cuda_driver):
+    from types import SimpleNamespace
+    from pycme import cuda
+
+    statuses = iter((SimpleNamespace(name="CUDA_ERROR_SYSTEM_NOT_READY"), 0))
+    counts = []
+
+    def cuInit(flags):
+        return (next(statuses),)
+
+    def cuDeviceGetCount():
+        counts.append(True)
+        return 0, 0
+
+    cuda_driver.cuInit = cuInit
+    cuda_driver.cuDeviceGetCount = cuDeviceGetCount
+    with pytest.raises(cuda.CudaError, match="CUDA_ERROR_SYSTEM_NOT_READY"):
+        cuda.devices()
+    assert cuda.devices() == []
+    assert cuda.devices() == []
+    assert len(counts) == 2
+
+
 def test_driver_archive_requires_unambiguous_provenance(tmp_path):
     import h5py
     from pycme import Project
