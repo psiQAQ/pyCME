@@ -19,6 +19,13 @@ export function layout(root, book, pages, article, assets, english) {
   const styles = [assets.css, ...(book.styles || []).map(name => read(join(root, 'styles', name + '.css')))];
   const datasets = (book.datasets || []).map(name => {
     const data = JSON.parse(read(join(root, 'data', name + '.json')));
+    // The two historical datasets store the GPU name at different depths.
+    // Keep the original measurement records intact and publish the series in the book.
+    const metadata = name === 'atlas' ? data.device : data;
+    if (typeof metadata?.device === 'string') {
+      metadata.device = metadata.device.replace(/^NVIDIA GeForce RTX (\d{2})\d{2}\b.*$/,
+        'NVIDIA GeForce RTX $1 series');
+    }
     return '<script type="application/json" id="data-' + name + '">' +
       JSON.stringify(data).replace(/</g, '\\u003c') + '</script>';
   });

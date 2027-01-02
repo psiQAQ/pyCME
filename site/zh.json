@@ -141,15 +141,15 @@
   "review": "阅读微腔光梳综述",
   "start": "亲手完成一次扫频",
   "get": "完整解压 Windows 程序包。打开 pyCME.exe，按 F5 运行默认扫频，应有 4,761 帧。快速验证可选“示例 → 七模短时验证”，按 F5 得到 81 帧。按 F1 打开离线教材。",
-  "gpu": "pyCME 1.1.0 Windows 版的 CPU 和 GPU 共用一个便携包，大小为 102.56 MiB（mebibyte），默认使用 CPU。同一份 ZIP 已在 GeForce RTX 2060 和 GeForce RTX 4070 Ti SUPER 上通过验收。",
+  "gpu": "pyCME 1.1.0 Windows 版的 CPU 和 GPU 共用一个便携包，大小为 102.56 MiB（mebibyte），默认使用 CPU。同一份 ZIP 已在英伟达（NVIDIA）GeForce RTX 20 系和 40 系消费级显卡上通过验收。",
   "gpuTitle": "我的显卡能用吗？",
-  "gpuModels": "在“仿真 → 计算后端”按设备编号选卡，编号从 0 开始。各系列下方是对应的计算能力，四种内核都已随包提供。RTX 5090 仅测试了源码。",
+  "gpuModels": "在“仿真 → 计算后端”按设备编号选卡，编号从 0 开始。表中每个通过实测的系列各测了一张卡，系列下方标出计算能力。RTX 50 系只做了源码测试。",
   "gpuHeaders": ["GeForce", "Windows 源码实测", "最终程序包"],
   "gpuResults": [
-    ["RTX 20", "7.5", "RTX 2060 通过", "通过"],
+    ["RTX 20", "7.5", "通过", "通过"],
     ["RTX 30", "8.6", "尚未实卡测试", "待有实卡后补测"],
-    ["RTX 40", "8.9", "RTX 4070 Ti SUPER 通过", "通过"],
-    ["RTX 50", "12.0", "RTX 5090 通过", "未测试"]
+    ["RTX 40", "8.9", "通过", "通过"],
+    ["RTX 50", "12.0", "通过", "未测试"]
   ],
   "gpuMethods": "请选择双精度 RK4 和快速傅里叶变换（fast Fourier transform，FFT）。E02 的 101 模 RK4 预设支持两种后端。DOP853 和直接求和请选择 CPU。",
   "gpuModes": "以 0 号模为中心，可用的模式数",

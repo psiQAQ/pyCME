@@ -141,15 +141,15 @@
   "review": "Read the microcomb review",
   "start": "Run your first sweep",
   "get": "Extract the entire Windows program ZIP. Open pyCME.exe and press F5 to calculate the default sweep. Look for 4,761 frames. For a shorter check, choose Examples → Seven-mode check and press F5 for 81 frames. F1 opens the offline textbook.",
-  "gpu": "pyCME 1.1.0 for Windows includes both backends in one download of 102.56 mebibytes (MiB). It starts on CPU. The same ZIP passed on the GeForce RTX 2060 and GeForce RTX 4070 Ti SUPER.",
+  "gpu": "pyCME 1.1.0 for Windows includes both backends in one download of 102.56 mebibytes (MiB). It starts on CPU. The same ZIP passed on one NVIDIA GeForce RTX 20 series card and one RTX 40 series card.",
   "gpuTitle": "Will my graphics card work?",
-  "gpuModels": "In Simulation → Compute backend, select a GPU by its device number, starting at 0. Each series below has a kernel for the listed compute capability. The RTX 5090 was tested from source only.",
+  "gpuModels": "Choose a device number in Simulation → Compute backend, starting at 0. We tested one consumer GPU per series shown as passed. The number below each series is its compute capability. The RTX 50 series test covered source only.",
   "gpuHeaders": ["GeForce", "Windows source test", "Final ZIP"],
   "gpuResults": [
-    ["RTX 20", "7.5", "Passed on RTX 2060", "Passed"],
+    ["RTX 20", "7.5", "Passed", "Passed"],
     ["RTX 30", "8.6", "No hardware test yet", "Awaiting hardware"],
-    ["RTX 40", "8.9", "Passed on RTX 4070 Ti SUPER", "Passed"],
-    ["RTX 50", "12.0", "Passed on RTX 5090", "Not tested"]
+    ["RTX 40", "8.9", "Passed", "Passed"],
+    ["RTX 50", "12.0", "Passed", "Not tested"]
   ],
   "gpuMethods": "Select double-precision RK4 with a fast Fourier transform (FFT). The 101-mode E02 RK4 preset works on either backend. For DOP853 or direct summation, select CPU.",
   "gpuModes": "Supported mode counts, centered on mode zero",

@@ -208,7 +208,7 @@ The table uses 68 GPU targets specified directly under those conditions with cen
 
 The map preserves an earlier 17 × 17 grid and three extra cuts. Δ runs from 0 to 6.21 and X from 0 to 10.5. Preparation lasts 200 ns at Δ = 0 and X = 6.3. After the jump each point evolves for 1.8 µs using 513 modes, a 1029-point FFT and double-precision split-drive RK4 with a maximum step of 2.5 ps. The historical calculation used 720009 steps to meet output times. The current script records the same 721 frames over 720000 whole steps. Document the grid and integrator when comparing.
 
-The archive used an RTX 4070 Ti SUPER and CuPy 14.3.0. Six coordinates repeated in reverse order retained identical scalar readings and classifications. Taking alternate rows and columns gives the 9 × 9 subset. Both counts share trajectories. Finer coordinates alone cannot test time-step or mode-window convergence.
+The archive used an RTX 40 series GPU and CuPy 14.3.0. Six coordinates repeated in reverse order retained identical scalar readings and classifications. Taking alternate rows and columns gives the 9 × 9 subset. Both counts share trajectories. Finer coordinates alone cannot test time-step or mode-window convergence.
 
 | Grid and backend | X > 0 | CW | SMI | UMI | UCS | SCS | Undetermined |
 | --- | --- | --- | --- | --- | --- | --- | --- |

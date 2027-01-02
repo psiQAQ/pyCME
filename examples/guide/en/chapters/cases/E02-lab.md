@@ -58,7 +58,7 @@ A high background can merge regions above half maximum. A tall peak can hide wea
 
 ### How can through power rise during a downward step?
 
-Keep a fast-time waveform showing instantaneous circulating power. On a second chart choose cavity total on the left and cavity comb on the right. On a third choose through-port total and comb. Keep slow time on the horizontal axes. The local run used an RTX 4070 Ti SUPER, CuPy 14.3.0, double-precision RK4, 101 modes, seed 42 and h = 0.005. The first four power columns come from the time traces. The peak comes from 1024 fast-time points on the same turn. Frame numbers start at one.
+Keep a fast-time waveform showing instantaneous circulating power. On a second chart choose cavity total on the left and cavity comb on the right. On a third choose through-port total and comb. Keep slow time on the horizontal axes. The local run used an RTX 40 series GPU, CuPy 14.3.0, double-precision RK4, 101 modes, seed 42 and h = 0.005. The first four power columns come from the time traces. The peak comes from 1024 fast-time points on the same turn. Frame numbers start at one.
 
 | Frame | Cavity total / W | Cavity comb / W | Through total / mW | Through comb / mW | Peak / W | Regions |
 |---:|---:|---:|---:|---:|---:|---:|
@@ -122,7 +122,7 @@ The following test used the older sampling order. A **restart experiment** helps
 
 <!-- open:Choosing a step size and backend -->
 
-The following timings used the older sampling order. Keep the initial field, output times and 101-mode window fixed. Time from prepared input to retrieval of all complex fields, excluding plotting and file output. On one i5-13600KF thread and an RTX 4070 Ti SUPER, warm medians for seed 42 were 4.21, 5.74 and 1.92 seconds for CPU DOP853, CPU RK4 and GPU RK4. For 32 seeds in the source benchmark, four CPU workers or one GPU batch took 35.24, 47.77 and 2.28 seconds respectively.
+The following timings used the older sampling order. Keep the initial field, output times and 101-mode window fixed. Time from prepared input to retrieval of all complex fields, excluding plotting and file output. On one i5-13600KF thread and an RTX 40 series GPU, warm medians for seed 42 were 4.21, 5.74 and 1.92 seconds for CPU DOP853, CPU RK4 and GPU RK4. For 32 seeds in the source benchmark, four CPU workers or one GPU batch took 35.24, 47.77 and 2.28 seconds respectively.
 
 For seed 42 with the current center-out assignment, compare the first 41 frames (T ≤ 10) with CPU DOP853 at relative tolerance 10⁻¹³ and absolute tolerance 10⁻¹⁵. At h = 0.01, 0.005 and 0.0025, the maximum relative field errors for RK4 on both CPU and GPU are 4.90 × 10⁻⁶, 3.04 × 10⁻⁷ and 1.90 × 10⁻⁸ respectively. Each halving reduces the error by about a factor of 16. To study weak sidebands, also check them separately with the pump excluded.
 

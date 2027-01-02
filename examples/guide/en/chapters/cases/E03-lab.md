@@ -77,7 +77,7 @@ The current CUDA runs for 42 and 43 each give five regions. With zero single pul
 
 ### What can the archived 1000 runs establish?
 
-On an RTX 4070 Ti SUPER with CuPy 14.3.0 and the double-precision kernel, seeds 10000–10999 used center-out draws. All 1000 runs completed with 800002 steps and 801 frames each. At 2 µs the most common count was five. A total of 749 runs had four to six peak regions. There were 10 single-region runs (1.0%). The exact 95% binomial interval of 0.481% to 1.831% accounts only for sampling uncertainty under this protocol.
+On an RTX 40 series GPU with CuPy 14.3.0 and the double-precision kernel, seeds 10000–10999 used center-out draws. All 1000 runs completed with 800002 steps and 801 frames each. At 2 µs the most common count was five. A total of 749 runs had four to six peak regions. There were 10 single-region runs (1.0%). The exact 95% binomial interval of 0.481% to 1.831% accounts only for sampling uncertainty under this protocol.
 
 In 227 trajectories the count at the end of the sweep differed from its final value. During the last 350 ns, 71 changed count at least once, including 1 runs with just one region at the end. Recounting the last frames with 16384 or 32768 angular samples, or changing the threshold separately to 45% or 55% of the maximum, left all counts unchanged. A single region at one instant does not establish sustained single-soliton operation.
 
@@ -195,7 +195,7 @@ For seeds 42 and 20000, compare the CPU and GPU at each of those two step sizes.
 
 <!-- open:On the same GPU, how does reordering the inputs compare with perturbing the initial field? -->
 
-Keep the protocol above with 513 modes, M = 1029, a step of 2.5 ps and a duration of 2 µs. Use the same RTX 4070 Ti SUPER and double-precision kernel. Put seeds 42, 43 and 44 in one batch, followed by the same three inputs in reverse order and then by three inputs differing only in the initial field. Each trajectory contains 801 frames. The reversed copies match the corresponding original trajectories element by element.
+Keep the protocol above with 513 modes, M = 1029, a step of 2.5 ps and a duration of 2 µs. Use the same RTX 40 series GPU and double-precision kernel. Put seeds 42, 43 and 44 in one batch, followed by the same three inputs in reverse order and then by three inputs differing only in the initial field. Each trajectory contains 801 frames. The reversed copies match the corresponding original trajectories element by element.
 
 To perturb the initial field, move every nonzero real and imaginary component to the next representable number toward positive infinity. Leave zero components alone. Normalize the difference for each frame by the original GPU complex-field norm, without shifting or adjusting phase. “First” denotes the first time at which the relative difference exceeds 10⁻⁶ when sampled every 2.5 ns. The last two columns give the peak-region counts at 2 µs. “Original” means no additional last-bit change to the initial field.
 
