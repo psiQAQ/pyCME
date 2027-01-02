@@ -35,20 +35,33 @@ class CudaError(RuntimeError):
     """The explicitly requested CUDA backend is unavailable."""
 
 
-def _image():
+def image_path(arch):
+    from .cuda_plan import ARCHITECTURES, image_name
+
+    if arch not in ARCHITECTURES:
+        raise CudaError(f"Unsupported CUDA architecture {arch}. Expected one of {ARCHITECTURES}.")
+    name = image_name(arch)
     if getattr(sys, "frozen", False):
-        path = Path(sys._MEIPASS) / "pycme_sm89.cubin"
+        path = Path(sys._MEIPASS) / name
+    elif "PYCME_CUDA_IMAGE" in os.environ:
+        path = Path(os.environ["PYCME_CUDA_IMAGE"])
+        if not os.environ["PYCME_CUDA_IMAGE"]:
+            raise CudaError("Empty PYCME_CUDA_IMAGE.")
+        if path.is_dir():
+            path /= name
     else:
-        default = Path(__file__).resolve().parents[1] / "build/gpu/paths-sm89/pycme_sm89.cubin"
-        path = Path(os.environ.get("PYCME_CUDA_IMAGE", default))
+        root = Path(__file__).resolve().parents[1]
+        paths = [root / folder / name for folder in
+                 (".venv/cme-device", "build/gpu/paths-sm89")]
+        path = next((p for p in paths if p.is_file()), paths[0])
     if not path.is_file():
-        raise CudaError("CUDA component missing. Use the GPU build or set PYCME_CUDA_IMAGE.")
+        raise CudaError(f"CUDA component missing for {arch}: {path}. "
+                        "Check the extracted files or set PYCME_CUDA_IMAGE in a source build.")
     return path.resolve()
 
 
 @contextmanager
 def _session(expected=None):
-    path = _image()
     try:
         import cupy as cp
     except (ImportError, OSError, RuntimeError) as exc:
@@ -56,8 +69,7 @@ def _session(expected=None):
     try:
         with cp.cuda.Device(0) as device, cp.cuda.Stream(non_blocking=True) as stream:
             arch = "sm_" + device.compute_capability
-            if arch != "sm_89":
-                raise CudaError(f"CUDA device 0 is {arch}. This build requires sm_89.")
+            path = image_path(arch)
             rt = cp.cuda.runtime
             image = path.read_bytes()
             details = dict(device=rt.getDeviceProperties(0)["name"].decode(), compute=arch,

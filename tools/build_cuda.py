@@ -30,7 +30,19 @@ def check_windows(source):
         raise ValueError("CUDA window definitions do not agree with the host")
 
 
-def compile_image(directory, *, log=None):
+def targets(release):
+    from pycme.cuda_plan import ARCHITECTURES
+
+    if "release 12.8," in release:
+        return ARCHITECTURES
+    if "release 12.3," in release:
+        return tuple(arch for arch in ARCHITECTURES if arch != "sm_120")
+    raise SystemExit("Use CUDA 12.8 for all targets or 12.3 for RTX 20 through 40.")
+
+
+def compile_images(directory, *, architectures=None, log=None):
+    from pycme.cuda_plan import image_name
+
     if sys.platform != "win32" or sys.maxsize < 2**32:
         raise SystemExit("The tested toolchain requires Windows x64")
     if "CUDA_PATH" not in os.environ or not shutil.which("cl.exe"):
@@ -40,28 +52,39 @@ def compile_image(directory, *, log=None):
     for name in ("NVCC_PREPEND_FLAGS", "NVCC_APPEND_FLAGS"):
         env.pop(name, None)
     release = subprocess.check_output([nvcc, "--version"], text=True, env=env)
-    if "release 12.3," not in release:
-        raise SystemExit("Select the verified CUDA 12.3 toolkit")
+    available = targets(release)
+    requested = tuple(architectures) if architectures is not None else available
+    if not requested or not set(requested) <= set(available) or len(set(requested)) != len(requested):
+        raise SystemExit(f"Select distinct CUDA targets from {available}. Use 12.8 for sm_120.")
     source = ROOT/"native"/"cme.cu"
     check_windows(source.read_text(encoding="utf-8"))
     directory = directory.resolve()
     directory.mkdir()
-    image = directory/IMAGE_NAME
-    flags = ["-arch=sm_89", "-O3", "-std=c++17", "--fmad=false", "--use-local-env",
-             "--cubin", "-Xptxas=-v"]
     env.update(TEMP=str(directory), TMP=str(directory))
-    with subprocess.Popen([nvcc, *flags, "-o", image, source], env=env, cwd=directory,
-                          stdout=log, stderr=log) as child:
-        print(f"nvcc PID {child.pid}", flush=True)
-        if child.wait() or not image.is_file():
-            detail = f", see {log.name}" if log is not None else ""
-            raise SystemExit("Could not compile CUDA device image" + detail)
-    print(image)
-    return image
+    images = {}
+    for arch in requested:
+        image = directory / image_name(arch)
+        flags = [f"-arch={arch}", "-O3", "-std=c++17", "--fmad=false", "--use-local-env",
+                 "--cubin", "-Xptxas=-v"]
+        with subprocess.Popen([nvcc, *flags, "-o", image, source], env=env, cwd=directory,
+                              stdout=log, stderr=log) as child:
+            print(f"{arch}: nvcc PID {child.pid}", flush=True)
+            if child.wait() or not image.is_file():
+                detail = f", see {log.name}" if log is not None else ""
+                raise SystemExit(f"Could not compile {arch}" + detail)
+        print(image)
+        images[arch] = image
+    return images
+
+
+def compile_image(directory, *, log=None):
+    return compile_images(directory, architectures=["sm_89"], log=log)["sm_89"]
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     sys.path.insert(0, str(ROOT))
-    compile_image(parser.parse_args().directory)
+    parser.add_argument("--arch", action="append", help="Select a specific target, e.g. sm_86. Repeatable.")
+    args = parser.parse_args()
+    compile_images(args.directory, architectures=args.arch)

@@ -5,6 +5,15 @@ import math
 import numpy as np
 
 
+ARCHITECTURES = ("sm_75", "sm_86", "sm_89", "sm_120")
+
+
+def image_name(arch):
+    if arch not in ARCHITECTURES:
+        raise ValueError(f"Unsupported CUDA architecture {arch}")
+    return "pycme_" + arch.replace("_", "") + ".cubin"
+
+
 # Radix order must match the DIF transform compiled into cme.cu.
 RADICES = {7: (2, 7), 33: (2, 3, 11), 65: (2, 2, 3, 11), 81: (2, 3, 3, 3, 3),
            97: (2, 2, 7, 7), 101: (2, 3, 5, 7), 129: (2, 2, 2, 3, 11), 193: (5, 7, 11),
