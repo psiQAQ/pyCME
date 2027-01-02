@@ -228,16 +228,21 @@ def write_summary(folder, report):
     if "long_trajectory" in report:
         long = report["long_trajectory"]
         sweep = report["sweep"]
-        short = max(max(entry.values()) for entry in sweep["holds"].values())
+        short = {key: max(entry[key] for entry in sweep["holds"].values())
+                 for key in ("cpu", "half_step", "wider")}
         lines += ["", f"{len(report['windows'])} mode-window and FFT combinations checked.",
                   f"Default sweep · {sweep['steps']} steps · {sweep['frames']} frames · "
                   f"{report['sweep_seconds']:.3f} seconds on this GPU.",
                   "", " → ".join(sweep["stages"]),
-                  "", f"Maximum short-window relative L2 error {short:.4g} (limit 1e-6).",
+                  "", "## Short holds from identical fields", "",
+                  "Maximum relative L2 error over the five holds (limit 1e-6 for each comparison).", "",
+                  f"- CPU versus GPU at the same step and mode count · {short['cpu']:.4g}",
+                  f"- Half step versus original step on GPU · {short['half_step']:.4g}",
+                  f"- 97 versus 129 modes at half step on GPU, common modes only · {short['wider']:.4g}",
                   "", "## Full CPU and GPU trajectories", "",
                   f"Maximum relative L2 error {long['max_relative_l2']:.5g}.",
                   "All frames within 1e-6." if long["within_1e_6"] else
-                  f"First error above 1e-6 at T = {long['first_above_1e_6_T']:.6g}.",
+                  f"Frame-by-frame agreement failed. First error above 1e-6 at T = {long['first_above_1e_6_T']:.6g}.",
                   "Reported separately from the short-window and observable checks. "
                   "No phase or position alignment was applied.", "",
                   "![Raw field discrepancy](trajectory.svg)", "",

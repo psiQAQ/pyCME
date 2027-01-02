@@ -42,7 +42,7 @@ Use the fixed-step fourth-order Runge–Kutta method (RK4) with a fast Fourier t
 
 ### Comparing the default sweep
 
-The [v1.0.0 comparison](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) used 97 modes, seed 5 and 95,200 RK4 steps. Both backends reproduced all five stages. For each stage, restart from the **same complex field** and hold the detuning fixed. Across these short windows the largest relative L₂ error in the field was 1.77 × 10⁻⁸. Across the uninterrupted sweep, the CPU and GPU fields first differed by more than 10⁻⁶ at normalized time T = 51.15. The maximum relative difference was 1.5971. Compare the stage sequence and observables such as the breathing period separately from pointwise agreement over all 4,761 frames.
+The [v1.0.0 comparison](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) used 97 modes, seed 5 and 95,200 RK4 steps. Both backends reproduced all five stages. For each stage, restart from the **same complex field** and hold the detuning fixed. The largest relative L₂ error across all five holds and the backend, step and mode-window comparisons was 1.77 × 10⁻⁸. Across the uninterrupted sweep, the CPU and GPU fields first differed by more than 10⁻⁶ at normalized time T = 51.15. The maximum relative difference was 1.5971. Compare the stage sequence and observables such as the breathing period separately from pointwise agreement over all 4,761 frames.
 
 ### Dark pulses in the source edition
 
@@ -319,4 +319,12 @@ Read `summary.md` and `report.json`. Full linear convolution provides an indepen
 
 On an RTX 4070 Ti SUPER, the driver interface and the previous CuPy implementation used identical kernels and initial fields. All saved complex values matched exactly at 7, 97, 257 and 1281 modes. After one warm-up and five timed runs, the median for the default 95,200-step sweep was 2.675 seconds on both implementations. This comparison covers only the change in host interface.
 
-**Long CPU and GPU trajectories can diverge.** The 1.1.0 source run on this card gave a maximum short-window relative L₂ error of 1.77×10⁻⁸. The full trajectory first crossed 10⁻⁶ at T = 51.15 and reached 1.5971. Use `trajectory.svg` to locate the divergence and `trajectory.csv` for the raw errors. No phase or position alignment was applied. This case fails a requirement for frame-by-frame agreement over the entire simulation.
+**Change one condition at a time.** The 1.1.0 source run on the RTX 4070 Ti SUPER used one frame from each stage. Both calculations in each pair started from the same field with a fixed drive for 0.5 normalized time units. The table shows the maximum relative L₂ error in the complex field across the five holds. Each comparison stayed below 10⁻⁶.
+
+| Comparison | Fixed conditions | Maximum relative error |
+|---|---|---|
+| CPU versus GPU | 97 modes, identical step | 4.99×10⁻¹⁵ |
+| Original step versus half step | GPU, 97 modes | 1.57×10⁻⁸ |
+| 97 versus 129 modes | GPU, half step, common modes only | 1.77×10⁻⁸ |
+
+**Long CPU and GPU trajectories can diverge.** Starting both sweeps from the same noise and continuing without interruption, the relative field error first crossed 10⁻⁶ at T = 51.15 and reached 1.5971. Use `trajectory.svg` to locate the divergence and `trajectory.csv` for the raw errors. No phase or position alignment was applied. This case fails a requirement for frame-by-frame agreement over the entire simulation.

@@ -51,6 +51,24 @@ def test_error_csv_and_curve_keep_unaligned_trajectory_and_first_crossing(tmp_pa
         save_errors(tmp_path, times, 1., errors*np.nan)
 
 
+def test_summary_separates_backend_step_and_window_errors(tmp_path):
+    from pycme.gpu_check import write_summary
+
+    holds = {
+        "mi": dict(cpu=1e-16, half_step=1.5e-8, wider=1e-12),
+        "breather": dict(cpu=4e-15, half_step=9e-9, wider=1.7e-8),
+    }
+    sweep = dict(steps=95200, frames=4761, stages=list(holds), holds=holds)
+    long = dict(max_relative_l2=1.597, within_1e_6=False, first_above_1e_6_T=51.15)
+    write_summary(tmp_path, dict(status="passed", frozen=False, os="Windows", windows=[],
+                                 sweep=sweep, sweep_seconds=2., long_trajectory=long))
+    lines = (tmp_path / "summary.md").read_text(encoding="utf-8").splitlines()
+    assert any("CPU versus GPU" in s and "4e-15" in s for s in lines)
+    assert any("Half step" in s and "1.5e-08" in s for s in lines)
+    assert any("129 modes" in s and "1.7e-08" in s for s in lines)
+    assert any("agreement failed" in s and "51.15" in s for s in lines)
+
+
 def test_windows_acceptance_requires_four_matching_packaged_reports(tmp_path, monkeypatch):
     from pathlib import Path
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "tools"))
