@@ -79,6 +79,33 @@ def test_summary_separates_backend_step_and_window_errors(tmp_path):
     assert all(x in diagnosis for x in ("1.597", "90.25", "51.15", "trajectory.csv", "trajectory.svg"))
 
 
+def test_missing_sweep_stage_retains_the_completed_pair_as_a_diagnostic(tmp_path, monkeypatch):
+    from pycme import gpu_check
+    from pycme.solve import Trajectory
+
+    # Controlled negative example: complete output grids with a stationary field
+    # cannot pass a five-stage sweep. The GPU field separates after the initial sample.
+    def stationary(project, device=None):
+        fields = np.tile(project.initial, (len(project.time_s), 1))
+        if device is not None:
+            fields[1:] *= -1
+        return Trajectory(project.time_s, fields, "completed", steps=95200)
+
+    runtime = dict(backend="cuda", device_index=0, pycme=__version__, device="test")
+    report = dict(status="failed", os="Windows", frozen=False, requested_device=0, runtime=runtime)
+    monkeypatch.setattr(gpu_check, "RADICES", ())
+    monkeypatch.setattr(gpu_check, "_run", stationary)
+    with pytest.raises(ValueError, match="Missing sweep stages") as error:
+        gpu_check.examine(tmp_path, "examples/soliton_sweep.json", report)
+    report["error"] = str(error.value)
+    gpu_check.write_summary(tmp_path, report)
+    text = (tmp_path/"summary.md").read_text(encoding="utf-8")
+    assert "**FAILED**" in text and "Missing sweep stages" in text
+    assert "Trajectory sensitivity" in text and "trajectory.svg" in text
+    assert len((tmp_path/"trajectory.csv").read_text().splitlines()) == 4762
+    assert report["long_trajectory"]["max_relative_l2"] == pytest.approx(2.)
+
+
 def test_windows_acceptance_requires_four_matching_packaged_reports(tmp_path, monkeypatch):
     from pathlib import Path
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "tools"))

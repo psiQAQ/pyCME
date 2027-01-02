@@ -163,6 +163,14 @@ def _sweep(folder, project, device, report):
     report["sweep_seconds"] = perf_counter()-start
     if base.steps != 95_200 or base.amplitudes.shape != (4761, 97):
         raise ValueError("Unexpected sweep grid")
+    # Save the raw trace even if a later stage or convergence check fails.
+    cpu = _run(project)
+    if (cpu.steps != base.steps or cpu.amplitudes.shape != base.amplitudes.shape
+            or not np.array_equal(cpu.amplitudes[0], base.amplitudes[0])
+            or not np.array_equal(cpu.amplitudes[0], project.initial)):
+        raise ValueError("Different sweep grids or initial fields")
+    report["long_trajectory"] = save_errors(folder, base.time, rate, _errors(cpu, base))
+
     stages, reference = _measure(project, base)
     report["sweep"] = dict(steps=base.steps, frames=len(base.time),
                            stages=[s.name for s in stages.stages],
@@ -195,15 +203,8 @@ def _sweep(folder, project, device, report):
         sweep["holds"][stage.name] = errors
         if not all(value <= 1e-6 for value in errors.values()):
             raise ValueError(f"Short-window error exceeds 1e-6 at {stage.name}")
-    # Nonlinear instability can amplify rounding differences far beyond the
-    # local error bound. Always report the raw cross-backend discrepancy.
-    cpu = _run(project)
-    if (cpu.steps != base.steps or cpu.amplitudes.shape != base.amplitudes.shape
-            or not np.array_equal(cpu.amplitudes[0], base.amplitudes[0])):
-        raise ValueError("Different sweep grids or initial fields")
     _, cpu_values = _measure(project, cpu)
     sweep["cpu_values"] = cpu_values.tolist()
-    report["long_trajectory"] = save_errors(folder, base.time, rate, _errors(cpu, base))
     if not np.all(np.abs(reference/cpu_values - 1) <= SWEEP_LIMITS):
         raise ValueError("CPU and GPU sweep observables disagree beyond tolerance")
 
@@ -240,8 +241,7 @@ def write_summary(folder, report):
         lines += ["", "ZIP SHA-256 " + report["candidate"]["zip_sha256"]]
     if "error" in report:
         lines += ["", report["error"]]
-    if "long_trajectory" in report:
-        long = report["long_trajectory"]
+    if "cpu_values" in report.get("sweep", {}):
         sweep = report["sweep"]
         short = {key: max(entry[key] for entry in sweep["holds"].values())
                  for key in ("cpu", "half_step", "wider")}
@@ -262,8 +262,10 @@ def write_summary(folder, report):
                   "Maximum relative L2 error over the five holds (limit 1e-6 for each comparison).", "",
                   f"- CPU versus GPU at the same step and mode count · {short['cpu']:.4g}",
                   f"- Half step versus original step on GPU · {short['half_step']:.4g}",
-                  f"- 97 versus 129 modes at half step on GPU, common modes only · {short['wider']:.4g}",
-                  "", "## Trajectory sensitivity · diagnostic only", "",
+                  f"- 97 versus 129 modes at half step on GPU, common modes only · {short['wider']:.4g}"]
+    if "long_trajectory" in report:
+        long = report["long_trajectory"]
+        lines += ["", "## Trajectory sensitivity · diagnostic only", "",
                   "Full CPU and GPU sweeps use the same initial field. No phase or position alignment was applied.",
                   f"Maximum relative L2 difference {long['max_relative_l2']:.5g} at T = {long['peak_T']:.6g}.",
                   "All frames within 1e-6." if long["within_1e_6"] else
