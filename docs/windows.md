@@ -43,6 +43,18 @@ npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-f
 
 最后一条命令要求目录中恰好有上述三项。请使用独立的检出目录，避免改动其他版本或研究文件。
 
+### 核对同一份程序包的两份实卡报告
+
+GitHub Actions 用 `--exercise` 运行 CPU 自检、三泵浦与续算、56 个预设和五阶段扫频，检查无可用驱动时 GPU 请求会明确失败。要核对 1.1.0 的实卡结果，先在 RTX 2060 和 RTX 4070 Ti SUPER 上分别用同一份 ZIP [运行显卡自检](#复核程序运行)。把两份 `report.json` 保存在 `dist` 之外，在构建该 ZIP 的 Git 提交下运行以下命令。将示例路径换成实际位置。
+
+```powershell
+$rtx2060 = '.\reports\2060\report.json'
+$rtx4070 = '.\reports\4070-ti-super\report.json'
+.\.venv\Scripts\python.exe -B tools/check_windows_release.py dist --reports $rtx2060 $rtx4070
+```
+
+报告顺序不限。校验器会核对程序包摘要、提交、显卡型号、内核和数值结果。两张卡均通过时退出码为 0。源码报告、重复型号或其他版本的报告会被拒绝。更换 ZIP 后需在两张卡上重测。机器报告只保留在本地。
+
 ## 选择计算设备
 
 定步长四阶龙格–库塔法（fourth-order Runge–Kutta method，RK4）可以用快速傅里叶变换（fast Fourier transform，FFT）计算 Kerr 混频。需要自适应 Dormand–Prince 8(5,3) 方法（DOP853）或直接求和时选 CPU。

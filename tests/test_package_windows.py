@@ -203,11 +203,12 @@ def test_release_requires_only_the_verified_universal_package_and_sources(tmp_pa
         archive.writestr(qt.CHECKSUMS, qt.checksums())
     path = tmp_path / f"pyCME-{__version__}-windows-x64.zip"
     kernels = {f"sm_{k}": hashlib.sha256(k.encode()).hexdigest() for k in ("75", "86", "89", "120")}
-    info = dict(version=__version__, application_revision="1"*40, python="3.12.13",
-                architecture="Windows x64", default_backend="cpu", signed=False, msvc="14.44.35211",
-                cuda=dict(kernels=kernels, toolkit="12.8.1"))
 
-    def write(*, wrong=False):
+    def write(*, wrong=False, omit=None):
+        included = {arch: digest for arch, digest in kernels.items() if arch != omit}
+        info = dict(version=__version__, application_revision="1"*40, python="3.12.13",
+                    architecture="Windows x64", default_backend="cpu", signed=False, msvc="14.44.35211",
+                    cuda=dict(kernels=included, toolkit="12.8.1"))
         with ZipFile(path, "w") as archive:
             for name in ("pyCME.exe", "test-gpu.ps1", "LICENSE", "NOTICE.txt", "COMPONENTS.txt", "README.txt",
                          "使用说明.txt", "binaries.json", "licenses/sources.json",
@@ -216,7 +217,7 @@ def test_release_requires_only_the_verified_universal_package_and_sources(tmp_pa
                 archive.writestr("pyCME/" + name, "content")
             archive.writestr("pyCME/BUILD.json", json.dumps(info))
             archive.writestr("pyCME/licenses/" + qt.CHECKSUMS, qt.checksums())
-            for arch in kernels:
+            for arch in included:
                 number = arch[3:]
                 data = "89" if wrong and number == "120" else number
                 archive.writestr(f"pyCME/_internal/pycme_sm{number}.cubin", data)
@@ -229,6 +230,10 @@ def test_release_requires_only_the_verified_universal_package_and_sources(tmp_pa
     release.verify_assets(tmp_path, "1"*40)
     with pytest.raises(ValueError, match="metadata"):
         release.verify_assets(tmp_path, "2"*40)
+    for arch in kernels:
+        write(omit=arch)
+        with pytest.raises(ValueError, match="kernel inventory"):
+            release.verify_assets(tmp_path, "1"*40)
     write(wrong=True)
     with pytest.raises(ValueError, match="sm_120"):
         release.verify_assets(tmp_path, "1"*40)

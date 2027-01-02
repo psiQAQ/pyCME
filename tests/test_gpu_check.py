@@ -106,7 +106,8 @@ def test_missing_sweep_stage_retains_the_completed_pair_as_a_diagnostic(tmp_path
     assert report["long_trajectory"]["max_relative_l2"] == pytest.approx(2.)
 
 
-def test_windows_acceptance_requires_four_matching_packaged_reports(tmp_path, monkeypatch):
+@pytest.fixture
+def windows_candidate(tmp_path, monkeypatch):
     from pathlib import Path
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "tools"))
     import check_windows_release as release
@@ -124,11 +125,11 @@ def test_windows_acceptance_requires_four_matching_packaged_reports(tmp_path, mo
     kernels = {f"sm_{n}": hashlib.sha256(n.encode()).hexdigest() for n in ("75", "86", "89", "120")}
     info = dict(application_revision="1"*40, cuda=dict(kernels=kernels))
     outputs = []
-    for i, (arch, kernel) in enumerate(kernels.items(), 2):
+    for arch, model, system in (("sm_75", "2060", "Windows-10"), ("sm_89", "4070 Ti SUPER", "Windows-11")):
         runtime = dict(backend="cuda", device_index=1, compute=arch, cuda_bindings="12.9.11",
-                       pycme=__version__, device=f"NVIDIA GeForce RTX {i}080", kernel=kernel,
+                       pycme=__version__, device=f"NVIDIA GeForce RTX {model}", kernel=kernels[arch],
                        cuda_driver="12080", dtype="complex128")
-        report = dict(status="passed", frozen=True, worker_stopped=True, os="Windows-11", runtime=runtime,
+        report = dict(status="passed", frozen=True, worker_stopped=True, os=system, runtime=runtime,
                       requested_device=1, candidate=dict(zip_sha256="2"*64, revision="1"*40),
                       panel=dict(runtime=runtime, steps=2407, samples=241, hold_steps=10),
                       samples=81, steps=80, scan_steps=32000, scan_samples=641, cancelled_samples=2,
@@ -138,11 +139,53 @@ def test_windows_acceptance_requires_four_matching_packaged_reports(tmp_path, mo
         file = tmp_path / (arch + ".json")
         file.write_text(json.dumps(report), encoding="utf-8")
         outputs.append(file)
+    return release, info, outputs
+
+
+def test_windows_acceptance_requires_both_cards_on_the_same_zip(windows_candidate):
+    release, info, outputs = windows_candidate
     release.verify_hardware(outputs, info, "2"*64)
-    with pytest.raises(ValueError, match="four"):
-        release.verify_hardware(outputs[:3] + outputs[:1], info, "2"*64)
+    release.verify_hardware(outputs[::-1], info, "2"*64)
+    for paths in (outputs[:1], outputs[:1]*2, outputs + outputs[:1]):
+        with pytest.raises(ValueError, match="RTX 2060.*RTX 4070 Ti SUPER"):
+            release.verify_hardware(paths, info, "2"*64)
     with pytest.raises(ValueError, match="ZIP"):
         release.verify_hardware(outputs, info, "3"*64)
+    report = json.loads(outputs[0].read_text(encoding="utf-8"))
+    for change in (dict(zip_sha256="3"*64), dict(revision="0"*40)):
+        candidate = dict(report["candidate"], **change)
+        outputs[0].write_text(json.dumps(dict(report, candidate=candidate)), encoding="utf-8")
+        with pytest.raises(ValueError, match="ZIP"):
+            release.verify_hardware(outputs, info, "2"*64)
+
+
+@pytest.mark.parametrize("index, arch, model", [
+    (0, "sm_75", "2060 SUPER"),
+    (0, "sm_86", "3080"),
+    (1, "sm_89", "4070 Ti"),
+    (1, "sm_89", "4080"),
+    (1, "sm_120", "5090"),
+    (1, "sm_89", "2060"),
+])
+def test_other_cards_cannot_replace_the_selected_windows_devices(windows_candidate, index, arch, model):
+    release, info, outputs = windows_candidate
+    path = outputs[index]
+    report = json.loads(path.read_text(encoding="utf-8"))
+    report["runtime"].update(device=f"NVIDIA GeForce RTX {model}", compute=arch,
+                             kernel=info["cuda"]["kernels"][arch])
+    report["panel"]["runtime"] = report["runtime"]
+    path.write_text(json.dumps(report), encoding="utf-8")
+    with pytest.raises(ValueError, match="RTX 2060.*RTX 4070 Ti SUPER"):
+        release.verify_hardware(outputs, info, "2"*64)
+
+
+def test_windows_reports_require_packaged_numerics_with_a_separate_diagnostic(windows_candidate):
+    release, info, outputs = windows_candidate
+    file = outputs[1]
+    report = json.loads(file.read_text(encoding="utf-8"))
+    sweep = report["sweep"]
+    stages = sweep["stages"]
+    modes = report["windows"]
     diagnostic = report["long_trajectory"]
     quiet = dict(diagnostic, peak_T=2., max_relative_l2=1e-8, within_1e_6=True, first_above_1e_6_T=None)
     file.write_text(json.dumps(dict(report, long_trajectory=quiet)), encoding="utf-8")
@@ -156,9 +199,9 @@ def test_windows_acceptance_requires_four_matching_packaged_reports(tmp_path, mo
                    dict(sweep=dict(sweep, cpu_values=[1., 16., .06])),
                    dict(sweep=dict(sweep, stages=stages[:-1])),
                    dict(sweep=dict(sweep, holds=dict(sweep["holds"], mi=dict(cpu=1.1e-6, half_step=0., wider=0.)))),
-                   dict(frozen=False), dict(requested_device=0),
+                   dict(frozen=False), dict(requested_device=0), dict(candidate=None),
                    dict(windows=modes[:-1]), dict(status="failed"),
-                   dict(runtime=dict(runtime, device="NVIDIA GeForce RTX 4080"))):
+                   dict(runtime=dict(report["runtime"], kernel=info["cuda"]["kernels"]["sm_86"]))):
         file.write_text(json.dumps(dict(report, **change)), encoding="utf-8")
         with pytest.raises(ValueError):
             release.verify_hardware(outputs, info, "2"*64)

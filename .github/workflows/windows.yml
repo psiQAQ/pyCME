@@ -11,7 +11,7 @@ on:
         type: string
         required: false
       accepted_on_windows:
-        description: "The same ZIP passed on driverless Windows and Windows RTX 20, 30, 40 and 50 hardware"
+        description: "I verified both Windows reports for this ZIP locally with --reports (RTX 2060 and RTX 4070 Ti SUPER)"
         type: boolean
         default: false
 

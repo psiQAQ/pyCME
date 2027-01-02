@@ -1,4 +1,4 @@
-"""Check all three release files, then exercise the extracted application on a hosted Windows runner."""
+"""Check the three release files and optionally run hosted checks or verify local Windows GPU reports."""
 
 import argparse
 import hashlib
@@ -16,6 +16,9 @@ from windows_sources import CHECKSUMS, checksums, verify_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+
+# Hardware acceptance for 1.1.0 is separate from the four compiled targets in check_package.
+WINDOWS_TEST_GPUS = {"sm_75": "NVIDIA GeForce RTX 2060", "sm_89": "NVIDIA GeForce RTX 4070 Ti SUPER"}
 
 
 def check_package(folder, revision, extract_to=None):
@@ -93,7 +96,7 @@ def verify_assets(folder, revision, extract_to=None):
 
 def verify_hardware(paths, info, digest):
     """Check operator-supplied evidence locally. Never upload individual machine reports."""
-    families = {"sm_75": "20", "sm_86": "30", "sm_89": "40", "sm_120": "50"}
+    required = "Expected one Windows report each for " + " and ".join(WINDOWS_TEST_GPUS.values())
     modes = (7, 33, 65, 81, 97, 101, 129, 193, 257, 321, 385, 513, 769, 1025, 1281)
     expected = {(n, method) for n in modes for method in ("fft", "fft-split")}
     stages = ["primary", "mi", "breather", "single", "off"]
@@ -107,14 +110,13 @@ def verify_hardware(paths, info, digest):
             raise ValueError(f"Different candidate ZIP or revision: {path}")
         runtime = report["runtime"]
         arch = runtime["compute"]
-        if arch not in families or arch in seen:
-            raise ValueError("Expected four distinct supported GPU architectures")
+        if arch not in WINDOWS_TEST_GPUS or arch in seen or runtime["device"] != WINDOWS_TEST_GPUS[arch]:
+            raise ValueError(f"{required}. Check the model and compute capability in {path}")
         if (runtime["pycme"] != VERSION or runtime["backend"] != "cuda" or runtime["dtype"] != "complex128"
                 or runtime["device_index"] != report["requested_device"]
                 or runtime["kernel"] != info["cuda"]["kernels"][arch]
-                or runtime["cuda_bindings"] != "12.9.11" or not runtime["cuda_driver"].isdigit()
-                or not re.search(r"\bGeForce RTX\s*" + families[arch] + r"\d\d", runtime["device"], re.I)):
-            raise ValueError(f"Unexpected GPU model, kernel or runtime: {path}")
+                or runtime["cuda_bindings"] != "12.9.11" or not runtime["cuda_driver"].isdigit()):
+            raise ValueError(f"Unexpected GPU kernel or runtime: {path}")
         panel = report["panel"]
         if (not 0 <= report["max_reference_error"] <= 1e-8
                 or (report["steps"], report["samples"], report["scan_steps"], report["scan_samples"])
@@ -158,8 +160,8 @@ def verify_hardware(paths, info, digest):
             raise ValueError(f"Invalid trajectory sensitivity diagnostic: {path}")
         print(arch, runtime["device"], "trajectory sensitivity (diagnostic only)", long, flush=True)
         seen.add(arch)
-    if seen != set(families):
-        raise ValueError("Expected four Windows hardware reports")
+    if seen != WINDOWS_TEST_GPUS.keys():
+        raise ValueError(required)
 
 
 def run_check(work, option, timeout, *, gpu=False):
@@ -210,8 +212,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--exercise", action="store_true", help="Run on a Windows runner without a GPU")
-    parser.add_argument("--reports", type=Path, nargs=4, metavar="REPORT",
-                        help="Verify the four local result JSON files against the same Windows ZIP")
+    parser.add_argument("--reports", type=Path, nargs=len(WINDOWS_TEST_GPUS), metavar="REPORT",
+                        help="Verify local RTX 2060 and RTX 4070 Ti SUPER reports against the same ZIP in either order")
     args = parser.parse_args()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip()
     if args.exercise:

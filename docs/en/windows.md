@@ -43,6 +43,18 @@ Review the notices, then run each command only after the previous one succeeds. 
 
 The last command expects exactly those three files. Work in a separate checkout to keep other releases and research files untouched.
 
+### Checking two hardware reports against one ZIP
+
+GitHub Actions uses `--exercise` to run the CPU self-test, three-pump and continuation checks, 56 presets and the five-stage sweep. It also verifies that GPU requests fail explicitly without a usable driver. For 1.1.0 hardware checks, [run the GPU self-test](#checking-the-application) on the RTX 2060 and RTX 4070 Ti SUPER with the same ZIP. Keep the two `report.json` files outside `dist`. Run the following command from the Git revision that built the ZIP, substituting the actual report paths.
+
+```powershell
+$rtx2060 = '.\reports\2060\report.json'
+$rtx4070 = '.\reports\4070-ti-super\report.json'
+.\.venv\Scripts\python.exe -B tools/check_windows_release.py dist --reports $rtx2060 $rtx4070
+```
+
+Either order works. The checker verifies the ZIP digest, commit, GPU model, kernel and numerical results. Exit code 0 means both reports passed. It rejects source runs, duplicate models and reports from other builds. Retest both cards if the ZIP changes. Keep machine reports local.
+
 ## Choosing a compute device
 
 The fixed-step fourth-order Runge–Kutta method (RK4) can evaluate Kerr mixing with a fast Fourier transform (FFT). For adaptive stepping with the Dormand–Prince 8(5,3) method (DOP853) or for direct summation, choose CPU.
