@@ -75,7 +75,12 @@ def main(argv=None):
     analysis.add_argument("--csv", type=Path, help=text("new readings and curves", "新读数和曲线表"))
     sub.add_parser("validate", help=text("check a project without integrating", "检查工程，不执行积分")).add_argument("project")
     run = sub.add_parser("run", help=text("solve and emit JSON or save HDF5", "运行仿真，输出 JSON 或保存 HDF5"))
-    sub.add_parser("cuda-info", help=text("probe the optional CUDA component and device", "检查可选 CUDA 组件和设备"))
+    probe = sub.add_parser("cuda-info", help=text("probe the optional CUDA component and device", "检查可选 CUDA 组件和设备"))
+    choice = probe.add_mutually_exclusive_group()
+    choice.add_argument("--list", action="store_true", help=text("list visible GPUs", "列出可见显卡"))
+    device_help = text("zero-based CUDA device index", "CUDA 设备编号，从 0 开始")
+    choice.add_argument("--device", type=int, default=0, help=device_help)
+    run.add_argument("--device", type=int, help=device_help)
     run.add_argument("project")
     run.add_argument("--backend", choices=("cpu", "cuda"))
     run.add_argument("--output", type=Path, help=text("new HDF5 file", "新的 HDF5 文件"))
@@ -113,7 +118,7 @@ def main(argv=None):
             return 0
         if args.action == "cuda-info":
             from . import cuda
-            print(json.dumps(cuda.info()))
+            print(json.dumps(cuda.devices() if args.list else cuda.info(args.device)))
             return 0
         if args.action == "gui":
             if not all(importlib.util.find_spec(name) for name in ("PySide6", "pyqtgraph")):
@@ -129,7 +134,7 @@ def main(argv=None):
                                   samples=project.time_s.size, estimated_bytes=project.estimated_bytes)))
             return 0
         _destinations(args.output, args.csv)
-        result = simulation.run(backend=args.backend, output=args.output,
+        result = simulation.run(backend=args.backend, device=args.device, output=args.output,
                                 csv=args.csv, outputs=args.outputs)
         print(result.to_json())
         return 0 if result.status == "completed" else 1

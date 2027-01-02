@@ -700,6 +700,9 @@ EN = {
         "Save projects and results outside the portable application folder.",
     "初态或微扰": "initial state or perturbation",
     "计算后端": "Compute backend",
+    "显卡设备": "Graphics device",
+    "显卡不可用": "Device unavailable",
+    "不支持此架构": "Unsupported architecture",
     "双精度 RK4，支持居中模式窗和 FFT。DOP853 与直接求和请选择 CPU。":
         "Double-precision RK4 with a centered mode window and FFT. Use CPU for DOP853 or direct summation.",
     "pyCME  |  微腔光频梳": "pyCME  |  Kerr microcombs",

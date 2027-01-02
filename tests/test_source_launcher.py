@@ -112,3 +112,17 @@ def test_batch_finds_its_own_environment_from_another_directory(source):
     assert result.returncode == 0, result.stdout + result.stderr
     assert "Soliton" in result.stdout and "Compute backend" in result.stdout
     assert "Exiting the launcher" in result.stdout
+
+
+def test_source_menu_picks_visible_device_by_number(source, monkeypatch):
+    from pycme import cuda, desktop
+    from PySide6.QtCore import QSettings
+
+    cards = [dict(index=i, device=f"Card {i}", compute=a, supported=True)
+             for i, a in enumerate(("sm_75", "sm_89"))]
+    monkeypatch.setattr(cuda, "devices", lambda: cards)
+    monkeypatch.setattr(cuda, "info", lambda device: cards[device])
+    monkeypatch.setattr(desktop, "launch", lambda **opts: QSettings(
+        str(opts["config_path"]), QSettings.IniFormat).value("cuda/device", type=int))
+    answers(monkeypatch, "1", "2", "2")
+    assert pycme_app.main([]) == 1

@@ -34,3 +34,52 @@ def test_compiler_targets_follow_toolkit():
     assert targets("release 12.8, V12.8.93") == ("sm_75", "sm_86", "sm_89", "sm_120")
     with pytest.raises(SystemExit, match="12.8"):
         targets("release 11.8, V11.8.89")
+
+
+@pytest.mark.parametrize("index", [-1, 0.5, True, "1", None])
+def test_bad_device_in_configuration(index):
+    from pycme import Simulation
+
+    config = Simulation.load("examples/seven_modes.json").config
+    with pytest.raises(ValueError, match="device"):
+        Simulation(dict(config, backend="cuda", device=index))
+
+
+def test_device_selection_reaches_solver_without_changing_physics(monkeypatch):
+    from pycme import Simulation, cuda
+
+    sim = Simulation.load("examples/seven_modes.json")
+    original = sim.project().to_json()
+    seen = []
+
+    def record(project, *, device, **kwargs):
+        seen.append(device)
+        return project.run(**kwargs)
+
+    monkeypatch.setattr(cuda, "run", record)
+    sim.run(backend="cuda")
+    sim.config.update(backend="cuda", device=1)
+    assert sim.project().to_json() == original
+    sim.run()
+    sim.run(device=2)
+    sim.run(backend="cpu")
+    assert seen == [0, 1, 2]
+    with pytest.raises(ValueError, match="device"):
+        sim.run(backend="cpu", device=0)
+
+
+def test_list_and_select_device_cli(monkeypatch, capsys):
+    import json
+    from pycme import cuda
+    from pycme.__main__ import main
+
+    table = [{"index": i, "device": "card", "compute": arch, "supported": True}
+             for i, arch in enumerate(["sm_89", "sm_75"])]
+    monkeypatch.setattr(cuda, "devices", lambda: table)
+    monkeypatch.setattr(cuda, "info", lambda device: table[device])
+    assert main(["cuda-info", "--list"]) == 0
+    assert json.loads(capsys.readouterr().out) == table
+    assert main(["cuda-info", "--device", "1"]) == 0
+    assert json.loads(capsys.readouterr().out) == table[1]
+    assert main(["run", "examples/seven_modes.json", "--device", "1"]) == 2
+    assert "device" in json.loads(capsys.readouterr().out)["message"]

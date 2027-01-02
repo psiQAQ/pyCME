@@ -21,11 +21,14 @@ def example(preset, **options):
     return _preset(preset, **options).as_path()
 
 
-def run_project(project, *, backend="cpu", cancelled=None, progress=None, retain=True, observe=None):
+def run_project(project, *, backend="cpu", device=None, cancelled=None, progress=None, retain=True, observe=None):
     """Execute the specified method without implicit device or precision fallback."""
     if backend == "cpu":
+        if device is not None:
+            raise ValueError("device requires the CUDA backend")
         return project.run(cancelled=cancelled, progress=progress, retain=retain, observe=observe)
     if backend == "cuda":
         from . import cuda
-        return cuda.run(project, cancelled=cancelled, progress=progress, retain=retain, observe=observe)
+        return cuda.run(project, device=0 if device is None else device, cancelled=cancelled,
+                        progress=progress, retain=retain, observe=observe)
     raise ValueError(f"Unknown backend: {backend!r}")

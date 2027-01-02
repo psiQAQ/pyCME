@@ -149,18 +149,24 @@ class Simulation:
         backend = data.pop("backend", "cpu")
         if backend not in ("cpu", "cuda"):
             raise ValueError("backend must be cpu or cuda")
+        if "device" in data:
+            index = data.pop("device")
+            if backend != "cuda" or type(index) is not int or index < 0:
+                raise ValueError("device requires a CUDA backend and a non-negative integer index")
         if type(data.pop("dynamic_pumps", False)) is not bool:
             raise ValueError("dynamic_pumps must be boolean")
         p = Project.from_json(json.dumps(data, allow_nan=False)).as_path()
         _selection(p, outputs)
         return p
 
-    def run(self, *, backend=None, outputs=None, output=None, csv=None, dynamic_pumps=None,
+    def run(self, *, backend=None, device=None, outputs=None, output=None, csv=None, dynamic_pumps=None,
             cancelled=None, progress=None):
         from . import run_project
 
         p = self.project().resolve_phases()
         backend = self.config.get("backend", "cpu") if backend is None else backend
+        if backend == "cuda" and device is None:
+            device = self.config.get("device", 0)
         if outputs is None:
             outputs = self.config.get("outputs", [])
         if dynamic_pumps is None:
@@ -185,7 +191,7 @@ class Simulation:
         retention = stage_samples(p) if not keep and "stage_metrics" in extra else keep
         observer = _Observations(p, requests, dynamic_pumps) if requests else None
         start = perf_counter()
-        r = run_project(p, backend=backend, retain=retention, cancelled=cancelled,
+        r = run_project(p, backend=backend, device=device, retain=retention, cancelled=cancelled,
                         progress=progress, observe=observer.sample if observer else None)
         elapsed = perf_counter()-start
         curves, metrics, artifacts = {}, {}, {}

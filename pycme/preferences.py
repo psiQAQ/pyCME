@@ -69,7 +69,7 @@ def backend_key():
 
 def preferred_backend(settings):
     saved = settings.value(backend_key()) if settings else None
-    return saved or ("cuda" if build_type() == "gpu" else "cpu")
+    return saved or "cpu"
 
 
 def plot_layout(settings, normalized):
@@ -113,7 +113,11 @@ def restore(window):
             window.resize(size.boundedTo(window.screen().availableGeometry().size()))
         if isinstance(divider, Qt.QByteArray):
             window.splitter.restoreState(divider)
+    if window.configured_backend:
+        return
     window.backend.setCurrentIndex(window.backend.findData(preferred_backend(settings)))
+    if window.backend.currentData() == "cuda" and settings.contains("cuda/device"):
+        window.select_device(settings.value("cuda/device", 0, type=int))
     if window.backend.currentIndex() < 0:
         window.backend.show()
 

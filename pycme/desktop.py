@@ -192,8 +192,6 @@ def backend_selector():
     frozen = getattr(sys, "frozen", False)
     if not frozen or (EXAMPLES.parent/"pycme_sm89.cubin").is_file():
         picker.addItem("GPU · CUDA", "cuda")
-        if frozen:
-            picker.setCurrentIndex(1)
     else:
         picker.hide()
     return picker
@@ -218,6 +216,7 @@ def _tail_measurement(project, result, cancelled):
 
 class Worker(Qt.QThread):
     backend = "cpu"
+    device = None
     progress = Qt.Signal(int, int)
 
     def run(self):
@@ -234,7 +233,7 @@ class Worker(Qt.QThread):
         self.hold = None
         self.error = ""
         try:
-            self.result = run_project(self.project, backend=self.backend,
+            self.result = run_project(self.project, backend=self.backend, device=self.device,
                                       cancelled=self.isInterruptionRequested, progress=report)
             self.hold = _tail_measurement(self.project, self.result, self.isInterruptionRequested)
         except Exception as error:
@@ -501,6 +500,7 @@ class Draft:
     saved: Project | None
     dirty: bool
     backend: str | None
+    device: int | None
     eta: str
     saved_eta: float | None
     eta_changed: bool
@@ -603,6 +603,13 @@ class Window(DesktopHost):
         self.run_button.setObjectName("primary")
         actions = W.QHBoxLayout()
         self.cancel_button = button("取消", self.stop)
+        self.configured_backend = False
+        self.gpu_device = W.QComboBox()
+        self.gpu_device.setAccessibleName("显卡设备")
+        self.gpu_device.setSizeAdjustPolicy(W.QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.gpu_device.hide()
+        self.gpu_device.currentIndexChanged.connect(self.device_changed)
+        left.addWidget(self.gpu_device)
         self.backend = backend_selector()
         self.backend.currentIndexChanged.connect(self.backend_changed)
         actions.addWidget(self.backend)
@@ -937,7 +944,7 @@ class Window(DesktopHost):
         if not self.workspace:
             for item in (self.examples_button, self.new_action, self.open_action, self.import_action):
                 item.setEnabled(not busy)
-        for item in (self.backend, self.default_action, self.save_action, self.editor, self.system,
+        for item in (self.backend, self.gpu_device, self.default_action, self.save_action, self.editor, self.system,
                      self.parameters_in, self.parameters_out, self.curve_in, self.curve_out):
             item.setEnabled(not busy)
         bind(self.system, "systems")
@@ -961,7 +968,36 @@ class Window(DesktopHost):
         self.hold_action.setEnabled(self.result is not None and self.run_button.isEnabled())
         bind(self.hold_action, "固定失谐续算…")
 
+    def select_device(self, index=0):
+        active = self.backend.currentData() == "cuda"
+        self.gpu_device.setVisible(active)
+        if not active:
+            return
+        from . import cuda
+
+        with Qt.QSignalBlocker(self.gpu_device):
+            self.gpu_device.clear()
+            problem = tr("显卡不可用")
+            try:
+                for card in cuda.devices():
+                    text = f"GPU {card['index']} · {card['device']} · {card['compute']}"
+                    if not card["supported"]:
+                        text += " · " + tr("不支持此架构")
+                    self.gpu_device.addItem(text, card["index"])
+            except cuda.CudaError as error:
+                problem = str(error)
+            if self.gpu_device.findData(index) < 0:
+                self.gpu_device.addItem(f"GPU {index} · {problem}", index)
+            self.gpu_device.setCurrentIndex(self.gpu_device.findData(index))
+        self.gpu_device.setToolTip(self.gpu_device.currentText())
+
+    def device_changed(self):
+        self.gpu_device.setToolTip(self.gpu_device.currentText())
+        if self.result is not None:
+            self.pending.show()
+
     def backend_changed(self):
+        self.select_device()
         self.update_run_actions()
         self.editor.set_backend(self.backend.currentData())
         if self.backend.currentIndex() < 0:
@@ -989,7 +1025,9 @@ class Window(DesktopHost):
             config = Simulation.load(path)
             self.display_project(config.project(), path)
             if "backend" in config.config:
+                self.configured_backend = True
                 self.backend.setCurrentIndex(self.backend.findData(config.config["backend"]))
+                self.select_device(config.config.get("device", 0))
 
     def read_hold(self, project, result):
         reader = self.hold_reader = ArchivedHold(project, result, self)
@@ -1083,6 +1121,7 @@ class Window(DesktopHost):
         return Draft(editor=self.editor.capture(), title_path=self.title_path, title=self.project_title,
                      basic_lesson=self.basic_lesson,
                      saved=self.saved_project, dirty=self.dirty, backend=self.backend.currentData(),
+                     device=self.gpu_device.currentData(),
                      eta=self.eta_edit.text(), saved_eta=self.saved_eta, eta_changed=self.eta_changed,
                      project=self.project, result=self.result, frame=self.sample_slider.value(),
                      preview=self.preview, changed=tuple(self.changed), pending=not self.pending.isHidden(),
@@ -1107,6 +1146,7 @@ class Window(DesktopHost):
         with Qt.QSignalBlocker(self.system), Qt.QSignalBlocker(self.backend):
             self.system.select(self.plot_protocol)
             self.backend.setCurrentIndex(self.backend.findData(state.backend))
+        self.select_device(state.device or 0)
         self.editor.set_backend(self.backend.currentData())
         with Qt.QSignalBlocker(self.eta_edit):
             self.eta_edit.setText(state.eta)
@@ -1394,6 +1434,8 @@ class Window(DesktopHost):
                 else:
                     if self.backend.currentData() != backend:
                         pending.append(tr("计算后端"))
+                    elif backend == "cuda" and self.gpu_device.currentData() != self.result.runtime.get("device_index", 0):
+                        pending.append(tr("显卡设备"))
                     if pending:
                         note = tr("读数对应上次运行。面板已改动 ") + changed_names(pending) + tr("，尚未重算。")
 
@@ -1531,7 +1573,8 @@ class Window(DesktopHost):
                 diagnostic, str(error), self.editor.base)
             self.show_status("failed", "请检查参数    {0}", detail)
             return
-        self.submission = project, backend
+        device = self.gpu_device.currentData() if backend == "cuda" else None
+        self.submission = project, backend, device
         self.queue.submit(self, self.worker.progress)
 
     def queued(self, position):
@@ -1544,7 +1587,7 @@ class Window(DesktopHost):
             self.close()
 
     def begin(self):
-        project, self.worker.backend = self.submission
+        project, self.worker.backend, self.worker.device = self.submission
         self.submission = None
         self.worker.project = project
         if self.result is None or (not self.workspace and not self.project.same_calculation(project)):

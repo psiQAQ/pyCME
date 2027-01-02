@@ -451,3 +451,45 @@ def test_corrupted_plot_choice_is_local_and_does_not_override_legacy_units(qt_ap
     finally:
         w.dirty = False
         w.close()
+
+
+def test_cuda_picker_preserves_config_and_queued_device(qt_app, tmp_path, monkeypatch):
+    import json
+    from pycme import cuda
+
+    probes = []
+
+    def devices():
+        probes.append(True)
+        return [dict(index=i, device=f"Test {i}", compute=arch, supported=True)
+                for i, arch in enumerate(("sm_75", "sm_89"))]
+
+    monkeypatch.setattr(cuda, "devices", devices)
+    win = Window(EXAMPLE, config_path=tmp_path / "settings.ini", language="en")
+    try:
+        assert not probes and win.gpu_device.isHidden()
+        win.backend.setCurrentIndex(win.backend.findData("cuda"))
+        assert win.gpu_device.currentData() == 0
+        assert "Test 0" in win.gpu_device.currentText()
+        win.gpu_device.setCurrentIndex(1)
+        state = win.capture_state()
+        win.gpu_device.setCurrentIndex(0)
+        win.restore_state(state)
+        assert win.gpu_device.currentData() == 1
+        monkeypatch.setattr(win.queue, "submit", lambda *args: None)
+        win.start()
+        win.gpu_device.setCurrentIndex(0)
+        assert win.submission[1:] == ("cuda", 1)
+        win.submission = None
+    finally:
+        win.close()
+
+    config = tmp_path / "gpu.json"
+    data = dict(json.loads(EXAMPLE.read_text(encoding="utf-8")), backend="cuda", device=1)
+    config.write_text(json.dumps(data), encoding="utf-8")
+    w = Window(config, config_path=tmp_path / "user.ini", language="en")
+    try:
+        assert w.backend.currentData() == "cuda"
+        assert w.gpu_device.currentData() == 1
+    finally:
+        w.close()

@@ -33,19 +33,17 @@ def check_cuda(project):
     from pycme import cuda
 
     cuda.validate(project)
-    # An explicit image always wins, even if its path needs correcting.
-    if "PYCME_CUDA_IMAGE" not in os.environ:
-        for folder in (ROOT / "build/gpu/paths-sm89", ROOT / ".venv/cme-device"):
-            image = folder / "pycme_sm89.cubin"
-            if image.is_file():
-                os.environ["PYCME_CUDA_IMAGE"] = str(image)
-                break
-    toolkit = os.environ.get("CUDA_PATH_V12_3")
-    if toolkit:
-        os.environ["CUDA_PATH"] = toolkit
-        os.environ["PATH"] = str(Path(toolkit) / "bin") + os.pathsep + os.environ.get("PATH", "")
-    info = cuda.info()
+    if "PYCME_CUDA_IMAGE" in os.environ and not Path(os.environ["PYCME_CUDA_IMAGE"]).exists():
+        raise ValueError("Check PYCME_CUDA_IMAGE. The selected path does not exist.")
+    cards = cuda.devices()
+    if not cards:
+        raise ValueError("No visible CUDA devices.")
+    options = {c["index"]: f"GPU {c['index']} · {c['device']} ({c['compute']})"
+               + ("" if c["supported"] else " - unsupported") for c in cards}
+    index = choose("NVIDIA device", options)
+    info = cuda.info(index)
     print(f"GPU ready: {info['device']} ({info['compute']})")
+    return index
 
 
 def source_menu():
@@ -63,7 +61,7 @@ def source_menu():
     while backend == "cuda":
         project = Project.load(DEFAULT_EXAMPLE)
         try:
-            check_cuda(project)
+            device = check_cuda(project)
             break
         except (RuntimeError, ValueError, OSError, MemoryError) as exc:
             print(f"Cannot use CUDA. {exc}\nSee docs/en/cuda.md or select CPU.")
@@ -74,6 +72,8 @@ def source_menu():
     profile = PROFILE_DIR / f"{backend}.ini"
     settings = QSettings(str(profile), QSettings.IniFormat)
     settings.setValue(backend_key(), backend)
+    if backend == "cuda":
+        settings.setValue("cuda/device", device)
     settings.setValue("language", language)
     settings.sync()
     if settings.status() != QSettings.NoError:

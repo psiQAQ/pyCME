@@ -60,19 +60,44 @@ def image_path(arch):
     return path.resolve()
 
 
-@contextmanager
-def _session(expected=None):
+def _cupy():
     try:
         import cupy as cp
+        return cp
     except (ImportError, OSError, RuntimeError) as exc:
         raise CudaError(f"Cannot load CuPy and CUDA 12. Check the GPU installation. {exc}") from exc
+
+
+def devices():
+    """Enumerate visible GPUs without loading a kernel or changing the selected device."""
+    from .cuda_plan import ARCHITECTURES
+
+    cp = _cupy()
+    rt = cp.cuda.runtime
+    rows = []
     try:
-        with cp.cuda.Device(0) as device, cp.cuda.Stream(non_blocking=True) as stream:
+        for index in range(rt.getDeviceCount()):
+            props = rt.getDeviceProperties(index)
+            arch = f"sm_{props['major']}{props['minor']}"
+            rows.append(dict(index=index, device=props["name"].decode(),
+                             compute=arch, supported=arch in ARCHITECTURES))
+    except rt.CUDARuntimeError as exc:
+        raise CudaError(f"Cannot enumerate CUDA devices: {exc}") from exc
+    return rows
+
+
+@contextmanager
+def _session(index, expected=None):
+    if type(index) is not int or index < 0:
+        raise ValueError("CUDA device must be a non-negative integer")
+    cp = _cupy()
+    try:
+        with cp.cuda.Device(index) as device, cp.cuda.Stream(non_blocking=True) as stream:
             arch = "sm_" + device.compute_capability
             path = image_path(arch)
             rt = cp.cuda.runtime
             image = path.read_bytes()
-            details = dict(device=rt.getDeviceProperties(0)["name"].decode(), compute=arch,
+            details = dict(device=rt.getDeviceProperties(index)["name"].decode(), compute=arch,
                            cuda_driver=str(rt.driverGetVersion()), cupy=cp.__version__,
                            cuda_runtime=str(rt.runtimeGetVersion()),
                            kernel=hashlib.sha256(image).hexdigest())
@@ -95,13 +120,13 @@ def _session(expected=None):
     except cp.cuda.memory.OutOfMemoryError as exc:
         raise MemoryError(f"CUDA allocation failed. Check free device memory and the selected mode window. {exc}") from exc
     except (cp.cuda.runtime.CUDARuntimeError, cp.cuda.driver.CUDADriverError, OSError) as exc:
-        raise CudaError(f"CUDA device 0: {exc}") from exc
+        raise CudaError(f"CUDA device {index}: {exc}") from exc
 
 
-def info():
+def info(device=0):
     """Probe the device and precompiled module only when explicitly requested."""
-    with _session() as (_, _, _, details):
-        return details
+    with _session(device) as (_, _, _, details):
+        return dict(details, device_index=device)
 
 
 def _threads(n):
@@ -124,23 +149,23 @@ def validate(project):
         raise CudaError("The CUDA image and CPU default de-aliasing lengths disagree")
 
 
-def run(project, *, cancelled=None, progress=None, memory_bytes=MAX_STORAGE,
+def run(project, *, device=0, cancelled=None, progress=None, memory_bytes=MAX_STORAGE,
         expected_device=None, retain=True, observe=None):
     validate(project)
     return _run_path(project.as_path().resolve_phases(), Operation.EVOLVE, cancelled, progress,
-                     memory_bytes, expected_device, retain, observe)
+                     memory_bytes, expected_device, retain, observe, device)
 
 
-def evaluate(project, operator):
+def evaluate(project, operator, *, device=0):
     """Field, de-aliased cubic or complete RHS at the initial time."""
     validate(project)
     if operator not in ("field", "kerr", "rhs"):
         raise ValueError("Expected field, kerr or rhs")
     return _run_path(project.as_path().resolve_phases(), Operation[operator.upper()], None, None,
-                     MAX_STORAGE, None, False, None)
+                     MAX_STORAGE, None, False, None, device)
 
 
-def _run_path(project, op, cancelled, progress, budget, expected, retain, observe):
+def _run_path(project, op, cancelled, progress, budget, expected, retain, observe, device):
     """One project, bounded drive/observation buffers, one continuous GPU state."""
     project = copy(project)
     if type(budget) is not int or not 0 < budget <= MAX_STORAGE:
@@ -160,7 +185,7 @@ def _run_path(project, op, cancelled, progress, budget, expected, retain, observ
     field = project.initial
     completed = 0
     status, reason = "completed", ""
-    with _session(expected) as (cp, module, stream, info):
+    with _session(device, expected) as (cp, module, stream, info):
         available = min(budget, cp.cuda.runtime.memGetInfo()[0])
         if required > available:
             raise MemoryError(f"CUDA buffers require {required} bytes, only {available} allowed.")
