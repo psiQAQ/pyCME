@@ -143,7 +143,14 @@
   "get": "Extract the entire Windows program ZIP. Open pyCME.exe and press F5 to calculate the default sweep. Look for 4,761 frames. For a shorter check, choose Examples → Seven-mode check and press F5 for 81 frames. F1 opens the offline textbook.",
   "gpu": "Release 1.0.0 has two builds. Its GPU build requires device 0 with compute capability 8.9 and was tested on a GeForce RTX 4070 Ti SUPER. Choose the CPU build for other configurations.",
   "gpuTitle": "Will my graphics card work?",
-  "gpuModels": "The planned 1.1.0 universal package starts on CPU and lets you select a GPU by index. It targets RTX 20, 30, 40 and 50 models with compute capabilities 7.5, 8.6, 8.9 and 12.0 respectively. Tests of the same Windows ZIP on all four generations are pending.",
+  "gpuModels": "The planned 1.1.0 Windows package uses the CPU by default. Select a GPU by its device number. Each series below has a compiled kernel for the listed compute capability.",
+  "gpuHeaders": ["GeForce", "Windows source test", "Final ZIP"],
+  "gpuResults": [
+    ["RTX 20", "7.5", "Passed on RTX 2060", "Pending"],
+    ["RTX 30", "8.6", "No hardware test yet", "Awaiting hardware"],
+    ["RTX 40", "8.9", "Passed on RTX 4070 Ti SUPER", "Pending"],
+    ["RTX 50", "12.0", "Passed on RTX 5090", "Not planned for 1.1.0"]
+  ],
   "gpuMethods": "Select double-precision RK4 with a fast Fourier transform (FFT). The 101-mode E02 RK4 preset works on either backend. For DOP853 or direct summation, select CPU.",
   "gpuModes": "Supported mode counts, centered on mode zero",
   "gpuGuide": "Check your device and solver",

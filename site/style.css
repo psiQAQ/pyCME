@@ -177,6 +177,12 @@ aside .more{margin-top:18px}
 .uses p{font-size:16px}
 #download .cta{margin-top:30px}
 #gpu-requirements{margin-block:16px;border-bottom:1px solid var(--rule)}
+#gpu-requirements table{width:100%;border-collapse:collapse;margin-bottom:22px;font-size:15px;line-height:1.45;text-align:left}
+#gpu-requirements :is(th,td){padding:10px 12px 10px 0;border-bottom:1px solid var(--rule);vertical-align:top;text-wrap:balance}
+#gpu-requirements :is(th,td):last-child{padding-right:0}
+#gpu-requirements th{font-weight:600}
+#gpu-requirements tbody th{white-space:nowrap}
+#gpu-requirements tbody span{font:14px var(--mono);color:var(--dim)}
 .downloadLinks{gap:20px;flex-wrap:wrap;font-size:15px;margin-top:28px;color:var(--accent);font-weight:600}
 footer{border-top:1px solid var(--rule);font-size:15px}
 footer .rail{min-height:95px}

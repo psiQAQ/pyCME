@@ -4,19 +4,21 @@
 
 ## v1.1.0
 
-**In development.** Windows hardware validation of the final archive is pending. [Available releases](https://github.com/psiQAQ/pyCME/releases)
+**In development.** The final Windows ZIP still needs GitHub Actions checks and tests of the same ZIP on the RTX 2060 and RTX 4070 Ti SUPER. [Available releases](https://github.com/psiQAQ/pyCME/releases)
 
 - The Windows build produces one portable application with English and Chinese offline textbooks. It defaults to the central processing unit (CPU). The matching Qt sources are distributed separately.
 - Select a graphics processing unit (GPU) by its visible index in the desktop, command-line interface or Python. The NVIDIA Compute Unified Device Architecture (CUDA) backend loads a matching kernel for compute capability 7.5, 8.6, 8.9 or 12.0 through the driver. CuPy is optional for a standalone benchmark.
+- Windows source tests passed on the RTX 2060, RTX 4070 Ti SUPER and RTX 5090. The RTX 5090 ran on Windows Server 2022 with driver 610.47. Its results cover source only. The RTX 30 series kernel (`sm_86`) compiled successfully. Hardware testing will follow when a card is available.
 - Runtime records include the selected device, driver interface, binding version and kernel identifier. Older results remain readable without a GPU.
 - [GPU checks](docs/en/cuda.md) cover 15 mode counts, both Fourier methods, the five-stage sweep and short holds. They check observables across backends and report the first crossing and maximum field difference as a separate trajectory sensitivity diagnostic.
 
 ## v1.1.0 中文版
 
-**开发中。** 最终程序包仍待 Windows 实卡验收。[已发布的版本](https://github.com/psiQAQ/pyCME/releases)
+**开发中。** 最终 Windows 程序包仍待 GitHub Actions 自动检查和 RTX 2060、RTX 4070 Ti SUPER 两张实卡的同包验收。[已发布的版本](https://github.com/psiQAQ/pyCME/releases)
 
 - Windows 构建生成一份通用便携程序，包含中英文离线教材。首次启动默认使用中央处理器（central processing unit，CPU）。Qt 对应源码另行提供。
 - 桌面、命令行和 Python 可按可见编号选择图形处理器（graphics processing unit，GPU）。NVIDIA 统一计算设备架构（Compute Unified Device Architecture，CUDA）后端通过驱动加载计算能力 7.5、8.6、8.9 或 12.0 对应的内核。仅独立性能对照可选用 CuPy。
+- Windows 源码实测已在 RTX 2060、RTX 4070 Ti SUPER 和 RTX 5090 上通过。RTX 5090 使用 Windows Server 2022 和驱动 610.47，本版仅验证源码。RTX 30 系内核（`sm_86`）已编译，尚未实卡测试，待有资源后补测。
 - 结果记录设备号、驱动接口、绑定版本和内核标识。无显卡的电脑仍能读取旧结果。
 - [显卡自检](docs/cuda.md)覆盖 15 种模式数、两种傅里叶算法、五阶段扫频和短时停扫，核对两端的物理观测量。轨迹敏感性另列首次越线和最大复场差及其时刻。
 

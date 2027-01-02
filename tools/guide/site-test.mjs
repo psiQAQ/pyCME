@@ -45,14 +45,21 @@ for (const lang of ['en', 'zh']) {
     const errors = [];
     const page = parse(html, { onParseError: e => errors.push(e.code + ' at ' + e.startLine) });
     assert.deepEqual(errors, []);
-    const ids = new Set(), hrefs = [], math = [], scripts = [];
-    function walk(node) {
+    const ids = new Set(), hrefs = [], math = [], scripts = [], gpuRows = [];
+    function text(node) {
+      return node.value ?? node.childNodes.map(text).join(' ');
+    }
+    function walk(node, inGpu = false) {
       const a = Object.fromEntries((node.attrs || []).map(p => [p.name, p.value]));
       if (a.id) {
         assert.ok(!ids.has(a.id), a.id);
         ids.add(a.id);
       }
       if (node.tagName === 'html') assert.equal(a.lang, lang === 'en' ? 'en' : 'zh-CN');
+      const gpu = inGpu || a.id === 'gpu-requirements';
+      if (gpu && node.tagName === 'tr' && node.childNodes.some(child => child.tagName === 'td')) {
+        gpuRows.push(node.childNodes.filter(child => child.tagName).map(text));
+      }
       if (node.tagName === 'math') math.push(node);
       if (node.tagName === 'a') hrefs.push(a.href);
       if (a.src) assert.ok(a.src.startsWith('data:'), a.src.slice(0, 58));
@@ -61,7 +68,7 @@ for (const lang of ['en', 'zh']) {
         if (a.type === 'application/json') scripts.push(JSON.parse(val));
         else new Script(val);
       }
-      node.childNodes?.forEach(walk);
+      node.childNodes?.forEach(child => walk(child, gpu));
     }
     walk(page);
     assert.ok(math.length >= 5);
@@ -86,8 +93,21 @@ for (const lang of ['en', 'zh']) {
     assert.ok(ids.has('gpu-requirements'));
     assert.ok(hrefs.includes('https://github.com/psiQAQ/pyCME/blob/main/docs/'+(lang==='en'?'en/':'')+'cuda.md'));
     assert.ok(html.includes('GeForce RTX 4070 Ti SUPER') && html.includes('8.9'));
-    for (const text of ['1.0.0', '1.1.0', '7.5', '8.6', '12.0', 'RTX 20'])
-      assert.ok(html.includes(text), text);
+    for (const version of ['1.0.0', '1.1.0']) assert.ok(html.includes(version));
+    assert.equal(gpuRows.length, 4);
+    const pending = lang === 'en' ? /Pending/ : /待验收/;
+    for (const [i, [series, capability, source, zip]] of [
+      ['20', '7.5', /RTX 2060/, pending],
+      ['30', '8.6', /No hardware test|尚未实卡测试/, /Awaiting hardware|待有实卡后补测/],
+      ['40', '8.9', /RTX 4070 Ti SUPER/, pending],
+      ['50', '12.0', /RTX 5090/, /Not planned|本版不安排/],
+    ].entries()) {
+      const [device, sourceTest, zipTest] = gpuRows[i];
+      assert.ok(device.includes('RTX ' + series) && device.includes(capability));
+      assert.match(sourceTest, source);
+      if (series !== '30') assert.match(sourceTest, /Passed|通过/);
+      assert.match(zipTest, zip);
+    }
     assert.doesNotMatch(html, /The current build requires exactly 8\.9|当前版本要求首个可见设备/);
     const counts = JSON.parse(readFileSync(new URL('../../examples/guide/data/windows.json', import.meta.url)));
     assert.ok(html.includes(counts.map(row=>row.n).join(lang==='en'?', ':'、')));

@@ -89,6 +89,9 @@ function home(lang) {
       <div class="math-scroll" tabindex="0">${formula(tex,true)}</div>
       <div><p>${description}</p><a class="more" href="${guide}#${key}">${t.derive} ${arrow}</a></div></div></details>`;
   }).join('');
+  const gpuRows=t.gpuResults.map(([series,capability,source,zip])=>`<tr>
+    <th scope="row">${esc(series)}<br><span>${esc(capability)}</span></th>
+    <td>${esc(source)}</td><td>${esc(zip)}</td></tr>`).join('');
   const state={...data,labels:t};
   const initial=sweep.target;
   const plots=sweepPlots(sweep,initial,t.plots);
@@ -212,7 +215,12 @@ ${read('examples/guide/styles/terms.css')}</style></head>
   <div><p>${t.gpu}</p>
     <details id="gpu-requirements">
       <summary>${t.gpuTitle}</summary>
-      <p>${t.gpuModels}</p><p>${t.gpuMethods}</p>
+      <p>${t.gpuModels}</p>
+      <table>
+        <thead><tr>${t.gpuHeaders.map(title=>`<th scope="col">${esc(title)}</th>`).join('')}</tr></thead>
+        <tbody>${gpuRows}</tbody>
+      </table>
+      <p>${t.gpuMethods}</p>
       <p>${t.gpuModes}<br>${modeCounts.join(english?', ':'、')}</p>
       <p><a href="${repo}/blob/main/${english?'docs/en/cuda.md':'docs/cuda.md'}">${t.gpuGuide} ${arrow}</a></p>
     </details>
