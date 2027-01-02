@@ -1,0 +1,11 @@
+<div class="dl-lab dy-lab soliton-lab">
+  <div class="path-jump">
+    <button type="button" id="trace-first">首次越线</button>
+    <button type="button" id="trace-peak">最大复场差</button>
+    <button type="button" id="trace-pulse">单孤子中心帧</button>
+  </div>
+  <label>帧号 <input id="trace-index" type="range" min="1" max="4761" value="1024"><output id="trace-values" for="trace-index"></output></label>
+  <svg id="trace-local" role="img" aria-label="附近 81 帧的复场和腔能量相对差"></svg>
+  <p class="dl-read" id="trace-meter"></p>
+  <a id="trace-compare" href="#fig-solitonPath">在全程演化图查看同一帧</a>
+</div>

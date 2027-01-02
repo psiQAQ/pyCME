@@ -34,7 +34,15 @@ Use the matching pyCME source and project environment. Reading requires no Pytho
 
 For a downloaded script use `.\dynamics.py` as its path. On macOS or Linux use `./.venv/bin/python`. Success prints JavaScript Object Notation (JSON) with `status` equal to `completed`. Open `results/yu/dyn-yu.svg` and `dyn-yu.csv` and compare nonpump power oscillations with [E09](en/chapters/cases/E09-lab.md). Add `--full` for a 321-mode check and select a fresh output directory. Examples with `--backend cuda` require a matching kernel. Switch to `--backend cpu` if needed.
 
-**For agents** read [script-index.json](script-index.json). Resolve paths from the repository root. Under `chapters`, use `files["en"]` or `files["zh-CN"]` for chapter and lab sources. `examples` has 60 single inputs. `scripts` lists three single calls, two restart and sampling experiments and 27 plotted comparisons with `path`, `args` and applicable `figure`, `table` and `fields`. The 16 short programs in `snippets` can also be downloaded above each code block. Review the arguments, run the script independently and retain the exit code, stderr and measurements. Check protocols before comparing against larger historical studies.
+**For agents** read [script-index.json](script-index.json). Resolve paths from the repository root. Under `chapters`, use `files["en"]` or `files["zh-CN"]` for chapter and lab sources. `examples` has 60 single inputs. `scripts` lists three single calls, two restart and sampling experiments and 28 plotted comparisons with `path`, `args` and applicable `figure`, `table`, `fields` and `trace`. The 16 short programs in `snippets` can also be downloaded above each code block. Review the arguments, run the script independently and retain the exit code, stderr and measurements. Check protocols before comparing against larger historical studies.
+
+**Compare full CPU and GPU trajectories.** Find `sweep-sensitivity` in [Section 18.8](en/chapters/18.md). The [trial table](data/reproduction/trajectory-trials.csv) records stages and observables for each run. The [frame trace](data/reproduction/trajectory.csv) retains all 4,761 raw differences. A fixed-shift result appears only in the stable window when both backends detect one soliton. Look up the files under `table` and `trace` respectively.
+
+Run the [reproduction script](scripts/trajectory.py) from the source root with [CUDA configured](../../docs/en/cuda.md). Select another available GPU with `--device 1`. Omit `--backend cuda` for CPU-only perturbation and growth controls. Omit `--full` to skip the halved step and eight extra fields. Supply a fresh `--out` directory each time.
+
+```powershell
+.\.venv\Scripts\python.exe examples/guide/scripts/trajectory.py --backend cuda --full --out results/trajectory
+```
 
 This textbook is shared for study and research. [Journal figures](references/papers.json) retain their [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) terms. The program’s Massachusetts Institute of Technology (MIT) licence does not cover those images. See each credit and Appendix J for authors, sources, original figure numbers, permissions and changes. Other comparisons use independent calculations, schematic illustrations or attributed readings.
 

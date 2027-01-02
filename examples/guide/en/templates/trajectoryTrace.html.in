@@ -1,0 +1,11 @@
+<div class="dl-lab dy-lab soliton-lab">
+  <div class="path-jump">
+    <button type="button" id="trace-first">First crossing</button>
+    <button type="button" id="trace-peak">Largest field difference</button>
+    <button type="button" id="trace-pulse">Single-soliton midpoint</button>
+  </div>
+  <label>Frame <input id="trace-index" type="range" min="1" max="4761" value="1024"><output id="trace-values" for="trace-index"></output></label>
+  <svg id="trace-local" role="img" aria-label="Relative field and cavity energy differences in 81 nearby frames"></svg>
+  <p class="dl-read" id="trace-meter"></p>
+  <a id="trace-compare" href="#fig-solitonPath">See this frame in the evolution plot</a>
+</div>

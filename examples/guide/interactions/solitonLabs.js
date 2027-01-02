@@ -87,6 +87,48 @@
   get('path-device').onchange = switchRun;
   get('path-kind').onchange = map;
 
+  // Reuse the full-precision CSV in §18.8. The images in §18.6 are quantized.
+  const traceFile = document.querySelector('a[download="trajectory.csv"]');
+  const trace = atob(traceFile.href.split(',')[1]).trim().split(/\r?\n/).slice(1)
+    .map(row => row.split(',').map(cell => cell === '' ? null : Number(cell)));
+  const index = get('trace-index');
+  const crossing = trace.findIndex(row => row[1] > 1e-6);
+  const maximum = trace.reduce((best, row, i) => row[1] > trace[best][1] ? i : best, 0);
+  const number = value => value === 0 ? '0' : value.toExponential(4);
+  function inspect() {
+    const i = Number(index.value)-1;
+    const [t, raw, modal, energy, aligned] = trace[i];
+    const start = Math.max(0, Math.min(i-40, trace.length-81));
+    const local = trace.slice(start, start+81);
+    const logs = col => local.map(row => Math.log10(Math.max(row[col], 1e-16)));
+    const field = logs(1), cavity = logs(3);
+    const lower = Math.floor(Math.min(...field, ...cavity));
+    const upper = Math.max(lower+1, Math.ceil(Math.max(...field, ...cavity)));
+    guideChart('trace-local', field, 'T', tr('log₁₀ 相对差','log₁₀ relative difference'),
+      [local[0][0], local.at(-1)[0]], [lower,upper],
+      {overlay:cavity, cursor:[t,field[i-start]], ticks:[local[0][0],local[40][0],local[80][0]]});
+    get('trace-values').textContent = '#' + (i+1) + '   T = ' + t.toFixed(2);
+    get('trace-meter').textContent = tr('复场 ', 'Field ') + number(raw) +
+      tr('   ·   腔能量 ', '   ·   Energy ') + number(energy) +
+      tr('   ·   逐模光子数 ', '   ·   Modal populations ') + number(modal) +
+      (aligned === null ? '' : tr('   ·   固定平移后 ', '   ·   Fixed shift ') + number(aligned));
+  }
+  function jump(i) {
+    index.value = i+1;
+    inspect();
+    index.focus({preventScroll:true});
+  }
+  get('trace-first').onclick = () => jump(crossing);
+  get('trace-peak').onclick = () => jump(maximum);
+  get('trace-pulse').onclick = () => jump(data.cpu.target);
+  index.oninput = inspect;
+  get('trace-compare').onclick = () => {
+    slider.value = index.value;
+    frame();
+  };
+  index.value = crossing+1;
+  inspect();
+
   function recovery() {
     const profiles = data[get('recover-device').value].profiles;
     const e = Number(get('recover-level').value);

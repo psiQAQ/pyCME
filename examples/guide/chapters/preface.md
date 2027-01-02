@@ -91,7 +91,7 @@
 - **[15　混叠与补零](#numerics)**　手算一个假信号，用直接求和核对快速傅里叶变换（fast Fourier transform，FFT）。 先修 [8](#cme)、[10](#transform)　→　[16](#integration)
 - **[16　步长与积分](#integration)**　用单模衰减辨别幅度和相位误差。 先修 [4](#cavity)、[8](#cme)、[15](#numerics)　→　[17](#observations)
 - **[17　可观测量](#observations)**　固定同一帧，读取光谱、峰宽、端口和相位。 先修 [3](#seven)、[5](#ports)、[10](#transform)、[15](#numerics)　→　[18](#start)
-- **[18　固定功率扫频](#start)**　定位停扫和末帧，辨认外部控制量。 先修 [11](#units)、[14](#turing)、[16](#integration)、[17](#observations)　→　[19](#pulse)
+- **[18　固定功率扫频](#start)**　定位停扫和末帧，辨认外部控制量，再[逐帧比较同一初态演化出的复场](#step-18-8)。 先修 [11](#units)、[14](#turing)、[16](#integration)、[17](#observations)　→　[19](#pulse)
 
 <!-- close -->
 

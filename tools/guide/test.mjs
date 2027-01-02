@@ -705,6 +705,21 @@ test('sweep displays retain all frames, measured recovery windows and paired out
   const data = JSON.parse(readFileSync(join(root, 'examples/guide/data/soliton.json'), 'utf8'));
   assert.deepEqual([data.criteria, data.seed, data.dt, data.modes, data.angles],
     ['sweep-v1', 5, .05, 97, 128]);
+  for (const file of ['book.json', 'en/book.json']) {
+    const book = JSON.parse(readFileSync(join(root, 'examples/guide', file), 'utf8'));
+    assert.equal(Number(book.captions.solitonPath.match(/\d+/)[0]), data.seed);
+  }
+  const trace = readFileSync(join(root, 'examples/guide/data/reproduction/trajectory.csv'), 'utf8')
+    .trim().split(/\r?\n/);
+  assert.equal(trace.shift(), 'T,raw_L2,modal_L2,relative_energy,aligned_L2');
+  assert.equal(trace.length, data.cpu.total.length);
+  for (const [i, row] of trace.entries()) {
+    const [time, raw, modal, energy, aligned] = row.split(',');
+    assert.ok(Math.abs(Number(time)-i*data.dt) < 1e-12);
+    assert.ok([raw, modal, energy].every(x => x !== '' && Number.isFinite(Number(x))));
+    const {first, last} = data.cpu.stages[3];
+    assert.equal(aligned !== '', i >= first && i <= last);
+  }
   const {cpu, cuda} = data;
   for (const run of [cpu, cuda]) {
     assert.equal(run.steps, 95200);

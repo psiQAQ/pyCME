@@ -106,6 +106,36 @@
       "full": false
     },
     {
+      "id": "sweep-sensitivity",
+      "step": "18.8",
+      "file": "trajectory.py",
+      "title": [
+        "复场分离、固定角平移与单孤子捕获",
+        "Field separation, one angular shift and single-soliton capture"
+      ],
+      "purpose": [
+        "先读逐帧 CSV 的 raw_L2 和 relative_energy，再按种子、后端和 K 检查试验 CSV。图和两张表均可离线查看。复算先跑 CPU，指定 CUDA 后再跑所选显卡。",
+        "Inspect raw_L2 and relative_energy in the frame trace, then group trials by seed, backend and K. The plot and both tables work offline. Reproduction runs the CPU control first and adds the selected GPU when CUDA is requested."
+      ],
+      "args": [
+        "--backend",
+        "cuda",
+        "--full"
+      ],
+      "full": false,
+      "outputs": [
+        "在新目录 trajectory 中生成 input.json、summary.json、fields.npz、holds.csv、growth.csv 和下图。双端计算另有 trajectory.csv，trajectory-trials.csv 记录每次扫频。用 --out 换新目录。省去 --full 只算示范种子和重启对照。仅用 CPU 时只画图 B，不作双端比较。",
+        "A new trajectory folder contains input.json, summary.json, fields.npz, holds.csv, growth.csv and the plot. The paired run adds trajectory.csv. See trajectory-trials.csv for each sweep. Set --out to use a fresh directory. Omit --full for the demonstration seed and restart controls alone. CPU-only runs draw panel B and omit cross-backend comparisons."
+      ],
+      "table": "data/reproduction/trajectory-trials.csv",
+      "trace": "data/reproduction/trajectory.csv",
+      "figure": "figures/reproduction/trajectory.svg",
+      "caption": [
+        "A　原始复场相对差。阴影 I 至 V 为五个判读窗。B　两份存档都交给 CPU（虚线），另在不规则段和单孤子段施加相同相对扰动（实线）。A、B 的纵轴为对数，低于 10⁻¹⁶ 的值只在图上合并显示。C　T = 197 的归一化环上强度，保留两峰的实际位置。图和数据均由本例计算。",
+        "A shows the raw relative field difference with analysis windows I–V shaded. In B both saved fields restart on the CPU (dashed). Solid lines use the same relative perturbation at two holds. A and B use log scales with a display floor of 10⁻¹⁶. C shows normalized ring intensity at T = 197 with both peaks at their measured positions. All panels use this simulation."
+      ]
+    },
+    {
       "id": "sweep-stability",
       "step": "20.5",
       "file": "sweeps.py",

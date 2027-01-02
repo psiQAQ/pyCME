@@ -31,7 +31,7 @@
 
 **在桌面程序运行一次。** 这里有四个基础工程和 56 个文献预设。按 `/` 搜索作者或标题，复制工程编号，在“示例 → 查找教材示例…”中粘贴。按 F5 运行，F1 回到相应参数行。要对照同齿两束光，打开[多泵浦独立路径](#run-multi_pump)。
 
-**重画对照图。** [脚本目录](#script-index)列出三条单次调用、[续算误差](#script-controlled-restart)和[采样间隔](#script-controlled-grid)两组数值实验，以及 27 组附图和 CSV 的本机对照。32 个入口共用六个 Python 文件。点“导出 .py”，展开“运行环境与命令”，用该条目的参数运行。同名文件内容相同，只下载一次即可。[抗扰稳定性](#script-sweep-stability)从同一单孤子开始，[初场微扰](#script-sweep-initial)给同一初场加扰动，[捕获鲁棒性](#script-sweep-capture)则从不同噪声开始。三组的分母分开计算。正文的短程序也可就地导出。
+**重画对照图。** [脚本目录](#script-index)列出三条单次调用、[续算误差](#script-controlled-restart)和[采样间隔](#script-controlled-grid)两组数值实验，以及 28 组附图和 CSV 的本机对照。33 个入口共用七个 Python 文件。点“导出 .py”，展开“运行环境与命令”，用该条目的参数运行。同名文件内容相同，只下载一次即可。[抗扰稳定性](#script-sweep-stability)从同一单孤子开始，[初场微扰](#script-sweep-initial)给同一初场加扰动，[捕获鲁棒性](#script-sweep-capture)则从不同噪声开始。三组的分母分开计算。正文的短程序也可就地导出。
 
 **交给 Agent。** 从仓库根目录读取 UTF-8 文件 `examples/guide/script-index.json`。按 `id` 找到 `scripts` 中的案例，用 `chapter` 匹配 `chapters` 的 `id`。`files["zh-CN"]` 和 `files["en"]` 指向两版正文及实验材料。`anchor` 定位离线超文本标记语言（HyperText Markup Language，HTML）页面。`examples` 给出单次输入的 `path` 或 `preset`，`snippets` 的 `source` 保留各段短程序。
 
@@ -89,6 +89,7 @@ macOS 或 Linux 把解释器换为 `./.venv/bin/python`。先确认状态为 `co
 | [3](#seven) | 7 模的 81 帧复场，教学输入 | `python -m examples.seven_modes` 打印 JSON，原表 `seven.json` |
 | [18.1](#step-18-1) | 固定功率扫频。97 模、641 帧、32 000 步，保留七个代表帧的复场 | `python -m examples.guide.data.scan` 替换 `scan.json` |
 | [18.6](#step-18-6)、[20.5](#step-20-5)、[25.6](#step-25-6) | CPU 与 CUDA 各一条 4761 帧连续扫频、18 条恢复记录及 27 条捕获记录（含 1 条基准、18 条初场微扰、8 条新噪声） | `python -m tools.guide.soliton_data measured.json --compute` 另写一份数据，须有两个后端。仅检查主例用 `python -m examples.soliton_sweep --run` |
+| [18.8](#step-18-8) | 4,761 对同帧复场、7 组 CPU 重启对照、8 个增长率估计、含种子 5 的 36 条扫频 | [导出脚本和两张表](#script-sweep-sensitivity)。示范种子单列。`trajectory.csv` 的 `aligned_L2` 留空表示该帧没有做平移。 |
 | [24](#sensitivity) | 从停扫帧接续的 401 个时刻，局部与连续半步 | `python -m examples.guide.data.restart` 替换 `restart.json` |
 | [31](#goals) | 两个种子，各四组 CPU 计算 | `python -m examples.guide.data.controlled` 打印对照。加 `--write-traces` 替换 `controlled.json` |
 | [32](#evidence) | 两种扫速的预检与独立示例 | `python -m examples.guide.data.scanrate` 替换 `scanrate.json` |

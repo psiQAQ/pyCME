@@ -2520,5 +2520,135 @@
     "issued": {"date-parts": [[2016]]},
     "container-title": "arXiv:1602.07068v1",
     "URL": "https://arxiv.org/abs/1602.07068v1"
+  },
+  {
+    "id": "trajectory-fp",
+    "type": "webpage",
+    "title": "Floating Point and IEEE 754 Compliance for NVIDIA GPUs",
+    "author": [
+      {
+        "literal": "NVIDIA"
+      }
+    ],
+    "publisher": "CUDA Documentation, §§2.2–2.3",
+    "URL": "https://docs.nvidia.com/cuda/floating-point/index.html"
+  },
+  {
+    "id": "trajectory-growth",
+    "type": "chapter",
+    "title": "The Lyapunov Characteristic Exponents and Their Computation",
+    "author": [
+      {
+        "literal": "Charalampos Skokos"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2010
+        ]
+      ]
+    },
+    "container-title": "Lecture Notes in Physics",
+    "volume": "790",
+    "page": "63–135",
+    "DOI": "10.1007/978-3-642-04458-8_2"
+  },
+  {
+    "id": "trajectory-chaos",
+    "type": "article-journal",
+    "title": "Characterization of spatiotemporal chaos in a Kerr optical frequency comb and in all fiber cavities",
+    "author": [
+      {
+        "literal": "Z. Liu"
+      },
+      {
+        "literal": "M. Ouali"
+      },
+      {
+        "literal": "S. Coulibaly"
+      },
+      {
+        "literal": "M. G. Clerc"
+      },
+      {
+        "literal": "M. Taki"
+      },
+      {
+        "literal": "M. Tlidi"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "container-title": "Optics Letters",
+    "volume": "42",
+    "issue": "6",
+    "page": "1063–1066",
+    "DOI": "10.1364/OL.42.001063"
+  },
+  {
+    "id": "trajectory-shift",
+    "type": "article-journal",
+    "title": "Phase and intensity control of dissipative Kerr cavity solitons",
+    "author": [
+      {
+        "literal": "Miro Erkintalo"
+      },
+      {
+        "literal": "Stuart G. Murdoch"
+      },
+      {
+        "literal": "Stéphane Coen"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2022
+        ]
+      ]
+    },
+    "container-title": "Journal of the Royal Society of New Zealand",
+    "volume": "52",
+    "page": "149–167",
+    "DOI": "10.1080/03036758.2021.1900296"
+  },
+  {
+    "id": "trajectory-imaging",
+    "type": "article-journal",
+    "title": "Panoramic-reconstruction temporal imaging for seamless measurements of slowly-evolved femtosecond pulse dynamics",
+    "author": [
+      {
+        "literal": "Bowen Li"
+      },
+      {
+        "literal": "Shu-Wei Huang"
+      },
+      {
+        "literal": "Yongnan Li"
+      },
+      {
+        "literal": "Chee Wei Wong"
+      },
+      {
+        "literal": "Kenneth K. Y. Wong"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "container-title": "Nature Communications",
+    "volume": "8",
+    "page": "61",
+    "DOI": "10.1038/s41467-017-00093-7"
   }
 ]

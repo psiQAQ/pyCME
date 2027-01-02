@@ -22,7 +22,7 @@ def test_book_matches_public_examples():
     assert index == json.loads(Path("build/site/guide/script-index.json").read_text(encoding="utf-8"))
     assert len(index["examples"]) == 60 and len(TITLES) == 56
     assert {x["preset"] for x in index["examples"] if "preset" in x} == set(TITLES)
-    assert len(index["scripts"]) == 32
+    assert len(index["scripts"]) == 33
     assert len(index["chapters"]) == 55
     assert len(index["snippets"]) == 16
     for item in index["examples"]:

@@ -36,7 +36,15 @@
 
 若用刚下载的文件，将脚本路径改成 `.\dynamics.py`。macOS 或 Linux 使用 `./.venv/bin/python`。成功时标准输出采用 JavaScript 对象表示法（JavaScript Object Notation，JSON），`status` 为 `completed`。打开 `results/yu/dyn-yu.svg` 和 `dyn-yu.csv`，对照 [E09](chapters/cases/E09-lab.md) 中非泵模功率的振荡。加 `--full` 可复核 321 模，换一个输出目录保留上次结果。标有 `--backend cuda` 的示例需要对应内核，可改为 `--backend cpu`。
 
-**Agent 入口**　读取 [script-index.json](script-index.json)，路径相对仓库根目录。`chapters` 中用 `files["zh-CN"]` 或 `files["en"]` 读章节和实验。`examples` 含 60 个单次输入。`scripts` 列出 3 条单次调用、2 组续算与采样对照和 27 组实算图的 `path`、`args`、`figure`、`table`、`fields` 等可用字段。`snippets` 另含 16 段正文示例的源码，可在对应代码块上方直接导出。先核对参数，再单独启动脚本，保存返回码、标准错误和读数。比较历史大表前先核对协议。
+**Agent 入口**　读取 [script-index.json](script-index.json)，路径相对仓库根目录。`chapters` 中用 `files["zh-CN"]` 或 `files["en"]` 读章节和实验。`examples` 含 60 个单次输入。`scripts` 列出 3 条单次调用、2 组续算与采样对照和 28 组实算图的 `path`、`args`、`figure`、`table`、`fields`、`trace` 等可用字段。`snippets` 另含 16 段正文示例的源码，可在对应代码块上方直接导出。先核对参数，再单独启动脚本，保存返回码、标准错误和读数。比较历史大表前先核对协议。
+
+**比较 CPU 与 GPU 的完整轨迹。** 打开 [18.8 节](chapters/18.md)的 `sweep-sensitivity`。[试验表](data/reproduction/trajectory-trials.csv)给出每次扫频的阶段与读数，[逐帧表](data/reproduction/trajectory.csv)记录 4,761 个原始差值。只在两个后端均检出单孤子的稳定窗口提供固定平移后的差值。两张表分别对应索引中的 `table` 和 `trace`。
+
+用[复算脚本](scripts/trajectory.py)和[已配置的 CUDA 环境](../../docs/cuda.md)在源码根目录运行。用 `--device 1` 选择另一张可用显卡。只用 CPU 时省去 `--backend cuda`，可单独复算微扰和增长率。省去 `--full` 跳过半步长和八组额外初场。每次为 `--out` 指定新目录。
+
+```powershell
+.\.venv\Scripts\python.exe examples/guide/scripts/trajectory.py --backend cuda --full --out results/trajectory
+```
 
 教材公开供学习和研究使用。附录 J 的图目与各图注标明作者、来源、原图号、许可和改动。[论文原图](references/papers.json)沿用[知识共享署名 4.0（Creative Commons Attribution 4.0，CC BY 4.0）](https://creativecommons.org/licenses/by/4.0/)，程序采用的麻省理工学院许可（Massachusetts Institute of Technology License，MIT 许可）不适用于这些原图。其余比较采用独立推导、计算、示意或有出处的读数，具体条件见各实验。
 

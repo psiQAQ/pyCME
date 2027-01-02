@@ -24,8 +24,8 @@ def test_export_commands_select_the_backend_used_for_the_book_figures():
         backend = args[args.index("--backend")+1] if "--backend" in args else "cpu"
         with (root/entry["table"]).open(encoding="utf-8", newline="") as source:
             recorded = {row["backend"] for row in csv.DictReader(source)}
-        # E02 also runs a CPU adaptive control in the same script.
-        expected = {"cpu", backend} if entry["id"] == "E02-steps" else {backend}
+        # These studies retain both backends, including the CPU control.
+        expected = {"cpu", backend} if entry["id"] in ("E02-steps", "sweep-sensitivity") else {backend}
         assert recorded == expected, entry["id"]
 
 

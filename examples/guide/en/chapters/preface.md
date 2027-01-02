@@ -91,7 +91,7 @@ Numbers can refer to different objects. Search for [E05.3](#step-E05-3) to reach
 - **[15　Aliasing and padding](#numerics)**　Construct an alias and check the fast Fourier transform (FFT) against direct summation. Prerequisites · [8](#cme), [10](#transform)  →  [16](#integration)
 - **[16　Time stepping](#integration)**　Separate amplitude and phase errors on one decaying mode. Prerequisites · [4](#cavity), [8](#cme), [15](#numerics)  →  [17](#observations)
 - **[17　Observables](#observations)**　Read spectrum, width, output and phase from one frame. Prerequisites · [3](#seven), [5](#ports), [10](#transform), [15](#numerics)  →  [18](#start)
-- **[18　Fixed-power sweep](#start)**　Locate the stop and final frame and identify the controls. Prerequisites · [11](#units), [14](#turing), [16](#integration), [17](#observations)  →  [19](#pulse)
+- **[18　Fixed-power sweep](#start)**　Locate the stop and final frame, then [compare fields from the same initial state frame by frame](#step-18-8). Prerequisites · [11](#units), [14](#turing), [16](#integration), [17](#observations)  →  [19](#pulse)
 
 <!-- close -->
 

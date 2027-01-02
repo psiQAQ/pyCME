@@ -16,7 +16,8 @@
   "captions": {
     "two-sources": "Edit pump 2 and preview pumps 2 and 3. The blue row at T = 2.37 lies on step 474 between samples at 2.35 and 2.40. Keep its time and follow each dashed line to switch-off.",
     "two-crossings": "Pump 1 crosses zero detuning for the second time. The 2/2 indicator selects the later of two candidate frames. The vertical line on the local time trace marks frame 131 at T = 6.5. Pump 2 has input power 0.36 and intracavity mode 2 has normalized intensity about 0.209813.",
-    "solitonPath": "One continuous sweep from seed 54. Switch runs and select a stage to compare the frames picked by the same criteria. Below, the solid trace includes the pump and the dashed one excludes it.",
+    "trajectoryTrace": "Frame-by-frame trajectory sensitivity. The solid line tracks the raw relative field difference and the dashed line the relative cavity energy difference. The 81 nearby samples use a base-10 logarithm with a display floor of −16. The readout retains the original values.",
+    "solitonPath": "One continuous sweep from seed 5. Switch runs and select a stage to compare the frames picked by the same criteria. Below, the solid trace includes the pump and the dashed one excludes it.",
     "solitonRecovery": "Hold the drive at the single-soliton frame. Remove angular translation only, preserving the phase difference relative to the pump. Readings cover all 201 frames in the final window.",
     "solitonCapture": "Pair identical initial fields. Choose a trial to inspect both five-stage decisions. Unresolved cases remain in the denominator.",
     "breathing": "Scrub slow time to compare the waveform and spectrum of one frame. Phase measurements use the full analysis interval. Playback shows a subset of the last frames.",
