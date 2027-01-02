@@ -93,14 +93,15 @@ for (const lang of ['en', 'zh']) {
     assert.ok(ids.has('gpu-requirements'));
     assert.ok(hrefs.includes('https://github.com/psiQAQ/pyCME/blob/main/docs/'+(lang==='en'?'en/':'')+'cuda.md'));
     assert.ok(html.includes('GeForce RTX 4070 Ti SUPER') && html.includes('8.9'));
-    for (const version of ['1.0.0', '1.1.0']) assert.ok(html.includes(version));
+    assert.ok(html.includes('1.1.0'));
+    assert.doesNotMatch(html, /Release 1\.0\.0 has two builds|已发布的 1\.0\.0 有两个程序包|Pending|待验收/);
     assert.equal(gpuRows.length, 4);
-    const pending = lang === 'en' ? /Pending/ : /待验收/;
+    const passed = lang === 'en' ? /^Passed$/ : /^通过$/;
     for (const [i, [series, capability, source, zip]] of [
-      ['20', '7.5', /RTX 2060/, pending],
+      ['20', '7.5', /RTX 2060/, passed],
       ['30', '8.6', /No hardware test|尚未实卡测试/, /Awaiting hardware|待有实卡后补测/],
-      ['40', '8.9', /RTX 4070 Ti SUPER/, pending],
-      ['50', '12.0', /RTX 5090/, /Not planned|本版不安排/],
+      ['40', '8.9', /RTX 4070 Ti SUPER/, passed],
+      ['50', '12.0', /RTX 5090/, /^Not tested$|^未测试$/],
     ].entries()) {
       const [device, sourceTest, zipTest] = gpuRows[i];
       assert.ok(device.includes('RTX ' + series) && device.includes(capability));
