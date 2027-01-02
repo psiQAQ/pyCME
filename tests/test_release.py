@@ -43,6 +43,8 @@ def test_web_sweep_matches_the_book_and_the_default_project():
 def test_public_lock_matches_build_version_and_pypi():
     root = Path(__file__).resolve().parents[1]
     project = tomllib.loads((root / "pyproject.toml").read_text("utf-8"))["project"]
+    import pycme
+    assert pycme.__version__ == __version__
     entries = tomllib.loads((root / "uv.lock").read_text("utf-8"))["package"]
     public = [p for p in entries if p["name"] == project["name"]]
     assert [p["version"] for p in public] == [project["version"]] == [__version__]

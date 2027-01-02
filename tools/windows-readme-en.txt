@@ -1,4 +1,4 @@
-pyCME 1.0.0 · Windows x64
+pyCME 1.1.0 · Windows x64
 
 Getting started
 
@@ -82,3 +82,20 @@ For exit 1 inspect error in report.json. For exit 2 check the arguments,
 permissions and output path. Scientific interpretation and convergence
 are covered separately in the textbook. BUILD.json and binaries.json
 identify the application revision, environment and native libraries.
+
+Optional GPU check
+
+Keep the original program ZIP. In PowerShell, open the folder containing
+pyCME.exe. Adjust the ZIP path. Choose a new output folder outside the app.
+
+.\test-gpu.ps1 -Device 0 -Archive ..\pyCME-1.1.0-windows-x64.zip -Output "..\GPU 0"
+
+If local policy blocks scripts, keep that policy and run the executable.
+$p = Start-Process .\pyCME.exe -ArgumentList '--self-test-gpu "..\GPU 0" --device 0 --archive "..\pyCME-1.1.0-windows-x64.zip"' -WindowStyle Hidden -Wait -PassThru
+$p.ExitCode
+
+The check compares the installed files with the ZIP, runs both FFT methods
+at 15 mode counts, then verifies the sweep and short holds. Read summary.md
+and report.json. The raw, unaligned CPU and GPU errors are in trajectory.csv
+and trajectory.svg. Full trajectories can diverge even when the short
+comparisons and observable checks pass.

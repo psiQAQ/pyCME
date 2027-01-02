@@ -14,6 +14,7 @@ from .pumps import Node, Pump, Program
 from .sampling import Sampling
 from .solve import Trajectory, solve
 from .simulation import Simulation, RunResult
+from .version import __version__
 
 
 def example(preset, **options):

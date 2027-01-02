@@ -1,4 +1,4 @@
-pyCME 1.0.0 · Windows x64
+pyCME 1.1.0 · Windows x64
 
 使用前请阅读 COMPONENTS.txt 和 NOTICE.txt 中的第三方组件条款。
 核对同名 .zip.sha256 后，完整解压 ZIP。保留 pyCME.exe 旁边的 _internal 目录。
@@ -63,3 +63,18 @@ $p.ExitCode
 
 本包未签名。请保持系统安全功能开启。
 应用源码版本、构建环境和运行库清单见 BUILD.json、binaries.json 和 NOTICE.txt。
+
+可选的显卡自检
+
+请保留原始程序 ZIP，在 pyCME.exe 所在目录打开 PowerShell，按实际位置指定
+原始压缩包。输出目录必须在程序目录之外，且尚未创建。
+
+.\test-gpu.ps1 -Device 0 -Archive ..\pyCME-1.1.0-windows-x64.zip -Output "..\显卡 0"
+
+如脚本策略限制执行，请保留策略，直接运行程序的自检入口。
+$p = Start-Process .\pyCME.exe -ArgumentList '--self-test-gpu "..\显卡 0" --device 0 --archive "..\pyCME-1.1.0-windows-x64.zip"' -WindowStyle Hidden -Wait -PassThru
+$p.ExitCode
+
+自检会逐项核对解压文件，运行 15 种模式窗的两种 FFT 算法，并检查默认扫频
+和短时间停扫。阅读 summary.md 和 report.json。trajectory.csv 和 trajectory.svg
+保留未对齐的 CPU 与 GPU 全程误差。短时和物理量检查通过时，全程复场仍可能分离。
