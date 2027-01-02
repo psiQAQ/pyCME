@@ -29,6 +29,67 @@ def test_export_commands_select_the_backend_used_for_the_book_figures():
         assert recorded == expected, entry["id"]
 
 
+def test_sweep_diagnostic_keeps_one_rotation_and_preserves_global_phase():
+    from examples.guide.scripts.trajectory import compare_fields, fit_turns, relative
+
+    mu = np.arange(-4, 5)
+    a = np.exp(-0.2*mu**2).astype(complex)
+    turns = -.47321991
+    b = a*np.exp(-2j*np.pi*mu*turns)
+    displacement = fit_turns(a, b, mu)
+    assert abs(displacement-turns) < 1e-14
+    fixed = np.exp(2j*np.pi*mu*displacement)
+    assert relative(a, b*fixed) < 1e-14
+    assert relative(a, 1j*b*fixed) == pytest.approx(np.sqrt(2))
+    shifted = np.array([b, b, b*np.exp(.2j*mu)])
+    base = np.tile(a, (3, 1))
+    t = np.array([192., 197., 202.])
+    result, data = compare_fields(t, mu, base, shifted, np.ones(3), np.ones(3), True)
+    assert result["stable"]["turns"] == pytest.approx(turns)
+    assert result["stable"]["max_aligned"] > 0.1  # Last frame has drifted.
+    assert result["stable"]["max_modal"] < 1e-14
+    assert data["aligned_L2"][1] < 1e-14 and data["raw_L2"][1] > 1
+    # No pulse fit when either backend misses the single-soliton criterion.
+    result, data = compare_fields(t, mu, base, base, np.ones(3), np.ones(3), False)
+    assert result["stable"] is None and result["first_above_1e_6_T"] is None
+    assert all(v is None for v in data["aligned_L2"])
+
+
+def test_published_sweep_trace_and_paired_counts_match_chapter_18():
+    # Audit this particular data set. New hardware has no required crossing or seed count.
+    folder = Path("examples/guide/data/reproduction")
+    data = np.genfromtxt(folder/"trajectory.csv", delimiter=",", names=True)
+    np.testing.assert_allclose(data["T"], np.arange(4761)*.05, rtol=0, atol=1e-12)
+    for name in ("raw_L2", "modal_L2", "relative_energy"):
+        assert np.isfinite(data[name]).all() and np.all(data[name] >= 0)
+    raw = data["raw_L2"]
+    assert raw[0] == 0
+    assert data["T"][raw > 1e-6][0] == pytest.approx(51.15)
+    assert data["T"][raw.argmax()] == pytest.approx(90.25)
+    assert raw.max() == pytest.approx(1.59710, rel=5e-6)
+    stable = np.isfinite(data["aligned_L2"])
+    np.testing.assert_array_equal(np.flatnonzero(stable), np.arange(3840, 4041))
+    assert raw[stable].max() == pytest.approx(.193145, rel=1e-5)
+    assert data["aligned_L2"][stable].max() == pytest.approx(1.124e-11, abs=1e-14)
+
+    with (folder/"trajectory-trials.csv").open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) == 36
+    for k, backend, missed, complete in [(20, "cpu", {1002, 1006}, 5), (20, "cuda", {1001}, 4),
+                                          (40, "cpu", {1002}, 5), (40, "cuda", {1000, 1004}, 3)]:
+        trials = {int(r["seed"]): r for r in rows if int(r["K"]) == k and r["backend"] == backend}
+        assert trials.keys() == {5, *range(1000, 1008)}
+        assert trials.pop(5)["complete"] == "1"
+        assert {s for s, r in trials.items() if r["single"] != "detected"} == missed
+        assert sum(int(r["complete"]) for r in trials.values()) == complete
+        for r in trials.values():
+            assert float(r["h"])*k == pytest.approx(.05)
+            assert int(r["steps"]) == 4760*k and int(r["frames"]) == 4761
+            assert bool(int(r["captured"])) == (r["single"] == "detected")
+            stages = ("primary", "mi", "breather", "single", "off")
+            assert bool(int(r["complete"])) == all(r[name] == "detected" for name in stages)
+
+
 def test_scan_rate_example_pairs_initial_fields_and_hold_clocks():
     from examples.guide.data.scanrate import prepare, single_region
 
