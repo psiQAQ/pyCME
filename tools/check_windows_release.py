@@ -189,9 +189,13 @@ def run_check(work, option, timeout, *, gpu=False):
         raise RuntimeError(report)
     if gpu:
         # Standard hosted Windows runners have no compatible NVIDIA driver.
-        if (status != 1 or report["status"] != "failed" or list(out.glob("*.h5"))
-                or not re.search(r"nvcuda|CUDA_ERROR_NO_DEVICE|CUDA_ERROR_SYSTEM_DRIVER_MISMATCH|"
-                                 r"CUDA_ERROR_INSUFFICIENT_DRIVER|libcuda|CUDA driver library", report["error"], re.I)):
+        missing_driver = re.search(
+            r"nvcuda|CUDA_ERROR_NO_DEVICE|CUDA_ERROR_SYSTEM_DRIVER_MISMATCH|"
+            r"CUDA_ERROR_INSUFFICIENT_DRIVER|libcuda|CUDA driver library|"
+            r'cuInit: "cuda" is an NVIDIA driver library and can only be found via system search\.',
+            report.get("error", ""), re.I,
+        )
+        if status != 1 or report["status"] != "failed" or list(out.glob("*.h5")) or not missing_driver:
             raise RuntimeError(report)
         print("Expected rejection without a driver:", report["error"])
         return

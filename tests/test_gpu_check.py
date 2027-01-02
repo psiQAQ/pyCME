@@ -106,6 +106,39 @@ def test_missing_sweep_stage_retains_the_completed_pair_as_a_diagnostic(tmp_path
     assert report["long_trajectory"]["max_relative_l2"] == pytest.approx(2.)
 
 
+def test_hosted_gpu_rejection_recognizes_missing_driver_only(tmp_path, monkeypatch):
+    from contextlib import nullcontext
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "tools"))
+    import check_windows_release as release
+
+    message = ('CUDA cuInit: "cuda" is an NVIDIA driver library and can only be found via '
+               'system search. Ensure the NVIDIA display driver is installed.')
+    report = dict(status="failed", frozen=True, worker_stopped=True, error=message)
+
+    def launch(command, **kwargs):
+        folder = command[2]
+        folder.mkdir()
+        if partial:
+            (folder / "unexpected.h5").touch()
+        (folder / "report.json").write_text(json.dumps(report), encoding="utf-8")
+        return nullcontext(SimpleNamespace(pid=1, wait=lambda timeout: 1))
+
+    monkeypatch.setattr(release.subprocess, "Popen", launch)
+    partial = False
+    release.run_check(tmp_path, "--self-test", 30, gpu=True)
+    invalid = [('CUDA cuInit: missing cuda.bindings.driver', False), ('CUDA cuInit: kernel mismatch', False),
+               (message.replace('"cuda"', '"nvml"'), False), (message, True)]
+    for number, (failure, partial) in enumerate(invalid):
+        work = tmp_path / str(number)
+        work.mkdir()
+        report["error"] = failure
+        with pytest.raises(RuntimeError):
+            release.run_check(work, "--self-test", 30, gpu=True)
+
+
 @pytest.fixture
 def windows_candidate(tmp_path, monkeypatch):
     from pathlib import Path
