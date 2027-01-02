@@ -4,21 +4,21 @@
 
 ## v1.1.0
 
-**Released 2027-01-02.** The [Windows ZIP](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0) passed [GitHub Actions checks](https://github.com/psiQAQ/pyCME/actions/runs/53274040519). The same file passed on the RTX 2060 under Windows 10 and the RTX 4070 Ti SUPER under Windows 11.
+**Released 2027-01-02.** The [Windows ZIP](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0) passed [GitHub Actions checks](https://github.com/psiQAQ/pyCME/actions/runs/53274040519). The same ZIP passed on a GeForce RTX 20 series card under Windows 10 and an RTX 40 series card under Windows 11.
 
 - The Windows build produces one portable application with English and Chinese offline textbooks. It defaults to the central processing unit (CPU). The matching Qt sources are distributed separately.
 - Select a graphics processing unit (GPU) by its visible index in the desktop, command-line interface or Python. The NVIDIA Compute Unified Device Architecture (CUDA) backend loads a matching kernel for compute capability 7.5, 8.6, 8.9 or 12.0 through the driver. CuPy is optional for a standalone benchmark.
-- Windows source tests passed on the RTX 2060, RTX 4070 Ti SUPER and RTX 5090. The RTX 5090 ran on Windows Server 2022 with driver 610.47. Its results cover source only. The RTX 30 series kernel (`sm_86`) compiled successfully. Hardware testing will follow when a card is available.
+- Windows source tests passed on one consumer GPU from each of the NVIDIA GeForce RTX 20, 40 and 50 series. The RTX 50 series test covered source only. The RTX 30 series kernel (`sm_86`) compiled successfully. Hardware testing will follow when a card is available.
 - Runtime records include the selected device, driver interface, binding version and kernel identifier. Older results remain readable without a GPU.
 - [GPU checks](docs/en/cuda.md) cover 15 mode counts, both Fourier methods, the five-stage sweep and short holds. They check observables across backends and report the first crossing and maximum field difference as a separate trajectory sensitivity diagnostic.
 
 ## v1.1.0 中文版
 
-**2027-01-02 正式发布。** [Windows 通用包](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0)已通过 [GitHub Actions 自动检查](https://github.com/psiQAQ/pyCME/actions/runs/53274040519)。同一份 ZIP 在 Windows 10 的 RTX 2060 和 Windows 11 的 RTX 4070 Ti SUPER 上通过实卡验收。
+**2027-01-02 正式发布。** [Windows 通用包](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0)已通过 [GitHub Actions 自动检查](https://github.com/psiQAQ/pyCME/actions/runs/53274040519)。同一份 ZIP 在 Windows 10 的 GeForce RTX 20 系和 Windows 11 的 RTX 40 系显卡上通过验收。
 
 - Windows 构建生成一份通用便携程序，包含中英文离线教材。首次启动默认使用中央处理器（central processing unit，CPU）。Qt 对应源码另行提供。
 - 桌面、命令行和 Python 可按可见编号选择图形处理器（graphics processing unit，GPU）。NVIDIA 统一计算设备架构（Compute Unified Device Architecture，CUDA）后端通过驱动加载计算能力 7.5、8.6、8.9 或 12.0 对应的内核。仅独立性能对照可选用 CuPy。
-- Windows 源码实测已在 RTX 2060、RTX 4070 Ti SUPER 和 RTX 5090 上通过。RTX 5090 使用 Windows Server 2022 和驱动 610.47，本版仅验证源码。RTX 30 系内核（`sm_86`）已编译，尚未实卡测试，待有资源后补测。
+- 本次从英伟达 GeForce RTX 20、40、50 系消费级显卡中各选一张，均通过 Windows 源码自检。50 系本版仅验证源码。RTX 30 系内核（`sm_86`）已编译，尚未实卡测试，待有资源后补测。
 - 结果记录设备号、驱动接口、绑定版本和内核标识。无显卡的电脑仍能读取旧结果。
 - [显卡自检](docs/cuda.md)覆盖 15 种模式数、两种傅里叶算法、五阶段扫频和短时停扫，核对两端的物理观测量。轨迹敏感性另列首次越线和最大复场差及其时刻。
 
@@ -64,7 +64,7 @@ Earlier development builds were never published as GitHub Releases. Their featur
 
 ### Science and learning
 
-- Use double-precision direct summation or dealiased FFT on the CPU with RK4 or DOP853. The optional Windows GPU backend uses CuPy and precompiled CUDA kernels for selected RK4 windows on the RTX 4070 Ti SUPER. E02 retains its CPU DOP853 reference and adds a 101-mode CPU/GPU RK4 sweep. Open **Help → GPU mode counts and FFT** to compare measured costs.
+- Use double-precision direct summation or dealiased FFT on the CPU with RK4 or DOP853. The optional Windows GPU backend uses CuPy and precompiled CUDA kernels for selected RK4 windows on an RTX 40 series card. E02 retains its CPU DOP853 reference and adds a 101-mode CPU/GPU RK4 sweep. Open **Help → GPU mode counts and FFT** to compare measured costs.
 - Work through [32 chapters, five literature studies and ten appendices](examples/guide/README.md) with equations, interactive data, exercises and A4 printing. The two self-contained editions live in `examples/guide/en/` and `examples/guide/zh/` after building.
 - The [fixed-power sweep](docs/en/fixed-power.md) ends with a single pulse for the specified seed 42 run. Thermal effects are outside this model. In a [32-seed E02 RK4 comparison](docs/en/cuda.md#e02), all final peak counts matched. None of the 32 full complex trajectories passed the relative 10⁻⁶ check. E03 trajectories remain sensitive to time step and mode count. E04 retains unresolved points.
 
@@ -85,7 +85,7 @@ Earlier development builds were never published as GitHub Releases. Their featur
 
 ### 数值研究与学习
 
-- CPU 支持双精度直接求和、去混叠 FFT、RK4 和 DOP853。Windows GPU 版使用 CuPy 和预编译 CUDA 核，覆盖 RTX 4070 Ti SUPER 上的指定 RK4 模式窗口。E02 保留 CPU DOP853 参考，新增 101 模 CPU/GPU RK4 扫频。“帮助 → GPU 模式数与 FFT”提供模式选择和实测对照。
+- CPU 支持双精度直接求和、去混叠 FFT、RK4 和 DOP853。Windows GPU 版使用 CuPy 和预编译 CUDA 核，在一张 RTX 40 系显卡上验证了指定 RK4 模式窗口。E02 保留 CPU DOP853 参考，新增 101 模 CPU/GPU RK4 扫频。“帮助 → GPU 模式数与 FFT”提供模式选择和实测对照。
 - [32 章、五组文献实验和十份附录](examples/guide/README_zh.md)包含推导、交互数据、练习与 A4 打印。中英文离线教材分别生成到 `examples/guide/zh/` 和 `examples/guide/en/`，可以单独复制使用。
 - [固定功率扫频](docs/fixed-power.md)的种子 42 案例在末段出现单脉冲。模型不含热效应。[E02 的 32 个种子 CPU/GPU RK4 对照](docs/cuda.md#e02)中，末态峰数全部相同，逐条全程复场均未通过相对误差 10⁻⁶ 的检查。E03 的逐条结果仍对时间步长和模式窗口敏感。E04 保留未定工作点。
 

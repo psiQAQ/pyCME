@@ -217,7 +217,7 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("--exercise", action="store_true", help="Run on a Windows runner without a GPU")
     parser.add_argument("--reports", type=Path, nargs=len(WINDOWS_TEST_GPUS), metavar="REPORT",
-                        help="Verify local RTX 2060 and RTX 4070 Ti SUPER reports against the same ZIP in either order")
+                        help="Verify reports from the designated RTX 20 and 40 series cards against the same ZIP")
     args = parser.parse_args()
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, cwd=ROOT).strip()
     if args.exercise:

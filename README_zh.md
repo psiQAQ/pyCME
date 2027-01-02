@@ -42,12 +42,12 @@ pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程�
 
 | GeForce 系列 | 计算能力 | Windows 源码实测 | 1.1.0 最终程序包 |
 |---|---|---|---|
-| RTX 20 | 7.5 | RTX 2060 通过（Windows 10） | RTX 2060 通过 |
+| RTX 20 | 7.5 | 通过（Windows 10） | 通过 |
 | RTX 30 | 8.6 | 内核已编译，尚未实卡测试 | 待有实卡后补测 |
-| RTX 40 | 8.9 | RTX 4070 Ti SUPER 通过（Windows 11） | RTX 4070 Ti SUPER 通过 |
-| RTX 50 | 12.0 | RTX 5090 通过（Windows Server 2022） | 未在 RTX 5090 上测试 |
+| RTX 40 | 8.9 | 通过（Windows 11） | 通过 |
+| RTX 50 | 12.0 | 通过（Windows Server 2022） | 未测试 |
 
-同一份 ZIP 已通过 [GitHub Actions 自动检查](https://github.com/psiQAQ/pyCME/actions/runs/53274040519)及表中两张显卡的验收。实测仅覆盖表中列出的型号。需要旧版 CPU、GPU 分包时，可前往 [1.0.0 下载页](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0)。
+本次从英伟达（NVIDIA）GeForce RTX 20、40、50 系消费级显卡中各选一张进行源码实测。同一份 ZIP 已通过 [GitHub Actions 自动检查](https://github.com/psiQAQ/pyCME/actions/runs/53274040519)及 20、40 系实卡验收。50 系仅测了源码。旧版 CPU、GPU 分包见 [1.0.0 下载页](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0)。
 
 在下载目录打开 PowerShell，按实际文件名核对 256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）的校验值。
 

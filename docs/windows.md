@@ -4,7 +4,7 @@
 
 [下载 1.1.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0)。中央处理器（central processing unit，CPU）和图形处理器（graphics processing unit，GPU）共用一个 102.56 MiB（mebibyte，1 MiB 为 1,048,576 字节）的程序包，首次启动默认使用 CPU。程序未签名，请保留系统安全检查。256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）用于核对文件完整性。
 
-**1.1.0 的验证范围。** 同一份 ZIP 已通过 [GitHub Actions 自动检查](https://github.com/psiQAQ/pyCME/actions/runs/53274040519)、Windows 10 的 RTX 2060 和 Windows 11 的 RTX 4070 Ti SUPER 实卡验收。两张卡和 Windows Server 2022 的 RTX 5090 均通过了[源码自检](cuda.md)。RTX 5090 仅测了源码。RTX 30 系已提供编译内核，尚未实卡测试，待有资源后补测。
+**1.1.0 的验证范围。** 从英伟达（NVIDIA）GeForce RTX 20、40、50 系消费级显卡中各选一张，均通过 Windows [源码自检](cuda.md)。同一份 ZIP 已通过 [GitHub Actions 自动检查](https://github.com/psiQAQ/pyCME/actions/runs/53274040519)，并在 Windows 10 的 20 系和 Windows 11 的 40 系显卡上通过验收。50 系仅测了源码。30 系内核已随包提供，尚未实卡测试，待有资源后补测。
 
 使用或转发便携版前，请阅读[第三方组件条款](../tools/windows-components.txt)。微软运行库与可选的 NVIDIA 统一计算设备架构（Compute Unified Device Architecture，CUDA）组件的条款各自适用于相应组件。Qt 及其 Python 绑定的对应源码和动态库替换方法也列在该文件中。pyCME 自身的源码继续采用 [麻省理工学院（Massachusetts Institute of Technology，MIT）许可证](../LICENSE)。
 
@@ -45,12 +45,12 @@ npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-f
 
 ### 核对同一份程序包的两份实卡报告
 
-GitHub Actions 用 `--exercise` 运行 CPU 自检、三泵浦与续算、56 个预设和五阶段扫频，检查无可用驱动时 GPU 请求会明确失败。要核对 1.1.0 的实卡结果，先在 RTX 2060 和 RTX 4070 Ti SUPER 上分别用同一份 ZIP [运行显卡自检](#复核程序运行)。把两份 `report.json` 保存在 `dist` 之外，在构建该 ZIP 的 Git 提交下运行以下命令。将示例路径换成实际位置。
+GitHub Actions 用 `--exercise` 运行 CPU 自检、三泵浦与续算、56 个预设和五阶段扫频，检查无可用驱动时 GPU 请求会明确失败。要核对 1.1.0 的实卡结果，在指定的 RTX 20 系和 40 系实卡上分别用同一份 ZIP [运行显卡自检](#复核程序运行)。发布校验器会核对两台验收设备的具体型号。把两份 `report.json` 保存在 `dist` 之外，在构建该 ZIP 的 Git 提交下运行以下命令。将示例路径换成实际位置。
 
 ```powershell
-$rtx2060 = '.\reports\2060\report.json'
-$rtx4070 = '.\reports\4070-ti-super\report.json'
-.\.venv\Scripts\python.exe -B tools/check_windows_release.py dist --reports $rtx2060 $rtx4070
+$series20 = '.\reports\rtx-20\report.json'
+$series40 = '.\reports\rtx-40\report.json'
+.\.venv\Scripts\python.exe -B tools/check_windows_release.py dist --reports $series20 $series40
 ```
 
 报告顺序不限。校验器会核对程序包摘要、提交、显卡型号、内核和数值结果。两张卡均通过时退出码为 0。源码报告、重复型号或其他版本的报告会被拒绝。更换 ZIP 后需在两张卡上重测。机器报告只保留在本地。

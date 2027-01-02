@@ -10,12 +10,12 @@ The [Windows 1.1.0 package](windows.md) defaults to the central processing unit 
 
 | GeForce series | Compute capability | Compiled kernel | Windows source self-test | Final 1.1.0 ZIP |
 |---|---|---|---|---|
-| RTX 20 | 7.5 | `sm_75` | Passed on RTX 2060, Windows 10, driver 531.79 | Passed on RTX 2060 |
+| RTX 20 | 7.5 | `sm_75` | Passed, Windows 10, driver 531.79 | Passed |
 | RTX 30 | 8.6 | `sm_86` | No hardware test yet | Deferred until hardware is available |
-| RTX 40 | 8.9 | `sm_89` | Passed on RTX 4070 Ti SUPER, Windows 11, driver 572.83 | Passed on RTX 4070 Ti SUPER |
-| RTX 50 | 12.0 | `sm_120` | Passed on RTX 5090, Windows Server 2022, driver 610.47 | Not tested on RTX 5090 |
+| RTX 40 | 8.9 | `sm_89` | Passed, Windows 11, driver 572.83 | Passed |
+| RTX 50 | 12.0 | `sm_120` | Passed, Windows Server 2022, driver 610.47 | Not tested |
 
-The [1.1.0 ZIP](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0) includes all four kernels. The same archive passed [GitHub Actions](https://github.com/psiQAQ/pyCME/actions/runs/53274040519) and the two hardware checks listed above. Both GPUs passed all 30 mode-window and algorithm combinations and the five-stage sweep. The maximum relative field error across the short holds was 1.77e-08. Hardware results apply to the listed models and drivers. [Release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) has separate downloads. Its GPU build requires device 0 with compute capability 8.9.
+The [1.1.0 ZIP](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0) includes all four kernels. The same archive passed [GitHub Actions](https://github.com/psiQAQ/pyCME/actions/runs/53274040519) and the two hardware checks listed above. Both GPUs passed all 30 mode-window and algorithm combinations and the five-stage sweep. The maximum relative field error across the short holds was 1.77e-08. We tested one NVIDIA GeForce consumer GPU per series with a passing result. The figures below apply to those devices and drivers. [Release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) has separate downloads. Its GPU build requires device 0 with compute capability 8.9.
 
 Look up the exact model in [NVIDIA’s device table](https://developer.nvidia.com/cuda/gpus). With the NVIDIA driver installed, run this in PowerShell to list the hardware. CUDA can number visible devices differently on a multi-card system. For a source build, `python -m pycme cuda-info` below checks the actual device and kernel.
 
@@ -48,9 +48,9 @@ The [v1.0.0 comparison](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) use
 
 ### Dark pulses in the source edition
 
-In [E06–E08](projects.md#rebuild-a-frame-at-a-jump), E07 applies prescribed shifts to the same mode family while keeping a continuous field on the GPU. It does not evolve a second family. An earlier comparison of 21 presets on CPU and RTX 4070 Ti SUPER found a maximum framewise relative field L² difference within 1.36×10⁻¹², without alignment. The table also refers to that earlier version.
+In [E06–E08](projects.md#rebuild-a-frame-at-a-jump), E07 applies prescribed shifts to the same mode family while keeping a continuous field on the GPU. It does not evolve a second family. An earlier comparison of 21 presets on the CPU and an RTX 40 series GPU found a maximum framewise relative field L² difference within 1.36×10⁻¹², without alignment. The table also refers to that earlier version.
 
-Wall times on an i5-13600KF and RTX 4070 Ti SUPER include all segments and result readback from prepared inputs. They exclude plotting and file input/output. Each run used double-precision RK4 with a separate pump term in the FFT calculation. After the first run and one more warm-up, we recorded the median of three runs with one numerical library thread per CPU process. Speedup divides serial CPU time by GPU time for the same row.
+Wall times on an i5-13600KF and an RTX 40 series GPU include all segments and result readback from prepared inputs. They exclude plotting and file input/output. Each run used double-precision RK4 with a separate pump term in the FFT calculation. After the first run and one more warm-up, we recorded the median of three runs with one numerical library thread per CPU process. Speedup divides serial CPU time by GPU time for the same row.
 
 | Source preset | N / M | Steps per trajectory | Trajectories | Serial CPU s | GPU s | Speedup |
 |---|---|---:|---:|---:|---:|---:|
@@ -95,7 +95,7 @@ Those parallel measurements used an earlier kernel. Current costs depend on step
 
 These timings used a 64-bit permuted congruential generator (PCG64) and ascending μ order for the initial perturbation (`PCG64-normal-pairs-v1`). Source benchmarks now draw from the pump outward (`PCG64-center-out-v2`). Append `--legacy` to a window, batch or sweep command to recover the earlier inputs. The distributions agree, but a particular seed generally gives different initial fields.
 
-Windows 11, one thread on an i5-13600KF, RTX 4070 Ti SUPER. Medians of three timed runs after warm-up. With X = 3 and D₂/κ = 0.12, α swept from −2 to 3.1 by T = 0.375 and held until 0.5. Pump-separated FFT and double-precision RK4 with h = 1/16384 gave 8,192 steps and returned 33 frames. Seeds started at 42, with root mean square (RMS) noise amplitude 10⁻⁶ on modes −3 to 3. All times are in ms. The last column is total time for 32 trajectories. Single-trajectory speedup is CPU time divided by GPU time.
+Windows 11, one thread on an i5-13600KF, one RTX 40 series GPU. Medians of three timed runs after warm-up. With X = 3 and D₂/κ = 0.12, α swept from −2 to 3.1 by T = 0.375 and held until 0.5. Pump-separated FFT and double-precision RK4 with h = 1/16384 gave 8,192 steps and returned 33 frames. Seeds started at 42, with root mean square (RMS) noise amplitude 10⁻⁶ on modes −3 to 3. All times are in ms. The last column is total time for 32 trajectories. Single-trajectory speedup is CPU time divided by GPU time.
 
 | N | M | CPU 1 | GPU 1 | Speedup for 1 | GPU 32 |
 |---:|---:|---:|---:|---:|---:|
@@ -126,7 +126,7 @@ A general implementation needs to select padding and thread layouts, then check 
 
 ## Running from source
 
-From a Visual Studio x64 Developer PowerShell, open the repository root. Use Microsoft Visual C++ (MSVC) 14.39 and Python 3.12. CUDA Toolkit 12.8.1 targets all four architectures. The four kernels in the released ZIP and the RTX 5090 source test used Toolkit 12.8.1. The RTX 2060 and RTX 4070 Ti SUPER source tests used Toolkit 12.3, which builds the first three targets. The first command prepares the graphical user interface (GUI) and driver bindings while retaining existing optional groups.
+From a Visual Studio x64 Developer PowerShell, open the repository root. Use Microsoft Visual C++ (MSVC) 14.39 and Python 3.12. CUDA Toolkit 12.8.1 targets all four architectures. The four kernels in the released ZIP and the RTX 50 series source test used Toolkit 12.8.1. The RTX 20 and 40 series source tests used Toolkit 12.3, which builds the first three targets. The first command prepares the graphical user interface (GUI) and driver bindings while retaining existing optional groups.
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
@@ -291,7 +291,7 @@ $py = ".\.venv\Scripts\python.exe"
 
 ## Interpreting the results
 
-The earlier preset checks used ascending order. On the RTX 4070 Ti SUPER above, CPU and GPU runs used identical inputs and step sizes with double-precision RK4. The two [E01](../../examples/guide/en/chapters/cases/E01.md) presets ran for 400 and 10000 steps, respectively, and each of the six [E05](../../examples/guide/en/chapters/cases/E05.md) presets ran for 24000 steps. The maximum framewise relative L₂ differences of the complex field were 5.81×10⁻¹⁶ and 2.90×10⁻¹², respectively. The first growing mode indices in E01 and the late-time single-peak assessment in E05 agreed. Other preparation protocols need independent checks.
+The earlier preset checks used ascending order. On the same RTX 40 series GPU, CPU and GPU runs used identical inputs and step sizes with double-precision RK4. The two [E01](../../examples/guide/en/chapters/cases/E01.md) presets ran for 400 and 10000 steps, respectively, and each of the six [E05](../../examples/guide/en/chapters/cases/E05.md) presets ran for 24000 steps. The maximum framewise relative L₂ differences of the complex field were 5.81×10⁻¹⁶ and 2.90×10⁻¹², respectively. The first growing mode indices in E01 and the late-time single-peak assessment in E05 agreed. Other preparation protocols need independent checks.
 
 The following sensitivity test used the earlier initial fields. In E03, duplicate inputs for seeds 42, 43 and 44 were placed in reverse order within a batch. All 2403 frames of the three trajectories matched the original ordering element by element. Moving each nonzero real and imaginary component of the initial field to the next floating-point value toward positive infinity gave an initial relative difference of about 1.6×10⁻¹⁶. Between 297.5 and 325 ns, all three trajectories had exhibited differences above 10⁻⁶. At 2 µs, their region counts changed from 1, 3 and 7 to 6, 6 and 5. On the CPU the original inputs gave 5, 5 and 6. This experiment shows that changing the initial state alone can separate the final states. It cannot attribute every CPU–GPU difference to the same cause.
 
@@ -321,18 +321,18 @@ Read `summary.md` and `report.json`. Full linear convolution provides an indepen
 
 **Final Windows ZIP.** Both systems ran the [same release file](https://github.com/psiQAQ/pyCME/releases/download/v1.1.0/pyCME-1.1.0-windows-x64.zip) on device 0. Each passed the default CPU test and the GPU checks. The table shows the maximum relative L₂ error in the complex field across five short holds, starting both sides of each comparison from the same field.
 
-| Device | System | Kernel | Sweep time | CPU reference | Half step | 129 modes |
+| GeForce series | System | Kernel | Sweep time | CPU reference | Half step | 129 modes |
 |---|---|---|---:|---:|---:|---:|
-| RTX 2060 | Windows 10 | `sm_75` | 3.939 s | 4.99e-15 | 1.57e-08 | 1.77e-08 |
-| RTX 4070 Ti SUPER | Windows 11 | `sm_89` | 2.790 s | 4.99e-15 | 1.57e-08 | 1.77e-08 |
+| RTX 20 | Windows 10 | `sm_75` | 3.939 s | 4.99e-15 | 1.57e-08 | 1.77e-08 |
+| RTX 40 | Windows 11 | `sm_89` | 2.790 s | 4.99e-15 | 1.57e-08 | 1.77e-08 |
 
 Each time covers one default 97-mode GPU sweep on that system. The two systems had different processors and drivers. On both systems the relative L₂ difference between the CPU and GPU fields first exceeded 10⁻⁶ at T = 51.15 and peaked at 1.5971 at T = 90.25. The long trajectory is a sensitivity diagnostic.
 
-**Results from source.** The RTX 2060, RTX 4070 Ti SUPER and RTX 5090 each passed all 30 window and algorithm checks. Starting from the same field, each card ran the default 97-mode sweep for 95,200 steps with its own kernel. All three runs showed the five stages, including the stable single soliton. All 461,817 saved complex amplitudes (4,761 frames × 97 modes) matched byte for byte across the three GPUs in this experiment. Other inputs, drivers and builds can give different results. The CPU comparison below measures a separate effect.
+**Results from source.** The three GPUs from the RTX 20, 40 and 50 series each passed all 30 window and algorithm checks. Starting from the same field, each card ran the default 97-mode sweep for 95,200 steps with its own kernel. All three runs showed the five stages, including the stable single soliton. All 461,817 saved complex amplitudes (4,761 frames × 97 modes) matched byte for byte across the three GPUs in this experiment. Other inputs, drivers and builds can give different results. The CPU comparison below measures a separate effect.
 
-On the RTX 5090 system, all 56 presets finished with finite results on the expected output grids. The GPU ran 55 fixed-step presets. The adaptive `E02-ramp-v1` preset used the CPU by design. These checks covered initial fields, sampling and the backend used. The full field comparison above applies only to the default sweep.
+On the system with the RTX 50 series GPU, all 56 presets finished with finite results on the expected output grids. The GPU ran 55 fixed-step presets. The adaptive `E02-ramp-v1` preset used the CPU by design. These checks covered initial fields, sampling and the backend used. The full field comparison above applies only to the default sweep.
 
-On an RTX 4070 Ti SUPER, the driver interface and the previous CuPy implementation used identical kernels and initial fields. All saved complex values matched exactly at 7, 97, 257 and 1281 modes. After one warm-up and five timed runs, the median for the default 95,200-step sweep was 2.675 seconds on both implementations. This comparison covers only the change in host interface.
+On the RTX 40 series GPU, the driver interface and the previous CuPy implementation used identical kernels and initial fields. All saved complex values matched exactly at 7, 97, 257 and 1281 modes. After one warm-up and five timed runs, the median for the default 95,200-step sweep was 2.675 seconds on both implementations. This comparison covers only the change in host interface.
 
 **Change one condition at a time.** For each of the three GPUs, we selected one frame from each stage of the 1.1.0 source run. Both calculations in each pair started from the same field with a fixed drive for 0.5 normalized time units. The table shows the maximum relative L₂ error in the complex field across the five holds. Each comparison stayed below 10⁻⁶.
 

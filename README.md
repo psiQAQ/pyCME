@@ -42,12 +42,12 @@ Download [pyCME 1.1.0 for Windows x64](https://github.com/psiQAQ/pyCME/releases/
 
 | GeForce series | Compute capability | Windows tests from source | Final 1.1.0 ZIP |
 |---|---|---|---|
-| RTX 20 | 7.5 | Passed on RTX 2060 (Windows 10) | Passed on RTX 2060 |
+| RTX 20 | 7.5 | Passed (Windows 10) | Passed |
 | RTX 30 | 8.6 | Kernel compiled, no hardware test yet | Deferred until hardware is available |
-| RTX 40 | 8.9 | Passed on RTX 4070 Ti SUPER (Windows 11) | Passed on RTX 4070 Ti SUPER |
-| RTX 50 | 12.0 | Passed on RTX 5090 (Windows Server 2022) | Not tested on RTX 5090 |
+| RTX 40 | 8.9 | Passed (Windows 11) | Passed |
+| RTX 50 | 12.0 | Passed (Windows Server 2022) | Not tested |
 
-The same ZIP passed the [hosted checks](https://github.com/psiQAQ/pyCME/actions/runs/53274040519) and both hardware tests above. Only the listed models were tested. For the previous split CPU and GPU packages, see [release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0).
+We tested one NVIDIA GeForce consumer GPU from each of the RTX 20, 40 and 50 series. The same ZIP passed the [hosted checks](https://github.com/psiQAQ/pyCME/actions/runs/53274040519) and the RTX 20 and 40 series tests. The RTX 50 series test covered source only. For the previous split CPU and GPU packages, see [release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0).
 
 In PowerShell, use the name of the downloaded file to verify its 256-bit Secure Hash Algorithm (SHA-256) digest.
 

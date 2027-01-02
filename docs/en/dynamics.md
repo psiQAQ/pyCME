@@ -83,7 +83,7 @@ The table counts actual solves in the guide plots, including each continuation s
 
 ## When to refine
 
-An earlier double-precision RK4 comparison of 23 v1 presets found a maximum relative field L2 difference of about $7.6\times10^{-12}$ between CPU and RTX 4070 Ti SUPER at identical resolution. Eleven teaching grids exceeded $10^{-6}$ on step halving or window extension. These historical values apply only to those inputs and grids. Use `example(preset, refined=True)` or the commands below to prepare refined runs. Recheck custom projects independently.
+An earlier double-precision RK4 comparison of 23 v1 presets found a maximum relative field L2 difference of about $7.6\times10^{-12}$ between CPU and an RTX 40 series GPU at identical resolution. Eleven teaching grids exceeded $10^{-6}$ on step halving or window extension. These historical values apply only to those inputs and grids. Use `example(preset, refined=True)` or the commands below to prepare refined runs. Recheck custom projects independently.
 
 | Preset | Refined N | Normalized step | Backends |
 |---|---:|---:|---|

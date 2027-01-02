@@ -4,7 +4,7 @@
 
 [Download 1.1.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0). The download is 102.56 mebibytes (MiB). It supports both the central processing unit (CPU) and graphics processing unit (GPU). First launch selects CPU. The program is unsigned. Keep Windows security checks enabled. Use the 256-bit Secure Hash Algorithm (SHA-256) to verify file integrity.
 
-**1.1.0 verification.** The same ZIP passed [GitHub Actions checks](https://github.com/psiQAQ/pyCME/actions/runs/53274040519) and hardware tests on the RTX 2060 under Windows 10 and the RTX 4070 Ti SUPER under Windows 11. Both cards and the RTX 5090 under Windows Server 2022 passed [checks from source](cuda.md). The 5090 was tested from source only. The RTX 30 series kernel is included. No RTX 30 card has been tested yet. Testing will follow when hardware is available.
+**1.1.0 verification.** We ran the [source checks](cuda.md) on one NVIDIA GeForce consumer GPU from each of the RTX 20, 40 and 50 series. All three passed. The same ZIP passed [GitHub Actions checks](https://github.com/psiQAQ/pyCME/actions/runs/53274040519) and the RTX 20 series test on Windows 10 and RTX 40 series test on Windows 11. The RTX 50 series test covered source only. The RTX 30 series kernel is included. Testing will follow when hardware is available.
 
 Before using or redistributing a portable build, read the [component terms](../../tools/windows-components.txt). The terms for Microsoft's runtime and the optional NVIDIA Compute Unified Device Architecture (CUDA) libraries apply only to their respective components. For Qt and its Python bindings, the same file explains how to get the matching source archives and replace the shared libraries. The original pyCME sources retain the [Massachusetts Institute of Technology (MIT) license](../../LICENSE).
 
@@ -45,12 +45,12 @@ The last command expects exactly those three files. Work in a separate checkout 
 
 ### Checking two hardware reports against one ZIP
 
-GitHub Actions uses `--exercise` to run the CPU self-test, three-pump and continuation checks, 56 presets and the five-stage sweep. It also verifies that GPU requests fail explicitly without a usable driver. For 1.1.0 hardware checks, [run the GPU self-test](#checking-the-application) on the RTX 2060 and RTX 4070 Ti SUPER with the same ZIP. Keep the two `report.json` files outside `dist`. Run the following command from the Git revision that built the ZIP, substituting the actual report paths.
+GitHub Actions uses `--exercise` to run the CPU self-test, three-pump and continuation checks, 56 presets and the five-stage sweep. It also verifies that GPU requests fail explicitly without a usable driver. For 1.1.0 hardware checks, [run the GPU self-test](#checking-the-application) with the same ZIP on the two designated RTX 20 and 40 series cards. The release checker requires the specific devices used for acceptance. Keep the two `report.json` files outside `dist`. Run the following command from the Git revision that built the ZIP, substituting the actual report paths.
 
 ```powershell
-$rtx2060 = '.\reports\2060\report.json'
-$rtx4070 = '.\reports\4070-ti-super\report.json'
-.\.venv\Scripts\python.exe -B tools/check_windows_release.py dist --reports $rtx2060 $rtx4070
+$series20 = '.\reports\rtx-20\report.json'
+$series40 = '.\reports\rtx-40\report.json'
+.\.venv\Scripts\python.exe -B tools/check_windows_release.py dist --reports $series20 $series40
 ```
 
 Either order works. The checker verifies the ZIP digest, commit, GPU model, kernel and numerical results. Exit code 0 means both reports passed. It rejects source runs, duplicate models and reports from other builds. Retest both cards if the ZIP changes. Keep machine reports local.
