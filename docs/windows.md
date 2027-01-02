@@ -2,7 +2,9 @@
 
 [English](en/windows.md) · **简体中文**
 
-[正式下载页](https://github.com/psiQAQ/pyCME/releases/latest)目前提供 [1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0)，分为中央处理器（central processing unit，CPU）版和图形处理器（graphics processing unit，GPU）版。旧 GPU 版只支持计算能力 8.9 的设备 0。以下说明面向 1.1.0 通用包，四种架构的实卡验收尚未完成。程序未签名，请保留系统安全检查。256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）用于核对文件完整性。
+[正式下载页](https://github.com/psiQAQ/pyCME/releases/latest)目前提供 [1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0)，分为中央处理器（central processing unit，CPU）版和图形处理器（graphics processing unit，GPU）版。旧 GPU 版只支持计算能力 8.9 的设备 0。以下说明面向即将发布的 1.1.0 通用包。程序未签名，请保留系统安全检查。256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）用于核对文件完整性。
+
+**1.1.0 的验证范围。** RTX 2060、RTX 4070 Ti SUPER 和 RTX 5090 已通过 [Windows 源码自检](cuda.md)。RTX 30 系保留已编译的内核，尚未实卡测试，待有资源后补测。最终 ZIP 仍待 GitHub Actions 自动检查，并须在 RTX 2060 和 RTX 4070 Ti SUPER 上用同一份文件通过实卡验收。RTX 5090 本版只做了源码实测。
 
 使用或转发便携版前，请阅读[第三方组件条款](../tools/windows-components.txt)。微软运行库与可选的 NVIDIA 统一计算设备架构（Compute Unified Device Architecture，CUDA）组件的条款各自适用于相应组件。Qt 及其 Python 绑定的对应源码和动态库替换方法也列在该文件中。pyCME 自身的源码继续采用 [麻省理工学院（Massachusetts Institute of Technology，MIT）许可证](../LICENSE)。
 

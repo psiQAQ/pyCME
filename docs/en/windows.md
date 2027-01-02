@@ -2,7 +2,9 @@
 
 [简体中文](../windows.md) · **English**
 
-The [download page](https://github.com/psiQAQ/pyCME/releases/latest) currently offers [1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) in separate central processing unit (CPU) and graphics processing unit (GPU) builds. Its GPU build requires device 0 with compute capability 8.9. This guide describes the upcoming universal 1.1.0 package. Hardware checks on all four architectures are pending. The program is unsigned. Keep Windows security checks enabled. Use the 256-bit Secure Hash Algorithm (SHA-256) to verify file integrity.
+The [download page](https://github.com/psiQAQ/pyCME/releases/latest) currently offers [1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) in separate central processing unit (CPU) and graphics processing unit (GPU) builds. Its GPU build requires device 0 with compute capability 8.9. This guide describes the upcoming universal 1.1.0 package. The program is unsigned. Keep Windows security checks enabled. Use the 256-bit Secure Hash Algorithm (SHA-256) to verify file integrity.
+
+**1.1.0 verification.** The RTX 2060, RTX 4070 Ti SUPER and RTX 5090 passed [Windows checks from source](cuda.md). A kernel is compiled for the RTX 30 series. Hardware testing will follow when a card is available. The final ZIP still needs automated checks in GitHub Actions and hardware tests of the same file on the RTX 2060 and RTX 4070 Ti SUPER. RTX 5090 coverage for this version is limited to the source run.
 
 Before using or redistributing a portable build, read the [component terms](../../tools/windows-components.txt). The terms for Microsoft's runtime and the optional NVIDIA Compute Unified Device Architecture (CUDA) libraries apply only to their respective components. For Qt and its Python bindings, the same file explains how to get the matching source archives and replace the shared libraries. The original pyCME sources retain the [Massachusetts Institute of Technology (MIT) license](../../LICENSE).
 

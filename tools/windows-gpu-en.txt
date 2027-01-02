@@ -10,6 +10,11 @@ CUDA (Compute Unified Device Architecture) requires a compatible NVIDIA
 driver. On failure, check the device, driver and extracted files or
 manually select CPU.
 
+Windows source checks passed on the RTX 2060, RTX 4070 Ti SUPER and
+RTX 5090. The RTX 30 kernel is compiled but has no hardware test yet.
+See the release notes for tests of the final ZIP. RTX 5090 results for
+this version cover the source run only.
+
 Use fourth-order Runge–Kutta (RK4) in double precision with a fast Fourier
 transform (FFT) or pump-split FFT and centered windows of 7, 33, 65, 81,
 97, 101, 129, 193, 257, 321, 385, 513, 769, 1025 or 1281 modes. Any mode

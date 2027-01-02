@@ -38,7 +38,14 @@ Each column shows one round trip in green and its spectrum in blue. All spectra 
 
 Download the Windows x64 program ZIP and its matching `.zip.sha256` from [GitHub Releases](https://github.com/psiQAQ/pyCME/releases/latest). Read the [component terms](tools/windows-components.txt). The portable program is unsigned. It includes Qt. The separate Qt sources are for inspection and rebuilding.
 
-**1.1.0 is undergoing pre-release validation.** A single `pyCME-1.1.0-windows-x64.zip` is planned. The central processing unit (CPU) is the default on first launch. For a graphics processing unit (GPU), choose **Simulation → Compute backend → GPU · CUDA** and select a visible device by index, initially 0. Targets include GeForce RTX 20, 30, 40 and 50 models with compute capabilities 7.5, 8.6, 8.9 and 12.0, respectively. Source checks passed on an RTX 2060 running Windows 10 and an RTX 4070 Ti SUPER running Windows 11. All four generations still need to pass with the same final Windows ZIP. [Check devices and 15 supported mode counts](docs/en/cuda.md).
+**1.1.0 preview.** The planned `pyCME-1.1.0-windows-x64.zip` defaults to CPU. To use a graphics processing unit (GPU), choose **Simulation → Compute backend → GPU · CUDA** and select a visible device by index, initially 0. [Check the driver, kernel and 15 supported mode counts](docs/en/cuda.md).
+
+| GeForce series | Compute capability | Windows tests from source | Final 1.1.0 ZIP |
+|---|---|---|---|
+| RTX 20 | 7.5 | Passed on RTX 2060 (Windows 10) | Pending on RTX 2060 |
+| RTX 30 | 8.6 | Kernel compiled, no hardware test yet | Deferred until hardware is available |
+| RTX 40 | 8.9 | Passed on RTX 4070 Ti SUPER (Windows 11) | Pending on RTX 4070 Ti SUPER |
+| RTX 50 | 12.0 | Passed on RTX 5090 (Windows Server 2022) | No hardware test planned for this ZIP |
 
 [Release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) has separate CPU and GPU downloads. Its GPU build requires device 0 with compute capability 8.9. For other configurations, use `-cpu.zip`.
 

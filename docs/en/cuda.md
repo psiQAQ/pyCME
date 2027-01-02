@@ -8,14 +8,14 @@ The [Windows 1.1.0 package](windows.md) defaults to the central processing unit 
 
 **Check compute capability and select a device.** Compute capability identifies the hardware architecture. The [loader](../../pycme/cuda.py) requires a kernel for the exact architecture of the selected visible device. A mismatch raises an error. Indices start at 0. Check the model name on systems with more than one card.
 
-| GeForce series | Compute capability | Target | 1.1.0 development checks |
-|---|---|---|---|
-| RTX 20 | 7.5 | `sm_75` | Source check passed on Windows 10 with driver 531.79 and an RTX 2060 |
-| RTX 30 | 8.6 | `sm_86` | Compiled, Windows hardware test pending |
-| RTX 40 | 8.9 | `sm_89` | Source check passed on Windows 11 with driver 572.83 and an RTX 4070 Ti SUPER |
-| RTX 50 | 12.0 | `sm_120` | Compilation with Toolkit 12.8 and Windows hardware test pending |
+| GeForce series | Compute capability | Compiled kernel | Windows source self-test | Final 1.1.0 ZIP |
+|---|---|---|---|---|
+| RTX 20 | 7.5 | `sm_75` | Passed on RTX 2060, Windows 10, driver 531.79 | Pending on RTX 2060 |
+| RTX 30 | 8.6 | `sm_86` | No hardware test yet | Deferred until hardware is available |
+| RTX 40 | 8.9 | `sm_89` | Passed on RTX 4070 Ti SUPER, Windows 11, driver 572.83 | Pending on RTX 4070 Ti SUPER |
+| RTX 50 | 12.0 | `sm_120` | Passed on RTX 5090, Windows Server 2022, driver 610.47 | No hardware test planned for this ZIP |
 
-The same final Windows ZIP must run on all four architectures. [Release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) still has separate downloads. Its GPU build accepts only device 0 with compute capability 8.9.
+The checks cover the models and drivers listed above. The final ZIP must include all four kernels. Hardware acceptance requires the same ZIP on the RTX 2060 and RTX 4070 Ti SUPER. [Release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) still has separate downloads. Its GPU build accepts only device 0 with compute capability 8.9.
 
 Look up the exact model in [NVIDIA’s device table](https://developer.nvidia.com/cuda/gpus). With the NVIDIA driver installed, run this in PowerShell to list the hardware. CUDA can number visible devices differently on a multi-card system. For a source build, `python -m pycme cuda-info` below checks the actual device and kernel.
 
@@ -126,7 +126,7 @@ A general implementation needs to select padding and thread layouts, then check 
 
 ## Running from source
 
-From a Visual Studio x64 Developer PowerShell, open the repository root. Use Microsoft Visual C++ (MSVC) 14.39 and Python 3.12. CUDA Toolkit 12.8.1 targets all four architectures. Toolkit 12.3 builds the first three and was used for the local source check. The first command prepares the graphical user interface (GUI) and driver bindings while retaining existing optional groups.
+From a Visual Studio x64 Developer PowerShell, open the repository root. Use Microsoft Visual C++ (MSVC) 14.39 and Python 3.12. CUDA Toolkit 12.8.1 targets all four architectures. The RTX 5090 test used Toolkit 12.8.1. The RTX 2060 and RTX 4070 Ti SUPER tests used Toolkit 12.3, which builds the first three targets. The first command prepares the graphical user interface (GUI) and driver bindings while retaining existing optional groups.
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
@@ -319,11 +319,13 @@ After compiling from source, open PowerShell at the repository root. Choose a ne
 
 Read `summary.md` and `report.json`. Full linear convolution provides an independent check of the cubic Kerr term. The script compares CPU and GPU fields for 15 mode counts using both `fft` and `fft-split`. It then checks all five stages of the 97-mode sweep, halves the step, extends the window to 129 modes and doubles both the sampling density and the angular resolution in separate trials. Each short hold evolves the same field for 0.5 normalized time units to isolate the effects of step size, mode count and backend.
 
-We ran the default 97-mode sweep from the same initial field on an RTX 2060 under Windows 10 and an RTX 4070 Ti SUPER under Windows 11. Each GPU loaded its own architecture-specific kernel. The two GPUs produced byte-identical complex amplitudes for all 97 modes at each of the 4,761 frames. This finding applies to this source run. The next section compares CPU and GPU trajectories separately.
+**Results from source.** The RTX 2060, RTX 4070 Ti SUPER and RTX 5090 each passed all 30 window and algorithm checks. Starting from the same field, each card ran the default 97-mode sweep for 95,200 steps with its own kernel. All three runs showed the five stages, including the stable single soliton. All 461,817 saved complex amplitudes (4,761 frames × 97 modes) matched byte for byte across the three GPUs in this experiment. Other inputs, drivers and builds can give different results. The CPU comparison below measures a separate effect.
+
+On the RTX 5090 system, all 56 presets finished with finite results on the expected output grids. The GPU ran 55 fixed-step presets. The adaptive `E02-ramp-v1` preset used the CPU by design. These checks covered initial fields, sampling and the backend used. The full field comparison above applies only to the default sweep.
 
 On an RTX 4070 Ti SUPER, the driver interface and the previous CuPy implementation used identical kernels and initial fields. All saved complex values matched exactly at 7, 97, 257 and 1281 modes. After one warm-up and five timed runs, the median for the default 95,200-step sweep was 2.675 seconds on both implementations. This comparison covers only the change in host interface.
 
-**Change one condition at a time.** The 1.1.0 source run on the RTX 4070 Ti SUPER used one frame from each stage. Both calculations in each pair started from the same field with a fixed drive for 0.5 normalized time units. The table shows the maximum relative L₂ error in the complex field across the five holds. Each comparison stayed below 10⁻⁶.
+**Change one condition at a time.** For each of the three GPUs, we selected one frame from each stage of the 1.1.0 source run. Both calculations in each pair started from the same field with a fixed drive for 0.5 normalized time units. The table shows the maximum relative L₂ error in the complex field across the five holds. Each comparison stayed below 10⁻⁶.
 
 | Comparison | Fixed conditions | Maximum relative error |
 |---|---|---|
@@ -335,6 +337,6 @@ On an RTX 4070 Ti SUPER, the driver interface and the previous CuPy implementati
 
 **Numerical acceptance.** The default sweep must use the same initial field, step count and output grid on both backends. Both must reach all five stages. Each of the three short comparisons from identical fields must stay within 10⁻⁶ relative error. Allow at most 2% change in the breathing period and 1% each in single-soliton peak, full width at half maximum and window-mean cavity energy. Use the CPU as the reference across backends and the original GPU run for each of the four refinements. Denser output must preserve the complex field exactly at common times. Independent operator and short integration checks retain their limits.
 
-**Trajectory sensitivity diagnostic.** Inspect the 4,761 unaligned fields separately. Divide the L₂ norm of each difference by the CPU field norm at the same time. With the 1.1.0 source on this GPU, the first sample above 10⁻⁶ occurred at T = 51.15 and the maximum reached 1.5971 at T = 90.25. Here 10⁻⁶ locates separation. Crossing it has no effect on numerical acceptance. The data must still be complete and finite. Once both runs finish on matching grids with the same initial field, the self-test saves this diagnostic before checking stages and refinements. If either check fails, the summary retains the failure and you can still inspect the separation. Open `trajectory.svg` for the curve and `trajectory.csv` for raw values. The `long_trajectory` entry in `report.json` records the maximum, its time and the first crossing. Passing short and observable checks cannot guarantee long-term frame-by-frame agreement.
+**Trajectory sensitivity diagnostic.** Inspect the 4,761 unaligned fields separately. Divide the L₂ norm of each difference by the CPU field norm at the same time. In each of the three CPU–GPU comparisons from source, the first sample above 10⁻⁶ occurred at T = 51.15 and the maximum reached 1.5971 at T = 90.25. Here 10⁻⁶ locates separation. Crossing it has no effect on numerical acceptance. The data must still be complete and finite. Once both runs finish on matching grids with the same initial field, the self-test saves this diagnostic before checking stages and refinements. If either check fails, the summary retains the failure and you can still inspect the separation. Open `trajectory.svg` for the curve and `trajectory.csv` for raw values. The `long_trajectory` entry in `report.json` records the maximum, its time and the first crossing. Passing short and observable checks cannot guarantee long-term frame-by-frame agreement.
 
 In [Section 18.8 of the textbook](../../examples/guide/en/chapters/18.md), select the first crossing or the maximum and jump to the same frame of the evolution plot. The [reproduction script](../../examples/guide/scripts/trajectory.py) and [paired measurements](../../examples/guide/data/reproduction/trajectory-trials.csv) cover CPU restarts, perturbation growth, a fixed pulse translation and capture under step refinement.
