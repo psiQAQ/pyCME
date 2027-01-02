@@ -44,9 +44,12 @@ def test_error_csv_and_curve_keep_unaligned_trajectory_and_first_crossing(tmp_pa
     info = save_errors(tmp_path, times, 2., errors)
     assert info["first_above_1e_6_T"] == 4 and info["max_relative_l2"] == 1.5
     assert not info["within_1e_6"]
+    assert info["role"] == "trajectory_sensitivity" and info["peak_T"] == 6.
     trace = np.loadtxt(tmp_path / "trajectory.csv", delimiter=",", skiprows=1)
     np.testing.assert_array_equal(trace.T, [times, 2*times, errors])
     assert "<polyline" in (tmp_path / "trajectory.svg").read_text(encoding="utf-8")
+    equal = save_errors(tmp_path, times, 2., np.array([0., 1e-6, 0., 0., 0.]))
+    assert equal["within_1e_6"] and equal["first_above_1e_6_T"] is None and equal["peak_T"] == 2.
     with pytest.raises(ValueError, match="finite"):
         save_errors(tmp_path, times, 1., errors*np.nan)
 
@@ -58,15 +61,22 @@ def test_summary_separates_backend_step_and_window_errors(tmp_path):
         "mi": dict(cpu=1e-16, half_step=1.5e-8, wider=1e-12),
         "breather": dict(cpu=4e-15, half_step=9e-9, wider=1.7e-8),
     }
-    sweep = dict(steps=95200, frames=4761, stages=list(holds), holds=holds)
-    long = dict(max_relative_l2=1.597, within_1e_6=False, first_above_1e_6_T=51.15)
+    sweep = dict(steps=95200, frames=4761, stages=list(holds), holds=holds,
+                 metrics=["period_T", "peak", "fwhm_turns", "energy_J"],
+                 cpu_values=[1., 16., .06, 1e-11], values=[1.001, 16., .06, 1e-11],
+                 refinement={"half_step": [1.e-4]*4})
+    long = dict(max_relative_l2=1.597, peak_T=90.25, within_1e_6=False, first_above_1e_6_T=51.15)
     write_summary(tmp_path, dict(status="passed", frozen=False, os="Windows", windows=[],
                                  sweep=sweep, sweep_seconds=2., long_trajectory=long))
     lines = (tmp_path / "summary.md").read_text(encoding="utf-8").splitlines()
     assert any("CPU versus GPU" in s and "4e-15" in s for s in lines)
     assert any("Half step" in s and "1.5e-08" in s for s in lines)
     assert any("129 modes" in s and "1.7e-08" in s for s in lines)
-    assert any("agreement failed" in s and "51.15" in s for s in lines)
+    text = "\n".join(lines)
+    checks, diagnosis = text.split("## Trajectory sensitivity")
+    assert "period_T" in checks and "0.1%" in checks and "1.597" not in checks
+    assert "diagnostic only" in diagnosis and "failed" not in diagnosis.lower()
+    assert all(x in diagnosis for x in ("1.597", "90.25", "51.15", "trajectory.csv", "trajectory.svg"))
 
 
 def test_windows_acceptance_requires_four_matching_packaged_reports(tmp_path, monkeypatch):
@@ -79,6 +89,8 @@ def test_windows_acceptance_requires_four_matching_packaged_reports(tmp_path, mo
              for n in RADICES for method in ("fft", "fft-split")]
     stages = ["primary", "mi", "breather", "single", "off"]
     sweep = dict(steps=95200, frames=4761, stages=stages,
+                 metrics=["period_T", "peak", "fwhm_turns", "energy_J"],
+                 cpu_values=[1., 16., .06, 1e-11], values=[1.019, 16., .06, 1e-11],
                  holds={s: dict(half_step=1e-8, wider=1e-8, cpu=1e-9) for s in stages},
                  refinement={s: [1e-4]*4 for s in ("half_step", "129_modes", "double_samples",
                                                     "double_angular_grid")})
@@ -94,7 +106,8 @@ def test_windows_acceptance_requires_four_matching_packaged_reports(tmp_path, mo
                       panel=dict(runtime=runtime, steps=2407, samples=241, hold_steps=10),
                       samples=81, steps=80, scan_steps=32000, scan_samples=641, cancelled_samples=2,
                       max_reference_error=1e-9, windows=modes, sweep=sweep,
-                      long_trajectory=dict(max_relative_l2=1.55, within_1e_6=False, first_above_1e_6_T=50.))
+                      long_trajectory=dict(role="trajectory_sensitivity", peak_T=90.,
+                                           max_relative_l2=1.55, within_1e_6=False, first_above_1e_6_T=50.))
         file = tmp_path / (arch + ".json")
         file.write_text(json.dumps(report), encoding="utf-8")
         outputs.append(file)
@@ -103,7 +116,20 @@ def test_windows_acceptance_requires_four_matching_packaged_reports(tmp_path, mo
         release.verify_hardware(outputs[:3] + outputs[:1], info, "2"*64)
     with pytest.raises(ValueError, match="ZIP"):
         release.verify_hardware(outputs, info, "3"*64)
-    for change in (dict(os="Linux"), dict(frozen=False), dict(requested_device=0),
+    diagnostic = report["long_trajectory"]
+    quiet = dict(diagnostic, peak_T=2., max_relative_l2=1e-8, within_1e_6=True, first_above_1e_6_T=None)
+    file.write_text(json.dumps(dict(report, long_trajectory=quiet)), encoding="utf-8")
+    release.verify_hardware(outputs, info, "2"*64)
+    for change in (dict(os="Linux"), dict(long_trajectory=dict(diagnostic, peak_T=42.)),
+                   dict(long_trajectory=dict(diagnostic, max_relative_l2=float("inf"))),
+                   dict(long_trajectory=dict(quiet, first_above_1e_6_T=2.)),
+                   dict(sweep=dict(sweep, values=[1.021, 16., .06, 1e-11])),
+                   dict(sweep=dict(sweep, values=[1., 16.2, .06, 1e-11])),
+                   dict(sweep=dict(sweep, cpu_values=[1., 16., .06, 0.])),
+                   dict(sweep=dict(sweep, cpu_values=[1., 16., .06])),
+                   dict(sweep=dict(sweep, stages=stages[:-1])),
+                   dict(sweep=dict(sweep, holds=dict(sweep["holds"], mi=dict(cpu=1.1e-6, half_step=0., wider=0.)))),
+                   dict(frozen=False), dict(requested_device=0),
                    dict(windows=modes[:-1]), dict(status="failed"),
                    dict(runtime=dict(runtime, device="NVIDIA GeForce RTX 4080"))):
         file.write_text(json.dumps(dict(report, **change)), encoding="utf-8")

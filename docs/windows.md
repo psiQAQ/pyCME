@@ -90,7 +90,7 @@ $p.ExitCode
 .\test-gpu.ps1 -Device 0 -Archive ..\pyCME-1.1.0-windows-x64.zip -Output "..\GPU 0"
 ```
 
-脚本核对实际文件和内核后，检查七模、取消与回读、多泵浦、续算、30 种窗口与算法组合以及五阶段扫频。它会计算一次 CPU 参考。检查 `summary.md` 和 `report.json`，确认 `device_index`、`compute`、驱动接口、绑定版本、内核和 ZIP 摘要。查看 `trajectory.svg` 和 `trajectory.csv`，区分短时误差与长程分离。若本机策略限制脚本执行，可按随包的《使用说明》直接运行可执行文件的 `--self-test-gpu` 入口。
+脚本核对实际文件和内核后，检查七模、取消与回读、多泵浦、续算、30 种窗口与算法组合以及五阶段扫频。它会计算一次 CPU 参考。检查 `summary.md` 和 `report.json`，确认 `device_index`、`compute`、驱动接口、绑定版本、内核和 ZIP 摘要。查看 `trajectory.svg` 和 `trajectory.csv`，查看全程轨迹敏感性。长轨迹越过 10⁻⁶ 只标记分离时刻。[数值验收](cuda.md#数值验收与轨迹敏感性)分别检查短窗和物理观测量。若本机策略限制脚本执行，可按随包的《使用说明》直接运行可执行文件的 `--self-test-gpu` 入口。
 
 可将自检选项换成 `--self-test-panel` 并指定新目录。它会检查归一化、三路泵浦路径、回读和末态续算。通过时 `report.json` 中 `pumps` 为 3，`hold_steps` 为 10。单次 HDF5 可通过“文件 → 打开项目”重读。
 

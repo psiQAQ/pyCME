@@ -90,7 +90,7 @@ The default `--self-test` uses CPU. Verify `runtime.backend` is `cpu`. To check 
 .\test-gpu.ps1 -Device 0 -Archive ..\pyCME-1.1.0-windows-x64.zip -Output "..\GPU 0"
 ```
 
-The script checks the extracted files, kernel, seven-mode reference, cancellation and reopening, multiple pumps, continuation, 30 window and algorithm combinations and the five-stage sweep. It runs a CPU reference as well. Inspect `summary.md` and `report.json` for `device_index`, `compute`, driver interface, bindings, kernel and ZIP digest. Compare `trajectory.svg` and `trajectory.csv` to distinguish short-window errors from long-term divergence. If a local policy blocks scripts, use the `--self-test-gpu` executable command in the bundled README.txt.
+The script checks the extracted files, kernel, seven-mode reference, cancellation and reopening, multiple pumps, continuation, 30 window and algorithm combinations and the five-stage sweep. It runs a CPU reference as well. Inspect `summary.md` and `report.json` for `device_index`, `compute`, driver interface, bindings, kernel and ZIP digest. Compare `trajectory.svg` and `trajectory.csv` to locate trajectory separation. A long-run crossing of 10⁻⁶ is diagnostic only. [Numerical acceptance](cuda.md#numerical-acceptance-and-trajectory-sensitivity) checks short holds and observables separately. If a local policy blocks scripts, use the `--self-test-gpu` executable command in the bundled README.txt.
 
 Use `--self-test-panel` and a new directory to check normalization, three pump paths, reopening and continuation from the final field. Expect `pumps` of 3 and `hold_steps` of 10 in `report.json`. Use File → Open project to reopen one HDF5 run.
 

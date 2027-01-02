@@ -133,16 +133,30 @@ def verify_hardware(paths, info, digest):
                 or not all(0 <= sweep["holds"][stage][key] <= 1e-6 for stage in stages
                            for key in ("half_step", "wider", "cpu"))):
             raise ValueError(f"Short-window validation failed: {path}")
+        limits = (.02, .01, .01, .01)
+        cpu, gpu = sweep.get("cpu_values", []), sweep.get("values", [])
+        if (sweep.get("metrics") != ["period_T", "peak", "fwhm_turns", "energy_J"]
+                or len(cpu) != 4 or len(gpu) != 4
+                or not all(math.isfinite(v) and v > 0 for v in cpu + gpu)
+                or not all(abs(g/c-1) <= cap for c, g, cap in zip(cpu, gpu, limits))):
+            raise ValueError(f"CPU/GPU sweep observable check failed: {path}")
         for label in ("half_step", "129_modes", "double_samples", "double_angular_grid"):
             change = sweep["refinement"][label]
-            if len(change) != 4 or not all(0 <= v <= cap for v, cap in zip(change, (.02, .01, .01, .01))):
+            if len(change) != 4 or not all(0 <= v <= cap for v, cap in zip(change, limits)):
                 raise ValueError(f"Sweep refinement failed: {path}")
+        # Require a coherent diagnostic record, with no upper bound on the discrepancy.
         long = report["long_trajectory"]
         maximum = long["max_relative_l2"]
-        if (not math.isfinite(maximum) or maximum < 0 or long["within_1e_6"] != (maximum <= 1e-6)
-                or (maximum > 1e-6 and not 0 <= long["first_above_1e_6_T"] <= 238.000001)):
-            raise ValueError(f"Invalid long-trajectory report: {path}")
-        print(arch, runtime["device"], "long trajectory:", long, flush=True)
+        peak = long.get("peak_T")
+        first = long["first_above_1e_6_T"]
+        if (long.get("role") != "trajectory_sensitivity"
+                or not math.isfinite(maximum) or maximum < 0
+                or peak is None or not 0 <= peak <= 238.000001
+                or long["within_1e_6"] is not (maximum <= 1e-6)
+                or (first is None) != (maximum <= 1e-6)
+                or (first is not None and not 0 <= first <= peak)):
+            raise ValueError(f"Invalid trajectory sensitivity diagnostic: {path}")
+        print(arch, runtime["device"], "trajectory sensitivity (diagnostic only)", long, flush=True)
         seen.add(arch)
     if seen != set(families):
         raise ValueError("Expected four Windows hardware reports")

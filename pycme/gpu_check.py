@@ -22,6 +22,10 @@ from .sweep import classify_sweep
 from .version import __version__
 
 
+# In order: breathing period, peak intensity, pulse width and mean cavity energy.
+SWEEP_LIMITS = (.02, .01, .01, .01)
+
+
 def check_installation(folder, path, runtime):
     """Bind the report to the ZIP as well as the files actually being executed."""
     if not path.is_file():
@@ -59,7 +63,7 @@ def save_errors(folder, time, rate, errors):
     svg = ['<svg xmlns="http://www.w3.org/2000/svg" width="900" height="390" viewBox="0 0 900 390">',
            '<rect width="900" height="390" fill="white"/>',
            '<g font-family="Segoe UI, sans-serif" font-size="14" fill="#243449">',
-           '<text x="25" y="22" font-size="16">CPU / GPU relative field error · no alignment</text>']
+           '<text x="25" y="22" font-size="16">Trajectory sensitivity · unaligned CPU / GPU fields · 1e-6 is a guide</text>']
     for exponent in (0, -3, -6, -9, -12, -16):
         level = 42 + 16*(1-exponent)
         color = "#c2512c" if exponent == -6 else "#ccd8e4"
@@ -73,7 +77,9 @@ def save_errors(folder, time, rate, errors):
             '<text x="465" y="373" text-anchor="middle">Normalized slow time T</text></g></svg>']
     (folder / "trajectory.svg").write_text("\n".join(svg), encoding="utf-8")
     above = np.flatnonzero(errors > 1e-6)
-    return dict(max_relative_l2=float(errors.max()), within_1e_6=not above.size,
+    peak = int(np.argmax(errors))
+    return dict(role="trajectory_sensitivity", peak_T=float(normalized[peak]),
+                max_relative_l2=float(errors[peak]), within_1e_6=not above.size,
                 first_above_1e_6_T=float(normalized[above[0]]) if above.size else None)
 
 
@@ -142,8 +148,11 @@ def _measure(project, result, size=4096):
         raise ValueError(f"Missing sweep stages: {[(s.name, s.reason) for s in analysis.stages if not s.detected]}")
     single = analysis.stages[3]
     energy = cavity_energy(project.model, result.amplitudes[single.first:single.last+1])
-    return analysis, np.array([analysis.stages[2].metrics["period_T"], single.metrics["peak"],
-                               single.metrics["fwhm_turns"], np.mean(energy)])
+    values = np.array([analysis.stages[2].metrics["period_T"], single.metrics["peak"],
+                       single.metrics["fwhm_turns"], np.mean(energy)])
+    if not np.all(np.isfinite(values) & (values > 0)):
+        raise ValueError("Expected positive finite sweep observables")
+    return analysis, values
 
 
 def _sweep(folder, project, device, report):
@@ -169,7 +178,7 @@ def _sweep(folder, project, device, report):
         _, values = _measure(trial, result, 8192 if trial is project else 4096)
         change = np.abs(values/reference-1)
         sweep["refinement"][label] = change.tolist()
-        if not np.all(change <= [.02, .01, .01, .01]):
+        if not np.all(change <= SWEEP_LIMITS):
             raise ValueError(f"Convergence check failed for {label}")
         if trial is dense and not np.array_equal(base.amplitudes, result.amplitudes[::2]):
             raise ValueError("Sampling frequency changed the integrated trajectory")
@@ -189,8 +198,14 @@ def _sweep(folder, project, device, report):
     # Nonlinear instability can amplify rounding differences far beyond the
     # local error bound. Always report the raw cross-backend discrepancy.
     cpu = _run(project)
-    _measure(project, cpu)
+    if (cpu.steps != base.steps or cpu.amplitudes.shape != base.amplitudes.shape
+            or not np.array_equal(cpu.amplitudes[0], base.amplitudes[0])):
+        raise ValueError("Different sweep grids or initial fields")
+    _, cpu_values = _measure(project, cpu)
+    sweep["cpu_values"] = cpu_values.tolist()
     report["long_trajectory"] = save_errors(folder, base.time, rate, _errors(cpu, base))
+    if not np.all(np.abs(reference/cpu_values - 1) <= SWEEP_LIMITS):
+        raise ValueError("CPU and GPU sweep observables disagree beyond tolerance")
 
 
 def examine(folder, example, report, archive=None):
@@ -230,21 +245,30 @@ def write_summary(folder, report):
         sweep = report["sweep"]
         short = {key: max(entry[key] for entry in sweep["holds"].values())
                  for key in ("cpu", "half_step", "wider")}
-        lines += ["", f"{len(report['windows'])} mode-window and FFT combinations checked.",
+        lines += ["", "## Numerical acceptance", "", f"{len(report['windows'])} mode-window and FFT combinations checked.",
                   f"Default sweep · {sweep['steps']} steps · {sweep['frames']} frames · "
                   f"{report['sweep_seconds']:.3f} seconds on this GPU.",
                   "", " → ".join(sweep["stages"]),
-                  "", "## Short holds from identical fields", "",
+                  "", "### Sweep observables", "",
+                  "Absolute relative change against CPU, and the largest change across GPU refinements.", "",
+                  "| Observable | CPU | GPU | CPU vs GPU | Refinements | Limit |",
+                  "|---|---:|---:|---:|---:|---:|"]
+        largest = np.max(list(sweep["refinement"].values()), axis=0)
+        for name, cpu, gpu, change, cap in zip(sweep["metrics"], sweep["cpu_values"], sweep["values"],
+                                                largest, SWEEP_LIMITS, strict=True):
+            lines.append(f"| {name} | {cpu:.9g} | {gpu:.9g} | {abs(gpu/cpu-1)*100:.4g}% | "
+                         f"{change*100:.4g}% | {cap:.0%} |")
+        lines += ["", "### Short holds from identical fields", "",
                   "Maximum relative L2 error over the five holds (limit 1e-6 for each comparison).", "",
                   f"- CPU versus GPU at the same step and mode count · {short['cpu']:.4g}",
                   f"- Half step versus original step on GPU · {short['half_step']:.4g}",
                   f"- 97 versus 129 modes at half step on GPU, common modes only · {short['wider']:.4g}",
-                  "", "## Full CPU and GPU trajectories", "",
-                  f"Maximum relative L2 error {long['max_relative_l2']:.5g}.",
+                  "", "## Trajectory sensitivity · diagnostic only", "",
+                  "Full CPU and GPU sweeps use the same initial field. No phase or position alignment was applied.",
+                  f"Maximum relative L2 difference {long['max_relative_l2']:.5g} at T = {long['peak_T']:.6g}.",
                   "All frames within 1e-6." if long["within_1e_6"] else
-                  f"Frame-by-frame agreement failed. First error above 1e-6 at T = {long['first_above_1e_6_T']:.6g}.",
-                  "Reported separately from the short-window and observable checks. "
-                  "No phase or position alignment was applied.", "",
+                  f"First sampled difference above 1e-6 at T = {long['first_above_1e_6_T']:.6g}.",
+                  "This guide line locates separation. Crossing it does not change numerical acceptance.", "",
                   "![Raw field discrepancy](trajectory.svg)", "",
                   "[All frames](trajectory.csv) · [Detailed results](report.json)"]
     (folder / "summary.md").write_text("\n".join(lines)+"\n", encoding="utf-8")

@@ -97,5 +97,6 @@ $p.ExitCode
 The check compares the installed files with the ZIP, runs both FFT methods
 at 15 mode counts, then verifies the sweep and short holds. Read summary.md
 and report.json. The raw, unaligned CPU and GPU errors are in trajectory.csv
-and trajectory.svg. Full trajectories can diverge even when the short
-comparisons and observable checks pass.
+and trajectory.svg. Crossing 1e-6 on the full sweep is diagnostic only.
+Short holds must stay within 1e-6. Allow up to 2% change in breathing period
+and 1% each in single-soliton peak, width and energy.

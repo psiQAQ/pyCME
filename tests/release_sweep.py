@@ -83,7 +83,14 @@ def test_default_sweep_resolution_and_short_holds():
         assert np.all(np.array(errors) <= 1e-6)
 
     if backend == "cuda":
-        errors = field_difference(run(project, "cpu"), base)
+        cpu = run(project, "cpu")
+        assert cpu.steps == base.steps and cpu.amplitudes.shape == base.amplitudes.shape
+        np.testing.assert_array_equal(cpu.amplitudes[0], base.amplitudes[0])
+        cpu_values = measure(project, cpu)
+        assert np.all(np.abs(reference/cpu_values-1) <= [0.02, 0.01, 0.01, 0.01])
+        errors = field_difference(cpu, base)
+        assert np.all(np.isfinite(errors))
         exceeded = np.flatnonzero(errors > 1e-6)
-        print("Full CPU/CUDA trajectory, max relative L2", errors.max(),
+        print("Trajectory sensitivity (diagnostic only), max relative L2", errors.max(),
+              "peak T", base.time[errors.argmax()] * rate,
               "first T above 1e-6", base.time[exceeded[0]] * rate if exceeded.size else None)
