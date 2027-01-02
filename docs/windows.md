@@ -1,10 +1,10 @@
-# Windows x64 便携版 · 1.1.0 发布前说明
+# Windows x64 便携版 · 1.1.0
 
 [English](en/windows.md) · **简体中文**
 
-[正式下载页](https://github.com/psiQAQ/pyCME/releases/latest)目前提供 [1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0)，分为中央处理器（central processing unit，CPU）版和图形处理器（graphics processing unit，GPU）版。旧 GPU 版只支持计算能力 8.9 的设备 0。以下说明面向即将发布的 1.1.0 通用包。程序未签名，请保留系统安全检查。256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）用于核对文件完整性。
+[下载 1.1.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0)。中央处理器（central processing unit，CPU）和图形处理器（graphics processing unit，GPU）共用一个 102.56 MiB（mebibyte，1 MiB 为 1,048,576 字节）的程序包，首次启动默认使用 CPU。程序未签名，请保留系统安全检查。256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）用于核对文件完整性。
 
-**1.1.0 的验证范围。** RTX 2060、RTX 4070 Ti SUPER 和 RTX 5090 已通过 [Windows 源码自检](cuda.md)。RTX 30 系保留已编译的内核，尚未实卡测试，待有资源后补测。最终 ZIP 仍待 GitHub Actions 自动检查，并须在 RTX 2060 和 RTX 4070 Ti SUPER 上用同一份文件通过实卡验收。RTX 5090 本版只做了源码实测。
+**1.1.0 的验证范围。** 同一份 ZIP 已通过 [GitHub Actions 自动检查](https://github.com/psiQAQ/pyCME/actions/runs/53274040519)、Windows 10 的 RTX 2060 和 Windows 11 的 RTX 4070 Ti SUPER 实卡验收。两张卡和 Windows Server 2022 的 RTX 5090 均通过了[源码自检](cuda.md)。RTX 5090 仅测了源码。RTX 30 系已提供编译内核，尚未实卡测试，待有资源后补测。
 
 使用或转发便携版前，请阅读[第三方组件条款](../tools/windows-components.txt)。微软运行库与可选的 NVIDIA 统一计算设备架构（Compute Unified Device Architecture，CUDA）组件的条款各自适用于相应组件。Qt 及其 Python 绑定的对应源码和动态库替换方法也列在该文件中。pyCME 自身的源码继续采用 [麻省理工学院（Massachusetts Institute of Technology，MIT）许可证](../LICENSE)。
 
@@ -24,7 +24,7 @@
 
 在 Windows x64 上准备 Git、uv、Python 3.12.13 和 Node.js 24。在干净的 Git 仓库根目录打开 PowerShell。构建器会核对组件的确切版本，从已装的微软 x64 运行库 14.44.35211 的安装包缓存读取原件。也可以将 `PYCME_CRT_DIR` 指向包含 [windows_runtime.py](../tools/windows_runtime.py) 所列五个动态链接库（dynamic-link library，DLL）原件的目录。对外分发前请核对相应的再分发权限。
 
-按[教材构建说明](../examples/guide/README_zh.md)准备工具。在 Visual Studio 2022 的 x64 开发者 PowerShell 中选择 Microsoft Visual C++（MSVC）14.39。将 `CUDA_PATH` 指向 CUDA Toolkit 12.8.1 的安装目录，核对 `nvcc --version` 显示 V12.8.93。第一条命令保留额外的软件包，构建器会检查锁定环境。建议用干净的检出目录。npm 会替换 `tools/guide/node_modules`。最后两条命令下载缺失的源码和许可文件。
+按[教材构建说明](../examples/guide/README_zh.md)准备工具。在 Visual Studio 2022 的 x64 开发者 PowerShell 中选择 Microsoft Visual C++（MSVC）14.39 或 14.29。将 `CUDA_PATH` 指向 CUDA Toolkit 12.8.1 的安装目录，核对 `nvcc --version` 显示 V12.8.93。第一条命令保留额外的软件包，构建器会检查锁定环境。建议用干净的检出目录。npm 会替换 `tools/guide/node_modules`。最后两条命令下载缺失的源码和许可文件。
 
 ```powershell
 uv sync --locked --inexact --python 3.12.13 --extra gui --extra gpu --group build
@@ -81,9 +81,9 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
 
 ## 语言、设置与更新
 
-首次运行时按系统语言选择界面。通过“设置 → 语言”切换简体中文或英语。“全局偏好”管理显示和计算选项。“将当前参数设为新建工程默认值”按实际器件和独立归一化项目分别保存。若有实测数据，在当前源码版从“文件 → 导入 → 模式表 CSV”开始，见[项目与扫描指南](projects.md)。
+首次运行时按系统语言选择界面。通过“设置 → 语言”切换简体中文或英语。“全局偏好”管理显示和计算选项。“将当前参数设为新建工程默认值”按实际器件和独立归一化项目分别保存。若有实测数据，从“文件 → 导入 → 模式表 CSV”开始，见[项目与扫描指南](projects.md)。
 
-当前源码版可在同一工作区打开 10 个工程或案例，手动提交的计算按顺序排队。按 F5 提交，按 Shift+F5 可撤回或取消本页任务。调参比较时用 Ctrl+Shift+D 复制页面。多次对照可在源码环境运行教材脚本。此前解压的便携版保留打包时的界面和文件格式，不能直接使用新版工程或内核。
+1.1.0 可在同一工作区打开 10 个工程或案例，手动提交的计算按顺序排队。按 F5 提交，按 Shift+F5 可撤回或取消本页任务。调参比较时用 Ctrl+Shift+D 复制页面。多次对照可在源码环境运行教材脚本。此前解压的便携版保留打包时的界面和文件格式，不能直接使用新版工程或内核。
 
 “帮助 → 关于 pyCME”显示当前版本和构建信息。只有点击“帮助 → 检查更新”才会查询 GitHub 正式版本，启动和仿真时不会自动检查。若有新版，请自行下载、核对校验值并解压到新目录。离线时仍可运行仿真和查阅教材。
 
@@ -112,7 +112,7 @@ $p.ExitCode
 
 ## 使用文献示例与教材脚本
 
-从“帮助 → 离线教程”或 F1 开始，先看模振幅、归一化、数值计算和观测量，再选 E01 至 E12。在案例页按 F1 或点右下角的“离线教程”，可直达对应章节。如果浏览器关联不可用，可在解压出的 `pyCME` 文件夹中打开 `_internal\examples\guide\zh\index.html` 或 `_internal\examples\guide\en\index.html`。两份超文本标记语言（HyperText Markup Language，HTML）文件可各自离线阅读，公式、练习和数据无需网络，论文原文链接需另行访问。按斜杠搜索术语、公式和作者。打印整书时可按 A4 排版，纸版会展开推导和书末选答。在线入口为[中文版](https://notes.psiqaq.cn/pyCME/guide/zh/)和[英文版](https://notes.psiqaq.cn/pyCME/guide/en/)。在线版中可悬停、用键盘聚焦或轻触带点线的词查看解释。v1.0.0 随包教材早于这次更新，未包含该功能。
+从“帮助 → 离线教程”或 F1 开始，先看模振幅、归一化、数值计算和观测量，再选 E01 至 E12。在案例页按 F1 或点右下角的“离线教程”，可直达对应章节。如果浏览器关联不可用，可在解压出的 `pyCME` 文件夹中打开 `_internal\examples\guide\zh\index.html` 或 `_internal\examples\guide\en\index.html`。两份超文本标记语言（HyperText Markup Language，HTML）文件可各自离线阅读，公式、练习和数据无需网络，论文原文链接需另行访问。按斜杠搜索术语、公式和作者。打印整书时可按 A4 排版，纸版会展开推导和书末选答。在线入口为[中文版](https://notes.psiqaq.cn/pyCME/guide/zh/)和[英文版](https://notes.psiqaq.cn/pyCME/guide/en/)。1.1.0 的离线版和在线版均可悬停、用键盘聚焦或轻触带点线的词查看解释。v1.0.0 随包教材早于这次更新，未包含该功能。
 
 只想读图时，可以在手册 E03 选择观察时刻，点“载入 1000 条频数”。再切换到“累计比例”，观察实测分布与论文估读的最大差。E04 在判读练习后提供四条截线，标注程序未定的区域。这两项都使用手册内已有的数据，打开页面不会启动仿真。
 

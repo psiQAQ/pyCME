@@ -10,12 +10,12 @@ pyCME 1.1.0 的[Windows 通用包](windows.md)以中央处理器（central proce
 
 | GeForce 系列 | 计算能力 | 已编译内核 | Windows 源码自检 | 1.1.0 最终程序包 |
 |---|---|---|---|---|
-| RTX 20 | 7.5 | `sm_75` | RTX 2060 通过，Windows 10，驱动 531.79 | 待 RTX 2060 验收 |
+| RTX 20 | 7.5 | `sm_75` | RTX 2060 通过，Windows 10，驱动 531.79 | RTX 2060 通过 |
 | RTX 30 | 8.6 | `sm_86` | 尚未实卡测试 | 待有实卡后补测 |
-| RTX 40 | 8.9 | `sm_89` | RTX 4070 Ti SUPER 通过，Windows 11，驱动 572.83 | 待 RTX 4070 Ti SUPER 验收 |
-| RTX 50 | 12.0 | `sm_120` | RTX 5090 通过，Windows Server 2022，驱动 610.47 | 本版不安排实卡验收 |
+| RTX 40 | 8.9 | `sm_89` | RTX 4070 Ti SUPER 通过，Windows 11，驱动 572.83 | RTX 4070 Ti SUPER 通过 |
+| RTX 50 | 12.0 | `sm_120` | RTX 5090 通过，Windows Server 2022，驱动 610.47 | 未在 RTX 5090 上测试 |
 
-实测结论限于表中的型号和驱动。最终程序包须包含四种内核，并在 RTX 2060 和 RTX 4070 Ti SUPER 上验收同一份 ZIP。现有 [1.0.0 下载](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0)仍分两包，当时的 GPU 版只接受计算能力为 8.9 的设备 0。
+[1.1.0 通用包](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0)包含四种内核。同一份 ZIP 已通过 [GitHub Actions 自动检查](https://github.com/psiQAQ/pyCME/actions/runs/53274040519)和表中两张显卡的验收。两张卡均通过 30 组模式窗与算法对照及五阶段扫频，短时停扫复场最大相对误差为 1.77e-08。实测结论限于表中的型号和驱动。[1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) 仍分两包，该版 GPU 仅支持计算能力 8.9 的设备 0。
 
 可查 [NVIDIA 设备对照表](https://developer.nvidia.com/cuda/gpus)。已安装 NVIDIA 驱动时，也可以在 PowerShell 中执行下面的命令。多显卡电脑上，CUDA 的可见设备顺序可能不同。源码版可用下文的 `python -m pycme cuda-info` 核对实际加载的设备和内核。
 
@@ -126,7 +126,7 @@ Windows 11，i5-13600KF 单线程，RTX 4070 Ti SUPER，每种配置取预热后
 
 ## 从源码运行
 
-在 Windows x64 的 Visual Studio 开发者 PowerShell 中进入仓库根目录。用 Microsoft Visual C++（MSVC）14.39 和 Python 3.12。CUDA Toolkit 12.8.1 可编译全部四个目标，RTX 5090 实测采用这一版本。RTX 2060 和 RTX 4070 Ti SUPER 实测使用 12.3，该版本只能编译前三个目标。以下命令为源码运行准备图形界面和驱动绑定，保留其他已装的可选组。
+在 Windows x64 的 Visual Studio 开发者 PowerShell 中进入仓库根目录。用 Microsoft Visual C++（MSVC）14.39 和 Python 3.12。CUDA Toolkit 12.8.1 可编译全部四个目标，正式 ZIP 的四个内核和 RTX 5090 源码自检都使用这一版本。RTX 2060 和 RTX 4070 Ti SUPER 的源码自检使用 12.3，该版本只能编译前三个目标。以下命令为源码运行准备图形界面和驱动绑定，保留其他已装的可选组。
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
@@ -307,7 +307,7 @@ $py = ".\.venv\Scripts\python.exe"
 
 1.1.0 为四种计算能力各准备一个小型二进制内核，运行时只加载与所选设备匹配的文件。Windows 构建选用 [CUDA Toolkit 12.8.1](https://docs.nvidia.com/cuda/archive/12.8.1/cuda-compiler-driver-nvcc/index.html)。每种架构复用同一套 Python、Qt、数值库和驱动绑定。应用程序不再依赖 CuPy，也不附带 NVIDIA 驱动或编译器。
 
-作为量级参考，1.0.0 的 CPU 与 GPU 下载分别为 99.2 和 220.5 MiB。1 MiB 为 1,048,576 字节。当时增加的大部分体积来自设备端软件栈。1.1.0 本机用 12.3 编译的前三个内核合计约 1.31 MiB，正式压缩包大小要以四架构构建为准。
+1.1.0 通用 ZIP 为 102.56 MiB（mebibyte，1 MiB 为 1,048,576 字节）。四个内核在压缩包内合计占 0.49 MiB，解压后合计 2.51 MiB。此前 1.0.0 的 CPU 和 GPU 下载分别为 99.2 和 220.5 MiB。
 
 ### 怎么复核 GPU 结果
 
@@ -318,6 +318,15 @@ $py = ".\.venv\Scripts\python.exe"
 ```
 
 先读 `summary.md` 和 `report.json`。程序用完整线性卷积独立检查三次 Kerr 项，并对 15 个窗口分别运行 `fft` 和 `fft-split`，比较 CPU 和 GPU 的复场。再用同一个 97 模工程检验五个阶段、步长减半、129 模、输出加密和角网格加密。对每个阶段，从同一复场继续 0.5 个归一化时间单位，分别检查步长、模式窗和后端的影响。
+
+**最终 Windows 程序包。** 两台电脑使用[同一个 ZIP 文件](https://github.com/psiQAQ/pyCME/releases/download/v1.1.0/pyCME-1.1.0-windows-x64.zip)，均通过默认 CPU 自检和设备 0 的 GPU 自检。下表列出五个阶段短时停扫的复场相对 L₂ 误差最大值。每组对照都从同一复场出发。
+
+| 显卡 | 系统 | 内核 | 扫频用时 | CPU 参考 | 步长减半 | 129 模 |
+|---|---|---|---:|---:|---:|---:|
+| RTX 2060 | Windows 10 | `sm_75` | 3.939 s | 4.99e-15 | 1.57e-08 | 1.77e-08 |
+| RTX 4070 Ti SUPER | Windows 11 | `sm_89` | 2.790 s | 4.99e-15 | 1.57e-08 | 1.77e-08 |
+
+用时仅统计各自机器上一次默认 97 模 GPU 扫频，两台电脑的处理器和驱动不同。两台机器上，CPU 与 GPU 的全程复场相对 L₂ 差均在 T = 51.15 首次超过 10⁻⁶，在 T = 90.25 达到最大值 1.5971。该长程差异单列为轨迹敏感性诊断。
 
 **源码实测结果。** RTX 2060、RTX 4070 Ti SUPER 和 RTX 5090 均通过 30 组模式窗与算法对照。三张卡各自加载对应内核，从同一初场运行默认 97 模扫频，共 95,200 步，均检出包括稳定单孤子在内的五个阶段。本次三张 GPU 保存的 4,761 帧、每帧 97 个复振幅，共 461,817 个复数逐字节相同。换用其他输入、驱动或构建版本时，结果可能不同。下文单独比较 CPU 与 GPU 的轨迹。
 

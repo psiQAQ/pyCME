@@ -36,23 +36,23 @@ Each column shows one round trip in green and its spectrum in blue. All spectra 
 
 ## Download
 
-Download the Windows x64 program ZIP and its matching `.zip.sha256` from [GitHub Releases](https://github.com/psiQAQ/pyCME/releases/latest). Read the [component terms](tools/windows-components.txt). The portable program is unsigned. It includes Qt. The separate Qt sources are for inspection and rebuilding.
+Download [pyCME 1.1.0 for Windows x64](https://github.com/psiQAQ/pyCME/releases/download/v1.1.0/pyCME-1.1.0-windows-x64.zip) and its [checksum](https://github.com/psiQAQ/pyCME/releases/download/v1.1.0/pyCME-1.1.0-windows-x64.zip.sha256) from [GitHub Releases](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0). The unsigned portable application includes Qt. See the [component terms](tools/windows-components.txt). The [Qt sources](https://github.com/psiQAQ/pyCME/releases/download/v1.1.0/pyCME-1.1.0-qt-sources.zip) are for inspection and rebuilding.
 
-**1.1.0 preview.** The planned `pyCME-1.1.0-windows-x64.zip` defaults to CPU. To use a graphics processing unit (GPU), choose **Simulation → Compute backend → GPU · CUDA** and select a visible device by index, initially 0. [Check the driver, kernel and 15 supported mode counts](docs/en/cuda.md).
+**One ZIP for both backends.** The download is 102.56 mebibytes (MiB). The application starts on CPU. To use a graphics processing unit (GPU), choose **Simulation → Compute backend → GPU · CUDA** and select a visible device by index, initially 0. [Check the driver, kernel and 15 supported mode counts](docs/en/cuda.md).
 
 | GeForce series | Compute capability | Windows tests from source | Final 1.1.0 ZIP |
 |---|---|---|---|
-| RTX 20 | 7.5 | Passed on RTX 2060 (Windows 10) | Pending on RTX 2060 |
+| RTX 20 | 7.5 | Passed on RTX 2060 (Windows 10) | Passed on RTX 2060 |
 | RTX 30 | 8.6 | Kernel compiled, no hardware test yet | Deferred until hardware is available |
-| RTX 40 | 8.9 | Passed on RTX 4070 Ti SUPER (Windows 11) | Pending on RTX 4070 Ti SUPER |
-| RTX 50 | 12.0 | Passed on RTX 5090 (Windows Server 2022) | No hardware test planned for this ZIP |
+| RTX 40 | 8.9 | Passed on RTX 4070 Ti SUPER (Windows 11) | Passed on RTX 4070 Ti SUPER |
+| RTX 50 | 12.0 | Passed on RTX 5090 (Windows Server 2022) | Not tested on RTX 5090 |
 
-[Release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) has separate CPU and GPU downloads. Its GPU build requires device 0 with compute capability 8.9. For other configurations, use `-cpu.zip`.
+The same ZIP passed the [hosted checks](https://github.com/psiQAQ/pyCME/actions/runs/53274040519) and both hardware tests above. Only the listed models were tested. For the previous split CPU and GPU packages, see [release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0).
 
 In PowerShell, use the name of the downloaded file to verify its 256-bit Secure Hash Algorithm (SHA-256) digest.
 
 ```powershell
-$zip = 'pyCME-1.0.0-windows-x64-cpu.zip'
+$zip = 'pyCME-1.1.0-windows-x64.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 ```
@@ -67,7 +67,7 @@ The desktop initially loads only the project parameters.
 4. Choose **Examples → Fixed-power sweep**. Run the supplied inputs on CPU. Compare the pulse shape and spectrum at samples 241 and 641. The sweep has stopped, but the field is still evolving.
 5. Choose **File → Export → Current spectrum CSV** to save one frame or **Result HDF5** to save the trajectory in Hierarchical Data Format version 5 (HDF5). Press **Ctrl+Shift+S** to save the current inputs separately. Use new filenames outside the application folder.
 
-Press **F1** for the matching offline book. For the new term explanations, use the [online edition](https://notes.psiqaq.cn/pyCME/guide/en/) or [build the current book](examples/guide/README.md). See the [Windows guide](docs/en/windows.md) for troubleshooting and [projects, sweeps and sampling](docs/en/projects.md) to use your own measurements.
+Press **F1** for the matching offline book. The bundled book and the [online edition](https://notes.psiqaq.cn/pyCME/guide/en/) both explain dotted terms on hover, keyboard focus or tap. [Build the book from source](examples/guide/README.md). See the [Windows guide](docs/en/windows.md) for troubleshooting and [projects, sweeps and sampling](docs/en/projects.md) to use your own measurements.
 
 ## Installation from source
 

@@ -36,23 +36,23 @@ pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程�
 
 ## 下载
 
-[GitHub 正式版](https://github.com/psiQAQ/pyCME/releases/latest)提供 Windows x64 便携程序。请先阅读[第三方组件条款](tools/windows-components.txt)。下载程序 ZIP 和同名的 `.zip.sha256`，程序包未签名。Qt 已随程序提供，只有查看或重新构建组件时才需要对应源码。
+从 [GitHub 正式版](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0)下载 [pyCME 1.1.0 Windows x64 便携包](https://github.com/psiQAQ/pyCME/releases/download/v1.1.0/pyCME-1.1.0-windows-x64.zip)和[校验文件](https://github.com/psiQAQ/pyCME/releases/download/v1.1.0/pyCME-1.1.0-windows-x64.zip.sha256)。程序未签名，已包含 Qt。请阅读[第三方组件条款](tools/windows-components.txt)。仅查看或重新构建组件时需要 [Qt 对应源码](https://github.com/psiQAQ/pyCME/releases/download/v1.1.0/pyCME-1.1.0-qt-sources.zip)。
 
-**1.1.0 发布前预览。** 计划提供一个 `pyCME-1.1.0-windows-x64.zip`，首次启动默认使用 CPU。如需使用图形处理器（graphics processing unit，GPU），请在 **仿真 → 计算后端** 选择 **GPU · CUDA**，按可见编号选卡，首次选中 0。[核对驱动、内核和 15 档模式窗](docs/cuda.md)。
+**两种计算后端共用一个 ZIP。** 下载大小为 102.56 MiB（mebibyte，1 MiB 为 1,048,576 字节），首次启动默认使用 CPU。如需使用图形处理器（graphics processing unit，GPU），请在 **仿真 → 计算后端** 选择 **GPU · CUDA**，按可见编号选卡，首次选中 0。[核对驱动、内核和 15 档模式窗](docs/cuda.md)。
 
 | GeForce 系列 | 计算能力 | Windows 源码实测 | 1.1.0 最终程序包 |
 |---|---|---|---|
-| RTX 20 | 7.5 | RTX 2060 通过（Windows 10） | 待 RTX 2060 验收 |
+| RTX 20 | 7.5 | RTX 2060 通过（Windows 10） | RTX 2060 通过 |
 | RTX 30 | 8.6 | 内核已编译，尚未实卡测试 | 待有实卡后补测 |
-| RTX 40 | 8.9 | RTX 4070 Ti SUPER 通过（Windows 11） | 待 RTX 4070 Ti SUPER 验收 |
-| RTX 50 | 12.0 | RTX 5090 通过（Windows Server 2022） | 本版不安排实卡验收 |
+| RTX 40 | 8.9 | RTX 4070 Ti SUPER 通过（Windows 11） | RTX 4070 Ti SUPER 通过 |
+| RTX 50 | 12.0 | RTX 5090 通过（Windows Server 2022） | 未在 RTX 5090 上测试 |
 
-[已发布的 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) 分为 CPU 和 GPU 两个包。该版 GPU 仅适用于计算能力为 8.9 的设备 0。其余情况请用 `-cpu.zip`。
+同一份 ZIP 已通过 [GitHub Actions 自动检查](https://github.com/psiQAQ/pyCME/actions/runs/53274040519)及表中两张显卡的验收。实测仅覆盖表中列出的型号。需要旧版 CPU、GPU 分包时，可前往 [1.0.0 下载页](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0)。
 
 在下载目录打开 PowerShell，按实际文件名核对 256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）的校验值。
 
 ```powershell
-$zip = 'pyCME-1.0.0-windows-x64-cpu.zip'
+$zip = 'pyCME-1.1.0-windows-x64.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw).Trim() -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 ```
@@ -67,7 +67,7 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { thr
 4. 选择 **示例 → 固定功率扫频**。在 CPU 上保留预设运行，对比第 241 帧和第 641 帧的脉冲形态与频谱，观察停扫后腔场如何继续演化。
 5. 选 **文件 → 导出 → 当前帧频谱 CSV** 或 **结果 HDF5**，前者用逗号分隔值（comma-separated values，CSV）保存当前帧读数，后者用分层数据格式第 5 版（Hierarchical Data Format version 5，HDF5）保存整段复场。按 **Ctrl+Shift+S** 另存当前工程输入。在程序目录外选择新文件名。
 
-按 **F1** 打开相应语言的离线教材。新加的术语提示可在[在线版](https://notes.psiqaq.cn/pyCME/guide/zh/)或[从当前源码构建的离线版](examples/guide/README_zh.md)中使用。启动问题见 [Windows 使用说明](docs/windows.md)。准备导入自己的数据时，参阅[工程、扫频与采样](docs/projects.md)。
+按 **F1** 打开相应语言的离线教材。随包教材和[在线版](https://notes.psiqaq.cn/pyCME/guide/zh/)都支持悬停、键盘聚焦或轻触带点线的术语查看解释。也可[从源码构建教材](examples/guide/README_zh.md)。启动问题见 [Windows 使用说明](docs/windows.md)。准备导入自己的数据时，参阅[工程、扫频与采样](docs/projects.md)。
 
 ## 从源码安装和启动
 

@@ -10,12 +10,12 @@ The [Windows 1.1.0 package](windows.md) defaults to the central processing unit 
 
 | GeForce series | Compute capability | Compiled kernel | Windows source self-test | Final 1.1.0 ZIP |
 |---|---|---|---|---|
-| RTX 20 | 7.5 | `sm_75` | Passed on RTX 2060, Windows 10, driver 531.79 | Pending on RTX 2060 |
+| RTX 20 | 7.5 | `sm_75` | Passed on RTX 2060, Windows 10, driver 531.79 | Passed on RTX 2060 |
 | RTX 30 | 8.6 | `sm_86` | No hardware test yet | Deferred until hardware is available |
-| RTX 40 | 8.9 | `sm_89` | Passed on RTX 4070 Ti SUPER, Windows 11, driver 572.83 | Pending on RTX 4070 Ti SUPER |
-| RTX 50 | 12.0 | `sm_120` | Passed on RTX 5090, Windows Server 2022, driver 610.47 | No hardware test planned for this ZIP |
+| RTX 40 | 8.9 | `sm_89` | Passed on RTX 4070 Ti SUPER, Windows 11, driver 572.83 | Passed on RTX 4070 Ti SUPER |
+| RTX 50 | 12.0 | `sm_120` | Passed on RTX 5090, Windows Server 2022, driver 610.47 | Not tested on RTX 5090 |
 
-The checks cover the models and drivers listed above. The final ZIP must include all four kernels. Hardware acceptance requires the same ZIP on the RTX 2060 and RTX 4070 Ti SUPER. [Release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) still has separate downloads. Its GPU build accepts only device 0 with compute capability 8.9.
+The [1.1.0 ZIP](https://github.com/psiQAQ/pyCME/releases/tag/v1.1.0) includes all four kernels. The same archive passed [GitHub Actions](https://github.com/psiQAQ/pyCME/actions/runs/53274040519) and the two hardware checks listed above. Both GPUs passed all 30 mode-window and algorithm combinations and the five-stage sweep. The maximum relative field error across the short holds was 1.77e-08. Hardware results apply to the listed models and drivers. [Release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) has separate downloads. Its GPU build requires device 0 with compute capability 8.9.
 
 Look up the exact model in [NVIDIA’s device table](https://developer.nvidia.com/cuda/gpus). With the NVIDIA driver installed, run this in PowerShell to list the hardware. CUDA can number visible devices differently on a multi-card system. For a source build, `python -m pycme cuda-info` below checks the actual device and kernel.
 
@@ -126,7 +126,7 @@ A general implementation needs to select padding and thread layouts, then check 
 
 ## Running from source
 
-From a Visual Studio x64 Developer PowerShell, open the repository root. Use Microsoft Visual C++ (MSVC) 14.39 and Python 3.12. CUDA Toolkit 12.8.1 targets all four architectures. The RTX 5090 test used Toolkit 12.8.1. The RTX 2060 and RTX 4070 Ti SUPER tests used Toolkit 12.3, which builds the first three targets. The first command prepares the graphical user interface (GUI) and driver bindings while retaining existing optional groups.
+From a Visual Studio x64 Developer PowerShell, open the repository root. Use Microsoft Visual C++ (MSVC) 14.39 and Python 3.12. CUDA Toolkit 12.8.1 targets all four architectures. The four kernels in the released ZIP and the RTX 5090 source test used Toolkit 12.8.1. The RTX 2060 and RTX 4070 Ti SUPER source tests used Toolkit 12.3, which builds the first three targets. The first command prepares the graphical user interface (GUI) and driver bindings while retaining existing optional groups.
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
@@ -307,7 +307,7 @@ If a device is unavailable, a kernel is missing or the algorithm is incompatible
 
 The 1.1.0 build prepares one small binary kernel per compute capability with [CUDA Toolkit 12.8.1](https://docs.nvidia.com/cuda/archive/12.8.1/cuda-compiler-driver-nvcc/index.html). It loads the exact target for the selected card. All four targets share Python, Qt, the numerical libraries and the driver bindings. The application no longer depends on CuPy. The driver and compiler are separate.
 
-The 1.0.0 CPU and GPU downloads were 99.2 and 220.5 MiB, respectively. One mebibyte (MiB) is 1,048,576 bytes. Most of the additional size came from GPU software. The first three 1.1.0 kernels compiled locally with Toolkit 12.3 total about 1.31 MiB. The final compressed size will depend on the four-target build.
+The 1.1.0 ZIP is 102.56 mebibytes (MiB). One MiB is 1,048,576 bytes. The four kernels together account for 0.49 MiB of compressed data and 2.51 MiB after extraction. The 1.0.0 CPU and GPU downloads were 99.2 and 220.5 MiB respectively.
 
 ### Checking GPU results
 
@@ -318,6 +318,15 @@ After compiling from source, open PowerShell at the repository root. Choose a ne
 ```
 
 Read `summary.md` and `report.json`. Full linear convolution provides an independent check of the cubic Kerr term. The script compares CPU and GPU fields for 15 mode counts using both `fft` and `fft-split`. It then checks all five stages of the 97-mode sweep, halves the step, extends the window to 129 modes and doubles both the sampling density and the angular resolution in separate trials. Each short hold evolves the same field for 0.5 normalized time units to isolate the effects of step size, mode count and backend.
+
+**Final Windows ZIP.** Both systems ran the [same release file](https://github.com/psiQAQ/pyCME/releases/download/v1.1.0/pyCME-1.1.0-windows-x64.zip) on device 0. Each passed the default CPU test and the GPU checks. The table shows the maximum relative L₂ error in the complex field across five short holds, starting both sides of each comparison from the same field.
+
+| Device | System | Kernel | Sweep time | CPU reference | Half step | 129 modes |
+|---|---|---|---:|---:|---:|---:|
+| RTX 2060 | Windows 10 | `sm_75` | 3.939 s | 4.99e-15 | 1.57e-08 | 1.77e-08 |
+| RTX 4070 Ti SUPER | Windows 11 | `sm_89` | 2.790 s | 4.99e-15 | 1.57e-08 | 1.77e-08 |
+
+Each time covers one default 97-mode GPU sweep on that system. The two systems had different processors and drivers. On both systems the relative L₂ difference between the CPU and GPU fields first exceeded 10⁻⁶ at T = 51.15 and peaked at 1.5971 at T = 90.25. The long trajectory is a sensitivity diagnostic.
 
 **Results from source.** The RTX 2060, RTX 4070 Ti SUPER and RTX 5090 each passed all 30 window and algorithm checks. Starting from the same field, each card ran the default 97-mode sweep for 95,200 steps with its own kernel. All three runs showed the five stages, including the stable single soliton. All 461,817 saved complex amplitudes (4,761 frames × 97 modes) matched byte for byte across the three GPUs in this experiment. Other inputs, drivers and builds can give different results. The CPU comparison below measures a separate effect.
 
