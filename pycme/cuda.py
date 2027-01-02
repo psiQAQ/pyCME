@@ -1,6 +1,8 @@
-"""NumPy project inputs, CuPy device arrays and a native double-precision RK4 kernel."""
+"""NumPy inputs and a double-precision RK4 kernel using the CUDA driver API."""
 
-from contextlib import contextmanager
+import atexit
+from contextlib import ExitStack, contextmanager
+import ctypes
 from copy import copy
 from dataclasses import replace
 from enum import IntEnum
@@ -9,6 +11,7 @@ import math
 import os
 from pathlib import Path
 import sys
+from threading import Lock
 from types import MappingProxyType
 
 import numpy as np
@@ -60,73 +63,112 @@ def image_path(arch):
     return path.resolve()
 
 
-def _cupy():
+def _check(call, *args):
+    """CUDA Python returns a status followed by zero, one or more outputs."""
     try:
-        import cupy as cp
-        return cp
+        status, *values = call(*args)
+    except (OSError, RuntimeError, ImportError) as exc:
+        raise CudaError(f"CUDA {call.__name__}: {exc}") from exc
+    if status:
+        if status.name == "CUDA_ERROR_OUT_OF_MEMORY":
+            raise MemoryError("CUDA allocation failed. Check free device memory and the mode window.")
+        raise CudaError(f"CUDA {call.__name__}: {status.name}")
+    if len(values) == 1:
+        return values[0]
+    if values:
+        return values
+
+
+def _driver():
+    # CPU runs and archive readers must work without NVIDIA software.
+    try:
+        import cuda.bindings as bindings
+        from cuda.bindings import driver
     except (ImportError, OSError, RuntimeError) as exc:
-        raise CudaError(f"Cannot load CuPy and CUDA 12. Check the GPU installation. {exc}") from exc
+        raise CudaError(f"Cannot load CUDA bindings. Check the GPU installation. {exc}") from exc
+    _check(driver.cuInit, 0)
+    return driver, bindings.__version__
+
+
+def _device(driver, index):
+    dev = _check(driver.cuDeviceGet, index)
+    attr = driver.CUdevice_attribute
+    major = _check(driver.cuDeviceGetAttribute, attr.CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR, dev)
+    minor = _check(driver.cuDeviceGetAttribute, attr.CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR, dev)
+    name = _check(driver.cuDeviceGetName, 256, dev).split(b"\0", 1)[0].decode()
+    return dev, name, f"sm_{major}{minor}"
 
 
 def devices():
-    """Enumerate visible GPUs without loading a kernel or changing the selected device."""
+    """List visible devices without opening a context or loading a kernel."""
     from .cuda_plan import ARCHITECTURES
 
-    cp = _cupy()
-    rt = cp.cuda.runtime
+    driver, _ = _driver()
     rows = []
-    try:
-        for index in range(rt.getDeviceCount()):
-            props = rt.getDeviceProperties(index)
-            arch = f"sm_{props['major']}{props['minor']}"
-            rows.append(dict(index=index, device=props["name"].decode(),
-                             compute=arch, supported=arch in ARCHITECTURES))
-    except rt.CUDARuntimeError as exc:
-        raise CudaError(f"Cannot enumerate CUDA devices: {exc}") from exc
+    for index in range(_check(driver.cuDeviceGetCount)):
+        _, name, arch = _device(driver, index)
+        rows.append(dict(index=index, device=name, compute=arch, supported=arch in ARCHITECTURES))
     return rows
+
+
+_contexts = {}
+_context_lock = Lock()
+
+
+def _primary_context(driver, dev):
+    # Retain once per device. Releasing the last reference after every short
+    # simulation would tear down the context each time. Never reset a shared GPU.
+    with _context_lock:
+        key = int(dev)
+        if key not in _contexts:
+            _contexts[key] = _check(driver.cuDevicePrimaryCtxRetain, dev)
+            atexit.register(_check, driver.cuDevicePrimaryCtxRelease, dev)
+        return _contexts[key]
 
 
 @contextmanager
 def _session(index, expected=None):
     if type(index) is not int or index < 0:
         raise ValueError("CUDA device must be a non-negative integer")
-    cp = _cupy()
+    driver, version = _driver()
+    count = _check(driver.cuDeviceGetCount)
+    if index >= count:
+        raise CudaError(f"CUDA device {index} unavailable. Visible device count: {count}.")
+    dev, name, arch = _device(driver, index)
+    path = image_path(arch)
     try:
-        with cp.cuda.Device(index) as device, cp.cuda.Stream(non_blocking=True) as stream:
-            arch = "sm_" + device.compute_capability
-            path = image_path(arch)
-            rt = cp.cuda.runtime
-            image = path.read_bytes()
-            details = dict(device=rt.getDeviceProperties(index)["name"].decode(), compute=arch,
-                           device_index=index,
-                           cuda_driver=str(rt.driverGetVersion()), cupy=cp.__version__,
-                           cuda_runtime=str(rt.runtimeGetVersion()),
-                           kernel=hashlib.sha256(image).hexdigest())
-            if expected is not None:
-                changed = [key for key, value in details.items() if expected.get(key) != value]
-                if changed:
-                    raise CudaError("CUDA runtime changed: " + ", ".join(changed))
-            # The driver filename API cannot open all Unicode paths on Windows.
-            # Load the same bytes as recorded in provenance, including after a rebuild.
-            module = cp.cuda.function.Module()
-            module.load(image)
-            # Probe the actual binary before creating a manifest or starting a job.
-            for modes in RADICES:
-                try:
-                    module.get_function(_kernel_name(modes))
-                except cp.cuda.driver.CUDADriverError as exc:
-                    raise CudaError(f"CUDA image lacks N={modes}. Rebuild the GPU component.") from exc
-            yield cp, module, stream, details
-            stream.synchronize()
-    except cp.cuda.memory.OutOfMemoryError as exc:
-        raise MemoryError(f"CUDA allocation failed. Check free device memory and the selected mode window. {exc}") from exc
-    except (cp.cuda.runtime.CUDARuntimeError, cp.cuda.driver.CUDADriverError, OSError) as exc:
-        raise CudaError(f"CUDA device {index}: {exc}") from exc
+        image = path.read_bytes()
+    except OSError as exc:
+        raise CudaError(f"Cannot read CUDA kernel for device {index}: {exc}") from exc
+    if not image:
+        raise CudaError(f"Empty CUDA kernel for device {index}.")
+    details = dict(device=name, compute=arch, device_index=index, cuda_bindings=version,
+                   cuda_driver=str(_check(driver.cuDriverGetVersion)),
+                   kernel=hashlib.sha256(image).hexdigest())
+    if expected is not None:
+        changed = [key for key, value in details.items() if expected.get(key) != value]
+        if changed:
+            raise CudaError("CUDA runtime changed: " + ", ".join(changed))
+    with ExitStack() as cleanup:
+        _check(driver.cuCtxPushCurrent, _primary_context(driver, dev))
+        cleanup.callback(_check, driver.cuCtxPopCurrent)
+        # Load the exact bytes recorded above, including from Unicode paths.
+        module = _check(driver.cuModuleLoadData, image)
+        cleanup.callback(_check, driver.cuModuleUnload, module)
+        kernels = {}
+        for modes in RADICES:
+            kernel = _check(driver.cuModuleGetFunction, module, _kernel_name(modes).encode())
+            attr = driver.CUfunction_attribute.CU_FUNC_ATTRIBUTE_BINARY_VERSION
+            target = _check(driver.cuFuncGetAttribute, attr, kernel)
+            if f"sm_{target}" != arch:
+                raise CudaError(f"CUDA image for N={modes} targets sm_{target}, expected {arch}.")
+            kernels[modes] = kernel
+        yield driver, kernels, details
 
 
 def info(device=0):
     """Probe the device and precompiled module only when explicitly requested."""
-    with _session(device) as (_, _, _, details):
+    with _session(device) as (_, _, details):
         return details
 
 
@@ -186,68 +228,91 @@ def _run_path(project, op, cancelled, progress, budget, expected, retain, observ
     field = project.initial
     completed = 0
     status, reason = "completed", ""
-    with _session(device, expected) as (cp, module, stream, info):
-        available = min(budget, cp.cuda.runtime.memGetInfo()[0])
+    with _session(device, expected) as (driver, kernels, info), ExitStack() as memory:
+        free, _ = _check(driver.cuMemGetInfo)
+        available = min(budget, free)
         if required > available:
             raise MemoryError(f"CUDA buffers require {required} bytes, only {available} allowed.")
-        kernel = module.get_function(_kernel_name(n))
-        pool = cp.cuda.MemoryPool()
-        with cp.cuda.using_allocator(pool.malloc):
-            inputs = inputs_for_device(project, m, np.zeros((chunk, width)))
-            state, linear, drive, g0, roots, table = (
-                cp.asarray(x, blocking=True) for x in inputs)
-            history = cp.empty((frames, size), dtype=cp.complex128)
-            bad = cp.empty(1, dtype=cp.int32)
-            args = (state, linear, drive, g0, roots, table, history, bad)
-            mode = tuple(map(np.int32, (frames, width, project.solver["nonlinear"] == "fft-split", op)))
-            while completed < steps:
-                if cancelled and cancelled():
-                    status, reason = "cancelled", "Stopped at user request"
-                    break
-                end = min(steps, completed+chunk)
-                rows = path_rows(project, completed, end, slots, initial_only=bool(op))
-                table[:len(rows)].set(rows, stream=stream)
-                bad.set(np.array([len(rows)], dtype=np.int32), stream=stream)
-                for first in range(0, len(rows), STEPS_PER_LAUNCH):
-                    section = np.int32(first), np.int32(min(first+STEPS_PER_LAUNCH, len(rows)))
-                    kernel((1,), (_threads(n),), args+section+mode, stream=stream)
-                stream.synchronize()
-                if op:
-                    output = history[0].get(stream=stream)
-                    if not np.isfinite(output).all():
-                        raise FloatingPointError("Non-finite CUDA operator output")
-                    return output[field_order(RADICES[n])] if op == Operation.FIELD else output
-                failure = int(bad.get(stream=stream)[0])
-                # The kernel reports the first failing step within the chunk.
-                # Deliver its valid prefix only. A stop in a progress callback
-                # also leaves the terminal field at the last delivered sample.
-                valid_end = completed + failure
-                count = valid_end//grid.every - completed//grid.every
-                try:
-                    if count:
-                        block = history[:count].get(stream=stream)
-                        for sample in block:
-                            step = sink.count*grid.every
-                            if not np.isfinite(sample).all():
-                                raise FloatingPointError(f"nonfinite CUDA output at step {step}")
-                            if step == end:
-                                sink.check(end*grid.step, sample)
-                            sink.sample(sample)
-                            field, completed = sample, step
-                            if step < steps and cancelled and cancelled():
-                                status, reason = "cancelled", "Stopped at user request"
-                                break
-                        if status == "cancelled":
+
+        def allocate(size_bytes):
+            address = _check(driver.cuMemAlloc, size_bytes)
+            memory.callback(_check, driver.cuMemFree, address)
+            return address
+
+        def upload(address, data):
+            data = np.ascontiguousarray(data)
+            _check(driver.cuMemcpyHtoD, address, data.ctypes.data, data.nbytes)
+
+        def download(address, shape, dtype=np.complex128):
+            out = np.empty(shape, dtype=dtype)
+            _check(driver.cuMemcpyDtoH, out.ctypes.data, address, out.nbytes)
+            return out
+
+        inputs = inputs_for_device(project, m, np.empty((chunk, width)))
+        pointers = tuple(allocate(x.nbytes) for x in inputs)
+        state, table = pointers[0], pointers[-1]
+        # The pump schedule is filled chunk by chunk below.
+        for address, data in zip(pointers[:-1], inputs[:-1]):
+            upload(address, data)
+        history = allocate(frames*size*16)
+        bad = allocate(4)
+        # Blocking streams respect the ordering of synchronous host copies.
+        stream = _check(driver.cuStreamCreate, 0)
+        memory.callback(_check, driver.cuStreamDestroy, stream)
+        memory.callback(_check, driver.cuStreamSynchronize, stream)
+        kernel = kernels[n]
+        mode = (frames, width, int(project.solver["nonlinear"] == "fft-split"), int(op))
+        types = (None,)*8 + (ctypes.c_int,)*6
+        while completed < steps:
+            if cancelled and cancelled():
+                status, reason = "cancelled", "Stopped at user request"
+                break
+            end = min(steps, completed+chunk)
+            rows = path_rows(project, completed, end, slots, initial_only=bool(op))
+            upload(table, rows)
+            upload(bad, np.array([len(rows)], dtype=np.int32))
+            for first in range(0, len(rows), STEPS_PER_LAUNCH):
+                stop = min(first+STEPS_PER_LAUNCH, len(rows))
+                args = pointers + (history, bad, first, stop) + mode
+                _check(driver.cuLaunchKernel, kernel, 1, 1, 1, _threads(n), 1, 1,
+                       0, stream, (args, types), 0)
+            _check(driver.cuStreamSynchronize, stream)
+            if op:
+                output = download(history, size)
+                if not np.isfinite(output).all():
+                    raise FloatingPointError("Non-finite CUDA operator output")
+                return output[field_order(RADICES[n])] if op == Operation.FIELD else output
+            failure = int(download(bad, 1, np.int32)[0])
+            # The kernel reports the first failing step within the chunk.
+            # Deliver its valid prefix only. A stop in a progress callback
+            # also leaves the terminal field at the last delivered sample.
+            valid_end = completed + failure
+            count = valid_end//grid.every - completed//grid.every
+            try:
+                if count:
+                    block = download(history, (count, size))
+                    for sample in block:
+                        step = sink.count*grid.every
+                        if not np.isfinite(sample).all():
+                            raise FloatingPointError(f"nonfinite CUDA output at step {step}")
+                        if step == end:
+                            sink.check(end*grid.step, sample)
+                        sink.sample(sample)
+                        field, completed = sample, step
+                        if step < steps and cancelled and cancelled():
+                            status, reason = "cancelled", "Stopped at user request"
                             break
-                    if valid_end < end:
-                        raise FloatingPointError(f"Non-finite CUDA RK4 field at step {valid_end+1}")
-                    if completed < end:
-                        candidate = state.get(stream=stream)
-                        sink.check(end*grid.step, candidate)
-                        field, completed = candidate, end
-                except FloatingPointError as exc:
-                    status, reason = "failed", str(exc)
-                    break
+                    if status == "cancelled":
+                        break
+                if valid_end < end:
+                    raise FloatingPointError(f"Non-finite CUDA RK4 field at step {valid_end+1}")
+                if completed < end:
+                    candidate = download(state, n)
+                    sink.check(end*grid.step, candidate)
+                    field, completed = candidate, end
+            except FloatingPointError as exc:
+                status, reason = "failed", str(exc)
+                break
     result = sink.result(completed*grid.step, field, completed, grid.step, grid.step,
                          status, reason)
     runtime = dict(runtime_info(result), backend="cuda", **info)

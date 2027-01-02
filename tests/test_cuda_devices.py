@@ -110,3 +110,36 @@ def test_archive_reads_other_architectures_and_legacy_without_driver(tmp_path):
         file.attrs.update(compute="sm_90", device_index=0)
     with pytest.raises(ValueError, match="CUDA"):
         load_result(path)
+
+
+def test_explicit_gpu_unavailable_never_falls_back_to_cpu(monkeypatch):
+    from pycme import Simulation, cuda
+
+    monkeypatch.setitem(sys.modules, "cuda.bindings", None)
+    job = Simulation.load("examples/seven_modes.json")
+    with pytest.raises(cuda.CudaError, match="CUDA"):
+        job.run(backend="cuda")
+    assert job.run().summary["runtime"]["backend"] == "cpu"
+
+
+def test_driver_archive_requires_unambiguous_provenance(tmp_path):
+    import h5py
+    from pycme import Project
+    from pycme.archive import load_result, save_result
+
+    p = Project.load("examples/seven_modes.json")
+    path = tmp_path / "archive.h5"
+    save_result(path, p, p.run())
+    with h5py.File(path, "r+") as file:
+        file.attrs.update(backend="cuda", device="Test GPU", compute="sm_120", cuda_driver="12080",
+                          cuda_bindings="12.9.11", device_index=2, kernel="a"*64)
+    assert load_result(path)[1].runtime["cuda_bindings"] == "12.9.11"
+    with h5py.File(path, "r+") as file:
+        file.attrs["cupy"] = "14.3.0"
+    with pytest.raises(ValueError, match="CUDA"):
+        load_result(path)
+    with h5py.File(path, "r+") as file:
+        del file.attrs["cupy"]
+        del file.attrs["device_index"]
+    with pytest.raises(ValueError, match="device"):
+        load_result(path)

@@ -269,6 +269,9 @@ dependencies = [
 
 [package.optional-dependencies]
 gpu = [
+    { name = "cuda-bindings", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
+]
+gpu-benchmark = [
     { name = "cupy-cuda12x", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
 ]
 gui = [
@@ -286,14 +289,15 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cupy-cuda12x", marker = "platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'gpu'", specifier = ">=14.3,<15" },
+    { name = "cuda-bindings", marker = "platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'gpu'", specifier = "==12.9.11" },
+    { name = "cupy-cuda12x", marker = "platform_machine == 'AMD64' and sys_platform == 'win32' and extra == 'gpu-benchmark'", specifier = ">=14.3,<15" },
     { name = "h5py", specifier = ">=3.16.0" },
     { name = "numpy", specifier = ">=2.0" },
     { name = "pyqtgraph", marker = "extra == 'gui'", specifier = ">=0.14.0" },
     { name = "pyside6-essentials", marker = "extra == 'gui'", specifier = ">=6.12.1" },
     { name = "scipy", specifier = ">=1.13" },
 ]
-provides-extras = ["gpu", "gui"]
+provides-extras = ["gpu", "gpu-benchmark", "gui"]
 
 [package.metadata.requires-dev]
 build = [{ name = "pyinstaller", marker = "python_full_version == '3.12.*' and sys_platform == 'win32'", specifier = ">=6.11" }]

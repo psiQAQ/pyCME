@@ -166,10 +166,19 @@ def load_result(path):
         if set(f) != set(units):
             raise ValueError("missing or unknown result dataset")
         versions = ("pycme", "numpy", "scipy", "python", "device")
-        device_fields = ("compute", "cuda_driver", "cuda_runtime", "cupy", "kernel")
+        device_fields = ("compute", "cuda_driver", "kernel")
+        legacy = ("cuda_runtime", "cupy")
         if meta["backend"] == "cuda":
             versions += device_fields
-        elif any(key in meta for key in (*device_fields, "device_index")):
+            if "cuda_bindings" in meta:
+                if any(key in meta for key in legacy):
+                    raise ValueError("Conflicting CUDA driver and CuPy metadata")
+                if "device_index" not in meta:
+                    raise ValueError("Missing CUDA device index")
+                versions += ("cuda_bindings",)
+            else:
+                versions += legacy
+        elif any(key in meta for key in (*device_fields, *legacy, "cuda_bindings", "device_index")):
             raise ValueError("CUDA provenance conflicts with CPU backend")
         for key in (*versions, "h5py"):
             if not isinstance(meta.get(key), str) or not meta[key]:
@@ -203,7 +212,8 @@ def load_result(path):
                 if not isinstance(meta["device_index"], np.integer) or meta["device_index"] < 0:
                     raise ValueError("Invalid CUDA device index")
             if (meta["compute"] not in ARCHITECTURES or not meta["cuda_driver"].isdigit()
-                    or not meta["cuda_runtime"].isdigit() or len(meta["kernel"]) != 64
+                    or ("cuda_runtime" in meta and not meta["cuda_runtime"].isdigit())
+                    or len(meta["kernel"]) != 64
                     or not set(meta["kernel"]) <= set("0123456789abcdef")):
                 raise ValueError("Invalid CUDA runtime metadata")
         for key, expected in _metadata(project).items():

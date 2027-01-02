@@ -379,3 +379,21 @@ def test_invalid_backend_metadata_and_failed_prefix(tmp_path):
         f.attrs.update(failed.runtime)
     with pytest.raises(ValueError, match="RK4"):
         load_result(other)
+
+
+def test_driver_runs_without_cupy_and_restores_thread_context(monkeypatch):
+    import sys
+    from cuda.bindings import driver
+
+    monkeypatch.setitem(sys.modules, "cupy", None)
+    assert driver.cuInit(0) == (driver.CUresult.CUDA_SUCCESS,)
+    before = driver.cuCtxGetCurrent()
+    runtime = cuda.info(0)
+    assert runtime["cuda_bindings"] and "cupy" not in runtime and "cuda_runtime" not in runtime
+    with pytest.raises(cuda.CudaError, match="device"):
+        cuda.info(len(cuda.devices()))
+    with pytest.raises(cuda.CudaError, match="changed"):
+        cuda.run(fixture_b(), expected_device=dict(runtime, device_index=99))
+    result = cuda.run(fixture_b(), expected_device=runtime)
+    assert result.status == "completed" and result.runtime["cuda_bindings"] == runtime["cuda_bindings"]
+    assert driver.cuCtxGetCurrent() == before

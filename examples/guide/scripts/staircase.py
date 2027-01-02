@@ -73,7 +73,7 @@ def generate(gpu=False):
             frames[6:6] = [933, 934, 938, 942, 944]
         run = snapshots(p, r.amplitudes, frames)
         if key == "cuda":
-            output.update(device=r.runtime["device"], cupy=r.runtime["cupy"])
+            output.update(device=r.runtime["device"], cuda_bindings=r.runtime["cuda_bindings"])
         pulses = [pulse_metrics(p.model, a) for a in r.amplitudes]
         counts = [pulse.count for pulse in pulses]
         if key == "cpu":
