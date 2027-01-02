@@ -307,6 +307,9 @@ test('offline script downloads preserve UTF-8 source, CSV, explicit arguments an
   const fields = 'data/reproduction/fields.csv';
   const complex = Buffer.from('mu,re,im\n0,1,-1\n');
   writeFileSync(join(f.dir, fields), complex);
+  const trace = 'data/reproduction/trace.csv';
+  const residuals = Buffer.from('T,raw_L2\n0,0\n1,1.5\n');
+  writeFileSync(join(f.dir, trace), residuals);
   const table = 'data/reproduction/a.csv';
   const csv = Buffer.from('\uFEFF模号,强度\r\n2,0.05\r\n');
   writeFileSync(join(f.dir, table), csv);
@@ -318,9 +321,9 @@ test('offline script downloads preserve UTF-8 source, CSV, explicit arguments an
   writeFileSync(join(f.dir, figure), svg);
   const entry = { id: 'E03-study', step: '1.1', file, title: ['多次复算', 'Repeated trials'],
     purpose: ['检查首个边带', 'Check the first sideband'], args: ['--case', 'E03'],
-    outputs: ['生成幅度图', 'Write an amplitude plot'], figure, table, fields, caption: ['首个边带', 'First sideband'] };
+    outputs: ['生成幅度图', 'Write an amplitude plot'], figure, table, fields, trace, caption: ['首个边带', 'First sideband'] };
   const other = { ...entry, id: 'E04-study', step: '1.2', args: undefined, full: false, figureIndex: false,
-    table: undefined, fields: undefined };
+    table: undefined, fields: undefined, trace: undefined };
   const catalog = { version: 1, environment: ['已有 CPU 环境', 'Existing CPU environment'], scripts: [entry, other] };
   const save = data => writeFileSync(join(f.dir, 'scripts/catalog.json'), JSON.stringify(data));
   save(catalog);
@@ -329,7 +332,8 @@ test('offline script downloads preserve UTF-8 source, CSV, explicit arguments an
   const html = readFileSync(f.output, 'utf8');
   const { files, sources } = downloads(html);
   const index = readFileSync(join(f.dir, 'script-index.json'));
-  assert.deepEqual(files, [[file, python], ['a.csv', csv], ['fields.csv', complex], [file, python], ['script-index.json', index]]);
+  assert.deepEqual(files, [[file, python], ['a.csv', csv], ['fields.csv', complex],
+    ['trace.csv', residuals], [file, python], ['script-index.json', index]]);
   const displayed = Buffer.from(python.toString('utf8').replaceAll('\r\n', '\n'));
   assert.deepEqual(sources, [displayed, displayed]);
   assert.ok(!html.includes('<script>bad()'));
@@ -345,6 +349,7 @@ test('offline script downloads preserve UTF-8 source, CSV, explicit arguments an
   assert.equal(record.scripts[0].figure, 'examples/guide/' + figure);
   assert.equal(record.scripts[0].table, 'examples/guide/' + table);
   assert.equal(record.scripts[0].fields, 'examples/guide/' + fields);
+  assert.equal(record.scripts[0].trace, 'examples/guide/' + trace);
   assert.equal(record.scripts[1].table, undefined);
   assert.deepEqual(record.scripts.map(item => item.full), [true, false]);
   assert.deepEqual(record.scripts.map(item => item.figureIndex), [true, false]);
@@ -359,6 +364,7 @@ test('offline script downloads preserve UTF-8 source, CSV, explicit arguments an
   assert.throws(() => validate(html.replace('text/csv', 'text/x-python'), book), /download/i);
   for (const change of [{ file: '../trial.py' }, { title: ['单语'] }, { caption: undefined },
     { step: '1.8' }, { args: ['--case', 'A;exit'] }, { figure: '../a.svg' },
+    { trace: table }, { trace: fields }, { trace: 'data/reproduction/../a.csv' },
     { table: 'data/reproduction/../a.csv' }, { fields: table }, { full: 'false' }, { figureIndex: 1 }, { id: other.id }]) {
     save({ ...catalog, scripts: [{ ...entry, ...change }, other] });
     const bad = f.build();
@@ -506,6 +512,9 @@ test('complete book preserves the original experiments and can be printed offlin
         if (script.figureIndex) checkLink('fig-result-' + script.id);
         const bytes = readFileSync(join(root, script.figure));
         assert.ok(guide.includes('data:image/svg+xml;base64,' + bytes.toString('base64')));
+      }
+      if (script.trace) {
+        assert.deepEqual(files.get(script.trace.split('/').at(-1)), readFileSync(join(root, script.trace)));
       }
       if (script.fields) {
         assert.deepEqual(files.get(script.fields.split('/').at(-1)), readFileSync(join(root, script.fields)));

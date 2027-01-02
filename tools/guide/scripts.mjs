@@ -77,7 +77,7 @@ export function scriptCatalog(source, lessons, book) {
   const scripts = [];
   for (const entry of catalog.scripts) {
     const { id, step, file, title, purpose, outputs, args = [], figure, caption, table } = entry;
-    const { full = true, figureIndex = Boolean(figure), fields } = entry;
+    const { full = true, figureIndex = Boolean(figure), fields, trace } = entry;
     if (typeof id !== 'string' || !/^[\w-]+$/.test(id) || ids.has(id) ||
         typeof step !== 'string' || !/^(?:E?\d+|[A-J])\.\d+$/.test(step) ||
         typeof file !== 'string' || !/^\w[\w-]*\.py$/.test(file) ||
@@ -85,7 +85,8 @@ export function scriptCatalog(source, lessons, book) {
         typeof full !== 'boolean' || typeof figureIndex !== 'boolean' || (figureIndex && !figure) ||
         !args.every(s => typeof s === 'string' && /^[\w.,+=/-]+$/.test(s)) ||
         (fields !== undefined && (!table || fields === table)) ||
-        [table, fields].some(path => path !== undefined &&
+        (trace !== undefined && (!table || trace === table || trace === fields)) ||
+        [table, fields, trace].some(path => path !== undefined &&
           !/^data\/reproduction\/[a-z0-9][a-z0-9_-]*\.csv$/.test(path)) ||
         (figure === undefined ? caption !== undefined :
           !/^figures\/reproduction\/[a-z0-9][a-z0-9_-]*\.svg$/.test(figure) || !pair(caption)))
@@ -102,12 +103,13 @@ export function scriptCatalog(source, lessons, book) {
       return data.toString('base64');
     };
     entries.push({ ...entry, args, full, figureIndex, text, encoded: bytes.toString('base64'),
-      csv: csv(table), fieldData: csv(fields),
+      csv: csv(table), fieldData: csv(fields), traceData: csv(trace),
       plot: figure && readPlot(source, figure) });
     scripts.push({ id, step, title, purpose, anchor: '#script-' + id,
       path: 'examples/guide/scripts/' + file, args, full, outputs, figureIndex,
       ...(table ? { table: 'examples/guide/' + table } : {}),
       ...(fields ? { fields: 'examples/guide/' + fields } : {}),
+      ...(trace ? { trace: 'examples/guide/' + trace } : {}),
       ...(figure ? { figure: 'examples/guide/' + figure, caption } : {}) });
   }
   const chapters = book ? chapterIndex(source, book) : [];
@@ -140,6 +142,7 @@ export function scriptRows(catalog, step, english) {
   return catalog.entries.filter(entry => entry.step === step).map(entry => {
     const { id, title, purpose, file, text, encoded, args, outputs, plot, caption, table, csv } = entry;
     const command = esc([file, ...args].join(' '));
+    const tableLabel = entry.trace ? ['试验 CSV', 'Trials CSV'] : ['数据 CSV', 'Data CSV'];
     const extension = english
       ? 'The default run uses selected points. Add <code>--full</code> for more points or controls. '
       : '默认计算代表点。在命令末尾加上 <code>--full</code> 可增加采样点或对照组。';
@@ -154,9 +157,11 @@ export function scriptRows(catalog, step, english) {
       '<h4 id="script-' + id + '"><small>Python · ' + id + ' · ' + file + '</small> ' +
       esc(title[lang]) + ' <span lang="' + (english ? 'zh-CN' : 'en') + '">' + esc(title[1-lang]) + '</span></h4>' +
       download(file, encoded, english ? 'Download .py' : '导出 .py', 'script-' + id) +
-      (table ? download(table.split('/').at(-1), csv, english ? 'Data CSV' : '数据 CSV', 'script-' + id) : '') +
+      (table ? download(table.split('/').at(-1), csv, tableLabel[lang], 'script-' + id) : '') +
       (entry.fields ? download(entry.fields.split('/').at(-1), entry.fieldData,
         english ? 'Complex fields CSV' : '复场 CSV', 'script-' + id) : '') +
+      (entry.trace ? download(entry.trace.split('/').at(-1), entry.traceData,
+        english ? 'All frames CSV' : '逐帧 CSV', 'script-' + id) : '') +
       '</div>' +
       '<p>' + esc(purpose[lang]) + '</p>' +
       '<details class="script-run"><summary>' + (english ? 'Environment and commands' : '运行环境与命令') +

@@ -112,7 +112,7 @@ export function validate(html, book, signature = null) {
       throw Error('Missing script index, download or source');
     const files = new Map(index.scripts.map(entry => [entry.anchor, entry.path]));
     const snippets = new Map(index.snippets.map(entry => [entry.anchor, entry]));
-    const data = new Set(index.scripts.flatMap(entry => [entry.table, entry.fields]
+    const data = new Set(index.scripts.flatMap(entry => [entry.table, entry.fields, entry.trace]
       .filter(Boolean).map(path => entry.anchor + '/' + path)));
     for (const { file, anchor } of tables) {
       if (!data.delete(anchor + '/examples/guide/data/reproduction/' + file))
