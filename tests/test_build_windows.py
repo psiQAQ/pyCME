@@ -153,8 +153,15 @@ def test_universal_build_needs_all_four_images_and_only_driver_bindings(tmp_path
         path.touch()
     alias = internal / "cuda_bindings.libs" / GPU_ALIAS
     alias.parent.mkdir()
+    with pytest.raises(ValueError, match="msvcp140"):
+        verify_target(internal, native)
     alias.touch()
     verify_target(internal, native)
+    runtime = internal / "cuda/bindings/runtime.cp312-win_amd64.pyd"
+    runtime.touch()
+    with pytest.raises(ValueError, match="unexpected.*runtime"):
+        verify_target(internal, native)
+    runtime.unlink()
     packaged = internal / "pycme_sm120.cubin"
     packaged.unlink()
     with pytest.raises(ValueError, match="CUDA"):

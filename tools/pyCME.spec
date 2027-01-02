@@ -24,8 +24,10 @@ binaries = [(str(site / folder / "msvcp140-*.dll"), folder)]
 hidden = ["cuda.pathfinder", "cuda.bindings.driver", "cuda.bindings.cydriver",
           "cuda.bindings._internal.driver", "cuda.bindings._internal.utils",
           "cuda.bindings._internal._fast_enum", "cuda.bindings.utils._ptx_utils"]
+# PyQtGraph probes the CUDA runtime for optional OpenGL image transfers.
+# pyCME uses raster plots and only the driver bindings for simulation.
 exclude = ["pytest", "_pytest", "setuptools", "_distutils_hack", "packaging", "nvmath",
-           "cuda.core", "cupy", "cupyx", "cupy_backends"]
+           "cuda.core", "cuda.bindings.runtime", "cupy", "cupyx", "cupy_backends"]
 
 analysis = Analysis(
     [str(root / "pycme_app.py")],

@@ -107,9 +107,11 @@ def verify_target(internal, native):
     bindings = internal / "cuda" / "bindings"
     required = {"driver", "cydriver", "_internal/driver", "_internal/utils"}
     extensions = {p.relative_to(bindings).as_posix().split(".")[0] for p in bindings.rglob("*.pyd")}
-    if (extensions != required or
-            not any((internal / "cuda_bindings.libs").glob("msvcp140-*.dll"))):
-        raise ValueError("Missing or unreviewed CUDA driver bindings")
+    if extensions != required:
+        raise ValueError(f"CUDA driver bindings mismatch: missing {sorted(required - extensions)}, "
+                         f"unexpected {sorted(extensions - required)}")
+    if not any((internal / "cuda_bindings.libs").glob("msvcp140-*.dll")):
+        raise ValueError("Missing private msvcp140 DLL for CUDA driver bindings")
 
 
 def create_build_directory(out=None):
