@@ -43,8 +43,13 @@ if ($FromSource) {
     $arguments += " --archive ""$zip"""
 }
 $oldPlatform = $env:QT_QPA_PLATFORM
+$oldFontDir = $env:QT_QPA_FONTDIR
 try {
     $env:QT_QPA_PLATFORM = 'offscreen'
+    # Qt's offscreen plugin may not find Windows fonts in an SSH session.
+    if (!$oldFontDir) {
+        $env:QT_QPA_FONTDIR = Join-Path $env:SystemRoot 'Fonts'
+    }
     Write-Host "Running desktop, numerical and sweep checks on device $Device"
     Write-Host "Results: $Output"
     $process = Start-Process -FilePath $exe -WorkingDirectory $root -ArgumentList $arguments -WindowStyle Hidden -PassThru
@@ -52,6 +57,7 @@ try {
     $process.WaitForExit()
 } finally {
     $env:QT_QPA_PLATFORM = $oldPlatform
+    $env:QT_QPA_FONTDIR = $oldFontDir
 }
 $report = Join-Path $Output 'report.json'
 if (!(Test-Path -LiteralPath $report -PathType Leaf)) {
