@@ -333,11 +333,8 @@ def test_cli_device_and_runtime(capsys):
     np.testing.assert_array_equal(fields, cuda.run(p).amplitudes)
 
 def test_unicode_kernel_and_missing_entry(tmp_path, monkeypatch):
-    from pathlib import Path
-    import os
-
     # Loading through a narrow Windows filename fails for many valid portable paths.
-    data = Path(os.environ["PYCME_CUDA_IMAGE"]).read_bytes()
+    data = cuda.image_path(cuda.info()["compute"]).read_bytes()
     target = tmp_path / "计算 设备.cubin"
     target.write_bytes(data)
     monkeypatch.setenv("PYCME_CUDA_IMAGE", str(target))
