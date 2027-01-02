@@ -1,24 +1,28 @@
-# Windows x64 portable builds · v1.0.0
+# Windows x64 portable application · 1.1.0 preview
 
 [简体中文](../windows.md) · **English**
 
-Start with the [v1.0.0 Windows downloads](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0). Choose the central processing unit (CPU) package for general use or the graphics processing unit (GPU) package for a [compatible NVIDIA device](cuda.md). Both are unsigned. Use a trusted source and keep system security checks enabled. The 256-bit Secure Hash Algorithm (SHA-256) checks file integrity. It cannot authenticate the publisher.
+The [download page](https://github.com/psiQAQ/pyCME/releases/latest) currently offers [1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) in separate central processing unit (CPU) and graphics processing unit (GPU) builds. Its GPU build requires device 0 with compute capability 8.9. This guide describes the upcoming universal 1.1.0 package. Hardware checks on all four architectures are pending. The program is unsigned. Keep Windows security checks enabled. Use the 256-bit Secure Hash Algorithm (SHA-256) to verify file integrity.
 
 Before using or redistributing a portable build, read the [component terms](../../tools/windows-components.txt). The terms for Microsoft's runtime and the optional NVIDIA Compute Unified Device Architecture (CUDA) libraries apply only to their respective components. For Qt and its Python bindings, the same file explains how to get the matching source archives and replace the shared libraries. The original pyCME sources retain the [Massachusetts Institute of Technology (MIT) license](../../LICENSE).
 
 ## Where to find the portable builds
 
-Download **one Windows ZIP and its matching `.zip.sha256` file**. The Qt and PySide/Shiboken source archives, their checksum list and GitHub’s source snapshots are for inspecting or rebuilding the software. The desktop already contains the required libraries. [Skip to the first run](#extract-and-run-a-first-check).
+The first two files are sufficient to run and check 1.1.0. GitHub also lists the project source automatically.
 
-If you built the app yourself, open `dist\` at the repository root. Both CPU and GPU packages go there. Each ZIP has a matching `.zip.sha256` checksum file. Choose the package by the filename suffix and extract it manually into a separate folder. Rebuilding leaves previously extracted applications as they were.
+| File | Purpose |
+|---|---|
+| `pyCME-1.1.0-windows-x64.zip` | Desktop, four kernels, bilingual offline textbook and GPU check script |
+| `pyCME-1.1.0-windows-x64.zip.sha256` | Download integrity check |
+| `pyCME-1.1.0-qt-sources.zip` | Five original Qt, PySide and Shiboken source archives and their checksum manifest |
 
-To build from source, first prepare Node.js and the typesetting tools using the [guide build instructions](../../examples/guide/README.md). By default, `tools/build_windows.py` creates a timestamped directory under `build\cpu\`. Adding `--gpu` selects `build\gpu\`. To specify a directory, choose a new path under `build\` in the repository. Each build regenerates and verifies `guide\zh\index.html` and `guide\en\index.html` there. A failure stops the build without falling back to a source preview. The build directory holds intermediate files, `guide.log` for the guide, `build.log` for PyInstaller and `nvcc.log` for the GPU build. Pass this build directory and the reviewed license directory to `tools/package_windows.py`. The files in `dist\` at the repository root are updated only after verification succeeds.
+[Extract and run](#extract-and-run-a-first-check) without installing Python. Local builds produce files in `dist\`. Each build uses a fresh folder under `build\windows\` for `guide.log`, `build.log` and `nvcc.log`. Packaging regenerates and checks both offline editions.
 
 ### Building the archives yourself
 
 Use PowerShell at the root of a clean Git checkout on Windows x64. Install Git, uv, Python 3.12.13 and Node.js 24 first. The build checks the exact component versions. It reads the original x64 Microsoft v14 runtime from the installed 14.44.35211 package cache or from a folder specified by `PYCME_CRT_DIR`. That folder must contain the five reviewed dynamic-link libraries (DLLs) listed in [windows_runtime.py](../../tools/windows_runtime.py). Check your right to redistribute the components before distributing a binary.
 
-The following commands prepare both targets in a dedicated checkout. Omit `--extra gpu` for a CPU-only environment. The first command retains other packages. The build itself expects the environment to match the lock, so use a fresh checkout if the check finds extra packages. The npm command replaces `tools/guide/node_modules`. The last two commands retrieve missing source archives and notices without replacing local copies.
+Prepare the [textbook tools](../../examples/guide/README.md). In an x64 Visual Studio 2022 Developer PowerShell, use Microsoft Visual C++ (MSVC) 14.39. Point `CUDA_PATH` to CUDA Toolkit 12.8.1 and check `nvcc --version` for V12.8.93. The first command retains extra packages. The builder checks the locked environment, so a clean checkout is best. npm replaces `tools/guide/node_modules`. The last two commands fetch missing sources and notices.
 
 ```powershell
 uv sync --locked --inexact --python 3.12.13 --extra gui --extra gpu --group build
@@ -30,36 +34,25 @@ npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-f
 Review the notices, then run each command only after the previous one succeeds. Choose new build directories each time. Packaging replaces the same version and edition in `dist` after verification. Preserve the ZIP and its checksum first if older simulations depend on that exact build.
 
 ```powershell
-.\.venv\Scripts\python.exe -B tools/build_windows.py build/cpu/v1.0.0
-.\.venv\Scripts\python.exe -B tools/package_windows.py build/cpu/v1.0.0 build/notice-inputs
+.\.venv\Scripts\python.exe -B tools/build_windows.py build/windows/v1.1.0
+.\.venv\Scripts\python.exe -B tools/package_windows.py build/windows/v1.1.0 build/notice-inputs
+.\.venv\Scripts\python.exe -B tools/check_windows_release.py dist
 ```
 
-For the optional GPU edition, use an x64 Visual Studio 2022 developer PowerShell with Microsoft Visual C++ (MSVC) 14.39 and `CUDA_PATH` set to CUDA Toolkit 12.3.2. See [GPU requirements](cuda.md).
+The last command expects exactly those three files. Work in a separate checkout to keep other releases and research files untouched.
 
-```powershell
-.\.venv\Scripts\python.exe -B tools/build_windows.py --gpu build/gpu/v1.0.0
-.\.venv\Scripts\python.exe -B tools/package_windows.py build/gpu/v1.0.0 build/notice-inputs
-```
-
-Check the ZIP, verify the extracted app as described below, and keep the five unmodified source archives and checksums in `build/redistribution` with any binary distribution.
-
-## Choosing a package
+## Choosing a compute device
 
 The fixed-step fourth-order Runge–Kutta method (RK4) can evaluate Kerr mixing with a fast Fourier transform (FFT). For adaptive stepping with the Dormand–Prince 8(5,3) method (DOP853) or for direct summation, choose CPU.
 
-| Filename suffix | Requirements | On startup |
-|---|---|---|
-| `-cpu.zip` | Windows x64. No separate Python or CUDA installation required | CPU with direct summation, FFT, pump-split FFT and DOP853 available |
-| `-gpu.zip` | Windows x64, NVIDIA device 0 with compute capability exactly 8.9 and a driver that can load the bundled kernels. Tested on a GeForce RTX 4070 Ti SUPER | GPU by default, with double-precision RK4 and both FFT methods. E02 runs RK4 on the GPU. Switch to CPU for DOP853 |
-
-The GPU build includes the CPU implementation and precompiled device kernels. The CPU build omits the CuPy runtime. Both archives contain a folder named `pyCME`, so extract them into different new directories if you try both. For supported mode counts, algorithm constraints and troubleshooting, see [GPU computing](cuda.md).
+First launch selects CPU, which needs no NVIDIA driver. With a [compatible card](cuda.md), choose **Simulation → Compute backend → GPU · CUDA**. Confirm the model and the zero-based device index. CUDA supports double-precision RK4 with either FFT method. An unavailable kernel, driver or device produces an error. Check the device or explicitly select CPU.
 
 ## Extract and run a first check
 
-Open PowerShell in the folder containing the ZIP and its checksum file. The example below checks the CPU package. For the GPU package, replace the filename on the first line with `pyCME-1.0.0-windows-x64-gpu.zip`. If the command fails or the hashes differ, stop using the file.
+Open PowerShell in the directory with the ZIP and checksum. This example uses 1.1.0. For an earlier release, substitute the actual filename. Stop if the command fails or the digests differ.
 
 ```powershell
-$zip = '.\pyCME-1.0.0-windows-x64-cpu.zip'
+$zip = '.\pyCME-1.1.0-windows-x64.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
     throw 'ZIP checksum mismatch'
@@ -91,11 +84,17 @@ $p.ExitCode
 
 Exit code 0 and a `report.json` file with `status` set to `passed` mean the check compared the seven-mode trajectory with direct summation and tested cancellation, a fresh run and result readback for the fixed-power sweep. A complete sweep should have 641 samples and 32000 steps. The number of samples retained on cancellation depends on scheduling.
 
-Also check `runtime.backend`. Expect `cpu` in the CPU package and `cuda` in the GPU package. The latter also records the device, CuPy version, driver application programming interface (API), runtime version and kernel identifier. The GPU check needs real hardware. Without a compatible GPU, use the CPU package for the check.
+The default `--self-test` uses CPU. Verify `runtime.backend` is `cpu`. To check a GPU, keep the original program ZIP and open PowerShell in the extracted `pyCME` directory. Adjust the ZIP path. Choose a new output directory outside the application.
+
+```powershell
+.\test-gpu.ps1 -Device 0 -Archive ..\pyCME-1.1.0-windows-x64.zip -Output "..\GPU 0"
+```
+
+The script checks the extracted files, kernel, seven-mode reference, cancellation and reopening, multiple pumps, continuation, 30 window and algorithm combinations and the five-stage sweep. It runs a CPU reference as well. Inspect `summary.md` and `report.json` for `device_index`, `compute`, driver interface, bindings, kernel and ZIP digest. Compare `trajectory.svg` and `trajectory.csv` to distinguish short-window errors from long-term divergence. If a local policy blocks scripts, use the `--self-test-gpu` executable command in the bundled README.txt.
 
 Use `--self-test-panel` and a new directory to check normalization, three pump paths, reopening and continuation from the final field. Expect `pumps` of 3 and `hold_steps` of 10 in `report.json`. Use File → Open project to reopen one HDF5 run.
 
-For exit code 1, inspect `error` in the report. For exit code 2, check the argument count, paths, existing directories with the same name and write permissions. If the application fails to start, first verify the ZIP checksum and the contents of the extracted directory. To investigate environment differences, consult `BUILD.json` for the source commit, Python and build environment, and `binaries.json` for the relative paths of the bundled libraries at build time. GPU dependencies may be present in the CPU build environment even though the extracted CPU package omits CuPy and device kernels.
+For exit code 1, inspect `error` in the report. For exit code 2, check the argument count, paths, existing directories with the same name and write permissions. If the application fails to start, first verify the ZIP checksum and the contents of the extracted directory. To investigate environment differences, consult `BUILD.json` for the source commit, Python and build environment, and `binaries.json` for the relative paths of the bundled libraries at build time.
 
 ## Literature examples and guide scripts
 
@@ -107,7 +106,7 @@ To calculate your own results, open E03 or E04 in the current guide and click **
 
 ### Optional literature preset self-test
 
-Run this command inside the extracted `pyCME` directory. It opens the built-in E01–E12 presets individually and checks both languages, the run and the HDF5 round trip. This may take a while. Adaptive E02 uses CPU. Other presets use the selected backend. Allow room for each archive and choose a new output directory.
+Run this command inside the extracted `pyCME` directory. It opens the built-in E01–E12 presets individually and checks both languages, the run and the HDF5 round trip. This may take a while. Adaptive E02 uses CPU. Other presets default to CPU. Append `--device 0` to the arguments to select GPU 0. Allow room for each archive and choose a new output directory.
 
 ```powershell
 $p = Start-Process .\pyCME.exe -ArgumentList '--self-test-examples "..\Example checks"' -WindowStyle Hidden -Wait -PassThru

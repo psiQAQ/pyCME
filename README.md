@@ -36,16 +36,13 @@ Each column shows one round trip in green and its spectrum in blue. All spectra 
 
 ## Download
 
-Read the [Windows component terms](tools/windows-components.txt) before using or redistributing the binaries. From the [latest release](https://github.com/psiQAQ/pyCME/releases/latest), download **one Windows ZIP and its matching `.zip.sha256` file**. Both packages are unsigned. The desktop already includes the Qt libraries. You can skip the source archives and their separate checksum list.
+Download the Windows x64 program ZIP and its matching `.zip.sha256` from [GitHub Releases](https://github.com/psiQAQ/pyCME/releases/latest). Read the [component terms](tools/windows-components.txt). The portable program is unsigned. It includes Qt. The separate Qt sources are for inspection and rebuilding.
 
-| Windows x64 · v1.0.0 | When to choose it |
-|---|---|
-| [`-cpu.zip`](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-cpu.zip) · [checksum](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-cpu.zip.sha256) | Start here. Includes the desktop application, both books and the E01–E12 studies. No system Python or CUDA installation required. |
-| [`-gpu.zip`](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-gpu.zip) · [checksum](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-gpu.zip.sha256) | Includes CPU and optional graphics processing unit (GPU) acceleration. Tested on a GeForce RTX 4070 Ti SUPER. The first NVIDIA device visible to CUDA must have [compute capability](docs/en/cuda.md "The device instruction set required by the bundled kernel.") exactly 8.9. |
+**1.1.0 is undergoing pre-release validation.** A single `pyCME-1.1.0-windows-x64.zip` is planned. The central processing unit (CPU) is the default on first launch. For a graphics processing unit (GPU), choose **Simulation → Compute backend → GPU · CUDA** and select a visible device by index, initially 0. Targets include GeForce RTX 20, 30, 40 and 50 models with compute capabilities 7.5, 8.6, 8.9 and 12.0, respectively. The source has been tested on an RTX 4070 Ti SUPER. Testing one Windows ZIP on all four generations is pending. [Check devices and 15 supported mode counts](docs/en/cuda.md).
 
-Other 8.9 cards such as the RTX 4060, 4070, 4080 and 4090 match the architecture check but have not been tested individually. Use CPU for RTX 20, 30 and 50 series cards. [Check your card and the 15 mode counts](docs/en/cuda.md). E02 supports CPU DOP853 and [CPU or GPU RK4](docs/en/cuda.md#e02).
+[Release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) has separate CPU and GPU downloads. Its GPU build requires device 0 with compute capability 8.9. For other configurations, use `-cpu.zip`.
 
-In PowerShell, run the following from the folder containing both files. Change the filename if needed. Stop if the checksum differs. The 256-bit Secure Hash Algorithm (SHA-256) checks file integrity. It does not establish the identity of the publisher.
+In PowerShell, use the name of the downloaded file to verify its 256-bit Secure Hash Algorithm (SHA-256) digest.
 
 ```powershell
 $zip = 'pyCME-1.0.0-windows-x64-cpu.zip'
@@ -88,13 +85,13 @@ uv sync --locked --inexact --python 3.12 --extra gui
 .\start-pyCME.cmd
 ```
 
-The launcher uses the repository's `.venv`. From an active project environment, `python pycme_app.py` opens the same menu. Choose **1** for English or **2** for Simplified Chinese, then **1** for CPU or **2** for NVIDIA GPU. Enter **0** at either prompt to quit.
+The launcher uses the repository's `.venv`. From an active project environment, `python pycme_app.py` opens the same menu. Choose **1** for English or **2** for Simplified Chinese, then **1** for CPU or **2** for NVIDIA GPU. For GPU, select from the numbered list. Choice **1** selects visible device **0**, choice **2** selects device **1**. Enter **0** at any prompt to quit.
 
 The [default experiment](examples/guide/en/chapters/18.md) follows the same field from noise through a primary comb, irregular modulation instability, breathing, a stable single soliton and extinction. Run it once, then click the stage buttons or the evolution map to move all three plots together. Compare the single soliton at frame 3941 with **Last frame** (4761). Press **F1** for the corresponding textbook section.
 
 Use **Examples** for seven modes, fixed power, multiple pumps or E01–E12. **Ctrl+O** opens your own project. To distinguish recovery after formation from fresh capture, run `sweep-stability`, `sweep-initial` and `sweep-capture` as described in the [book instructions](examples/guide/README.md).
 
-Separate CPU and GPU profiles live in `build/source/`. GPU mode checks `PYCME_CUDA_IMAGE` first, then `build/gpu/paths-sm89/pycme_sm89.cubin` and `.venv/cme-device/pycme_sm89.cubin`. Use the [matching CUDA kernel](docs/en/cuda.md#running-from-source) after switching versions. A failed check returns to the menu. Run `uv run --no-sync python -m pycme --lang en gui` to skip it.
+CPU and GPU preferences live separately in `build/source/`. The default kernel directory is `.venv/cme-device/`. Set `PYCME_CUDA_IMAGE` to override it with a directory or one trusted `.cubin` file. An unsuccessful [kernel check](docs/en/cuda.md#running-from-source) returns to the menu. To skip the menu, run `uv run --no-sync python -m pycme --lang en gui`.
 
 To build the offline textbook or run the desktop tests, also prepare Node.js 24. The first command reinstalls the locked local builder dependencies. See the [book sources](examples/guide/README.md).
 
@@ -104,18 +101,18 @@ npm.cmd --prefix tools/guide run build
 uv run --no-sync python -m pytest -q -W error
 ```
 
-**Optional GPU** · Use an x64 Visual Studio developer shell with Microsoft Visual C++ (MSVC) 14.39, CUDA Toolkit 12.3, and a compatible NVIDIA driver. Set `CUDA_PATH` to the Toolkit 12.3 directory. Choose a new output directory for each device build.
+**Optional GPU** · Use an x64 Visual Studio developer shell on Windows with Microsoft Visual C++ (MSVC) 14.39, a compatible driver and CUDA Toolkit 12.8.1. Toolkit 12.3 can also build the first three architectures. Set `CUDA_PATH` to that toolkit and use a fresh kernel directory each time.
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
-if ($env:CUDA_PATH_V12_3) { $env:CUDA_PATH = $env:CUDA_PATH_V12_3 }
+if ($env:CUDA_PATH_V12_8) { $env:CUDA_PATH = $env:CUDA_PATH_V12_8 }
 .\.venv\Scripts\python.exe -I -B tools\build_cuda.py .venv\cme-device
-$env:PYCME_CUDA_IMAGE = (Resolve-Path .venv\cme-device\pycme_sm89.cubin).Path
-uv run --no-sync python -m pycme cuda-info
-uv run --no-sync python -m pycme run examples/seven_modes.json --backend cuda --output seven-gpu.h5
+uv run --no-sync python -m pycme cuda-info --list
+uv run --no-sync python -m pycme cuda-info --device 0
+uv run --no-sync python -m pycme run examples/seven_modes.json --backend cuda --device 0 --output seven-gpu.h5
 ```
 
-Set `PYCME_CUDA_IMAGE` again in new terminals. Launch with `uv run --no-sync python -m pycme --lang en gui` and choose **Simulation → Compute backend → GPU · CUDA**. For Python or user interface changes, close the window and repeat the launch command. The device image can be reused while the CUDA sources and build settings are unchanged. Check the [GPU guide](docs/en/cuda.md) for supported mode windows, individual runs and diagnostic commands.
+Check the device name before changing both occurrences of `--device 0`. In Python use `simulation.run(backend="cuda", device=0)`. An unavailable device returns an error. Omit `device` for CPU. E02 with 101 modes and RK4 runs on either backend. Use CPU for DOP853 and direct summation. [Device checks and error interpretation](docs/en/cuda.md).
 
 **One headless run**
 

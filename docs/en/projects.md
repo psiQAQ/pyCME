@@ -197,6 +197,8 @@ With the lower-level `Project` API, run `r = p.run()` and retrieve the actual in
 
 The run configuration can also set `backend` (`cpu` or `cuda`), `outputs` and a boolean `dynamic_pumps`. Explicit method arguments take precedence. CLI overrides include `--backend` and `--outputs`. Check edits with `project()`. Running validates the snapshot again and resolves random phases. Python callers can request cancellation via a `cancelled` callback. Inspect status before counting a successful run. CLI `validate` and `run` emit one JSON record on stdout and diagnostics on stderr. Exit codes are 0 for success, 1 for an incomplete run and 2 for invalid input or invocation.
 
+**Selecting a GPU by index.** With `"backend": "cuda"` at the top level, you can set `"device": 1` to select the second visible card. Check the order with `python -m pycme cuda-info --list` and test the chosen device and compiled kernel with `python -m pycme cuda-info --device 1`. CUDA defaults to device 0. The command-line arguments `--backend cuda --device 1` and Python call `simulation.run(backend="cuda", device=1)` override the configuration. Supplying an explicit device index on CPU raises an error. The index is a runtime option and leaves the physical project unchanged.
+
 ## Starting from measured dispersion and loss
 
 Write the mode index, integrated dispersion and two energy loss rates to a UTF-8 CSV file. These five synthetic modes illustrate the column order and units. Save the contents as `modes.csv`.
@@ -268,6 +270,8 @@ A node project uses JSON version 5. `model_si` describes the device, `initial` s
 Single-run HDF5 version 4 stores `project_json`, `initial`, `mu`, `time`, `amplitudes` (sample by mode), `pump_detuning` and `pump_power` (laser by sample), with separate `final_field`, `final_time` and `final_phase`. Read each dataset’s unit. Fields use complex128. Uncalibrated raw fields use internal scales. Multiply by the second factor from `pycme.normalized.scales` to obtain u.
 
 The root `backend` attribute distinguishes CPU and CUDA. CPU environments can read GPU results. Check `status` first. For a failure or cancellation, analyze only the saved interval. Existing output files and mismatched inputs are rejected. CSV alone cannot reconstruct the complete field history.
+
+Version 1.1.0 records `device_index`, the device name `device`, architecture `compute`, driver interface version `cuda_driver`, Python binding version `cuda_bindings` and kernel digest `kernel`. Earlier CUDA results remain readable with their original `cupy` and `cuda_runtime` fields. A missing historical device index remains absent.
 
 ## Replaying a literature preset
 

@@ -4,15 +4,18 @@
 
 ## Getting started
 
-For [Windows v1.0.0](windows.md), use the central processing unit (CPU) package if you are unsure. The optional GPU package uses NVIDIA Compute Unified Device Architecture (CUDA). It includes CuPy and a precompiled kernel. The driver comes from your computer.
+The [Windows 1.1.0 package](windows.md) defaults to the central processing unit (CPU). For GPU calculations, pyCME uses the NVIDIA Compute Unified Device Architecture (CUDA) driver interface and precompiled kernels. A compatible NVIDIA driver is needed for GPU use. CuPy and the CUDA Toolkit are unnecessary for running the packaged program.
 
-**Check the device first.** The [loader](../../pycme/cuda.py) accepts only the first GPU visible to CUDA (device 0) with compute capability **exactly 8.9** (`sm_89`). Compute capability describes the instruction set of the device. A higher number can require different machine code. The solver reports an incompatible device instead of switching backends during a run.
+**Check compute capability and select a device.** Compute capability identifies the hardware architecture. The [loader](../../pycme/cuda.py) requires a kernel for the exact architecture of the selected visible device. A mismatch raises an error. Indices start at 0. Check the model name on systems with more than one card.
 
-| GeForce model | Compute capability | What to do in v1.0.0 |
-|---|---|---|
-| RTX 4070 Ti SUPER | 8.9 | Tested on Windows 11 x64 with driver 572.83. Try the GPU package. |
-| RTX 4050, 4060 / 4060 Ti, 4070 / 4070 Ti, 4080, 4090 | 8.9 | Match the architecture check. These models have not been tested individually. Run the short check below. |
-| RTX 20 series and GTX 1650 Ti, RTX 30 series, RTX 50 series | 7.5, 8.6, 12.0 respectively | Use the CPU package. Updating the driver alone cannot change the device architecture. |
+| GeForce series | Compute capability | Target | 1.1.0 development checks |
+|---|---|---|---|
+| RTX 20 | 7.5 | `sm_75` | Compiled, Windows hardware test pending |
+| RTX 30 | 8.6 | `sm_86` | Compiled, Windows hardware test pending |
+| RTX 40 | 8.9 | `sm_89` | Source check passed on Windows 11 with driver 572.83 and an RTX 4070 Ti SUPER |
+| RTX 50 | 12.0 | `sm_120` | Compilation with Toolkit 12.8 and Windows hardware test pending |
+
+The same final Windows ZIP must run on all four architectures. [Release 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) still has separate downloads. Its GPU build accepts only device 0 with compute capability 8.9.
 
 Look up the exact model in [NVIDIA’s device table](https://developer.nvidia.com/cuda/gpus). With the NVIDIA driver installed, run this in PowerShell to list the hardware. CUDA can number visible devices differently on a multi-card system. For a source build, `python -m pycme cuda-info` below checks the actual device and kernel.
 
@@ -22,7 +25,7 @@ nvidia-smi --query-gpu=index,name,compute_cap,driver_version --format=csv
 
 Open **Examples → Seven-mode check** and press **F5**. Expect 81 frames after 80 steps. The default project is the 97-mode single-soliton sweep. It waits for F5 and produces 4,761 frames. For [source builds](#running-from-source), compile the v3 kernel first and choose the language and NVIDIA GPU by number.
 
-The [release tests](../../CHANGELOG.md) ran on a machine with the CUDA Toolkit installed. Removing it from the search path tested isolation. A machine without the Toolkit and the minimum supported driver version remain unverified.
+In **Simulation → Compute backend**, select **GPU · CUDA** and choose a card. In the source launcher, menu entries 1, 2, … correspond to GPU 0, GPU 1, … in the visible list. Device 0 is the first device visible to this process. Queued jobs retain the device selected at submission. Saved results can be opened on a machine without a GPU.
 
 ### Which solver can run on the device?
 
@@ -66,7 +69,7 @@ The GPU uses `complex128`, fixed-step RK4 and `fft` or `fft-split`. Center the m
 
 Rebuild after changing `native/cme.cu`. Earlier images lack the v3 entry points. Edge dispersion at 1281 modes makes the original 8192-step benchmark linearly unstable. The current default is 16384 steps for every window.
 
-The host evaluates detuning, complex drives and mode shifts at RK4 stages on the global step grid. Nodes never split steps. The solver samples every K steps and continues to the last complete step. CuPy manages arrays, streams, pools and synchronization. Each launch advances up to 16 steps. Synchronization covers at most 4096 steps, subject to buffer size. A separate FFT benchmark uses cuFFT.
+The host evaluates detuning, complex drives and mode shifts at RK4 stages on the global step grid. Nodes never split steps. The solver samples every K steps and continues to the last complete step. pyCME calls the CUDA driver through `cuda-bindings`. Each simulation owns its buffers and stream and restores the previous thread context on exit. Each launch advances up to 16 steps. Synchronization covers at most 4096 steps, subject to buffer size. A separate FFT benchmark uses cuFFT.
 
 The device buffer budget is at most one gibibyte (1 GiB) and is bounded by free device memory. Allow separate space for Python, Qt, the driver and runtime. Keep the default `Simulation.run()` outputs when only the final state is needed.
 
@@ -121,31 +124,31 @@ A general implementation needs to select padding and thread layouts, then check 
 
 ## Running from source
 
-On Windows x64, open a Visual Studio x64 Developer PowerShell and go to the repository root. The tested build environment used CUDA Toolkit 12.3, Microsoft Visual C++ (MSVC) 14.39 and Python 3.12. The following commands install the GPU and desktop dependencies in the project environment. Only source users need this step. The first command leaves existing optional groups installed.
+From a Visual Studio x64 Developer PowerShell, open the repository root. Use Microsoft Visual C++ (MSVC) 14.39 and Python 3.12. CUDA Toolkit 12.8.1 targets all four architectures. Toolkit 12.3 builds the first three and was used for the local source check. The first command prepares the graphical user interface (GUI) and driver bindings while retaining existing optional groups.
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
-if ($env:CUDA_PATH_V12_3) { $env:CUDA_PATH = $env:CUDA_PATH_V12_3 }
+if ($env:CUDA_PATH_V12_8) { $env:CUDA_PATH = $env:CUDA_PATH_V12_8 }
 Get-Command cl.exe
 & "$env:CUDA_PATH\bin\nvcc.exe" --version
 ```
 
-If `CUDA_PATH_V12_3` is absent, set `CUDA_PATH` in this terminal to your local 12.3 installation directory. Confirm that both tools above are available. Compile into a directory that does not yet exist. If the path is taken, use a new name on both of the first two lines below.
+Check that `CUDA_PATH` points to your toolkit and that both tools are available. Compile into a new directory. Append `--arch sm_86` to the build command to compile only that target, for example.
 
 ```powershell
 .\.venv\Scripts\python.exe -I -B tools\build_cuda.py .venv\cme-device
-$env:PYCME_CUDA_IMAGE = (Resolve-Path .venv\cme-device\pycme_sm89.cubin).Path
-.\.venv\Scripts\python.exe -m pycme cuda-info
+.\.venv\Scripts\python.exe -m pycme cuda-info --list
+.\.venv\Scripts\python.exe -m pycme cuda-info --device 0
 ```
 
-The device name, `sm_89`, CuPy version and kernel identifier indicate that the device has loaded the image. Set `PYCME_CUDA_IMAGE` again in each new terminal. Use only device code you compiled or verified. Run a small case first, then start the graphical user interface (GUI) if needed.
+The first diagnostic lists devices without loading a kernel. The second loads the binary, verifies 15 entry points and prints the model, compute capability, driver interface, binding version and kernel identifier. The default directory is `.venv/cme-device/`. For source runs, `PYCME_CUDA_IMAGE` can point to another trusted directory or one matching `.cubin` file. The legacy `build/gpu/paths-sm89/` directory is checked last. Packaged runs use only bundled images.
 
 ```powershell
-.\.venv\Scripts\python.exe -m pycme run examples/seven_modes.json --backend cuda --output seven-gpu.h5
+.\.venv\Scripts\python.exe -m pycme run examples/seven_modes.json --backend cuda --device 0 --output seven-gpu.h5
 .\.venv\Scripts\python.exe -m pycme gui
 ```
 
-In Python, `project.run()` uses the CPU. The command-line `run` action also selects the CPU when `--backend` is omitted. The following code compares the same seven-mode input on both backends by taking the L₂ norm over modes at each output time.
+In Python, `project.run()` always uses CPU. The single-run interface and command line honor explicit arguments, then configuration, then the CPU default. CUDA defaults to device 0. An explicit device index is invalid on CPU. Set `"backend": "cuda", "device": 1` in a configuration or call `simulation.run(backend="cuda", device=1)`. This example compares complex fields frame by frame for the same seven-mode input.
 
 ```python
 import numpy as np
@@ -153,7 +156,7 @@ from pycme import Project, run_project
 
 p = Project.load("examples/seven_modes.json")
 cpu = p.run()
-gpu = run_project(p, backend="cuda")
+gpu = run_project(p, backend="cuda", device=0)
 assert cpu.status == gpu.status == "completed"
 np.testing.assert_array_equal(cpu.time, gpu.time)
 delta = np.linalg.norm(gpu.amplitudes - cpu.amplitudes, axis=1)
@@ -189,7 +192,10 @@ This timing table uses the earlier ascending order. The table reports measuremen
 
 Run these benchmarks individually as needed in the source environment described above. Each command prints JavaScript Object Notation (JSON) with raw timings and errors. The `--modes` option uses a synthetic 32-step input and separately measures the FFT, Kerr term and right-hand side. It does not run the sweep example. The standalone FFT benchmark also needs cuFFT from the Toolkit.
 
+Only the standalone FFT comparison below uses CuPy and the toolkit’s cuFFT. Install the `gpu-benchmark` extra for this comparison. The simulator and desktop need only the driver bindings for GPU use.
+
 ```powershell
+uv sync --locked --inexact --extra gpu --extra gpu-benchmark
 $env:PATH = "$env:CUDA_PATH\bin;$env:PATH"
 $env:OPENBLAS_NUM_THREADS = $env:MKL_NUM_THREADS = $env:OMP_NUM_THREADS = "1"
 .\.venv\Scripts\python.exe -B -m benchmarks.cuda --modes 257
@@ -295,8 +301,22 @@ After switching to center-out draws, [repeating this comparison](../../examples/
 
 If a device is unavailable, a kernel is missing or the algorithm is incompatible, check the conditions above after the failure message. Source users can rerun `cuda-info`. For a portable build, first verify the ZIP and the full extracted directory. To use the CPU, select it explicitly and confirm the backend. The application preserves the integration algorithm and precision when rejecting unsupported inputs.
 
-## Could the same download cover more cards?
+## One application for four architectures
 
-One way to limit download size is to keep one set of CuPy and CUDA libraries and select a small, architecture-specific kernel at startup. For scale, the v1.0.0 GPU archive is 231,171,373 bytes and the uncompressed `pycme_sm89.cubin` kernel is 457,248 bytes. The size of a future archive must be measured after packaging.
+The 1.1.0 build prepares one small binary kernel per compute capability with [CUDA Toolkit 12.8.1](https://docs.nvidia.com/cuda/archive/12.8.1/cuda-compiler-driver-nvcc/index.html). It loads the exact target for the selected card. All four targets share Python, Qt, the numerical libraries and the driver bindings. The application no longer depends on CuPy. The driver and compiler are separate.
 
-A candidate for GeForce RTX 30 is a native `sm_86` kernel. GeForce RTX 50 would need a suitable toolchain such as [CUDA Toolkit 12.8 with `sm_120`](https://docs.nvidia.com/cuda/archive/12.8.0/cuda-compiler-driver-nvcc/index.html). Evaluate [driver compilation from Parallel Thread Execution (PTX) code](https://docs.nvidia.com/cuda/blackwell-compatibility-guide/index.html) separately for startup cost and reproducibility. None of these paths ships in v1.0.0. For each target, verify loading, double-precision agreement with the CPU on short runs, all mode counts and the five sweep stages on real hardware before claiming support.
+The 1.0.0 CPU and GPU downloads were 99.2 and 220.5 MiB, respectively. One mebibyte (MiB) is 1,048,576 bytes. Most of the additional size came from GPU software. The first three 1.1.0 kernels compiled locally with Toolkit 12.3 total about 1.31 MiB. The final compressed size will depend on the four-target build.
+
+### Checking GPU results
+
+After compiling from source, open PowerShell at the repository root. Choose a new output directory. For an extracted application, follow the [Windows portable check](windows.md#checking-the-application).
+
+```powershell
+.\tools\test-gpu.ps1 -FromSource -Device 0 -Output ".\gpu-check"
+```
+
+Read `summary.md` and `report.json`. Full linear convolution provides an independent check of the cubic Kerr term. The script compares CPU and GPU fields for 15 mode counts using both `fft` and `fft-split`. It then checks all five stages of the 97-mode sweep, halves the step, extends the window to 129 modes and doubles both the sampling density and the angular resolution in separate trials. Each short hold evolves the same field for 0.5 normalized time units to isolate the effects of step size, mode count and backend.
+
+On an RTX 4070 Ti SUPER, the driver interface and the previous CuPy implementation used identical kernels and initial fields. All saved complex values matched exactly at 7, 97, 257 and 1281 modes. After one warm-up and five timed runs, the median for the default 95,200-step sweep was 2.675 seconds on both implementations. This comparison covers only the change in host interface.
+
+**Long CPU and GPU trajectories can diverge.** The 1.1.0 source run on this card gave a maximum short-window relative L₂ error of 1.77×10⁻⁸. The full trajectory first crossed 10⁻⁶ at T = 51.15 and reached 1.5971. Use `trajectory.svg` to locate the divergence and `trajectory.csv` for the raw errors. No phase or position alignment was applied. This case fails a requirement for frame-by-frame agreement over the entire simulation.

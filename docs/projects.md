@@ -197,6 +197,8 @@ print(continued.status, continued.final_state.time)
 
 单次调用可额外在配置顶层设 `backend`（`cpu` 或 `cuda`）、`outputs` 和 `dynamic_pumps`（布尔值）。方法参数优先，CLI 可用 `--backend`、`--outputs`。修改配置后用 `project()` 检查，运行时会再次验证并确定随机相位。Python 可传 `cancelled` 回调请求停止。先检查状态，完整成功才计作有效试验。命令行 `validate`、`run` 向标准输出写一份 JSON，诊断写标准错误，退出码 0 表示成功，1 为未完成，2 为输入或调用错误。
 
+**按编号选显卡。** 顶层设 `"backend": "cuda"` 时，可选填非负整数 `"device": 1`。这里的 1 指第二张可见的卡。先用 `python -m pycme cuda-info --list` 核对可见顺序，用 `python -m pycme cuda-info --device 1` 检查所选设备和已编译的内核。未指定时 CUDA 使用设备 0。命令行的 `--backend cuda --device 1` 与 Python 的 `simulation.run(backend="cuda", device=1)` 均能覆盖配置。给 CPU 显式传入设备号会报错。设备号是运行选项，仿真的物理输入保持不变。
+
 ## 从实测色散和损耗开始
 
 把模式编号、积分色散和两种能量损耗率写入 UTF-8 CSV。下面用五个合成模式说明列的顺序和单位。将内容保存为 `modes.csv`。
@@ -268,6 +270,8 @@ uv run --no-sync python -m pycme --lang en validate examples/seven_modes.json
 单次结果 HDF5 第 4 版保存 `project_json`、`initial`、`mu`、`time`、`amplitudes`（样本 × 模式）、`pump_detuning` 和 `pump_power`（光束 × 样本），另存 `final_field`、`final_time`、`final_phase`。请读每个数据集的单位。波形为 complex128。未标定的原始场以内部尺度保存，可用 `pycme.normalized.scales` 的第二项换算为 u。
 
 根属性 `backend` 区分 CPU 与 CUDA。CPU 环境可读取 GPU 的结果。先检查 `status`，失败或取消时只分析实际保存的时间段。使用新文件名，已有结果文件、与轨迹不匹配的输入会被拒绝。仅靠 CSV 无法还原整段复场。
+
+1.1.0 的 CUDA 结果记录所选设备编号 `device_index`、型号 `device`、架构 `compute`、驱动接口版本 `cuda_driver`、Python 绑定版本 `cuda_bindings` 和内核摘要 `kernel`。旧版结果仍能读取，原有 `cupy`、`cuda_runtime` 保持不变。没有记录设备编号的旧文件不会凭空补入编号。
 
 ## 从文献预设复算
 

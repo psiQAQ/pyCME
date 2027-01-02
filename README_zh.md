@@ -36,16 +36,13 @@ pyCME 求解单模式族、单束或多束泵浦的经典 Kerr 耦合模方程�
 
 ## 下载
 
-使用或转发便携版前，请阅读 [Windows 第三方组件条款](tools/windows-components.txt)。从 [GitHub 最新正式版](https://github.com/psiQAQ/pyCME/releases/latest)下载**一个 Windows ZIP 和同名的 `.zip.sha256` 校验文件**。两包均未签名。桌面程序已包含 Qt 运行库，使用时可跳过源码包和对应的源码校验清单。
+[GitHub 正式版](https://github.com/psiQAQ/pyCME/releases/latest)提供 Windows x64 便携程序。请先阅读[第三方组件条款](tools/windows-components.txt)。下载程序 ZIP 和同名的 `.zip.sha256`，程序包未签名。Qt 已随程序提供，只有查看或重新构建组件时才需要对应源码。
 
-| Windows x64 · v1.0.0 | 适用场景 |
-|---|---|
-| [`-cpu.zip`](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-cpu.zip) · [校验文件](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-cpu.zip.sha256) | 建议首次使用时选择。包含桌面程序、双语教材和 E01–E12 文献实验，不需要系统 Python 或 CUDA。 |
-| [`-gpu.zip`](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-gpu.zip) · [校验文件](https://github.com/psiQAQ/pyCME/releases/download/v1.0.0/pyCME-1.0.0-windows-x64-gpu.zip.sha256) | 含 CPU 和可选的图形处理器（graphics processing unit，GPU）后端。已实测 GeForce RTX 4070 Ti SUPER。CUDA 可见的第 0 号 NVIDIA 设备[计算能力](docs/cuda.md "程序内核所要求的显卡指令集版本。")必须恰好为 8.9。 |
+**1.1.0 正在进行发布前验证。** 计划提供一个 `pyCME-1.1.0-windows-x64.zip`，首次启动默认使用中央处理器（central processing unit，CPU）。在 **仿真 → 计算后端** 手动切换到图形处理器（graphics processing unit，GPU），按可见编号选择设备，首次选中 0。CUDA 目标为 GeForce RTX 20、30、40、50 系对应的计算能力 7.5、8.6、8.9、12.0。本机已运行 RTX 4070 Ti SUPER 源码测试，四类 Windows 实卡的同包验收仍待完成。[核对设备和 15 档模式窗](docs/cuda.md)。
 
-RTX 4060、4070、4080、4090 等计算能力为 8.9 的显卡符合架构条件，尚未逐卡实测。RTX 20、30、50 系请用 CPU 版。[核对显卡和 15 档模式窗](docs/cuda.md)。E02 提供 CPU DOP853 和 [CPU 或 GPU RK4](docs/cuda.md#e02)。
+[已发布的 1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0) 分为 CPU 和 GPU 两个包。该版 GPU 仅适用于计算能力为 8.9 的设备 0。其余情况请用 `-cpu.zip`。
 
-在下载目录打开 PowerShell，按实际文件名修改第一行。若校验不一致，请停止使用这份文件。256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）用于检查文件完整性，无法证明发布者身份。
+在下载目录打开 PowerShell，按实际文件名核对 256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）的校验值。
 
 ```powershell
 $zip = 'pyCME-1.0.0-windows-x64-cpu.zip'
@@ -88,13 +85,13 @@ uv sync --locked --inexact --python 3.12 --extra gui
 .\start-pyCME.cmd
 ```
 
-启动脚本使用仓库的 `.venv`。已激活项目环境时，运行 `python pycme_app.py` 可进入同一菜单。第一步选 **1** 英文或 **2** 简体中文，第二步选 **1** CPU 或 **2** NVIDIA GPU。任一步输入 **0** 退出。
+启动脚本使用仓库的 `.venv`。已激活项目环境时，运行 `python pycme_app.py` 可进入同一菜单。第一步选 **1** 英文或 **2** 简体中文，第二步选 **1** CPU 或 **2** NVIDIA GPU。选择 GPU 后按菜单序号选卡，**1** 对应可见设备 **0**，**2** 对应设备 **1**。任一步输入 **0** 退出。
 
 [默认实验](examples/guide/chapters/18.md)从噪声开始，连续观察主梳、调制不稳定后的不规则起伏、呼吸孤子、稳定单孤子和孤子消失。计算完成后，点阶段名或全程演化图，频谱、快时间波形与功率图会一起切换。先看第 3941 帧的单孤子，再点 **末帧**，对照第 4761 帧。按 **F1** 可回到教材对应小节。
 
 在 **示例** 中可打开七模、固定功率、多泵浦和 E01–E12 单次案例，按 **Ctrl+O** 打开自己的工程。要区分形成后的恢复与从头捕获，按[教材复算说明](examples/guide/README_zh.md)运行 `sweep-stability`、`sweep-initial` 和 `sweep-capture`。
 
-CPU 和 GPU 设置分别保存在 `build/source/`。GPU 模式优先使用 `PYCME_CUDA_IMAGE`，未设置时依次检查 `build/gpu/paths-sm89/pycme_sm89.cubin` 和 `.venv/cme-device/pycme_sm89.cubin`。更换源码版后请用对应的 [CUDA 内核](docs/cuda.md#从源码运行)。检查失败会返回菜单。跳过菜单可执行 `uv run --no-sync python -m pycme --lang en gui`。
+CPU 和 GPU 偏好分别保存在 `build/source/`。默认从 `.venv/cme-device/` 加载与设备匹配的[内核](docs/cuda.md#从源码运行)。环境变量 `PYCME_CUDA_IMAGE` 可指定其他目录或单个可信的 `.cubin` 文件。检查失败会返回菜单。要直接启动，请用 `uv run --no-sync python -m pycme --lang zh-CN gui`。
 
 要生成离线教材或运行桌面测试，还需准备 Node.js 24。第一条命令会按锁文件重装本地教材构建依赖。详见[教材源码说明](examples/guide/README_zh.md)。
 
@@ -104,18 +101,18 @@ npm.cmd --prefix tools/guide run build
 uv run --no-sync python -m pytest -q -W error
 ```
 
-**可选 GPU**　使用 x64 Visual Studio 开发者终端，准备 Microsoft Visual C++（MSVC）14.39、CUDA Toolkit 12.3 和兼容的 NVIDIA 驱动。将 `CUDA_PATH` 指向 Toolkit 12.3 的安装目录。每次编译设备代码时都选用新目录。
+**可选 GPU**　在 Windows x64 的 Visual Studio 开发者终端中，使用 Microsoft Visual C++（MSVC）14.39、兼容驱动和 CUDA Toolkit 12.8.1。12.3 也可从源码编译前三种架构。将 `CUDA_PATH` 指向相应工具包，每次选用全新的内核目录。
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
-if ($env:CUDA_PATH_V12_3) { $env:CUDA_PATH = $env:CUDA_PATH_V12_3 }
+if ($env:CUDA_PATH_V12_8) { $env:CUDA_PATH = $env:CUDA_PATH_V12_8 }
 .\.venv\Scripts\python.exe -I -B tools\build_cuda.py .venv\cme-device
-$env:PYCME_CUDA_IMAGE = (Resolve-Path .venv\cme-device\pycme_sm89.cubin).Path
-uv run --no-sync python -m pycme cuda-info
-uv run --no-sync python -m pycme run examples/seven_modes.json --backend cuda --output seven-gpu.h5
+uv run --no-sync python -m pycme cuda-info --list
+uv run --no-sync python -m pycme cuda-info --device 0
+uv run --no-sync python -m pycme run examples/seven_modes.json --backend cuda --device 0 --output seven-gpu.h5
 ```
 
-新开终端后需要重新指定 `PYCME_CUDA_IMAGE`。执行 `uv run --no-sync python -m pycme --lang zh-CN gui`，从 **仿真 → 计算后端** 选择 **GPU · CUDA**。只修改 Python 或界面时，关闭窗口后重新执行启动命令即可。CUDA 源码和构建参数未变时可复用设备内核。支持的模式窗口、单次复算和诊断命令见 [GPU 计算指南](docs/cuda.md)。
+先核对显卡名称，再将两处 `--device 0` 改成所需编号。Python 接口使用 `simulation.run(backend="cuda", device=0)`。选择的设备不可用时会报错。切回 CPU 时去掉 `device`。E02 的 101 模 RK4 可用两种后端，DOP853 与直接求和请用 CPU。[设备自检和误差判读](docs/cuda.md)。
 
 **在后台运行一次**
 

@@ -1,24 +1,28 @@
-# Windows x64 便携版 · v1.0.0
+# Windows x64 便携版 · 1.1.0 发布前说明
 
 [English](en/windows.md) · **简体中文**
 
-打开 [v1.0.0 Windows 下载页](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0)。一般使用中央处理器（central processing unit，CPU）版。有[兼容的 NVIDIA 显卡](cuda.md)时可选图形处理器（graphics processing unit，GPU）版。两包均未签名。请从可信来源获取文件，保留系统的安全检查。256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）用于核对文件完整性，不能代替发布者签名。
+[正式下载页](https://github.com/psiQAQ/pyCME/releases/latest)目前提供 [1.0.0](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0)，分为中央处理器（central processing unit，CPU）版和图形处理器（graphics processing unit，GPU）版。旧 GPU 版只支持计算能力 8.9 的设备 0。以下说明面向 1.1.0 通用包，四种架构的实卡验收尚未完成。程序未签名，请保留系统安全检查。256 位安全散列算法（256-bit Secure Hash Algorithm，SHA-256）用于核对文件完整性。
 
 使用或转发便携版前，请阅读[第三方组件条款](../tools/windows-components.txt)。微软运行库与可选的 NVIDIA 统一计算设备架构（Compute Unified Device Architecture，CUDA）组件的条款各自适用于相应组件。Qt 及其 Python 绑定的对应源码和动态库替换方法也列在该文件中。pyCME 自身的源码继续采用 [麻省理工学院（Massachusetts Institute of Technology，MIT）许可证](../LICENSE)。
 
 ## 在哪里找便携包
 
-运行程序只需下载**一个 Windows ZIP 和同名的 `.zip.sha256` 校验文件**。Qt、PySide/Shiboken 的源码包和校验清单、GitHub 自动提供的项目源码供核对或重新构建使用。便携包已包含所需的运行库。下载完成后可[直接解压试算](#解压与试算)。
+运行 1.1.0 只需要前两项。GitHub 自动生成的项目源码另列。
 
-自行打包时，打开仓库根目录下的 `dist\`。CPU 和 GPU 便携包都放在这里，每个 ZIP 旁边都有同名的 `.zip.sha256` 校验文件。按文件名末尾选择版本，手动解压到独立目录。重新打包不会更新已解压的程序。
+| 文件 | 用途 |
+|---|---|
+| `pyCME-1.1.0-windows-x64.zip` | 程序、全部四种内核、中英文离线教材和显卡自检脚本 |
+| `pyCME-1.1.0-windows-x64.zip.sha256` | 核对下载完整性 |
+| `pyCME-1.1.0-qt-sources.zip` | 五份未修改的 Qt、PySide 和 Shiboken 对应源码压缩包及内部校验清单 |
 
-自行构建时，先按[教材构建说明](../examples/guide/README_zh.md)准备 Node.js 和排版工具。`tools/build_windows.py` 默认在 `build\cpu\` 下按时间新建目录，加 `--gpu` 则使用 `build\gpu\`。要指定目录，请选择仓库 `build\` 下尚不存在的路径。每次在此目录重新生成并校验 `guide\zh\index.html` 和 `guide\en\index.html`。构建失败会停止，不会回退到源码预览。构建目录保留中间文件、教材的 `guide.log`、PyInstaller 的 `build.log` 和 GPU 版的 `nvcc.log`。将这次构建目录与审核过的许可目录传给 `tools/package_windows.py`，校验完成后才会更新根目录 `dist\` 中的成品。
+[解压与试算](#解压与试算)无需另装 Python。自行构建时，成品位于仓库 `dist\`。每次构建使用 `build\windows\` 下的新目录，保留 `guide.log`、`build.log` 和 `nvcc.log`。打包会重新生成并核对两种语言的离线教材。
 
 ### 自行构建便携包
 
 在 Windows x64 上准备 Git、uv、Python 3.12.13 和 Node.js 24。在干净的 Git 仓库根目录打开 PowerShell。构建器会核对组件的确切版本，从已装的微软 x64 运行库 14.44.35211 的安装包缓存读取原件。也可以将 `PYCME_CRT_DIR` 指向包含 [windows_runtime.py](../tools/windows_runtime.py) 所列五个动态链接库（dynamic-link library，DLL）原件的目录。对外分发前请核对相应的再分发权限。
 
-以下命令为两个目标准备独立的构建环境。只构建 CPU 版可去掉 `--extra gpu`。首条命令保留额外的包，构建时会核对环境是否与锁文件一致。若提示存在额外包，可换用新检出的仓库。npm 会替换 `tools/guide/node_modules`。最后两条命令下载缺失的源码和许可材料，保留已有文件。
+按[教材构建说明](../examples/guide/README_zh.md)准备工具。在 Visual Studio 2022 的 x64 开发者 PowerShell 中选择 Microsoft Visual C++（MSVC）14.39。将 `CUDA_PATH` 指向 CUDA Toolkit 12.8.1 的安装目录，核对 `nvcc --version` 显示 V12.8.93。第一条命令保留额外的软件包，构建器会检查锁定环境。建议用干净的检出目录。npm 会替换 `tools/guide/node_modules`。最后两条命令下载缺失的源码和许可文件。
 
 ```powershell
 uv sync --locked --inexact --python 3.12.13 --extra gui --extra gpu --group build
@@ -30,36 +34,25 @@ npm.cmd --prefix tools/guide ci --include=dev --ignore-scripts --no-audit --no-f
 审核许可后按顺序执行，每条命令成功后再执行下一条。每次为构建指定新目录。打包验证成功会替换 `dist` 中同版本、同类型的 ZIP 和校验文件。若旧实验依赖某次具体构建，请先保留对应的 ZIP 和校验文件。
 
 ```powershell
-.\.venv\Scripts\python.exe -B tools/build_windows.py build/cpu/v1.0.0
-.\.venv\Scripts\python.exe -B tools/package_windows.py build/cpu/v1.0.0 build/notice-inputs
+.\.venv\Scripts\python.exe -B tools/build_windows.py build/windows/v1.1.0
+.\.venv\Scripts\python.exe -B tools/package_windows.py build/windows/v1.1.0 build/notice-inputs
+.\.venv\Scripts\python.exe -B tools/check_windows_release.py dist
 ```
 
-打包 GPU 版时，在 x64 Visual Studio 2022 开发者 PowerShell 中启用 Microsoft Visual C++（MSVC）14.39，将 `CUDA_PATH` 指向 CUDA Toolkit 12.3.2。详见 [GPU 运行条件](cuda.md)。
+最后一条命令要求目录中恰好有上述三项。请使用独立的检出目录，避免改动其他版本或研究文件。
 
-```powershell
-.\.venv\Scripts\python.exe -B tools/build_windows.py --gpu build/gpu/v1.0.0
-.\.venv\Scripts\python.exe -B tools/package_windows.py build/gpu/v1.0.0 build/notice-inputs
-```
-
-核对 ZIP 后，按下文步骤验收解压程序。分发时应一并提供 `build/redistribution` 中五份未修改的对应源码与校验文件。
-
-## 选择一个包
+## 选择计算设备
 
 定步长四阶龙格–库塔法（fourth-order Runge–Kutta method，RK4）可以用快速傅里叶变换（fast Fourier transform，FFT）计算 Kerr 混频。需要自适应 Dormand–Prince 8(5,3) 方法（DOP853）或直接求和时选 CPU。
 
-| 文件名结尾 | 使用条件 | 启动后 |
-|---|---|---|
-| `-cpu.zip` | Windows x64，无需另装 Python 或 CUDA | 使用 CPU，可选直接求和、FFT、分泵 FFT 和 DOP853 |
-| `-gpu.zip` | Windows x64、NVIDIA 设备 0 计算能力恰好为 8.9、能加载所附内核的驱动。已在 GeForce RTX 4070 Ti SUPER 上实测 | 默认 GPU，支持双精度 RK4 和两种 FFT。E02 的 RK4 预设可用 GPU，DOP853 预设需手动切换 CPU |
-
-GPU 包含 CPU 路径和预编译的设备核。CPU 包不带 CuPy 运行库。两个包的目录名都是 `pyCME`，同时试用请分别解压到两个新目录。GPU 的可用模式数、算法限制和排错步骤见 [GPU 计算](cuda.md)。
+首次启动选中 CPU，无需 NVIDIA 驱动。若有[符合条件的显卡](cuda.md)，打开 **仿真 → 计算后端 → GPU · CUDA**，核对设备列表中从 0 开始的编号和型号。CUDA 只运行支持的双精度 RK4 与两种 FFT。没有对应内核、驱动或设备时，任务会明确失败。请排查设备或手动选择 CPU。
 
 ## 解压与试算
 
-在 ZIP 和校验文件所在目录打开 PowerShell。下面以 CPU 包为例。核对 GPU 包时，把第一行末尾的文件名改为 `pyCME-1.0.0-windows-x64-gpu.zip`。若命令报错或两份摘要不符，请停止使用这份文件。
+在 ZIP 和校验文件所在目录打开 PowerShell。以下命令以 1.1.0 为例。使用旧版时把文件名换成实际下载的文件名。若命令报错或摘要不符，请停止使用这份文件。
 
 ```powershell
-$zip = '.\pyCME-1.0.0-windows-x64-cpu.zip'
+$zip = '.\pyCME-1.1.0-windows-x64.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) {
     throw 'ZIP 校验失败'
@@ -91,11 +84,17 @@ $p.ExitCode
 
 退出码 0 且 `report.json` 中的 `status` 为 `passed`，表示七模轨迹已与直接求和参考比较，固定功率扫频已完成取消、重新运行和结果回读。完整扫频应有 641 个采样点、32000 步。取消时保留的样本数会随计算机调度而变化。
 
-另请核对 `runtime.backend`，CPU 包应为 `cpu`，GPU 包应为 `cuda`。后者还会记录设备、CuPy 版本、驱动接口、运行时版本和内核标识。GPU 自检需要真实设备。没有兼容显卡时请用 CPU 包自检。
+默认的 `--self-test` 使用 CPU，报告的 `runtime.backend` 应为 `cpu`。检查指定的显卡时，请保留原始程序 ZIP，在解压出的 `pyCME` 目录运行下列命令。按实际位置调整 ZIP 路径，使用尚未创建的输出目录，放在程序目录之外。
+
+```powershell
+.\test-gpu.ps1 -Device 0 -Archive ..\pyCME-1.1.0-windows-x64.zip -Output "..\GPU 0"
+```
+
+脚本核对实际文件和内核后，检查七模、取消与回读、多泵浦、续算、30 种窗口与算法组合以及五阶段扫频。它会计算一次 CPU 参考。检查 `summary.md` 和 `report.json`，确认 `device_index`、`compute`、驱动接口、绑定版本、内核和 ZIP 摘要。查看 `trajectory.svg` 和 `trajectory.csv`，区分短时误差与长程分离。若本机策略限制脚本执行，可按随包的《使用说明》直接运行可执行文件的 `--self-test-gpu` 入口。
 
 可将自检选项换成 `--self-test-panel` 并指定新目录。它会检查归一化、三路泵浦路径、回读和末态续算。通过时 `report.json` 中 `pumps` 为 3，`hold_steps` 为 10。单次 HDF5 可通过“文件 → 打开项目”重读。
 
-退出码 1 时查看报告中的 `error`。退出码 2 时检查参数个数、路径、同名目录和写入权限。若程序未能启动，先核对 ZIP 校验值和解压目录是否完整。排查环境差异时，`BUILD.json` 记录了源码提交、Python 和构建环境，`binaries.json` 记录了本地运行库的相对来源。CPU 包的构建环境可能装有 GPU 依赖，实际解压目录不带 CuPy 和设备核。
+退出码 1 时查看报告中的 `error`。退出码 2 时检查参数个数、路径、同名目录和写入权限。若程序未能启动，先核对 ZIP 校验值和解压目录是否完整。排查环境差异时，`BUILD.json` 记录了源码提交、Python 和构建环境，`binaries.json` 记录了本地运行库的相对来源。
 
 ## 使用文献示例与教材脚本
 
@@ -107,7 +106,7 @@ $p.ExitCode
 
 ### 可选的文献预设自检
 
-在解压出的 `pyCME` 目录执行。程序逐一打开 E01–E12 内置预设，检查中英文教材定位、单次运行及 HDF5 保存和重开，运行时间可能较长。自适应 E02 使用 CPU，其余按所选后端。为每项存档留出空间，输出目录须为新目录。
+在解压出的 `pyCME` 目录执行。程序逐一打开 E01–E12 内置预设，检查中英文教材定位、单次运行及 HDF5 保存和重开，运行时间可能较长。自适应 E02 使用 CPU，其余默认用 CPU，在参数末尾加 `--device 0` 可指定显卡。为每项存档留出空间，输出目录须为新目录。
 
 ```powershell
 $p = Start-Process .\pyCME.exe -ArgumentList '--self-test-examples "..\示例 自检"' -WindowStyle Hidden -Wait -PassThru

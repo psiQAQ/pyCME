@@ -86,6 +86,9 @@ for (const lang of ['en', 'zh']) {
     assert.ok(ids.has('gpu-requirements'));
     assert.ok(hrefs.includes('https://github.com/psiQAQ/pyCME/blob/main/docs/'+(lang==='en'?'en/':'')+'cuda.md'));
     assert.ok(html.includes('GeForce RTX 4070 Ti SUPER') && html.includes('8.9'));
+    for (const text of ['1.0.0', '1.1.0', '7.5', '8.6', '12.0', 'RTX 20'])
+      assert.ok(html.includes(text), text);
+    assert.doesNotMatch(html, /The current build requires exactly 8\.9|当前版本要求首个可见设备/);
     const counts = JSON.parse(readFileSync(new URL('../../examples/guide/data/windows.json', import.meta.url)));
     assert.ok(html.includes(counts.map(row=>row.n).join(lang==='en'?', ':'、')));
     const data = scripts.find(value => value.sweep);

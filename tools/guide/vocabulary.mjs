@@ -127,7 +127,7 @@ export const concepts = [
   [['half-maximum regions','regions above half maximum','half-maximum region'],['半高峰区数','半高峰区'],'Connected portions of the periodic trace above half its peak. A region crossing the end of one round trip counts once.','周期波形中超过该帧峰值一半的连通区域。跨过一圈首尾的同一峰区只计一次。'],
   [['ensemble','ensembles'],['集合试验','样本集合'],'A group of runs defined by the same preparation and sampling rules, used to study variation between trials.','按相同制备和抽样规则得到的一组计算，用于研究不同试验之间的差异。'],
   [['histogram','histograms'],['直方图'],'Counts or fractions of outcomes in bins. Compare the bin definitions, sample sizes and observation times.','按分组区间统计结果的次数或比例。比较前需核对分组、样本量和观测时刻。'],
-  [['compute capability'],['计算能力'],'NVIDIA’s hardware architecture version. The current build requires exactly 8.9 on visible device 0.','NVIDIA 显卡的硬件架构版本。当前版本要求首个可见设备的计算能力恰为 8.9。']
+  [['compute capability'],['计算能力'],'NVIDIA’s hardware architecture version. pyCME selects the kernel matching the chosen device.','NVIDIA 显卡的硬件架构版本。程序按所选设备的架构匹配已编译的内核。']
 ];
 
 // Unit names, including the reference used by logarithmic readings.

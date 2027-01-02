@@ -1,6 +1,24 @@
 # Changelog · 版本记录
 
-[English](#v100) · [简体中文](#v100-中文版)
+[English](#v110) · [简体中文](#v110-中文版) · [1.0.0](#v100)
+
+## v1.1.0
+
+**In development.** Windows hardware validation of the final archive is pending. [Available releases](https://github.com/psiQAQ/pyCME/releases)
+
+- The Windows build produces one portable application with English and Chinese offline textbooks. It defaults to the central processing unit (CPU). The matching Qt sources are distributed separately.
+- Select a graphics processing unit (GPU) by its visible index in the desktop, command-line interface or Python. The NVIDIA Compute Unified Device Architecture (CUDA) backend loads a matching kernel for compute capability 7.5, 8.6, 8.9 or 12.0 through the driver. CuPy is optional for a standalone benchmark.
+- Runtime records include the selected device, driver interface, binding version and kernel identifier. Older results remain readable without a GPU.
+- [GPU checks](docs/en/cuda.md) cover 15 mode counts, both Fourier methods, the five-stage sweep and short holds. They report long-trajectory divergence separately.
+
+## v1.1.0 中文版
+
+**开发中。** 最终程序包仍待 Windows 实卡验收。[已发布的版本](https://github.com/psiQAQ/pyCME/releases)
+
+- Windows 构建生成一份通用便携程序，包含中英文离线教材。首次启动默认使用中央处理器（central processing unit，CPU）。Qt 对应源码另行提供。
+- 桌面、命令行和 Python 可按可见编号选择图形处理器（graphics processing unit，GPU）。NVIDIA 统一计算设备架构（Compute Unified Device Architecture，CUDA）后端通过驱动加载计算能力 7.5、8.6、8.9 或 12.0 对应的内核。仅独立性能对照可选用 CuPy。
+- 结果记录设备号、驱动接口、绑定版本和内核标识。无显卡的电脑仍能读取旧结果。
+- [显卡自检](docs/cuda.md)覆盖 15 种模式数、两种傅里叶算法、五阶段扫频和短时停扫，另行报告长程轨迹分离。
 
 ## v1.0.0
 

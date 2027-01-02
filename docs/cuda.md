@@ -4,15 +4,18 @@
 
 ## 从哪里开始
 
-选用 [Windows v1.0.0 便携包](windows.md)时，如果不清楚显卡型号，先用中央处理器（central processing unit，CPU）版。可选的 GPU 版通过 NVIDIA 统一计算设备架构（Compute Unified Device Architecture，CUDA）计算，已包含 CuPy 和预编译内核，显卡驱动由本机提供。
+pyCME 1.1.0 的[Windows 通用包](windows.md)以中央处理器（central processing unit，CPU）为默认后端。可选的图形处理器后端通过 NVIDIA 统一计算设备架构（Compute Unified Device Architecture，CUDA）驱动接口运行预编译内核。运行软件无需安装 CuPy 或 CUDA Toolkit。选择 GPU 时需要本机有兼容的 NVIDIA 驱动。
 
-**先确认设备。** [加载程序](../pycme/cuda.py)要求 CUDA 可见的第 0 号设备计算能力**恰好为 8.9**（`sm_89`）。计算能力描述硬件支持的指令集。数字更大的显卡也可能需要另一份机器码。如果条件不符，求解器会报错，计算中途不会自动切换后端。
+**先核对计算能力，再选设备。** 计算能力是显卡的硬件架构版本。[加载程序](../pycme/cuda.py)按用户选择的可见设备编号匹配同一架构的内核。没有匹配项会报错。设备号从 0 开始，多卡机器请核对型号。
 
-| GeForce 型号 | 计算能力 | v1.0.0 选择建议 |
-|---|---|---|
-| RTX 4070 Ti SUPER | 8.9 | 已在 Windows 11 x64、驱动 572.83 上验收，可选 GPU 版。 |
-| RTX 4050、4060 / 4060 Ti、4070 / 4070 Ti、4080、4090 | 8.9 | 符合架构条件，尚未逐卡实测。先做下方短时验证。 |
-| RTX 20 系及 GTX 1650 Ti、RTX 30 系、RTX 50 系 | 依次为 7.5、8.6、12.0 | 请用 CPU 版。仅升级驱动无法改变显卡架构。 |
+| GeForce 系列 | 计算能力 | 内核目标 | 1.1.0 开发验证 |
+|---|---|---|---|
+| RTX 20 | 7.5 | `sm_75` | 已编译，待 Windows 实卡验证 |
+| RTX 30 | 8.6 | `sm_86` | 已编译，待 Windows 实卡验证 |
+| RTX 40 | 8.9 | `sm_89` | Windows 11、驱动 572.83、RTX 4070 Ti SUPER 已运行源码自检 |
+| RTX 50 | 12.0 | `sm_120` | 需要 12.8 工具链，待编译和 Windows 实卡验证 |
+
+四类设备均须运行同一份最终 Windows ZIP。现有 [1.0.0 下载](https://github.com/psiQAQ/pyCME/releases/tag/v1.0.0)仍分两包，当时的 GPU 版只接受计算能力为 8.9 的设备 0。
 
 可查 [NVIDIA 设备对照表](https://developer.nvidia.com/cuda/gpus)。已安装 NVIDIA 驱动时，也可以在 PowerShell 中执行下面的命令。多显卡电脑上，CUDA 的可见设备顺序可能不同。源码版可用下文的 `python -m pycme cuda-info` 核对实际加载的设备和内核。
 
@@ -22,7 +25,7 @@ nvidia-smi --query-gpu=index,name,compute_cap,driver_version --format=csv
 
 打开“示例 → 七模短时验证”，按 **F5**，运行 80 步后应得到 81 帧。程序默认加载 97 模单孤子扫频，按 F5 才开始计算，完整运行得到 4,761 帧。[从源码运行](#从源码运行)时先按下文编译 v3 内核，再按编号选择语言和 NVIDIA GPU。
 
-[首发验收](../CHANGELOG.md)主机装有 CUDA Toolkit。隔离测试将它移出了搜索路径。尚未在完全没装 Toolkit 的另一台显卡电脑上验证，也未确定最低驱动版本。
+在桌面的 **仿真 → 计算后端** 选 **GPU · CUDA**，在设备列表选一张卡。源码启动菜单用 1、2、… 表示第几项，对应 GPU 0、GPU 1、…。“设备 0”只指当前进程可见的第一张卡。每项排队任务保留提交时选定的设备。相同工程文件可在没有 GPU 的电脑上读取已保存的结果。
 
 ### 哪些算法能用显卡
 
@@ -66,7 +69,7 @@ GPU 使用 `complex128`、固定步长 RK4 和 `fft` 或 `fft-split`。模式窗
 
 更改 `native/cme.cu` 后需重新编译。旧版内核不支持 v3 入口。对照下方计时时，1281 模的边缘色散会使原 8192 步方案线性不稳定，现有基准对所有窗口默认使用 16384 步。
 
-主机按全局整步网格计算 RK4 各阶段的失谐、驱动复振幅和模式频移。节点不拆步。采样只读取每 K 个整步的结果，求解继续到最后一个完整步。CuPy 管理数组、流、内存池和同步。每次内核调用最多推进 16 步，按缓冲区容量分段同步，每段最多 4096 步。纯 FFT 基准另用 cuFFT。
+主机按全局整步网格计算 RK4 各阶段的失谐、驱动复振幅和模式频移。节点不拆步。采样只读取每 K 个整步的结果，求解继续到最后一个完整步。程序经 `cuda-bindings` 直接调用 CUDA 驱动。每次仿真独立分配显存与流，退出时释放并恢复线程原先的上下文。每次内核调用最多推进 16 步，按缓冲区容量分段同步，每段最多 4096 步。纯 FFT 基准另用 cuFFT。
 
 单次设备缓冲预算上限为 1 吉比字节（gibibyte，GiB），还受可用显存限制。另给 Python、Qt、驱动和运行库预留空间。仅需要末态时使用 `Simulation.run()` 的默认返回。
 
@@ -121,31 +124,31 @@ Windows 11，i5-13600KF 单线程，RTX 4070 Ti SUPER，每种配置取预热后
 
 ## 从源码运行
 
-在 Windows x64 的 Visual Studio x64 Developer PowerShell 中进入仓库根目录。实测编译环境为 CUDA Toolkit 12.3、Microsoft Visual C++（MSVC）14.39 和 Python 3.12。以下命令将 GPU 和界面依赖装入项目环境，只需源码用户执行。第一个命令不会移除已有的其他可选组。
+在 Windows x64 的 Visual Studio 开发者 PowerShell 中进入仓库根目录。用 Microsoft Visual C++（MSVC）14.39 和 Python 3.12。CUDA Toolkit 12.8.1 面向全部四个目标。12.3 只编译前三个目标，本机源码验证使用 12.3。以下命令为源码运行准备图形界面和驱动绑定，保留其他已装的可选组。
 
 ```powershell
 uv sync --locked --inexact --python 3.12 --extra gui --extra gpu
-if ($env:CUDA_PATH_V12_3) { $env:CUDA_PATH = $env:CUDA_PATH_V12_3 }
+if ($env:CUDA_PATH_V12_8) { $env:CUDA_PATH = $env:CUDA_PATH_V12_8 }
 Get-Command cl.exe
 & "$env:CUDA_PATH\bin\nvcc.exe" --version
 ```
 
-若没有 `CUDA_PATH_V12_3`，请在当前终端将 `CUDA_PATH` 设为本机 12.3 的安装目录。确认上面两项工具可用，再在不存在的输出目录编译。已有目录请另取新名称，下一行同样修改。
+将 `CUDA_PATH` 指向所选工具包，核对上面两项工具后再编译。编译器只写新目录。只需某一架构时，在编译命令末尾加 `--arch sm_86` 等选项。
 
 ```powershell
 .\.venv\Scripts\python.exe -I -B tools\build_cuda.py .venv\cme-device
-$env:PYCME_CUDA_IMAGE = (Resolve-Path .venv\cme-device\pycme_sm89.cubin).Path
-.\.venv\Scripts\python.exe -m pycme cuda-info
+.\.venv\Scripts\python.exe -m pycme cuda-info --list
+.\.venv\Scripts\python.exe -m pycme cuda-info --device 0
 ```
 
-看到设备名、`sm_89`、CuPy 版本和内核标识，表示该设备已加载镜像。新开终端请重新设置 `PYCME_CUDA_IMAGE`。只使用自己编译或已核验的设备代码。先试算，再按需启动图形用户界面（graphical user interface，GUI）。
+第一条诊断命令枚举设备，不加载内核。第二条加载实际二进制并检查 15 个入口，打印设备名、计算能力、驱动接口、绑定版本和内核标识。默认目录 `.venv/cme-device/` 不用另设变量。源码环境也可以把 `PYCME_CUDA_IMAGE` 指向其他可信目录或单个匹配的 `.cubin` 文件。旧 `build/gpu/paths-sm89/` 仅作最后的兼容路径。便携版始终使用随包内核。
 
 ```powershell
-.\.venv\Scripts\python.exe -m pycme run examples/seven_modes.json --backend cuda --output seven-gpu.h5
+.\.venv\Scripts\python.exe -m pycme run examples/seven_modes.json --backend cuda --device 0 --output seven-gpu.h5
 .\.venv\Scripts\python.exe -m pycme gui
 ```
 
-Python 的 `project.run()` 和命令行 `run` 省略 `--backend` 时都选 CPU。下面的代码比较相同七模输入的两个后端，在每个输出时刻对模式轴取 L₂ 范数。
+Python 的 `project.run()` 总是使用 CPU。单次仿真和命令行按运行参数、配置文件、默认值的顺序选后端，未指定时用 CPU。选择 CUDA 且未指定设备时用 0。CPU 不接受显式设备号。配置文件可写 `"backend": "cuda", "device": 1`，或调用 `simulation.run(backend="cuda", device=1)`。以下示例按帧比较相同七模工程的复场。
 
 ```python
 import numpy as np
@@ -153,7 +156,7 @@ from pycme import Project, run_project
 
 p = Project.load("examples/seven_modes.json")
 cpu = p.run()
-gpu = run_project(p, backend="cuda")
+gpu = run_project(p, backend="cuda", device=0)
 assert cpu.status == gpu.status == "completed"
 np.testing.assert_array_equal(cpu.time, gpu.time)
 delta = np.linalg.norm(gpu.amplitudes - cpu.amplitudes, axis=1)
@@ -189,7 +192,10 @@ print(gpu.runtime["device"], gpu.runtime["backend"], delta.max())
 
 在上述源码终端中，按需分别运行以下命令。原始计时和误差以 JavaScript 对象表示法（JavaScript Object Notation，JSON）输出。`--modes` 使用 32 步合成输入，另测 FFT、Kerr 和右端函数。它不使用扫频案例。纯 FFT 测试还需要 Toolkit 提供的 cuFFT。
 
+仅下列独立性能对照中的小 FFT 测试使用 CuPy 和工具包的 cuFFT。额外安装 `gpu-benchmark` 可选组后再运行。仿真与桌面程序不需要这个组。
+
 ```powershell
+uv sync --locked --inexact --extra gpu --extra gpu-benchmark
 $env:PATH = "$env:CUDA_PATH\bin;$env:PATH"
 $env:OPENBLAS_NUM_THREADS = $env:MKL_NUM_THREADS = $env:OMP_NUM_THREADS = "1"
 .\.venv\Scripts\python.exe -B -m benchmarks.cuda --modes 257
@@ -295,8 +301,22 @@ $py = ".\.venv\Scripts\python.exe"
 
 若设备不可见、内核缺失或算法不兼容，显示失败后请检查上述条件。源码用户可重新运行 `cuda-info`。便携版请先核对 ZIP 和完整解压目录。需要改用 CPU 时请手动选择并确认后端。程序不会为运行不支持的输入而更改积分算法或精度。
 
-## 能否用同一个下载包覆盖更多显卡
+## 四种架构怎样共用一个程序
 
-一种控制体积的办法是共用一套 CuPy 和 CUDA 运行库，启动时按架构选取小型内核。作为量级参考，v1.0.0 的 GPU 压缩包为 231,171,373 字节，解压后的 `pycme_sm89.cubin` 内核为 457,248 字节。新增架构后还需重新打包测量实际增量。
+1.1.0 为四种计算能力各准备一个小型二进制内核，运行时只加载与所选设备匹配的文件。Windows 构建选用 [CUDA Toolkit 12.8.1](https://docs.nvidia.com/cuda/archive/12.8.1/cuda-compiler-driver-nvcc/index.html)。每种架构复用同一套 Python、Qt、数值库和驱动绑定。应用程序不再依赖 CuPy，也不附带 NVIDIA 驱动或编译器。
 
-可先评估为 GeForce RTX 30 系增加原生 `sm_86` 内核。RTX 50 系需要能生成 `sm_120` 的工具链，例如 [CUDA Toolkit 12.8](https://docs.nvidia.com/cuda/archive/12.8.0/cuda-compiler-driver-nvcc/index.html)。若改用[驱动即时编译并行线程执行代码（Parallel Thread Execution，PTX）](https://docs.nvidia.com/cuda/blackwell-compatibility-guide/index.html)，还需单独衡量首次启动开销和复现性。这些方案均未包含在 v1.0.0 中。每种新架构都应先在实卡上验证内核加载、短程双精度 CPU 对照、各档模式窗和五段扫频，再列为支持。
+作为量级参考，1.0.0 的 CPU 与 GPU 下载分别为 99.2 和 220.5 MiB。1 MiB 为 1,048,576 字节。当时增加的大部分体积来自设备端软件栈。1.1.0 本机用 12.3 编译的前三个内核合计约 1.31 MiB，正式压缩包大小要以四架构构建为准。
+
+### 怎么复核 GPU 结果
+
+从源码完成上面的编译后，在仓库根目录打开 PowerShell。输出目录不能已存在。若验证解压后的应用，请改用 [Windows 便携版自检](windows.md#复核程序运行)。
+
+```powershell
+.\tools\test-gpu.ps1 -FromSource -Device 0 -Output ".\gpu-check"
+```
+
+先读 `summary.md` 和 `report.json`。程序用完整线性卷积独立检查三次 Kerr 项，并对 15 个窗口分别运行 `fft` 和 `fft-split`，比较 CPU 和 GPU 的复场。再用同一个 97 模工程检验五个阶段、步长减半、129 模、输出加密和角网格加密。对每个阶段，从同一复场继续 0.5 个归一化时间单位，分别检查步长、模式窗和后端的影响。
+
+在 RTX 4070 Ti SUPER 上，用同一内核和初场把驱动接口与原 CuPy 路径逐点比较。7、97、257、1281 模的输出复场逐元素相等。每组预热一次、计时五次，默认 95,200 步扫频的中位时间均为 2.675 秒。这只能检验这次调用方式的改变。
+
+**CPU 与 GPU 的长轨迹仍会分离。** 本机 1.1.0 源码五阶段短窗最大相对 L₂ 差为 1.77×10⁻⁸。整条轨迹首次超出 10⁻⁶ 的时刻是 T = 51.15，最大相对差 1.5971。打开 `trajectory.svg` 定位分离区间，再用 `trajectory.csv` 查看原始数据。没有拟合相位或移动峰位。若研究目标要求整条复场逐点一致，此例未达到该要求。
